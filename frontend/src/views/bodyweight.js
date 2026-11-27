@@ -21,11 +21,20 @@ const RANGES = [
 ];
 
 let range = "1M";   // kept while the app is open
-let from = "home";  // where Back goes: "home" (Home's tile) or "settings"
+/* Where Back goes: "home" (Home's tile) or "settings". Every opening says
+   which; a redraw of the page (no options) or a reload on it keeps it. */
+const FROM_KEY = "fitness.bodyweightFrom";
+function readFrom() {
+    try { return sessionStorage.getItem(FROM_KEY) === "settings" ? "settings" : "home"; } catch (e) { return "home"; }
+}
+let from = readFrom();
 
-// options.from: "settings" when opened from Settings; otherwise Home.
+// options.from: "home" or "settings", where it was opened from.
 export async function renderBodyWeightPage(options) {
-    if (options && options.from) from = options.from;
+    if (options && options.from) {
+        from = options.from;
+        try { sessionStorage.setItem(FROM_KEY, from); } catch (e) { /* kept for this visit only */ }
+    }
     clearNavGuard();
     setRoute("#/bodyweight");
     const container = document.getElementById("app-content");

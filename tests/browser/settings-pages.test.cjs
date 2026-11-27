@@ -109,4 +109,20 @@ run({ prefix: "setpages", workoutName: "Set Day", exercises: 1 }, "#/home", asyn
         tm.back === "Settings" && tm.sections.join() === "During a workout,Between sets", JSON.stringify(tm));
     check("Timers: fits at 390px", tm.fits);
     await t.shot("timers");
+
+    // Opened from Home's tile after Settings: Back goes Home, not Settings,
+    // also after a reload on the page.
+    await page.click('#bottom-nav [data-tab="home"]');
+    await page.waitForSelector("#home-weight-tile");
+    await t.settle();
+    await page.click("#home-weight-tile .home-tile-title, #home-weight-tile");
+    await page.waitForSelector("#bw-back-btn");
+    check("from Home: Back says Home", await page.$eval("#bw-back-btn", b => b.textContent.trim()) === "Home");
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await t.appStarted();
+    await page.waitForSelector("#bw-back-btn");
+    check("after a reload: still Home", await page.$eval("#bw-back-btn", b => b.textContent.trim()) === "Home");
+    await t.tap("#bw-back-btn");
+    await page.waitForSelector("#home-weight-tile");
+    check("Back goes to Home", await page.evaluate(() => location.hash) === "#/home");
 });

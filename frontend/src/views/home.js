@@ -567,10 +567,10 @@ function wireWeightLogging() {
     tile.onclick = function(e) {
         if (editing || e.target.closest("button, input")) return;
         if (Date.now() - endedAt < 400) return;
-        renderBodyWeightPage();
+        renderBodyWeightPage({ from: "home" });
     };
     tile.onkeydown = function(e) {
-        if (e.target === tile && e.key === "Enter") renderBodyWeightPage();
+        if (e.target === tile && e.key === "Enter") renderBodyWeightPage({ from: "home" });
     };
 }
 

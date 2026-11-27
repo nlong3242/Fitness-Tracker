@@ -191,3 +191,39 @@
     padding: 13px;
     font-size: 1.15em;
 }
+
+/* A form's fields in one card, as on Profile (auth.css .auth-panel). */
+.form-card {
+    padding: 16px;
+    background-color: var(--surface);
+    border: 2px solid var(--frame);
+    border-radius: 4px;
+    box-shadow: var(--panel-shadow);
+}
+
+/* + Add …, dashed: something to add to the list above it (Create
+   Workout's exercises; the calendar's + Plan a workout looks the same). */
+.dashed-add-btn {
+    display: block;
+    width: 100%;
+    margin: 8px 0 18px;
+    padding: 14px;
+    font-size: 0.95em;
+    background: transparent;
+    color: var(--accent-pink-deep);
+    border: 2px dashed var(--accent-pink-deep);
+    border-radius: 4px;
+    box-shadow: none;
+}
+
+@media (hover: hover) {
+    .dashed-add-btn:hover {
+        background: var(--accent-pink-deep);
+        color: white;
+    }
+}
+
+/* A form's Create / Save, across the bottom of its card. */
+.form-save-btn {
+    margin-top: 6px;
+}

@@ -79,14 +79,14 @@ li .workout-row-start.live {
 }
 
 .create-workout-form {
-    margin: 15px 0;
+    margin: 0 0 18px;
 }
 
+/* Labels as on Profile (auth.css .auth-label). */
 .create-workout-form label {
     display: block;
-    color: var(--text-on-bg);
-    font-weight: bold;
-    margin-bottom: 8px;
+    color: var(--text-primary);
+    margin-bottom: 6px;
 }
 
 .create-workout-form input[type="text"] {

@@ -45,7 +45,7 @@ export function renderExerciseEditPage(exercise, opts) {
 
     const form = renderExerciseForm({
         title: "Edit Exercise",
-        saveLabel: "Save",
+        saveLabel: "Save changes",
         initial: exercise,
         confirmTypeChange: true
     });
@@ -85,7 +85,7 @@ export function renderExerciseCreatePage(opts) {
     const outerGuard = getNavGuard();
     const form = renderExerciseForm({
         title: "New Exercise",
-        saveLabel: "Create",
+        saveLabel: "Create Exercise",
         initial: { category: CATEGORY_ORDER.includes(opts.category) ? opts.category : null },
         alwaysSavable: true
     });
@@ -142,9 +142,8 @@ function renderExerciseForm(cfg) {
 
     const container = document.getElementById("app-content");
     container.innerHTML = `
-        <div class="page-actions page-top exp-actions task-flow">
-            <button class="btn-secondary" id="exe-cancel-btn" data-nav="back">Cancel</button>
-            <button id="exe-save-btn" disabled>${escapeHtml(cfg.saveLabel)}</button>
+        <div class="page-actions page-top task-flow">
+            <button type="button" class="back-link" id="exe-cancel-btn" data-nav="back"><svg class="back-glyph" viewBox="0 0 10 16" aria-hidden="true"><path d="M8 2 2 8l6 6"/></svg> Cancel</button>
         </div>
         <h2 class="exh-page-title">${escapeHtml(cfg.title)}</h2>
         <form class="exh-page-panel exe-form" id="exe-form" novalidate>
@@ -204,6 +203,7 @@ function renderExerciseForm(cfg) {
                 </div>
             </div>
             <p class="auth-error" id="exe-error" role="alert" hidden></p>
+            <button type="button" class="auth-submit form-save-btn" id="exe-save-btn" disabled>${escapeHtml(cfg.saveLabel)}</button>
         </form>
     `;
     document.getElementById("app-scroll").scrollTo(0, 0);

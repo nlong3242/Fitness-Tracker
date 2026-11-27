@@ -201,18 +201,16 @@ export function renderCreateWorkoutPage(initialState, options) {
             <button type="button" class="back-link" id="back-btn"><svg class="back-glyph" viewBox="0 0 10 16" aria-hidden="true"><path d="M8 2 2 8l6 6"/></svg> Back</button>
         </div>
         <h2 class="page-title">Create Workout</h2>
-        <div class="create-workout-form">
-            <label for="new-workout-name">Workout Name</label>
-            <input type="text" id="new-workout-name" placeholder="Enter workout name">
+        <div class="create-workout-form form-card">
+            <label for="new-workout-name">Name</label>
+            <input type="text" id="new-workout-name" placeholder="e.g. Push Day">
             <label for="new-workout-type">Type</label>
             <button type="button" class="type-field" id="new-workout-type"></button>
         </div>
-        <h3>Exercises</h3>
+        <div class="section-label" id="pending-exercises-label">Exercises</div>
         <ul id="pending-exercises-list"></ul>
         <div id="pending-exercises-empty" class="empty-sessions" hidden>No exercises yet.</div>
-        <div class="page-actions">
-            <button class="btn-secondary cw-wide-btn" id="add-exercise-btn">+ Add Exercise</button>
-        </div>
+        <button type="button" class="dashed-add-btn" id="add-exercise-btn">+ Add Exercise</button>
         <div class="page-actions">
             <button class="cw-wide-btn cw-save-btn" id="save-workout-btn" disabled>Save Workout</button>
         </div>
@@ -253,6 +251,8 @@ export function renderCreateWorkoutPage(initialState, options) {
     function renderPendingList() {
         list.innerHTML = "";
         document.getElementById("pending-exercises-empty").hidden = draft.pendingExercises.length > 0;
+        document.getElementById("pending-exercises-label").innerHTML = draft.pendingExercises.length > 0
+            ? `Exercises <span class="section-count">${draft.pendingExercises.length}</span>` : "Exercises";
         for (let i = 0; i < draft.pendingExercises.length; i++) {
             const exercise = draft.pendingExercises[i];
             const item = document.createElement("li");

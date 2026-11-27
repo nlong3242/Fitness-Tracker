@@ -237,6 +237,8 @@ export async function renderExerciseLibrary(view) {
     const kept = keptExercises();
     let exercises = kept !== undefined ? kept : await fetchExercises();
     const groupsContainer = document.getElementById("library-groups");
+    // Left for another page (Create Exercise) while the list loaded.
+    if (!groupsContainer) return;
     const filterBtn = document.getElementById("library-filter-btn");
     const activeFilters = document.getElementById("library-active-filters");
     const toggleButton = document.getElementById("library-eye-btn");

@@ -42,7 +42,7 @@ run({ prefix: "wsearch", workoutName: "Push Day", exercises: 1 }, "#/home", asyn
     await page.waitForSelector(".sheet-backdrop.open #workouts-type-row .filter-pill");
     await t.settle();
     const pills = await page.$$eval("#workouts-type-row .filter-pill", ps => ps.map(p => p.textContent));
-    check("the sheet has every type and Uncategorised", pills.length === 16 && pills[0] === "Full body" && pills[15] === "Uncategorised", pills.join(","));
+    check("the sheet has Uncategorised, then every type", pills.length === 16 && pills[0] === "Uncategorised" && pills[1] === "Full body", pills.join(","));
     await page.evaluate(() => [...document.querySelectorAll("#workouts-type-row .filter-pill")].find(p => p.textContent === "Pull").click());
     check("Show 2 workouts", await page.$eval("#workouts-filter-show", b => b.textContent) === "Show 2 workouts");
     await t.shot("workouts-search-sheet");

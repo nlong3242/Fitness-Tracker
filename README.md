@@ -12,7 +12,7 @@ A mobile-first workout tracker: plan workouts, log every set at the gym, and see
 
 ## Testing
 
-380 backend tests and 33 browser test scripts. Both run on GitHub Actions for every push and pull request.
+401 backend tests and 51 browser test scripts. Both run on GitHub Actions for every push and pull request.
 
 - **Service and repository tests** (`@DataJpaTest`) run the business logic and queries against an in-memory database, such as auth, bodyweight, exercise history and finishing a workout.
 - **MockMvc tests** call the REST endpoints the way the app does, checking status codes, JSON and validation. [`DataIsolationTest`](backend/fitness-tracker/src/test/java/com/tsu2track/fitness_tracker/DataIsolationTest.java) has account B try every endpoint with account A's ids, and expects "not found" each time.
@@ -24,6 +24,8 @@ How to run them is under [Running the tests](#running-the-tests).
 
 ### Workouts
 - **Workouts and exercises**: create named workouts, add exercises from the library, drag to reorder, and replace or remove exercises from each one's ⋮ menu.
+- **Workout types**: tag a workout Push, Pull, Legs, Upper, Full body and so on (15 types, or Uncategorised), picked from a drop-down.
+- **Search and filter**: the Workouts tab has a search box and a Type filter, like the exercise library. Both stay set when you come back to the tab.
 - **Start from anywhere**: Start on the workout list, the workout's page, Home, or today's planned day on the calendar (a later day's plan can't be started yet). An open workout shows **Resume** instead. **One workout in progress at a time**, across all your devices: if another device already has one open, the first set asks whether to go to it or discard it.
 - **Reset workout**: deletes every finished session of a workout and keeps the workout itself, its exercises and its repeat. A workout in progress is left alone.
 
@@ -35,7 +37,7 @@ How to run them is under [Running the tests](#running-the-tests).
 - **Exercise types**: weight × reps, reps only (bodyweight), time (planks), and distance + time (cardio). One-sided exercises log left and right separately.
 - **Change exercises mid-workout**: add, replace, remove, reorder or reset an exercise for today. At Finish you choose **Today only** or **Update the workout from now on**.
 - **Hints from other workouts**: an exercise never done in this workout uses the last time you did it anywhere, and says where ("Last time: from Push Day, 14 Nov").
-- **Rest timer**: starts on its own when you log a set, using your rest time. Quick times (0:30 to 5:00) and −/+ 15 s are also available. It keeps the right time through sleep, reloads and closing the app.
+- **Rest timer**: starts on its own when you log a set, using your rest time (it can be turned off in Settings). A small card lets you set the time with −/+ 15 s or a quick time (0:30 to 5:00) before starting, and shows a ring while resting. It keeps the right time through sleep, reloads and closing the app.
 - **Workout stopwatch**: times the workout from Start to Finish. The time is saved on the summary and in past sessions. It can be hidden in Settings.
 - **No tab bar during a workout**, so it stays focused. A ‹ Home link leaves it running in the background. The bar also stays hidden while creating a workout or an exercise, in the exercise picker, and on the summary right after Finish.
 - **Auto-end**: a workout with nothing logged for 5 hours is finished automatically, and its sets are kept.
@@ -43,13 +45,13 @@ How to run them is under [Running the tests](#running-the-tests).
 
 ### After a workout
 - **Summary**: totals (exercises, sets, reps, volume, time) and each exercise compared with the previous session.
-- **Past sessions** per workout, newest first, each opening its summary. They can be deleted from their ⋮.
+- **Past sessions** per workout, grouped by month, each opening its summary. A session can be deleted from its ⋮ or from its summary's ⋮, and its calendar day goes back to planned (or is cleared).
 - **Edit a finished workout**: tap an exercise's box on any summary, or a session on an exercise's History tab. The workout opens on the same set-logging page as a live one, on that exercise. Change, add or delete sets; they save as you go, with no Save or Finish. ‹ Back returns to where you came from, and Next on the last exercise shows the updated summary. Hints compare with the workout before that one, and a new set is logged the way that workout logged the exercise. Records, PRs, charts and next time's hints update on their own. The date and time stay the same. A workout in progress at the same time isn't affected.
   - **Change its exercises**, that day only (the workout's own list stays): **Add exercise** from the title's ⋮, and **Replace**, **Remove** or **Reset** from each exercise's ⋮, as in a live workout. Sets that would go are asked about first, and Remove isn't offered on the last exercise. Reset clears the exercise's history everywhere but keeps it in this workout with empty rows.
   - **An emptied workout is tidied away**: a past workout left with no sets at all is deleted when you leave its page (its calendar day goes back to planned), or at the next app start if the app was closed on it.
 
 ### Exercise library
-- **584 built-in exercises** (from the public-domain [free-exercise-db](https://github.com/yuhonas/free-exercise-db)) plus your own **Custom** ones. Search, category pills, and an eye icon to show only Custom exercises.
+- **584 built-in exercises** (from the public-domain [free-exercise-db](https://github.com/yuhonas/free-exercise-db)) plus your own **Custom** ones. Search, a Filters sheet (category, muscle, one or both sides, bodyweight only) that says how many match, and an eye icon to show only Custom exercises.
 - **Exercise page**: an Overview tab (cues and details) and a History tab (every session, records, and a trend chart of each day's best over 1M / 3M / 1Y / All).
 - **Create and edit** your own exercises (category, type, equipment, compound/isolation, one-sided). Built-ins are read-only, and Edit offers a Custom copy.
 - **Reset exercise**: deletes an exercise's finished history in every workout and keeps the exercise.
@@ -75,7 +77,7 @@ How to run them is under [Running the tests](#running-the-tests).
 
 ## Tech stack
 
-- **Backend**: Java 25, Spring Boot 4 (Web MVC, Data JPA, Security, Validation), H2 file database, Flyway migrations (`V1`–`V20`), Maven wrapper
+- **Backend**: Java 25, Spring Boot 4 (Web MVC, Data JPA, Security, Validation), H2 file database, Flyway migrations (`V1`–`V23`), Maven wrapper
 - **Frontend**: plain HTML, CSS and JavaScript modules, no framework or build step, with a hash router
 - **iOS**: [Capacitor](https://capacitorjs.com/) wrapping `frontend/` (`mobile/`), with unsigned builds on Codemagic (`codemagic.yaml`)
 - **Tests**: JUnit 5, MockMvc and `@DataJpaTest` for the backend, Puppeteer browser tests (`tests/browser`), and GitHub Actions CI
@@ -127,13 +129,13 @@ Open the printed `http://<tailscale-ip>:5500` in Safari on the phone and add it 
 
 ## Running the tests
 
-- **Backend** (380 tests, in-memory database, safe to run while the app is up):
+- **Backend** (401 tests, in-memory database, safe to run while the app is up):
   ```
   cd backend/fitness-tracker
   ./mvnw test
   ```
   They also run on GitHub Actions for every push and pull request.
-- **Browser** (33 scripts covering Home, the tab bar and Back links, starting from the calendar, set logging, the timers, the live workout's buttons, changing exercises mid-workout, Reset, and editing a finished workout). They start their own backend on port 8091 with a throwaway database and the front end on 5591, so real data is never touched. They need Java and Chrome or Edge, and also run on GitHub Actions in headless Chrome.
+- **Browser** (51 scripts covering Home, the tab bar and Back links, page transitions, starting from the calendar, set logging, the live workout's layout and tabs, the timers, changing exercises mid-workout, Reset, editing a finished workout, the library and Workouts search and filters, and Profile). They start their own backend on port 8091 with a throwaway database and the front end on 5591, so real data is never touched. They need Java and Chrome or Edge, and also run on GitHub Actions in headless Chrome.
   ```
   cd tests/browser
   npm install

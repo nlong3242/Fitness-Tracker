@@ -102,7 +102,7 @@ export function renderWorkouts() {
     filterBtn.onclick = function() {
         openFilterSheet({
             sections: [{ key: "type", label: "Type", id: "workouts-type-row",
-                options: [...WORKOUT_TYPES, [UNCATEGORISED, "Uncategorised"]] }],
+                options: [[UNCATEGORISED, "Uncategorised"], ...WORKOUT_TYPES] }],
             start: view.filters,
             none: NO_FILTERS,
             onChange: function(filters) { view.filters = filters; draw(); },

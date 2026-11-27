@@ -1,0 +1,269 @@
+/* Welcome, intro slides, Log in and Create account (views/login.js), on
+   the login layer (.auth-screen, auth.css). Each page fills the screen:
+   its middle centred, the main button at the bottom. */
+
+.onb-screen {
+    display: flex;
+    flex-direction: column;
+    /* Same insets as auth.css, plus the home line under the button. */
+    padding-bottom: max(20px, env(safe-area-inset-bottom));
+}
+
+.onb-page {
+    flex: 1 0 auto;
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    max-width: 500px;
+    margin: 0 auto;
+}
+
+/* Opened pages come in from the right, Back from the left, like the app's
+   own pages (utils/pageTransition.js); Reduce Motion: no movement. */
+.onb-in { animation: onb-in-right 230ms cubic-bezier(0.2, 0.7, 0.2, 1); }
+.onb-in-back { animation: onb-in-left 230ms cubic-bezier(0.2, 0.7, 0.2, 1); }
+
+@keyframes onb-in-right { from { opacity: 0; transform: translateX(28px); } }
+@keyframes onb-in-left { from { opacity: 0; transform: translateX(-28px); } }
+
+@media (prefers-reduced-motion: reduce) {
+    .onb-in, .onb-in-back { animation: none; }
+}
+
+.onb-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 48px;
+}
+
+.onb-top .back-link { margin: 0; }
+
+.onb-skip {
+    background: transparent;
+    border: none;
+    box-shadow: none;
+    color: var(--text-on-bg-muted);
+    font-size: 1.1em;
+    min-height: 48px;
+    padding: 0 0 0 14px;
+}
+
+.onb-skip:active { transform: none; box-shadow: none; color: var(--accent-pink-deep); }
+
+@media (hover: hover) {
+    .onb-skip:hover { background: transparent; color: var(--accent-pink-deep); }
+}
+
+.onb-middle {
+    flex: 1 0 auto;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 12px 0;
+}
+
+.onb-bottom {
+    flex: none;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+}
+
+/* The app icon in a rounded frame, like on the Home Screen. */
+.onb-icon {
+    width: 124px;
+    height: 124px;
+    box-sizing: border-box;
+    border: 2px solid var(--frame);
+    border-radius: 26px;
+    background-color: var(--surface);
+    overflow: hidden;
+    margin-bottom: 26px;
+}
+
+.onb-icon img {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+
+.onb-icon.small {
+    width: 68px;
+    height: 68px;
+    border-radius: 15px;
+    margin: 0 auto 14px;
+}
+
+/* The Home sign-board wordmark (home.css .home-title, which loads later,
+   hence .onb-screen), welcome size. */
+.onb-screen .onb-title {
+    font-size: 3.4em;
+    text-shadow:
+        3px 0 0 var(--frame), -3px 0 0 var(--frame),
+        0 3px 0 var(--frame), 0 -3px 0 var(--frame),
+        3px 3px 0 var(--frame), -3px -3px 0 var(--frame),
+        3px -3px 0 var(--frame), -3px 3px 0 var(--frame),
+        0 7px 0 var(--shadow-hard);
+}
+
+.onb-screen .onb-title.small { font-size: 3.1em; }
+
+.onb-tagline {
+    color: var(--text-on-bg-muted);
+    font-size: 1.05em;
+    margin: 18px 0 0;
+}
+
+.onb-about {
+    color: var(--text-on-bg);
+    font-size: 1.05em;
+    line-height: 1.5;
+    max-width: 320px;
+    margin: 22px 0 0;
+}
+
+/* The main action: wide and tall, at the page's bottom. */
+.onb-main,
+.onb-submit {
+    width: 100%;
+    min-height: 54px;
+    font-size: 1.15em;
+}
+
+.onb-switch {
+    text-align: center;
+    color: var(--text-on-bg-muted);
+    margin: 16px 0 0;
+}
+
+/* "Log in" / "Create an account": an underlined pink word, not a button. */
+.onb-link {
+    background: transparent;
+    border: none;
+    box-shadow: none;
+    padding: 6px 2px;
+    margin: -6px -2px;
+    font-size: 1em;
+    color: var(--accent-pink-deep);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+
+.onb-link:active { transform: none; box-shadow: none; color: var(--danger-hover); }
+
+@media (hover: hover) {
+    .onb-link:hover { background: transparent; color: var(--danger-hover); }
+}
+
+/* Slides: a real app screen in a phone outline. Sized by the screen's
+   height so the page still fits on a short phone. */
+.onb-phone {
+    width: clamp(150px, 24vh, 200px);
+    aspect-ratio: 390 / 672;
+    box-sizing: content-box;
+    border: 3px solid var(--frame);
+    border-radius: 24px;
+    overflow: hidden;
+    background-color: var(--bg);
+    box-shadow: 0 4px 0 var(--shadow-hard);
+}
+
+.onb-phone img {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+
+.onb-slide-title {
+    font-size: 1.7em;
+    line-height: 1.1;
+    color: var(--text-on-bg);
+    margin: 26px 0 0;
+}
+
+.onb-slide-text {
+    color: var(--text-on-bg-muted);
+    font-size: 1.05em;
+    line-height: 1.55;
+    max-width: 320px;
+    margin: 12px 0 0;
+}
+
+.onb-dots {
+    display: flex;
+    justify-content: center;
+    gap: 8px;
+    margin-bottom: 20px;
+}
+
+.onb-dot {
+    width: 10px;
+    height: 10px;
+    border: 2px solid var(--frame);
+}
+
+.onb-dot.on {
+    width: 22px;
+    border-color: var(--accent-pink-deep);
+    background-color: var(--accent-pink-deep);
+}
+
+/* Log in / Create account. */
+.onb-brand {
+    text-align: center;
+    margin: 6px 0 26px;
+}
+
+.onb-brand .home-title { margin: 0; }
+
+.onb-card-title {
+    text-align: left;
+    font-size: 1.45em;
+    color: var(--text-primary);
+    margin: 0;
+}
+
+.onb-card-text {
+    color: var(--text-muted);
+    margin: 6px 0 18px;
+}
+
+/* Field labels in small capitals. */
+.onb-label {
+    display: block;
+    color: var(--text-muted);
+    font-size: 0.8em;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    margin-bottom: 6px;
+}
+
+/* Show / Hide: plain pink words inside the box's right end. */
+.onb-password-row input { padding-right: 64px; }
+.onb-password-row input:focus { padding: 8px 62px 8px 10px; }
+
+.onb-show {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    right: 2px;
+    background: transparent;
+    border: none;
+    box-shadow: none;
+    padding: 0 12px;
+    font-size: 0.9em;
+    color: var(--accent-pink-deep);
+}
+
+.onb-show:active { transform: none; box-shadow: none; color: var(--danger-hover); }
+
+@media (hover: hover) {
+    .onb-show:hover { background: transparent; color: var(--danger-hover); }
+}
+
+.onb-login .onb-switch { margin-top: 18px; }
+
+.onb-signup .onb-card { margin-top: 12px; }

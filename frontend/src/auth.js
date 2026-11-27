@@ -9,6 +9,10 @@
 
 const TOKEN_KEY = "fitness.authToken";
 
+/* Set once anyone has been logged in on this device (kept on Log out), so
+   a logged-out app opens on Log in rather than the first-time Welcome. */
+const LOGGED_IN_BEFORE_KEY = "fitness.loggedInBefore";
+
 // The shared key used before accounts; nothing reads it any more.
 try { localStorage.removeItem("fitness.apiKey"); } catch (e) { /* ignore */ }
 
@@ -18,6 +22,15 @@ export function getToken() {
 
 export function setToken(token) {
     localStorage.setItem(TOKEN_KEY, token);
+    rememberLoggedInHere();
+}
+
+export function rememberLoggedInHere() {
+    try { localStorage.setItem(LOGGED_IN_BEFORE_KEY, "1"); } catch (e) { /* ignore */ }
+}
+
+export function hasLoggedInHere() {
+    try { return localStorage.getItem(LOGGED_IN_BEFORE_KEY) === "1"; } catch (e) { return false; }
 }
 
 export function clearToken() {

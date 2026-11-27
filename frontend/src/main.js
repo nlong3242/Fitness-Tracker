@@ -1,6 +1,6 @@
 import { state, findWorkout } from "./state.js";
 import { fetchWorkouts, fetchUnfinishedSession, fetchMe, fetchProfile, setUnauthorizedHandler, ApiError } from "./api.js";
-import { getToken } from "./auth.js";
+import { getToken, rememberLoggedInHere } from "./auth.js";
 import { renderBottomNav } from "./components/bottomNav.js";
 import { renderLoginPage } from "./views/login.js";
 import { showProfileSetup } from "./views/profile.js";
@@ -77,6 +77,9 @@ async function bootstrap() {
         renderLoginPage();
         return;
     }
+    // Logged in from before the Welcome page existed: a later Log out
+    // should still open on Log in.
+    rememberLoggedInHere();
     try {
         state.workouts = await fetchWorkouts();
     } catch (e) {

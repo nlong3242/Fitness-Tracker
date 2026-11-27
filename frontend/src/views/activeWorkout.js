@@ -301,9 +301,9 @@ export async function startWorkout(workoutId, options) {
         </div>
         <div class="workout-title-row">
             <h2 class="page-title">${escapeHtml(workout.name)}</h2>
+            <span class="workout-stopwatch" id="workout-stopwatch" role="timer" hidden></span>
         </div>
         <div class="workout-meta">
-            <span class="workout-stopwatch" id="workout-stopwatch" role="timer" hidden></span>
             <span id="exercise-nav-counter"></span>
         </div>
         <div id="exercise-pills"></div>

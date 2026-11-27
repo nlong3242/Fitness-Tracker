@@ -304,28 +304,25 @@
     color: var(--text-on-bg-muted);
 }
 
-.workout-meta .workout-stopwatch {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 3px 8px;
-    font-size: 1em;
+/* The stopwatch: plain time on the title line, before the ⋮. */
+.workout-title-row {
+    gap: 8px;
+}
+
+.workout-title-row .workout-stopwatch {
+    font-size: 1.35em;
     color: var(--text-primary);
-    background: var(--surface);
-    border: 2px solid var(--frame);
-    border-radius: 3px;
 }
 
-.workout-meta .workout-stopwatch::before {
-    content: "";
-    width: 8px;
-    height: 8px;
-    background: var(--live);
-    border-radius: 50%;
-    box-shadow: 0 0 0 2px var(--live-glow);
+/* Exercise N of M (and a past session's date) under the name. */
+.workout-meta {
+    font-size: 1em;
 }
 
-.workout-meta .workout-stopwatch[hidden],
+#exercise-nav-counter {
+    font-size: 1.05em;
+}
+
 #exercise-nav-counter[hidden] {
     display: none;
 }

@@ -26,15 +26,19 @@ run({ prefix: "stopwatch", workoutName: "Stopwatch Test" }, "#/workouts", async 
     };
     const MIN = 60;
 
-    // 1. Shows from Start, under the name
+    // 1. Shows from Start, on the name's line just before the ⋮
     check("stopwatch shows", (await watch()) !== null);
     check("starts at 0:00", await watchReads(0), await watchSec());
     const place = await page.evaluate(() => {
         const h = document.querySelector(".workout-title-row h2").getBoundingClientRect();
-        const w = document.getElementById("workout-stopwatch").getBoundingClientRect();
-        return { below: w.top >= h.bottom - 1, left: Math.round(w.left - h.left) };
+        const w = document.getElementById("workout-stopwatch");
+        const r = w.getBoundingClientRect();
+        const more = document.querySelector(".workout-title-row .more-btn").getBoundingClientRect();
+        const cs = getComputedStyle(w);
+        return { sameLine: r.top < h.bottom && r.bottom > h.top, beforeMore: r.right <= more.left + 1 && more.left - r.right < 24,
+            plain: cs.borderTopStyle === "none" && getComputedStyle(w, "::before").content === "none" };
     });
-    check("under the name, at its left", place.below && Math.abs(place.left) <= 2, JSON.stringify(place));
+    check("on the name's line, just before the ⋮, no box or dot", place.sameLine && place.beforeMore && place.plain, JSON.stringify(place));
     await clock.tick(2000);
     check("it counts", await watchReads(2), `0s → ${await watchSec()}s`);
     await t.shot("stopwatch-01-live");

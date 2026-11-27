@@ -255,7 +255,8 @@
     text-align: center;
 }
 
-.set-input-row.saved .set-input.km-input::placeholder {
+.set-input-row.saved .set-input.km-input::placeholder,
+.set-input-row.saved .set-time .set-input::placeholder {
     color: var(--text-primary);
     font-weight: bold;
 }
@@ -316,16 +317,22 @@
 .set-header-row .set-input-num,
 .set-header-cell,
 .set-time-head {
-    font-size: 0.66em;
+    font-size: 0.78em;
     text-transform: uppercase;
     letter-spacing: 0.05em;
     color: var(--text-muted);
 }
 
+/* min and sec sit inside a heading cell that is already the smaller size,
+   so they keep its size rather than shrinking twice. */
+.set-header-cell .set-time-head {
+    font-size: 1em;
+}
+
+/* Each heading centred over its box. */
 .set-header-cell {
     max-width: none;
-    text-align: left;
-    padding-left: 4px;
+    text-align: center;
 }
 
 .set-header-row::after {

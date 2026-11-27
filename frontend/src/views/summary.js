@@ -8,7 +8,7 @@ import {
     fetchSession,
     deleteSession
 } from "../api.js";
-import { deltaSpan, formatDecimal, formatDuration, formatSessionDate, formatShortDate, escapeHtml } from "../utils/format.js";
+import { deltaSpan, formatDecimal, formatDuration, formatMetres, formatSessionDate, formatShortDate, escapeHtml } from "../utils/format.js";
 import { STOPWATCH_ICON } from "../components/restTimer.js";
 import { logColumns } from "../config.js";
 import { showExerciseReadOnlyModal, showConfirmModal } from "../components/modals.js";
@@ -75,10 +75,18 @@ const SUMMARY_COLUMNS = {
         delta: (s, p) => s.distanceKm != null && p.distanceKm != null
             ? deltaSpan(s.distanceKm - p.distanceKm, formatDecimal) : ""
     },
+    metres: {
+        header: `Distance <span class="stat-unit">(m)</span>`,
+        value: s => formatMetres(s.distanceKm),
+        delta: (s, p) => p.distanceKm != null
+            ? deltaSpan(Math.round((s.distanceKm - p.distanceKm) * 100000) / 100, formatDecimal) : ""
+    },
+    // A carry's time is optional: "–" without one.
     time: {
         header: "Time",
-        value: s => formatDuration(s.durationSeconds),
-        delta: (s, p) => deltaSpan(s.durationSeconds - p.durationSeconds, formatDuration)
+        value: s => s.durationSeconds != null ? formatDuration(s.durationSeconds) : "–",
+        delta: (s, p) => s.durationSeconds != null && p.durationSeconds != null
+            ? deltaSpan(s.durationSeconds - p.durationSeconds, formatDuration) : ""
     }
 };
 

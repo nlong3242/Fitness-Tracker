@@ -1,4 +1,4 @@
-import { escapeHtml, formatDecimal, formatDuration } from "../utils/format.js";
+import { escapeHtml, formatDecimal, formatDuration, formatMetres } from "../utils/format.js";
 import { logColumns } from "../config.js";
 import { alignPageStrips } from "../utils/pageStrip.js";
 
@@ -60,10 +60,16 @@ export function renderFinishReview(target, workout, { onExerciseClick, onFinish 
 }
 
 /* Its best set, by what it logs: the heaviest (then most reps) as
-   "85 × 6", "12 reps" with no weight, the longest time or distance. */
+   "85 × 6", "12 reps" with no weight, the longest time or distance, and
+   for a carry the heaviest (then longest) as "100 kg × 40 m". */
 function bestOf(exercise) {
     const columns = logColumns(exercise.logType);
     const s = exercise.sets;
+    if (columns.includes("metres")) {
+        const best = s.reduce((a, b) => (b.weight > a.weight
+            || (b.weight === a.weight && (b.distanceKm || 0) > (a.distanceKm || 0))) ? b : a);
+        return `${formatDecimal(best.weight)} kg × ${formatMetres(best.distanceKm)} m`;
+    }
     if (columns.includes("km") && s.some(x => x.distanceKm != null)) {
         const best = Math.max(...s.map(x => x.distanceKm || 0));
         return `${formatDecimal(best)} km`;

@@ -30,6 +30,12 @@ export function formatDecimal(n) {
     return String(Math.round(n * 100) / 100);
 }
 
+// A distance kept in km, in metres: 0.04 → "40", 0.0125 → "12.5"
+// (Weight & distance sets).
+export function formatMetres(km) {
+    return String(Math.round(km * 100000) / 100);
+}
+
 // "2026-11-03" → "3 Nov", or "3 Nov 2025" in another year.
 /* A tab's short name: the first letter or digit of the name's first two
    words (split at spaces and hyphens). "Barbell Bench Press - Medium

@@ -12,7 +12,7 @@ A mobile-first workout tracker: plan workouts, log every set at the gym, and see
 
 ## Testing
 
-403 backend tests and 53 browser test scripts. Both run on GitHub Actions for every push and pull request.
+406 backend tests and 54 browser test scripts. Both run on GitHub Actions for every push and pull request.
 
 - **Service and repository tests** (`@DataJpaTest`) run the business logic and queries against an in-memory database, such as auth, bodyweight, exercise history and finishing a workout.
 - **MockMvc tests** call the REST endpoints the way the app does, checking status codes, JSON and validation. [`DataIsolationTest`](backend/fitness-tracker/src/test/java/com/tsu2track/fitness_tracker/DataIsolationTest.java) has account B try every endpoint with account A's ids, and expects "not found" each time.
@@ -34,7 +34,7 @@ How to run them is under [Running the tests](#running-the-tests).
 - **Saves as you go**: a set saves when you leave its row. There's no Save button. Saved sets get a green border. Emptying a box un-logs the set, and ✕ deletes the row.
 - **Arrows against last time**: green `+2.5` / red `-2` show how each box compares with the same set last time.
 - **Offline-tolerant**: a failed save turns the row red with a ↻ retry. Half-typed rows are kept on the device and survive a reload.
-- **Exercise types**: weight × reps, reps only (bodyweight), time (planks), and distance + time (cardio). One-sided exercises log left and right separately.
+- **Exercise types**: weight × reps, reps only (bodyweight), time (planks), distance + time (cardio), and weight + distance in metres with an optional time (carries and sleds). One-sided exercises log left and right separately.
 - **Change exercises mid-workout**: add, replace, remove, reorder or reset an exercise for today. At Finish you choose **Today only** or **Update the workout from now on**.
 - **Hints from other workouts**: an exercise never done in this workout uses the last time you did it anywhere, and says where ("Last time: from Push Day, 14 Nov").
 - **Rest timer**: starts on its own when you log a set, using your rest time (it can be turned off in Settings). A small card lets you set the time with −/+ 15 s or a quick time (0:30 to 5:00) before starting, and shows a ring while resting. It keeps the right time through sleep, reloads and closing the app.

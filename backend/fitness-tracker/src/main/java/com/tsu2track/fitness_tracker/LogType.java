@@ -4,8 +4,11 @@ package com.tsu2track.fitness_tracker;
    WEIGHT_REPS  kg and reps (Bench Press)
    REPS         reps only (Push-up)
    TIME         a time (Plank)
-   DISTANCE_TIME a time and, optionally, a distance in km (Treadmill run).
+   DISTANCE_TIME a time and, optionally, a distance in km (Treadmill run)
+   WEIGHT_DISTANCE kg and a distance and, optionally, a time (Farmer's carry,
+                sled push). The distance is kept in km like Distance & time's;
+                the app shows and takes it in metres.
    Cardio exercises are always DISTANCE_TIME. */
 public enum LogType {
-    WEIGHT_REPS, REPS, TIME, DISTANCE_TIME
+    WEIGHT_REPS, REPS, TIME, DISTANCE_TIME, WEIGHT_DISTANCE
 }

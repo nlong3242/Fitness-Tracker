@@ -74,6 +74,13 @@ class BuiltInFileTest {
         }
     }
 
+    @Test
+    void carriesAndSledsAreLoggedAsWeightAndDistance() {
+        assertThat(entries.stream().filter(e -> "WEIGHT_DISTANCE".equals(e.logType())).map(Entry::id))
+            .containsExactlyInAnyOrder("farmers-carry", "suitcase-carry", "overhead-carry", "sandbag-carry",
+                "sled-push", "sled-pull");
+    }
+
     // The strings of `export const NAME = [ ... ];` in config.js.
     private static List<String> listIn(String name) {
         Matcher block = Pattern.compile("export const " + name + " = \\[(.*?)\\];", Pattern.DOTALL).matcher(config);

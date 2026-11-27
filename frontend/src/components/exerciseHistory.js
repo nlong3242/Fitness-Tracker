@@ -1,7 +1,7 @@
 import { fetchExerciseHistory } from "../api.js";
 import { findWorkout } from "../state.js";
 import { logTypeLabel } from "../config.js";
-import { escapeHtml, formatDuration } from "../utils/format.js";
+import { escapeHtml, formatDuration, formatMetres } from "../utils/format.js";
 import { lineChartHtml } from "./lineChart.js";
 
 /* An exercise's trend chart, PRs and past sessions, rendered into `container`. Used by
@@ -160,6 +160,7 @@ const METRICS = {
     REPS: { label: "Most reps", format: v => `${kg(v)} reps`, minSpan: 2 },
     SECONDS: { label: "Longest", format: v => formatDuration(Math.round(v)), minSpan: 10 },
     KM: { label: "Longest", format: v => `${kg(v)} km`, minSpan: 0.5 },
+    KG: { label: "Heaviest", format: v => `${kg(v)} kg`, minSpan: 5 },
 };
 
 function addDays(iso, n) {
@@ -171,7 +172,8 @@ function addDays(iso, n) {
    sessions logged another way don't count). Weight & reps: Heaviest weight
    and Best set. Reps: Most reps. Time: Longest time. Distance & time:
    Longest distance (Longest time if no set has a distance) and Fastest
-   pace. A unilateral exercise's best gets a line per side in a wide card. */
+   pace. Weight & distance: Best set, the most weight (then the longest
+   distance), with its time if it has one. A unilateral exercise's best gets a line per side in a wide card. */
 function recordsHtml(records) {
     const type = records.logType || "WEIGHT_REPS";
     const card = (label, value, sub) => `
@@ -187,6 +189,9 @@ function recordsHtml(records) {
     if (type === "WEIGHT_REPS") {
         best = { label: "Best set", value: r => `${kg(r.weight)}${unit("kg")} × ${r.reps}`,
                  sub: r => `≈ ${Math.round(r.weight * (1 + r.reps / 30))} kg max · ${shortDate(r.date)}` };
+    } else if (type === "WEIGHT_DISTANCE") {
+        best = { label: "Best set", value: r => `${kg(r.weight)}${unit("kg")} × ${formatMetres(r.distanceKm)}${unit("m")}`,
+                 sub: r => `${r.durationSeconds != null ? formatDuration(r.durationSeconds) + " · " : ""}${shortDate(r.date)}` };
     } else if (type === "REPS") {
         best = { label: "Most reps", value: r => `${r.reps}${unit("reps")}`, sub: r => shortDate(r.date) };
     } else if (type === "DISTANCE_TIME" && [records.bestSet, records.bestLeft, records.bestRight].some(r => r && r.distanceKm != null)) {
@@ -246,7 +251,8 @@ function dividerHtml(logType, above) {
 }
 
 // A set as its session logged it: "80 kg × 4" (0 kg: "10 reps"), "15 reps",
-// "1:30", or "5.2 km · 28:45" (no distance: just the time).
+// "1:30", "5.2 km · 28:45" (no distance: just the time), or "100 kg × 40 m
+// · 0:45" (no time: without it).
 function setText(set, logType) {
     const unit = u => `<span class="exh-unit"> ${u}</span>`;
     switch (logType) {
@@ -255,6 +261,8 @@ function setText(set, logType) {
         case "DISTANCE_TIME": return set.distanceKm != null
             ? `${kg(set.distanceKm)}${unit("km")} · ${formatDuration(set.durationSeconds)}`
             : formatDuration(set.durationSeconds);
+        case "WEIGHT_DISTANCE": return `${kg(set.weight)}${unit("kg")} × ${formatMetres(set.distanceKm)}${unit("m")}`
+            + (set.durationSeconds != null ? ` · ${formatDuration(set.durationSeconds)}` : "");
         default: return set.weight > 0 ? `${kg(set.weight)}${unit("kg")} × ${set.reps}` : `${set.reps} reps`;
     }
 }

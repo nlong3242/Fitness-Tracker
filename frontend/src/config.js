@@ -28,21 +28,35 @@ export const LOG_TYPES = [
     { value: "WEIGHT_REPS", label: "Weight & reps" },
     { value: "REPS", label: "Reps" },
     { value: "TIME", label: "Time" },
-    { value: "DISTANCE_TIME", label: "Distance & time" }
+    { value: "DISTANCE_TIME", label: "Distance & time" },
+    { value: "WEIGHT_DISTANCE", label: "Weight & distance" }
 ];
 
 /* The numbers a set has, by type: "time" is one value in seconds (typed
-   as min : sec), and km is the only optional one. A set row's boxes
+   as min : sec). "km" and "metres" are both the set's distanceKm, shown
+   in km for cardio and in metres for carries and sleds. A set row's boxes
    (components/setInputRow.js) and the summary's columns follow this. */
 export const LOG_COLUMNS = {
     WEIGHT_REPS: ["weight", "reps"],
     REPS: ["reps"],
     TIME: ["time"],
-    DISTANCE_TIME: ["km", "time"]
+    DISTANCE_TIME: ["km", "time"],
+    WEIGHT_DISTANCE: ["weight", "metres", "time"]
+};
+
+// The columns a set may leave empty: Distance & time's distance and
+// Weight & distance's time.
+const OPTIONAL_COLUMNS = {
+    DISTANCE_TIME: ["km"],
+    WEIGHT_DISTANCE: ["time"]
 };
 
 export function logColumns(logType) {
     return LOG_COLUMNS[logType] || LOG_COLUMNS.WEIGHT_REPS;
+}
+
+export function optionalColumns(logType) {
+    return OPTIONAL_COLUMNS[logType] || [];
 }
 
 export function logTypeLabel(value) {

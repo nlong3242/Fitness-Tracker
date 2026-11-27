@@ -104,6 +104,25 @@ class LogTypeTest {
             .isInstanceOfSatisfying(ApiFieldException.class, e -> assertThat(e.getField()).isEqualTo("durationSeconds"));
     }
 
+    @Test
+    void aCarryTakesWeightAndDistanceAndMaybeATime() {
+        Exercise carry = inWorkout(exercise("Farmer's Carry", ExerciseCategory.OTHER, LogType.WEIGHT_DISTANCE));
+        Session s = sessions.createSession(workout.getId());
+
+        ExerciseSet untimed = sessions.createSet(s.getId(), carry.getId(), new CreateSetRequest(40.0, null, null, 0.04, null));
+        assertThat(untimed).extracting(ExerciseSet::getWeight, ExerciseSet::getDistanceKm, ExerciseSet::getDurationSeconds,
+                ExerciseSet::getReps)
+            .containsExactly(40.0, 0.04, null, 0);
+        assertThat(sessions.createSet(s.getId(), carry.getId(), new CreateSetRequest(100.0, null, 45, 0.05, null))
+            .getDurationSeconds()).isEqualTo(45);
+        assertThatThrownBy(() -> sessions.createSet(s.getId(), carry.getId(), new CreateSetRequest(40.0, null, 45, null, null)))
+            .isInstanceOfSatisfying(ApiFieldException.class, e -> assertThat(e.getField()).isEqualTo("distanceKm"));
+        assertThatThrownBy(() -> sessions.createSet(s.getId(), carry.getId(), new CreateSetRequest(null, null, null, 0.04, null)))
+            .isInstanceOfSatisfying(ApiFieldException.class, e -> assertThat(e.getField()).isEqualTo("weight"));
+        assertThatThrownBy(() -> sessions.createSet(s.getId(), carry.getId(), new CreateSetRequest(40.0, 10, null, 0.04, null)))
+            .isInstanceOfSatisfying(ApiFieldException.class, e -> assertThat(e.getField()).isEqualTo("reps"));
+    }
+
     // --- choosing the type ---
 
     @Test
@@ -271,6 +290,25 @@ class LogTypeTest {
 
         assertThat(h.records().bestSet().durationSeconds()).isEqualTo(600);
         assertThat(h.records().fastestPace()).isNull();
+    }
+
+    @Test
+    void aCarryRecordIsTheMostWeightThenTheLongestThenTheQuickest() {
+        Exercise sled = inWorkout(exercise("Sled Push", ExerciseCategory.OTHER, LogType.WEIGHT_DISTANCE));
+        finishedSession(sled, new CreateSetRequest(80.0, null, null, 0.1, null),     // longest, lighter
+                              new CreateSetRequest(100.0, null, 40, 0.05, null),
+                              new CreateSetRequest(100.0, null, 30, 0.05, null),     // heaviest, quicker
+                              new CreateSetRequest(100.0, null, null, 0.04, null));
+
+        History h = history.history(sled.getId(), 0, 10);
+
+        assertThat(h.records().bestSet()).extracting(r -> r.weight(), r -> r.distanceKm(), r -> r.durationSeconds())
+            .containsExactly(100.0, 0.05, 30);
+        assertThat(h.records().heaviest()).isNull();
+        assertThat(h.sessions().get(0).sets()).extracting(HistorySet::pr).containsExactly(false, false, true, false);
+        assertThat(h.trend())
+            .satisfies(t -> assertThat(t.metric()).isEqualTo("KG"))
+            .satisfies(t -> assertThat(t.points()).extracting(TrendPoint::value).containsExactly(100.0));
     }
 
     // --- the History chart's trend by type ---

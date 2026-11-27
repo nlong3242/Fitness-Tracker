@@ -68,6 +68,8 @@ public class ExerciseHistoryService {
          Time             longest time
          Distance & time  longest distance, the quicker time breaking a tie
                           (longest time when there's no distance)
+         Weight & distance most weight, then the longest distance, then the
+                          quicker time (when both have one), among sets above 0 kg
        heaviest (Weight & reps): most weight on any side, more reps breaking
        a tie. fastestPace (Distance & time): least time per km.
        Each is null until it has a finished set; the earliest wins a tie. */
@@ -80,7 +82,8 @@ public class ExerciseHistoryService {
          MAX_KG   estimated one-rep max (Weight & reps, sets above 0 kg)
          REPS     most reps
          SECONDS  longest time (Time, and Distance & time with no distances)
-         KM       longest distance (Distance & time; sessions without one left out) */
+         KM       longest distance (Distance & time; sessions without one left out)
+         KG       most weight (Weight & distance, sets above 0 kg) */
     public record TrendPoint(LocalDate date, Side side, double value) {}
     public record Trend(String metric, List<TrendPoint> points) {}
     // trend: only on the first page.
@@ -188,6 +191,7 @@ public class ExerciseHistoryService {
             case REPS -> "REPS";
             case TIME -> "SECONDS";
             case DISTANCE_TIME -> anyKm ? "KM" : "SECONDS";
+            case WEIGHT_DISTANCE -> "KG";
         };
         // Sets come oldest first, so the points do too.
         Map<String, TrendPoint> points = new LinkedHashMap<>();
@@ -195,6 +199,7 @@ public class ExerciseHistoryService {
             if (set.getLogType() != type) continue;
             Double value = switch (metric) {
                 case "MAX_KG" -> set.getWeight() > 0 ? oneRepMax(record(set)) : null;
+                case "KG" -> set.getWeight() > 0 ? set.getWeight() : null;
                 case "REPS" -> (double) set.getReps();
                 case "KM" -> set.getDistanceKm();
                 default -> set.getDurationSeconds() == null ? null : (double) set.getDurationSeconds();
@@ -222,9 +227,10 @@ public class ExerciseHistoryService {
     }
 
     // Whether a set counts towards records: the exercise's current type,
-    // and above 0 kg for Weight & reps.
+    // and above 0 kg for Weight & reps and Weight & distance.
     private static boolean counts(LogType type, ExerciseSet set) {
-        return set.getLogType() == type && !(type == LogType.WEIGHT_REPS && set.getWeight() <= 0);
+        boolean weighted = type == LogType.WEIGHT_REPS || type == LogType.WEIGHT_DISTANCE;
+        return set.getLogType() == type && !(weighted && set.getWeight() <= 0);
     }
 
     private static Record recordOf(ExerciseSet set) {
@@ -248,6 +254,14 @@ public class ExerciseHistoryService {
                 if (da != db) yield da > db;
                 yield da > 0 ? a.durationSeconds() < b.durationSeconds()
                              : a.durationSeconds() > b.durationSeconds();
+            }
+            case WEIGHT_DISTANCE -> {
+                if (a.weight() != b.weight()) yield a.weight() > b.weight();
+                double da = a.distanceKm() != null ? a.distanceKm() : 0;
+                double db = b.distanceKm() != null ? b.distanceKm() : 0;
+                if (da != db) yield da > db;
+                yield a.durationSeconds() != null && b.durationSeconds() != null
+                    && a.durationSeconds() < b.durationSeconds();
             }
         };
     }

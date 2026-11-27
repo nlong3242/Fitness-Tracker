@@ -234,6 +234,13 @@
     padding: 10px 0;
 }
 
+/* A Weight & distance exercise has three columns (views/summary.js
+   data-cols). */
+.summary-set-header[data-cols="3"],
+.summary-set-row[data-cols="3"] {
+    grid-template-columns: 42px 1fr 1fr 1fr;
+}
+
 /* A Reps or Time exercise has one column (views/summary.js data-cols). */
 .summary-set-header[data-cols="1"],
 .summary-set-row[data-cols="1"] {

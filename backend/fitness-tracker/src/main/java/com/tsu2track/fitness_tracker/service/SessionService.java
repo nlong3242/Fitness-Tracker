@@ -791,19 +791,21 @@ public class SessionService {
     }
 
     /* Puts the numbers on a set, checked against its logType: each type
-       needs its own numbers (distance is optional) and takes no others.
-       Unused weight and reps are stored as 0. */
+       needs its own numbers and takes no others. Optional: Distance &
+       time's distance and Weight & distance's time. Unused weight and reps
+       are stored as 0. */
     private static void setNumbers(ExerciseSet set, Double weight, Integer reps,
                                    Integer durationSeconds, Double distanceKm) {
         LogType type = set.getLogType();
-        boolean weighted = type == LogType.WEIGHT_REPS;
-        boolean counted = weighted || type == LogType.REPS;
-        boolean timed = type == LogType.TIME || type == LogType.DISTANCE_TIME;
-        boolean distanced = type == LogType.DISTANCE_TIME;
+        boolean carried = type == LogType.WEIGHT_DISTANCE;
+        boolean weighted = type == LogType.WEIGHT_REPS || carried;
+        boolean counted = type == LogType.WEIGHT_REPS || type == LogType.REPS;
+        boolean timed = type == LogType.TIME || type == LogType.DISTANCE_TIME || carried;
+        boolean distanced = type == LogType.DISTANCE_TIME || carried;
         checkNumber("weight", weight, weighted, true, type);
         checkNumber("reps", reps, counted, true, type);
-        checkNumber("durationSeconds", durationSeconds, timed, true, type);
-        checkNumber("distanceKm", distanceKm, distanced, false, type);
+        checkNumber("durationSeconds", durationSeconds, timed, !carried, type);
+        checkNumber("distanceKm", distanceKm, distanced, carried, type);
         set.setWeight(weighted ? weight : 0);
         set.setReps(counted ? reps : 0);
         set.setDurationSeconds(durationSeconds);

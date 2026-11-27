@@ -10,7 +10,7 @@ import { navigateToCalendarDay } from "./calendar.js";
 import { viewSessionSummary, sessionSummaryRoute } from "./summary.js";
 import { getWorkoutStartedAt } from "../session.js";
 import { renderExercisePage } from "./exercisePage.js";
-import { formatDuration } from "../utils/format.js";
+import { formatDuration, formatMetres } from "../utils/format.js";
 import { pixelArt } from "../utils/pixelArt.js";
 import { setRoute } from "../router.js";
 
@@ -692,12 +692,13 @@ function showLatestPr(pr) {
 }
 
 // The best set, as the History tab shows it: "85 kg × 5" (0 kg: "12
-// reps"), "15 reps", "1:30", "5.2 km" (no distance: the time).
+// reps"), "15 reps", "1:30", "5.2 km" (no distance: the time), "100 kg × 40 m".
 function prText(set, logType) {
     switch (logType) {
         case "REPS": return `${set.reps} reps`;
         case "TIME": return formatDuration(set.durationSeconds);
         case "DISTANCE_TIME": return set.distanceKm != null ? `${decimal(set.distanceKm)} km` : formatDuration(set.durationSeconds);
+        case "WEIGHT_DISTANCE": return `${decimal(set.weight)} kg × ${formatMetres(set.distanceKm)} m`;
         default: return set.weight > 0 ? `${decimal(set.weight)} kg × ${set.reps}` : `${set.reps} reps`;
     }
 }

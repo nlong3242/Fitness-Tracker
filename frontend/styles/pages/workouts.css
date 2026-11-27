@@ -264,3 +264,13 @@ li.workouts-empty {
     grid-column: 1 / -1;
     color: var(--text-muted);
 }
+
+/* "MY WORKOUTS 3" over the cards: bigger than other pages' section labels. */
+#workouts-label {
+    font-size: 1em;
+    margin-bottom: 10px;
+}
+
+#workouts-label .section-count {
+    font-size: 1.05em;
+}

@@ -65,17 +65,82 @@ run({ prefix: "onboard", workoutName: "Onboard Day" }, "#/home", async t => {
     await page.click("#onb-next");
     await page.waitForSelector('.onb-slide[data-slide="3"]');
     await page.click("#onb-next");
-    check("Let's set you up: Create account", await pageIs("signup"));
+    check("Let's set you up: step 1", await pageIs("step1"));
     await page.click("#onb-back");
     check("its Back: the last slide", !!(await page.waitForSelector('.onb-slide[data-slide="3"]', { timeout: 3000 }).catch(() => null)));
     for (let i = 0; i < 3; i++) await page.click("#onb-back");
     await page.waitForSelector('.onb-slide[data-slide="0"]');
     await page.click("#onb-skip");
-    check("Skip: Create account", await pageIs("signup"));
-    check("Create account fits the screen", await fits());
-    check("Create account asks a new password", await page.$eval("#auth-password", i => i.autocomplete === "new-password"));
+    check("Skip: step 1", await pageIs("step1"));
+
+    // 2b. Sign-up steps 1–2 (a real sign-up is at the end)
+    const step = () => page.evaluate(() => ({
+        count: document.querySelector(".onb-step-count").textContent,
+        bar: Math.round(document.querySelector(".onb-progress span").getBoundingClientRect().width
+            / document.querySelector(".onb-progress").clientWidth * 100),
+        title: document.querySelector(".onb-step-title").textContent,
+        button: document.getElementById("auth-submit").textContent
+    }));
+    const error = () => page.$eval("#auth-error", e => (e.hidden ? "" : e.textContent));
+    const fill = async (sel, value) => {
+        await page.evaluate(s => { const i = document.querySelector(s); i.focus(); i.value = ""; }, sel);
+        if (value) await page.type(sel, value);
+    };
+    const submitSays = async message => {
+        await page.click("#auth-submit");
+        return t.waitFor(m => { const e = document.getElementById("auth-error"); return !e.hidden && e.textContent === m; }, message);
+    };
+    let st = await step();
+    check("step 1: Step 1 of 5, a fifth of the bar, Got an invite code?, Continue",
+        st.count === "Step 1 of 5" && st.bar >= 18 && st.bar <= 22 && st.title === "Got an invite code?" && st.button === "Continue", JSON.stringify(st));
+    check("step 1 fits the screen", await fits());
+    await t.shot("onboarding-08-step-1");
+    check("step 1, empty: Invite code is required.", await submitSays("Invite code is required."));
+    await fill("#auth-invite", "wrong-code");
+    await page.click("#auth-submit");
+    check("Continue: step 2", await pageIs("step2"));
+    st = await step();
+    check("step 2: Step 2 of 5, two fifths, Make your account, Create account",
+        st.count === "Step 2 of 5" && st.bar >= 38 && st.bar <= 42 && st.title === "Make your account" && st.button === "Create account", JSON.stringify(st));
+    check("step 2: iOS can suggest a new password",
+        await page.evaluate(() => document.getElementById("auth-email").autocomplete === "username"
+            && document.getElementById("auth-password").autocomplete === "new-password"
+            && document.getElementById("auth-confirm").autocomplete === "new-password"));
+    check("step 2: At least 8 characters. under Password", await text(".onb-step .auth-hint") === "At least 8 characters.");
+    check("step 2 fits the screen", await fits());
+    await t.shot("onboarding-09-step-2");
+    // Errors in the order they'd be fixed.
+    check("empty: Email is required.", await submitSays("Email is required."));
+    await fill("#auth-email", "someone@gmail");
+    check("Invalid email format.", await submitSays("Invalid email format."));
+    await fill("#auth-email", "newcomer@test.dev");
+    check("Password is required.", await submitSays("Password is required."));
+    await fill("#auth-password", "short");
+    check("Password must be at least 8 characters.", await submitSays("Password must be at least 8 characters."));
+    await fill("#auth-password", "password123");
+    check("Password confirmation is required.", await submitSays("Password confirmation is required."));
+    await fill("#auth-confirm", "password124");
+    check("Passwords do not match.", await submitSays("Passwords do not match."));
+    await page.click("#auth-show");
+    check("one Show for both passwords", await page.evaluate(() =>
+        document.getElementById("auth-password").type === "text" && document.getElementById("auth-confirm").type === "text"));
+    await fill("#auth-confirm", "password123");
+    await page.click("#auth-submit");
+    check("wrong invite code: back to step 1 with the server's message", await pageIs("step1")
+        && await t.waitFor(() => document.getElementById("auth-error").textContent === "Invalid invite code."), await error());
+    check("…the code still there to fix", await page.$eval("#auth-invite", i => i.value) === "wrong-code");
+    check("no account made, not logged in", await page.evaluate(() => !localStorage.getItem("fitness.authToken")));
+    await page.click("#auth-submit");
+    await pageIs("step2");
+    check("step 2 keeps what was typed", await page.evaluate(() =>
+        document.getElementById("auth-email").value === "newcomer@test.dev" && document.getElementById("auth-confirm").value === "password123"));
+    check("…its error gone, passwords hidden again", await error() === ""
+        && await page.$eval("#auth-password", i => i.type) === "password");
+    await page.click("#onb-back");
+    check("step 2's Back: step 1", await pageIs("step1"));
     await page.click("#onb-back");
     await page.waitForSelector('.onb-slide[data-slide="0"]');
+    check("step 1's Back: the slide Skip was on", true);
     await page.click("#onb-back");
     check("Back from slide 1: Welcome", await pageIs("welcome"));
 
@@ -95,7 +160,7 @@ run({ prefix: "onboard", workoutName: "Onboard Day" }, "#/home", async t => {
     check("Log in fits the screen", await fits());
     await t.shot("onboarding-06-login");
     await page.click("#onb-to-signup");
-    check("Create an account: Create account", await pageIs("signup"));
+    check("Create an account: step 1", await pageIs("step1"));
     await page.click("#onb-back");
     check("its Back: Log in", await pageIs("login"));
     await page.click("#onb-back");
@@ -151,4 +216,25 @@ run({ prefix: "onboard", workoutName: "Onboard Day" }, "#/home", async t => {
     await open();
     check("expired login: Log in", await pageIs("login"));
     check("…and the bad token is gone", await page.evaluate(() => localStorage.getItem("fitness.authToken")) === null);
+
+    // 8. Signing up for real
+    await page.click("#onb-to-signup");
+    await pageIs("step1");
+    await fill("#auth-invite", "test");
+    await page.click("#auth-submit");
+    await pageIs("step2");
+    await fill("#auth-email", email);   // already has an account
+    await fill("#auth-password", "password123");
+    await fill("#auth-confirm", "password123");
+    await page.click("#auth-submit");
+    check("email taken: stays on step 2 with the server's message", await t.waitFor(() => {
+        const e = document.getElementById("auth-error");
+        return !e.hidden && e.textContent.length > 0;
+    }) && await page.$eval("#auth-screen", s => s.dataset.page) === "step2", await error());
+    const fresh = `newcomer${Date.now()}@test.dev`;
+    await fill("#auth-email", fresh);
+    await Promise.all([page.waitForNavigation({ waitUntil: "domcontentloaded" }), page.click("#auth-submit")]);
+    check("Create account: logged in as the new account", await t.waitFor(() => !!localStorage.getItem("fitness.authToken"))
+        && !(await page.$("#auth-screen")));
+    check("…and asked about themselves next", !!(await page.waitForSelector("#profile-setup", { timeout: 15000 }).catch(() => null)));
 });

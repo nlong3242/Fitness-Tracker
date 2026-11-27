@@ -1,8 +1,8 @@
 import { login, signup } from "../api.js";
 import { setToken, hasLoggedInHere } from "../auth.js";
 
-/* Onboarding and Log in: Welcome, four intro slides, Log in, and (for now)
-   one Create account form. Shown at startup when there's no login, and
+/* Onboarding and Log in: Welcome, four intro slides, Log in, and sign-up
+   as steps (1 invite code, 2 email and password, which makes the account). Shown at startup when there's no login, and
    whenever the server rejects the token (expired or revoked), see main.js.
 
    Where it opens: a phone that has never been logged in here gets the
@@ -53,12 +53,13 @@ export function renderLoginPage() {
 
     // Draws one page; `back` makes it come in from the left, as Back does.
     let order = 0;
-    function show(page, { slide = 0, back = false, focusTop = true } = {}) {
+    function show(page, { slide = 0, back = false, focusTop = true, error = "" } = {}) {
         const next = ++order;
         if (page === "welcome") screen.innerHTML = welcomeHtml();
         else if (page === "slides") screen.innerHTML = slideHtml(slide);
         else if (page === "login") screen.innerHTML = loginHtml();
-        else screen.innerHTML = signupHtml();
+        else if (page === "step1") screen.innerHTML = inviteStepHtml();
+        else screen.innerHTML = accountStepHtml();
         screen.dataset.page = page;
         screen.scrollTop = 0;
         const body = screen.firstElementChild;
@@ -66,7 +67,8 @@ export function renderLoginPage() {
         if (page === "welcome") wireWelcome();
         else if (page === "slides") wireSlide(slide);
         else if (page === "login") wireLogin();
-        else wireSignup();
+        else if (page === "step1") wireInviteStep(error);
+        else wireAccountStep();
         // A screen reader starts on the new page, not the button just gone.
         if (focusTop && next > 1) {
             const heading = screen.querySelector("h1, h2");
@@ -74,12 +76,14 @@ export function renderLoginPage() {
         }
     }
 
-    // Where "Create an account" and the last slide lead. Sign-up steps
-    // replace this form later; for now it's the old Create account form.
+    /* Sign-up: "Create an account", Skip and the last slide lead to step 1,
+       whose Back returns there. What's typed is kept while moving between
+       the steps. */
     let signupBack = null;
+    const draft = { invite: "", email: "", password: "", confirm: "" };
     function toSignup(from) {
         signupBack = from;
-        show("signup");
+        show("step1");
     }
 
     function wireWelcome() {
@@ -108,15 +112,39 @@ export function renderLoginPage() {
         }, () => login(email.value.trim(), password.value));
     }
 
-    function wireSignup() {
+    function wireInviteStep(error) {
         screen.querySelector("#onb-back").onclick = () => {
             const from = signupBack || { page: "welcome" };
             show(from.page, { slide: from.slide, back: true });
         };
+        const invite = screen.querySelector("#auth-invite");
+        invite.value = draft.invite;
+        const errorLine = screen.querySelector("#auth-error");
+        errorLine.textContent = error;
+        errorLine.hidden = !error;
+        // Checked by the server only with the account (step 2); a wrong
+        // code comes back here.
+        screen.querySelector("#auth-form").onsubmit = function(e) {
+            e.preventDefault();
+            draft.invite = invite.value.trim();
+            if (!draft.invite) {
+                errorLine.textContent = "Invite code is required.";
+                errorLine.hidden = false;
+                return;
+            }
+            show("step2");
+        };
+    }
+
+    function wireAccountStep() {
         const email = screen.querySelector("#auth-email");
         const password = screen.querySelector("#auth-password");
         const confirm = screen.querySelector("#auth-confirm");
-        const invite = screen.querySelector("#auth-invite");
+        email.value = draft.email;
+        password.value = draft.password;
+        confirm.value = draft.confirm;
+        const keep = () => Object.assign(draft, { email: email.value, password: password.value, confirm: confirm.value });
+        screen.querySelector("#onb-back").onclick = () => { keep(); show("step1", { back: true }); };
         wireShow(screen.querySelector("#auth-show"), [password, confirm]);
         // What to tell the user, in the order they'd fix it.
         wireSubmit(screen.querySelector("#auth-form"), function() {
@@ -126,9 +154,15 @@ export function renderLoginPage() {
             if (password.value.length < 8) return "Password must be at least 8 characters.";
             if (!confirm.value) return "Password confirmation is required.";
             if (confirm.value !== password.value) return "Passwords do not match.";
-            if (!invite.value.trim()) return "Invite code is required.";
             return "";
-        }, () => signup(email.value.trim(), password.value, invite.value.trim()));
+        }, () => signup(email.value.trim(), password.value, draft.invite), function(result) {
+            // A wrong (or closed) invite code: fix it on step 1.
+            const first = result.data && result.data.errors && result.data.errors[0];
+            if (!first || first.field !== "inviteCode") return false;
+            keep();
+            show("step1", { back: true, error: first.message || "Invalid invite code." });
+            return true;
+        });
     }
 
     // First screen: Welcome on a phone never logged in here, else Log in.
@@ -150,7 +184,8 @@ function wireShow(button, fields) {
     return set;
 }
 
-function wireSubmit(form, problem, send) {
+// rejected(result): handles a refusal itself (true), else its message shows.
+function wireSubmit(form, problem, send, rejected = () => false) {
     const error = form.querySelector("#auth-error");
     const submit = form.querySelector("#auth-submit");
     const showButton = form.querySelector("#auth-show");
@@ -173,7 +208,7 @@ function wireSubmit(form, problem, send) {
         try {
             const result = await send();
             if (!result.ok) {
-                showError(serverMessage(result));
+                if (!rejected(result)) showError(serverMessage(result));
                 return;
             }
             setToken(result.data.token);
@@ -277,26 +312,44 @@ function loginHtml() {
         </div>`;
 }
 
-function signupHtml() {
+// Sign-up steps: ‹ Back, "Step n of 5" and a progress bar, a question,
+// a short line, the field(s), the button at the bottom.
+const STEPS = 5;
+
+function stepHtml(n, title, text, fields, button) {
     return `
-        <div class="onb-page onb-signup">
-            ${backRow()}
-            <form class="auth-panel onb-card" id="auth-form" novalidate>
-                <h1 class="onb-card-title">Create account</h1>
-                <p class="onb-card-text">You'll need an invite code.</p>
-                ${EMAIL_FIELD}
-                ${passwordField("new-password", `<span class="auth-hint">At least 8 characters.</span>`)}
-                <div class="auth-field">
-                    <label class="onb-label" for="auth-confirm">Confirm password</label>
-                    <input id="auth-confirm" type="password" name="confirm-password" autocomplete="new-password">
-                </div>
-                <label class="auth-field">
-                    <span class="onb-label">Invite code</span>
-                    <input id="auth-invite" type="text" name="invite" autocomplete="off"
-                           autocapitalize="off" autocorrect="off" spellcheck="false">
-                </label>
+        <form class="onb-page onb-step" id="auth-form" data-step="${n}" novalidate>
+            ${backRow(`<span class="onb-step-count">Step ${n} of ${STEPS}</span>`)}
+            <div class="onb-progress" role="progressbar" aria-label="Sign-up" aria-valuemin="1"
+                 aria-valuemax="${STEPS}" aria-valuenow="${n}"><span style="width: ${(n / STEPS) * 100}%"></span></div>
+            <div class="onb-step-body">
+                <h1 class="onb-step-title">${title}</h1>
+                <p class="onb-step-text">${text}</p>
+                ${fields}
                 <p class="auth-error" id="auth-error" role="alert" hidden></p>
-                <button type="submit" class="auth-submit onb-submit" id="auth-submit">Create account</button>
-            </form>
-        </div>`;
+            </div>
+            <div class="onb-bottom">
+                <button type="submit" class="onb-main" id="auth-submit">${button}</button>
+            </div>
+        </form>`;
+}
+
+function inviteStepHtml() {
+    return stepHtml(1, "Got an invite code?",
+        "Tsu2Track is invite-only for now. Whoever invited you has the code.", `
+        <label class="auth-field">
+            <span class="onb-label">Invite code</span>
+            <input id="auth-invite" type="text" name="invite" autocomplete="off"
+                   autocapitalize="off" autocorrect="off" spellcheck="false">
+        </label>`, "Continue");
+}
+
+function accountStepHtml() {
+    return stepHtml(2, "Make your account", "You'll log in with these.", `
+        ${EMAIL_FIELD}
+        ${passwordField("new-password", `<span class="auth-hint">At least 8 characters.</span>`)}
+        <div class="auth-field">
+            <label class="onb-label" for="auth-confirm">Confirm password</label>
+            <input id="auth-confirm" type="password" name="confirm-password" autocomplete="new-password">
+        </div>`, "Create account");
 }

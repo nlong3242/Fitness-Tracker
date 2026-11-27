@@ -266,4 +266,45 @@
 
 .onb-login .onb-switch { margin-top: 18px; }
 
-.onb-signup .onb-card { margin-top: 12px; }
+/* Sign-up steps: no card, the fields straight on the page. */
+.onb-step-count {
+    color: var(--text-on-bg-muted);
+    font-size: 0.95em;
+}
+
+.onb-progress {
+    height: 12px;
+    box-sizing: border-box;
+    border: 2px solid var(--frame);
+    border-radius: 6px;
+    background-color: var(--input-bg);
+    overflow: hidden;
+    margin: 8px 0 26px;
+}
+
+.onb-progress span {
+    display: block;
+    height: 100%;
+    background-color: var(--accent-pink-deep);
+}
+
+.onb-step-body {
+    flex: 1 0 auto;
+    padding-bottom: 20px;
+}
+
+.onb-step-title {
+    text-align: left;
+    font-size: 1.6em;
+    line-height: 1.15;
+    color: var(--text-on-bg);
+    margin: 0;
+}
+
+.onb-step-text {
+    color: var(--text-on-bg-muted);
+    line-height: 1.45;
+    margin: 8px 0 22px;
+}
+
+.onb-step .auth-hint { color: var(--text-on-bg-muted); }

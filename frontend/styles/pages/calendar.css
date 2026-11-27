@@ -1,9 +1,10 @@
-/* Calendar — views/calendar.js.
-   Month grid with prev/next nav, weekday header, 6x7 day cells, and
-   per-day schedule pills colored by status. */
+/* Calendar — views/calendar.js. The tab's title with Today in the
+   corner; the month in one card (‹ month ›, weekday letters, a 6×7 grid
+   of day numbers with a small square per workout); the picked day's
+   plans under it. The day page (#/calendar/<day>) lists the same rows. */
 
 .calendar-page {
-    padding: 0 2px;
+    padding: 0;
 }
 
 /* --- Inline error banner (shared with day-detail page) --- */
@@ -48,158 +49,152 @@
     }
 }
 
-/* --- Header (prev / month label / next) --- */
+
+/* --- Today, in the tab's corner --- */
+
+.calendar-today-btn {
+    padding: 6px 12px;
+    font-size: 0.9em;
+}
+
+/* --- The month card --- */
+
+.calendar-card {
+    padding: 8px 8px 10px;
+    background-color: var(--surface);
+    border: 2px solid var(--frame);
+    border-radius: 4px;
+    box-shadow: var(--panel-shadow);
+}
 
 .calendar-header {
     display: flex;
     align-items: center;
-    justify-content: center;
-    gap: 14px;
-    margin: 12px 0 6px 0;
+    justify-content: space-between;
+    padding: 0 2px 8px;
+    border-bottom: 2px dashed var(--frame-soft);
 }
 
 .calendar-month-label {
-    color: var(--text-on-bg);
     margin: 0;
-    min-width: 170px;
-    text-align: center;
-    font-size: 1.2em;
+    font-size: 1.15em;
+    color: var(--text-primary);
 }
 
 .calendar-nav-btn {
-    background: var(--surface);
-    color: var(--text-on-bg);
-    border: 2px solid var(--frame);
-    border-radius: 3px;
-    box-shadow: 0 2px 0 var(--frame);
-    width: 36px;
-    height: 36px;
+    width: 40px;
+    height: 34px;
     padding: 0;
-    font-size: 1.3em;
+    font-size: 1.5em;
     line-height: 1;
-    font-weight: 700;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
+    background: none;
+    border: none;
+    box-shadow: none;
+    color: var(--text-primary);
+}
+
+.calendar-nav-btn:active {
+    transform: translateY(2px);
+    box-shadow: none;
 }
 
 @media (hover: hover) {
     .calendar-nav-btn:hover {
-        background: var(--accent-pink);
-        color: var(--text-primary);
+        background: none;
+        opacity: 0.7;
     }
 }
 
-/* --- Toolbar (Today button) --- */
-
-.calendar-toolbar {
-    display: flex;
-    justify-content: center;
-    margin-bottom: 10px;
-}
-
-.calendar-today-btn {
-    background: var(--surface);
-    color: var(--text-on-bg);
-    border: 2px solid var(--frame);
-    border-radius: 3px;
-    padding: 3px 14px;
-    font-size: 0.85em;
-    box-shadow: 0 2px 0 var(--frame);
-    font-weight: 600;
-}
-
-@media (hover: hover) {
-    .calendar-today-btn:hover {
-        background: var(--accent-pink);
-        color: var(--text-primary);
-    }
-}
-
-/* --- Weekday header row --- */
-
-.calendar-weekdays {
+.calendar-weekdays,
+.calendar-grid {
     display: grid;
     grid-template-columns: repeat(7, 1fr);
-    gap: 4px;
-    margin-bottom: 6px;
 }
 
 .calendar-weekdays > div {
     text-align: center;
-    color: var(--text-on-bg-muted);
-    font-size: 0.75em;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
+    padding: 8px 0 4px;
+    font-size: 0.66em;
+    letter-spacing: 0.05em;
+    color: var(--text-muted);
 }
-
-/* --- Day grid --- */
 
 .calendar-grid {
-    display: grid;
-    grid-template-columns: repeat(7, 1fr);
-    gap: 4px;
+    row-gap: 2px;
 }
 
+/* A day: its number, a square per workout under it. */
 .calendar-cell {
-    background: var(--surface);
-    border: 2px solid var(--frame);
-    border-radius: 3px;
-    min-height: 64px;
-    padding: 5px 5px 6px 5px;
+    height: 50px;
     display: flex;
     flex-direction: column;
+    align-items: center;
+    gap: 5px;
+    padding-top: 6px;
+    box-sizing: border-box;
+    border-radius: 3px;
     cursor: pointer;
-    transition: transform 0.1s ease, box-shadow 0.15s ease, background-color 0.15s ease;
-    overflow: hidden;
+    transition: transform 0.1s, background-color 0.15s;
 }
 
 @media (hover: hover) {
     .calendar-cell:hover {
         background: var(--surface-hover);
-        transform: translateY(-1px);
     }
 }
 
-.calendar-cell.other-month {
-    opacity: 0.38;
+.calendar-cell.other-month .calendar-day-num {
+    color: var(--text-muted);
+    opacity: 0.5;
 }
 
-.calendar-cell.today {
-    background: var(--accent-pink-light);
-    box-shadow: inset 0 0 0 3px var(--action);
+.calendar-cell.other-month .schedule-dots {
+    opacity: 0.45;
 }
 
 .calendar-day-num {
-    color: var(--text-primary);
-    font-size: 0.92em;
-    font-weight: 700;
-    margin-bottom: 3px;
+    width: 26px;
+    height: 22px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    font-size: 0.95em;
     line-height: 1;
+    color: var(--text-primary);
+    border-radius: 3px;
 }
 
-/* --- Dots inside a day cell --- */
+.calendar-cell.today .calendar-day-num {
+    background: var(--accent-pink);
+    border: 2px solid var(--frame);
+}
+
+/* The picked day. */
+.calendar-cell.selected {
+    background: var(--surface-sunk);
+    box-shadow: inset 0 0 0 2px var(--frame);
+}
+
+/* --- Squares inside a day --- */
 
 .schedule-dots {
     display: flex;
-    flex-wrap: wrap;
-    gap: 4px;
-    align-content: flex-start;
     align-items: center;
+    gap: 3px;
+    height: 7px;
 }
 
-/* Square "pixel" dots. */
 .schedule-dot {
-    width: 9px;
-    height: 9px;
+    width: 7px;
+    height: 7px;
     border-radius: 1px;
     flex-shrink: 0;
 }
 
 .schedule-dot.status-planned { background: var(--accent-pink-deep); }
 .schedule-dot.status-completed { background: var(--action); }
-.schedule-dot.status-skipped { background: var(--text-muted); }
+.schedule-dot.status-skipped { background: var(--text-muted); opacity: 0.6; }
 .schedule-dot.status-planned.repeat,
 .legend-dot.status-planned.repeat {
     background: transparent;
@@ -207,11 +202,9 @@
 }
 
 .schedule-overflow {
-    font-size: 0.7em;
-    color: var(--text-muted);
-    font-weight: 700;
+    font-size: 0.6em;
     line-height: 1;
-    margin-left: 1px;
+    color: var(--text-muted);
 }
 
 /* --- Legend --- */
@@ -219,167 +212,219 @@
 .calendar-legend {
     display: flex;
     justify-content: center;
-    gap: 14px;
-    margin-top: 14px;
     flex-wrap: wrap;
+    gap: 14px;
+    margin: 10px 0 18px;
 }
 
 .legend-item {
     display: inline-flex;
     align-items: center;
     gap: 5px;
+    font-size: 0.75em;
     color: var(--text-on-bg-muted);
-    font-size: 0.78em;
 }
 
 .legend-dot {
-    width: 9px;
-    height: 9px;
+    width: 7px;
+    height: 7px;
     border-radius: 1px;
     display: inline-block;
 }
 
 .legend-dot.status-planned { background: var(--accent-pink-deep); }
 .legend-dot.status-completed { background: var(--action); }
-.legend-dot.status-skipped { background: var(--text-muted); }
+.legend-dot.status-skipped { background: var(--text-muted); opacity: 0.6; }
 
-/* --- Day detail page --- */
+.calendar-hint {
+    margin: 0;
+    text-align: center;
+    font-size: 0.9em;
+    color: var(--text-on-bg-muted);
+}
+
+/* --- The day page --- */
 
 .day-detail-date {
-    color: var(--text-on-bg);
-    text-align: center;
-    margin: 8px 0 18px 0;
-    font-size: 1.15em;
-    line-height: 1.3;
+    margin-bottom: 2px;
+}
+
+.day-detail-sub {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0 2px 16px;
+    font-size: 0.9em;
+    color: var(--text-on-bg-muted);
 }
 
 .day-detail-today-tag {
-    display: inline-block;
-    background: var(--action);
-    color: var(--text-primary);
-    font-size: 0.65em;
-    font-weight: 700;
-    padding: 2px 8px;
-    border-radius: 2px;
+    font-size: 0.7em;
     text-transform: uppercase;
-    letter-spacing: 0.06em;
-    vertical-align: middle;
-    margin-right: 6px;
+    letter-spacing: 0.05em;
+    padding: 2px 6px;
+    background: var(--action);
+    color: #fff;
+    border-radius: 2px;
 }
 
 .day-detail-schedules {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-    margin-bottom: 16px;
+    margin-bottom: 14px;
 }
 
 .day-detail-empty {
+    margin: 0;
+    padding: 14px 0;
     text-align: center;
     color: var(--text-on-bg-muted);
-    font-style: italic;
-    padding: 28px 0;
-    margin: 0;
 }
 
 /* "Future scheduled workouts can't be started." above a later day's plans */
 .day-detail-note {
+    margin: 0 2px 10px;
+    font-size: 0.85em;
     color: var(--text-on-bg-muted);
-    font-size: 0.9em;
-    margin: 0 0 10px 0;
 }
 
-.schedule-row {
-    background: var(--surface);
+/* --- A day's plans: a card of rows --- */
+
+.schedule-card {
+    margin-bottom: 14px;
+    padding: 2px 12px;
+    background-color: var(--surface);
     border: 2px solid var(--frame);
     border-radius: 4px;
     box-shadow: var(--panel-shadow);
-    padding: 14px 16px;
+}
+
+.schedule-card:last-child {
+    margin-bottom: 0;
+}
+
+.schedule-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 11px 0;
+    border-bottom: 2px dashed var(--frame-soft);
+}
+
+.schedule-row:last-child {
+    border-bottom: none;
 }
 
 .schedule-row.clickable {
     cursor: pointer;
-    transition: transform 0.1s, background-color 0.15s;
+    transition: transform 0.1s;
 }
 
-@media (hover: hover) {
-    .schedule-row.clickable:hover {
-        background-color: var(--surface-hover);
-        transform: translateY(-1px);
-    }
+/* A bar in the status's colour down the left. */
+.schedule-bar {
+    flex-shrink: 0;
+    width: 5px;
+    align-self: stretch;
+    border-radius: 2px;
 }
 
-.schedule-row-head {
+.schedule-row.status-planned .schedule-bar { background: var(--accent-pink-deep); }
+.schedule-row.status-completed .schedule-bar { background: var(--action); }
+.schedule-row.status-skipped .schedule-bar { background: var(--text-muted); opacity: 0.6; }
+
+.schedule-row-text {
+    flex: 1;
+    min-width: 0;
     display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 10px;
+    flex-direction: column;
+    gap: 3px;
 }
 
 .schedule-row-name {
+    font-size: 1.12em;
     color: var(--text-primary);
-    font-size: 1.05em;
-    font-weight: 700;
+    overflow-wrap: anywhere;
 }
 
 .schedule-row-repeat {
     color: var(--accent-pink-deep);
 }
 
-/* "Session 1 · 3 sets" under each completed workout (calendar.js
+/* "6 exercises", or "Session 1 · 3 sets" under a done one (calendar.js
    labelSessions); a workout done twice that day continues with Session 2. */
 .schedule-row-sub {
-    display: block;
+    font-size: 0.82em;
     color: var(--text-muted);
-    font-size: 0.8em;
-    font-weight: 600;
-    margin-top: 2px;
 }
-
-.schedule-status-badge {
-    font-size: 0.68em;
-    font-weight: 700;
-    padding: 3px 9px;
-    border-radius: 2px;
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
-    color: white;
-    flex-shrink: 0;
-}
-
-.schedule-status-badge.status-planned { background: var(--accent-pink-deep); }
-.schedule-status-badge.status-completed { background: var(--action); color: var(--text-primary); }
-.schedule-status-badge.status-skipped { background: var(--text-muted); }
 
 .schedule-notes {
-    color: var(--text-muted);
-    font-style: italic;
-    font-size: 0.9em;
-    margin: 8px 0 0 0;
-    line-height: 1.4;
-}
-
-.schedule-actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-    margin-top: 10px;
-}
-
-.schedule-action-btn {
-    padding: 6px 12px;
+    margin: 2px 0 0;
     font-size: 0.85em;
+    font-style: italic;
+    line-height: 1.4;
+    color: var(--text-muted);
 }
 
+.schedule-status {
+    flex-shrink: 0;
+    font-size: 0.72em;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--text-muted);
+}
+
+.schedule-status.status-completed {
+    color: var(--action-text);
+}
+
+/* Start: the Workouts tab's button, smaller: pink with its bevel and a ›;
+   green Resume when this workout is the one open. */
+.schedule-start {
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    min-height: 36px;
+    padding: 5px 14px;
+    font-size: 0.95em;
+    background-color: var(--accent-pink);
+    color: var(--text-primary);
+    box-shadow:
+        inset -2px -2px 0 var(--accent-pink-shade),
+        inset 2px 2px 0 var(--accent-pink-light),
+        0 2px 0 var(--frame);
+}
+
+@media (hover: hover) {
+    .schedule-start:hover {
+        background-color: var(--accent-pink-hover);
+    }
+}
+
+.schedule-start:active {
+    box-shadow:
+        inset -2px -2px 0 var(--accent-pink-shade),
+        inset 2px 2px 0 var(--accent-pink-light);
+}
+
+.schedule-start.live {
+    background-color: var(--action);
+    box-shadow:
+        inset -2px -2px 0 rgba(0, 0, 0, 0.18),
+        inset 2px 2px 0 rgba(255, 255, 255, 0.3),
+        0 2px 0 var(--frame);
+}
+
+.schedule-row .more-btn {
+    margin-left: -4px;
+}
+
+/* + Plan a workout */
 .day-detail-add-cta {
     display: block;
     width: 100%;
-    margin-top: 4px;
     padding: 14px;
     font-size: 0.95em;
-    font-weight: 700;
     background: transparent;
-    color: var(--text-on-bg);
+    color: var(--accent-pink-deep);
     border: 2px dashed var(--accent-pink-deep);
     border-radius: 4px;
     box-shadow: none;

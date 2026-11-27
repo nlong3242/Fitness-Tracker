@@ -227,15 +227,23 @@ function drawRepeatLine(workout, rule, today, setMenuItems) {
     const line = document.getElementById("workout-repeat");
     if (line === null) return; // left the page meanwhile
     line.hidden = rule === null;
-    setMenuItems(rule === null ? [] : [
-        { label: "Edit repeat", onSelect: editRepeat },
-        { label: "Stop repeat", danger: true, onSelect: stopIt }
-    ]);
+    setMenuItems(repeatMenuItems(workout, rule, today, function() { showRepeatLine(workout, setMenuItems); }));
     if (rule === null) return;
 
     const label = repeatLabel(rule).replace(/^Every/, "every");
     const dates = repeatDates(rule, today);
     line.innerHTML = `<span class="wd-repeat-mark" aria-hidden="true">&#8635;</span> Repeats ${escapeHtml(label)}${dates ? ` <span class="wd-repeat-dates">${escapeHtml(dates)}</span>` : ""}`;
+}
+
+/* Edit repeat and Stop repeat for a workout's ⋮ (its page and the
+   workout list), none without a rule. after(): redraw once one has gone
+   through. */
+export function repeatMenuItems(workout, rule, today, after) {
+    if (!rule) return [];
+    return [
+        { label: "Edit repeat", onSelect: editRepeat },
+        { label: "Stop repeat", danger: true, onSelect: stopIt }
+    ];
 
     async function editRepeat() {
         const result = await showScheduleForWorkoutModal({
@@ -246,7 +254,7 @@ function drawRepeatLine(workout, rule, today, setMenuItems) {
                 return saveRepeat(workout.id, { ...data.repeat, startDate: data.date }, today);
             }
         });
-        if (result) showRepeatLine(workout, setMenuItems);
+        if (result) after();
     }
 
     async function stopIt() {
@@ -263,7 +271,7 @@ function drawRepeatLine(workout, rule, today, setMenuItems) {
             await showConfirmModal("Couldn't stop repeating. Check your connection and try again.", "OK");
             return;
         }
-        showRepeatLine(workout, setMenuItems);
+        after();
     }
 }
 
@@ -292,7 +300,7 @@ export async function scheduleWorkout(workout) {
     await navigateToCalendarDay(result.firstDay);
 }
 
-function isoToday() {
+export function isoToday() {
     const d = new Date();
     const y = d.getFullYear();
     const m = String(d.getMonth() + 1).padStart(2, "0");

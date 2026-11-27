@@ -109,29 +109,8 @@
     white-space: nowrap;
 }
 
-/* The ⋮ without its box: three dots on the row. */
-.more-btn.plain {
-    width: 32px;
-    margin: -6px 0;
-}
-
-.more-btn.plain .more-box {
-    background: none;
-    border: none;
-    box-shadow: none;
-}
-
-.more-btn.plain[aria-expanded="true"] .more-box {
-    background-color: var(--accent-pink);
-}
-
 .past-older {
     width: 100%;
     margin-top: 4px;
 }
 
-@media (hover: hover) {
-    .more-btn.plain:hover .more-box {
-        background: none;
-    }
-}

@@ -1,7 +1,7 @@
 /* A later day's plan can't be started (views/calendar.js renderScheduleRow):
    every workout is saved on the day it's done, so starting Friday's plan on
-   Tuesday logged it on Tuesday and ticked Friday off. Start is greyed out
-   there with one note above the plans; today's plan still starts. */
+   Tuesday logged it on Tuesday and ticked Friday off. There is no Start
+   with one note above the plans; today's plan still starts. */
 const { run } = require("./harness.cjs");
 
 run({ prefix: "calfuture", workoutName: "Later Day", exercises: 1 }, "#/home", async t => {
@@ -15,25 +15,24 @@ run({ prefix: "calfuture", workoutName: "Later Day", exercises: 1 }, "#/home", a
         await page.goto(base + `#/calendar/${day}`, { waitUntil: "domcontentloaded" });
         await page.reload({ waitUntil: "domcontentloaded" });
         await t.appStarted();
-        await page.waitForSelector('.schedule-row [data-action="start"]');
+        await page.waitForSelector(".schedule-row");
         await t.settle();
+        // Start on the row; Skip and Reschedule in its ⋮ (data-actions).
         return page.evaluate(() => ({
-            start: !document.querySelector('.schedule-row [data-action="start"]').disabled,
-            skip: !document.querySelector('.schedule-row [data-action="skip"]').disabled,
-            reschedule: !document.querySelector('.schedule-row [data-action="reschedule"]').disabled,
+            start: !!document.querySelector('.schedule-row [data-action="start"]'),
+            skip: (document.querySelector(".schedule-row .more-btn").dataset.actions || "").split(" ").includes("skip"),
+            reschedule: (document.querySelector(".schedule-row .more-btn").dataset.actions || "").split(" ").includes("reschedule"),
             note: (document.querySelector(".day-detail-note") || {}).textContent || null
         }));
     }
 
     // Tomorrow: no Start, the note, the rest as before
     let d = await openDay(tomorrow);
-    check("tomorrow's plan: Start greyed out", !d.start, JSON.stringify(d));
+    check("tomorrow's plan: no Start", !d.start, JSON.stringify(d));
     check("…with the note", d.note === "Future scheduled workouts can't be started.", d.note);
-    check("…Skip and Reschedule still there", d.skip && d.reschedule, JSON.stringify(d));
+    check("…Skip and Reschedule in its ⋮", d.skip && d.reschedule, JSON.stringify(d));
     await t.shot("calendar-future-start");
-    await page.$eval('.schedule-row [data-action="start"]', b => b.click());   // even forced
-    await t.settle(); // anything it set off has run
-    check("tapping it starts nothing", !(await page.$(".exercise-card.active")) && (await t.api("GET", "/sessions/unfinished")) == null);
+    check("nothing started", !(await page.$(".exercise-card.active")) && (await t.api("GET", "/sessions/unfinished")) == null);
     const still = await t.api("GET", `/scheduled-workouts/by-date/${tomorrow}`);
     check("…and the plan stays planned", still.length === 1 && still[0].id === plan.id && still[0].status === "PLANNED", JSON.stringify(still));
 

@@ -59,6 +59,28 @@
     height: 15px;
 }
 
+/* The ⋮ without its box, three dots on a row (Past sessions, the calendar). */
+.more-btn.plain {
+    width: 32px;
+    margin: -6px 0;
+}
+
+.more-btn.plain .more-box {
+    background: none;
+    border: none;
+    box-shadow: none;
+}
+
+.more-btn.plain[aria-expanded="true"] .more-box {
+    background-color: var(--accent-pink);
+}
+
+@media (hover: hover) {
+    .more-btn.plain:hover .more-box {
+        background: none;
+    }
+}
+
 /* The menu. The backdrop is see-through; it only catches the tap outside.
    Sits under the modals (1000) and over the tab bar (100). */
 

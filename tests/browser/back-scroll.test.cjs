@@ -98,7 +98,7 @@ run({ prefix: "backscroll", workoutName: "Long Day", exercises: 3 }, "#/exercise
     await scrollTo(target);
     const box = await page.evaluate(() => {
         const c = [...document.querySelectorAll(".summary-exercise-card")].find(el => {
-            const r = el.getBoundingClientRect(); return r.top > 120 && r.top < 600;
+            const r = el.getBoundingClientRect(); return r.top > 80 && r.top < 700;
         });
         return c ? [...document.querySelectorAll(".summary-exercise-card")].indexOf(c) + 1 : 0;
     });

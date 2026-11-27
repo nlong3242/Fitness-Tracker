@@ -127,19 +127,25 @@ export function initPageTransitions() {
     }).observe(content, { childList: true });
 }
 
+/* The page's title: one marked [data-page-title] (the calendar's month,
+   under the tab's own "Calendar"), else its first heading. */
+function titleOf(content) {
+    return content.querySelector("[data-page-title]") || content.querySelector("h1, h2, .page-title");
+}
+
 /* Which page this is: the route without its query or ids, plus the title.
    The title covers pages that don't record a route (the exercise picker,
    Create Workout, the live review), whose route is still the last page's. */
 function screenOf(content) {
     const route = location.hash.split("?")[0].replace(/\d+/g, "#");
-    const title = content.querySelector("h1, h2, .page-title");
+    const title = titleOf(content);
     return `${route}|${title ? title.textContent.trim() : ""}`;
 }
 
 /* Which page exactly, for its scroll: the full route (ids and all: each
    exercise's page is its own) plus the title, as for screenOf. */
 function placeOf(content) {
-    const title = content.querySelector("h1, h2, .page-title");
+    const title = titleOf(content);
     return `${location.hash}|${title ? title.textContent.trim() : ""}`;
 }
 

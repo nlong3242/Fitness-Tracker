@@ -5,6 +5,8 @@ import {
     createWorkout,
     deleteWorkout,
     fetchWorkouts,
+    fetchRepeat,
+    keptRepeat,
     linkExerciseToWorkout
 } from "../api.js";
 import { attachLongPressDrag } from "../utils/dragDrop.js";
@@ -13,7 +15,7 @@ import { resetWorkout } from "../components/resetWorkout.js";
 import { createMoreButton } from "../components/actionMenu.js";
 import { liveWorkout } from "../components/liveWorkout.js";
 import { setNavGuard, clearNavGuard } from "../components/bottomNav.js";
-import { viewWorkout, scheduleWorkout } from "./workoutDetail.js";
+import { viewWorkout, scheduleWorkout, repeatMenuItems, isoToday } from "./workoutDetail.js";
 import { renderMultiSelectExercisePicker, addExercise } from "./exercisePicker.js";
 import { viewPastSessions } from "./pastSessions.js";
 import { startWorkout } from "./activeWorkout.js";
@@ -77,6 +79,16 @@ function drawWorkoutRows(list) {
         return;
     }
     const live = liveWorkout();
+    /* Each workout's repeat, for Edit / Stop repeat in its ⋮: as last
+       read this session at once, then the server's (asked for together,
+       after the cards are up). One that can't be read just has no items. */
+    const today = isoToday();
+    const repeats = new Map();
+    for (const w of state.workouts) {
+        const known = keptRepeat(w.id, today);
+        if (known !== undefined) repeats.set(w.id, known);
+        fetchRepeat(w.id, today).then(rule => repeats.set(w.id, rule), () => {});
+    }
     for (const workout of state.workouts) {
         const item = document.createElement("li");
         item.className = "workout-row workout-card";
@@ -92,6 +104,7 @@ function drawWorkoutRows(list) {
             return workoutMenu(workout, {
                 addExercise: function() { addExercise(workout.id, renderWorkouts); },
                 pastSessions: function() { viewPastSessions(workout.id, renderWorkouts); },
+                repeatItems: repeatMenuItems(workout, repeats.get(workout.id), today, renderWorkouts),
                 afterReset: renderWorkouts
             });
         }));
@@ -142,8 +155,8 @@ function lastDoneText(iso) {
 /* A workout's ⋮ (on the list and on its own page). Add exercise and Past
    sessions come back to wherever it was opened from, so the caller passes
    those; no addExercise means no Add exercise item (the workout's page
-   has its own button). repeatItems are the workout page's Edit and Stop for
-   a repeating plan. afterReset() redraws the page it was opened from once
+   has its own button). repeatItems are Edit and Stop for a repeating plan
+   (workoutDetail.js repeatMenuItems). afterReset() redraws the page it was opened from once
    Reset workout has gone through. Delete always ends on the list. */
 export function workoutMenu(workout, actions) {
     return [

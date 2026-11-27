@@ -8,7 +8,8 @@ import { renderCreateWorkoutPage } from "./workouts.js";
 import { startWorkout } from "./activeWorkout.js";
 import { viewSessionSummary } from "./summary.js";
 import { viewWorkout } from "./workoutDetail.js";
-import { escapeHtml, formatSessionDate } from "../utils/format.js";
+import { escapeHtml } from "../utils/format.js";
+import { createMoreButton } from "../components/actionMenu.js";
 import {
     fetchWorkouts,
     fetchSchedulesInRange,
@@ -47,6 +48,11 @@ const WEEKDAY_LABELS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
 let viewYear;
 let viewMonth;
+/* The day picked on the month (its plans show under the grid); null:
+   none (another month than today's, until one is tapped). */
+let selectedIso = null;
+// Which page is up, so an action on a plan redraws the same one.
+let onDayPage = false;
 
 /* renderToken invalidates in-flight fetches whose paint would land on a
    view the user has already navigated away from. Every render bumps it;
@@ -59,6 +65,7 @@ export async function renderCalendarPage() {
         const today = new Date();
         viewYear = today.getFullYear();
         viewMonth = today.getMonth();
+        selectedIso = isoDate(today);
     }
     if (dayComing) return;
     refreshWorkouts();
@@ -74,6 +81,7 @@ export async function navigateToCalendarDay(iso) {
     const [y, m] = iso.split("-").map(Number);
     viewYear = y;
     viewMonth = m - 1;
+    selectedIso = iso;
     refreshWorkouts();
     dayComing = true;
     try { await setActiveTab("calendar"); }
@@ -90,12 +98,15 @@ export async function navigateToCalendarMonth(year, month) {
 
 async function renderMonth() {
     const myToken = ++renderToken;
+    onDayPage = false;
     setRoute(`#/calendar/${viewYear}-${String(viewMonth + 1).padStart(2, "0")}`);
     const container = document.getElementById("app-content");
     const todayIso = isoDate(new Date());
     const days = buildMonthGrid(viewYear, viewMonth);
     const monthLabel = new Date(viewYear, viewMonth, 1)
         .toLocaleDateString("en-US", { month: "long", year: "numeric" });
+    // The picked day only while it's in this month.
+    if (selectedIso && !days.some(d => d.inMonth && d.iso === selectedIso)) selectedIso = null;
 
     /* Shell renders first so the user sees structure immediately. Dots
        get mounted into existing cells once the fetch resolves — no full
@@ -104,29 +115,33 @@ async function renderMonth() {
         <div class="calendar-page">
             <div class="calendar-error-banner" id="cal-error" hidden></div>
 
-            <div class="calendar-header">
-                <button class="calendar-nav-btn" id="cal-prev" data-nav="back" aria-label="Previous month">‹</button>
-                <h2 class="calendar-month-label">${escapeHtml(monthLabel)}</h2>
-                <button class="calendar-nav-btn" id="cal-next" aria-label="Next month">›</button>
-            </div>
-            <div class="calendar-toolbar">
-                <button class="calendar-today-btn" id="cal-today">Today</button>
+            <div class="tab-head">
+                <h1 class="tab-title">Calendar</h1>
+                <button type="button" class="calendar-today-btn" id="cal-today">Today</button>
             </div>
 
-            <div class="calendar-weekdays">
-                ${WEEKDAY_LABELS.map(d => `<div>${d}</div>`).join("")}
-            </div>
-
-            <div class="calendar-grid">
-                ${days.map(d => renderCellShell(d, todayIso)).join("")}
+            <div class="calendar-card">
+                <div class="calendar-header">
+                    <button type="button" class="calendar-nav-btn" id="cal-prev" data-nav="back" aria-label="Previous month">‹</button>
+                    <h2 class="calendar-month-label" data-page-title>${escapeHtml(monthLabel)}</h2>
+                    <button type="button" class="calendar-nav-btn" id="cal-next" aria-label="Next month">›</button>
+                </div>
+                <div class="calendar-weekdays">
+                    ${WEEKDAY_LABELS.map(d => `<div aria-label="${d}">${d[0]}</div>`).join("")}
+                </div>
+                <div class="calendar-grid">
+                    ${days.map(d => renderCellShell(d, todayIso)).join("")}
+                </div>
             </div>
 
             <div class="calendar-legend">
                 <span class="legend-item"><span class="legend-dot status-planned"></span>Planned</span>
-                <span class="legend-item"><span class="legend-dot status-completed"></span>Completed</span>
+                <span class="legend-item"><span class="legend-dot status-completed"></span>Done</span>
                 <span class="legend-item"><span class="legend-dot status-skipped"></span>Skipped</span>
-                <span class="legend-item"><span class="legend-dot status-planned repeat"></span>Repeating</span>
+                <span class="legend-item"><span class="legend-dot status-planned repeat"></span>Repeats</span>
             </div>
+
+            <div id="cal-agenda"></div>
         </div>
     `;
 
@@ -136,18 +151,30 @@ async function renderMonth() {
         const t = new Date();
         viewYear = t.getFullYear();
         viewMonth = t.getMonth();
+        selectedIso = isoDate(t);
         renderMonth();
     };
 
+    // A day: picked, its plans under the grid. One from the month before
+    // or after opens that month with it picked.
     document.querySelector(".calendar-grid").onclick = function(e) {
         const cell = e.target.closest(".calendar-cell");
         if (!cell) return;
         const iso = cell.dataset.date;
-        const [y, m] = iso.split("-").map(Number);
-        viewYear = y;
-        viewMonth = m - 1;
-        renderDayDetail(iso);
+        selectedIso = iso;
+        if (cell.classList.contains("other-month")) {
+            const [y, m] = iso.split("-").map(Number);
+            viewYear = y;
+            viewMonth = m - 1;
+            renderMonth();
+            return;
+        }
+        container.querySelectorAll(".calendar-cell.selected").forEach(c => c.classList.remove("selected"));
+        cell.classList.add("selected");
+        renderAgenda(iso);
     };
+
+    renderAgenda(selectedIso);
 
     try {
         const [schedules] = await Promise.all([fetchSchedulesInRange(days[0].iso, days[days.length - 1].iso), workoutsFresh]);
@@ -159,6 +186,29 @@ async function renderMonth() {
     }
 }
 
+/* The picked day's plans under the grid: a label, a card of rows (Start
+   and a ⋮ each), + Plan a workout. Nothing picked: a hint. */
+let agendaToken = 0;
+async function renderAgenda(iso) {
+    const el = document.getElementById("cal-agenda");
+    if (!el) return;
+    const myToken = ++agendaToken;
+    if (!iso) {
+        el.innerHTML = `<p class="calendar-hint">Tap a day to see its plans.</p>`;
+        return;
+    }
+    const todayIso = isoDate(new Date());
+    const day = dateOf(iso);
+    const label = day.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
+    el.innerHTML = `
+        <div class="section-label">${iso === todayIso ? "Today · " : ""}${escapeHtml(label)}</div>
+        <div class="day-detail-schedules" id="day-schedules"></div>
+        ${iso < todayIso ? "" : `<button type="button" class="day-detail-add-cta" id="day-add">+ Plan a workout</button>`}`;
+    const add = document.getElementById("day-add");
+    if (add) add.onclick = function() { openScheduleModal(iso); };
+    await fillSchedules(iso, () => myToken === agendaToken && el.isConnected);
+}
+
 function mountSchedulesIntoGrid(container, schedules) {
     const todayIso = isoDate(new Date());
     const byDate = new Map();
@@ -167,7 +217,7 @@ function mountSchedulesIntoGrid(container, schedules) {
         byDate.get(s.date).push(s);
     }
 
-    const MAX_VISIBLE = 6;
+    const MAX_VISIBLE = 4;
     container.querySelectorAll(".calendar-cell").forEach(function(cell) {
         const daySchedules = byDate.get(cell.dataset.date) || [];
         if (daySchedules.length === 0) return;
@@ -226,12 +276,18 @@ function renderCellShell(day, todayIso) {
     const classes = ["calendar-cell"];
     if (!day.inMonth) classes.push("other-month");
     if (day.iso === todayIso) classes.push("today");
+    if (day.inMonth && day.iso === selectedIso) classes.push("selected");
     return `
         <div class="${classes.join(" ")}" data-date="${day.iso}">
             <div class="calendar-day-num">${day.date.getDate()}</div>
             <div class="schedule-dots"></div>
         </div>
     `;
+}
+
+function dateOf(iso) {
+    const [y, m, d] = iso.split("-").map(Number);
+    return new Date(y, m - 1, d);
 }
 
 function isoDate(d) {
@@ -253,12 +309,13 @@ function workoutExerciseCount(workoutId) {
 
 async function renderDayDetail(iso) {
     const myToken = ++renderToken;
+    onDayPage = true;
     setRoute(`#/calendar/${iso}`);
     const container = document.getElementById("app-content");
     const todayIso = isoDate(new Date());
     const isToday = iso === todayIso;
     const isPast = iso < todayIso;
-    const formattedDate = formatSessionDate(iso);
+    const day = dateOf(iso);
     const monthLabel = new Date(viewYear, viewMonth, 1)
         .toLocaleDateString("en-US", { month: "long", year: "numeric" });
 
@@ -271,46 +328,62 @@ async function renderDayDetail(iso) {
                 <button type="button" class="back-link" id="day-back"><svg class="back-glyph" viewBox="0 0 10 16" aria-hidden="true"><path d="M8 2 2 8l6 6"/></svg> ${escapeHtml(monthLabel)}</button>
             </div>
 
-            <h2 class="day-detail-date">
-                ${isToday ? `<span class="day-detail-today-tag">Today</span> ` : ""}${escapeHtml(formattedDate)}
-            </h2>
+            <h2 class="page-title day-detail-date">${day.toLocaleDateString("en-GB", { weekday: "long", day: "numeric" })}</h2>
+            <div class="day-detail-sub">${isToday ? `<span class="day-detail-today-tag">Today</span>` : ""}${day.toLocaleDateString("en-GB", { month: "long", year: "numeric" })}</div>
 
             <div class="day-detail-schedules" id="day-schedules"></div>
 
-            ${isPast ? "" : `<button class="day-detail-add-cta" id="day-add">+ Schedule a workout for this day</button>`}
+            ${isPast ? "" : `<button type="button" class="day-detail-add-cta" id="day-add">+ Plan a workout</button>`}
         </div>
     `;
 
-    document.getElementById("day-back").onclick = function() { renderMonth(); };
+    document.getElementById("day-back").onclick = function() {
+        selectedIso = iso;
+        renderMonth();
+    };
     if (!isPast) {
         document.getElementById("day-add").onclick = function() { openScheduleModal(iso); };
     }
 
+    await fillSchedules(iso, () => myToken === renderToken);
+}
+
+/* A day's plans into #day-schedules, by status: Planned, Done, Skipped,
+   a card of rows each. current(): still the page that asked. */
+async function fillSchedules(iso, current) {
+    const todayIso = isoDate(new Date());
     let schedules;
     try {
         [schedules] = await Promise.all([fetchSchedulesByDate(iso), workoutsFresh]);
     } catch (e) {
-        if (myToken !== renderToken) return;
+        if (!current()) return;
         showErrorBanner("Couldn't load this day's schedules.");
         return;
     }
-    if (myToken !== renderToken) return;
+    if (!current()) return;
     schedules = await labelSessions(schedules);
-    if (myToken !== renderToken) return;
+    if (!current()) return;
 
     const listEl = document.getElementById("day-schedules");
+    if (!listEl) return;
     if (schedules.length === 0) {
-        listEl.innerHTML = `<p class="day-detail-empty">Nothing planned for this day.</p>`;
-    } else {
-        // A later day's plans can't be started yet (renderScheduleRow): say
-        // so once, above them, so the grey Start doesn't look broken.
-        const futurePlan = iso > todayIso && schedules.some(s => effectiveStatus(s, todayIso) === "PLANNED");
-        listEl.innerHTML = (futurePlan ? `<p class="day-detail-note">Future scheduled workouts can't be started.</p>` : "")
-            + schedules.map(function(s, index) {
-                return renderScheduleRow(s, index, todayIso);
-            }).join("");
-        wireScheduleRowActions(listEl, schedules, iso);
+        listEl.innerHTML = `<p class="day-detail-empty">Nothing planned${iso < todayIso ? "" : " yet"}.</p>`;
+        return;
     }
+    // A later day's plans can't be started yet (renderScheduleRow): say
+    // so once, above them, so a plan without Start doesn't look broken.
+    const futurePlan = iso > todayIso && schedules.some(s => effectiveStatus(s, todayIso) === "PLANNED");
+    const groups = [["PLANNED", "Planned"], ["COMPLETED", "Done"], ["SKIPPED", "Skipped"]]
+        .map(([status, label]) => [label, schedules.map((s, i) => [s, i]).filter(([s]) => effectiveStatus(s, todayIso) === status)])
+        .filter(([, rows]) => rows.length > 0);
+    // Under the month: one card (its label says the day; the bars the
+    // status), in the same order. The day page: a section each.
+    const shown = onDayPage ? groups : [[null, groups.flatMap(([, rows]) => rows)]];
+    listEl.innerHTML = (futurePlan ? `<p class="day-detail-note">Future scheduled workouts can't be started.</p>` : "")
+        + shown.map(([label, rows]) => `
+            ${label ? `<div class="section-label">${label} <span class="section-count">${rows.length}</span></div>` : ""}
+            <div class="schedule-card">${rows.map(([s, i]) => renderScheduleRow(s, i, todayIso)).join("")}</div>`).join("");
+    wireScheduleRowActions(listEl, schedules, iso, todayIso);
 }
 
 /* Every COMPLETED row linked to a session gets "Session N · M sets": N
@@ -364,48 +437,62 @@ function renderScheduleRow(s, index, todayIso) {
        tick that later day off). Reschedule it to today to do it early. */
     const hasExercises = workoutExerciseCount(s.workoutId) > 0;
     const isStartable = displayStatus === "PLANNED" && hasExercises && s.date <= todayIso;
-    /* Reschedule stays disabled on COMPLETED rows (moving a workout that
-       already happened makes no sense). Delete is available on every saved
-       row: on COMPLETED rows it removes the entry and its finished session.
-       A repeat rule's unsaved day has nothing to delete; Skip it. */
-    const isDeletable = s.id !== null;
-    const isEditable = displayStatus !== "COMPLETED";
     /* Row body is clickable in two cases, dispatched via data-click-target:
        - COMPLETED + sessionId → opens that session's summary.
-       - PLANNED / SKIPPED → opens the workout's detail page (useful for
-         inspecting or editing the workout before its scheduled date,
-         and gives users a path forward when Start is disabled because
-         the workout has no exercises yet).
+       - PLANNED / SKIPPED today → opens the workout's page (a path
+         forward when Start is missing because it has no exercises yet).
+         Not on another day: the workout page has its own Start, which
+         would do a later (or missed) day's plan today, the very thing
+         the missing Start above prevents.
        COMPLETED rows without a sessionId are pre-link historical rows and
        silently stay non-clickable. */
     const clickTarget = (displayStatus === "COMPLETED" && s.sessionId != null) ? "summary"
-        : (displayStatus === "PLANNED" || displayStatus === "SKIPPED") ? "workout"
+        : (displayStatus === "PLANNED" || displayStatus === "SKIPPED") && s.date === todayIso ? "workout"
         : null;
-    const isSkippable = displayStatus === "PLANNED";
     const statusLower = displayStatus.toLowerCase();
     const name = workoutNameById(s.workoutId);
+    const count = workoutExerciseCount(s.workoutId);
+    const sub = s._sessionLabel
+        || (displayStatus === "PLANNED" ? `${count} ${count === 1 ? "exercise" : "exercises"}` : "");
+    const live = isStartable && state.currentWorkoutId === s.workoutId && state.currentSessionId != null;
+    // Start like the Workouts tab's (pink, ›); Done / Skipped as a word.
+    const right = isStartable
+        ? `<button type="button" class="schedule-start${live ? " live" : ""}" data-action="start">${live ? "Resume" : "Start"}<span aria-hidden="true">&#8250;</span></button>`
+        : displayStatus === "PLANNED" ? "" : `<span class="schedule-status status-${statusLower}">${displayStatus === "COMPLETED" ? "Done" : "Skipped"}</span>`;
     return `
-        <div class="schedule-row${clickTarget ? " clickable" : ""}" data-schedule-index="${index}"${clickTarget ? ` data-click-target="${clickTarget}"` : ""}>
-            <div class="schedule-row-head">
-                <span class="schedule-row-name">${escapeHtml(name)}${s.repeatDate != null ? ` <span class="schedule-row-repeat" title="Repeating plan" aria-label="Repeating plan">&#8635;</span>` : ""}${s._sessionLabel ? `<span class="schedule-row-sub">${escapeHtml(s._sessionLabel)}</span>` : ""}</span>
-                <span class="schedule-status-badge status-${statusLower}">${displayStatus}</span>
+        <div class="schedule-row status-${statusLower}${clickTarget ? " clickable" : ""}" data-schedule-index="${index}"${clickTarget ? ` data-click-target="${clickTarget}"` : ""}>
+            <span class="schedule-bar" aria-hidden="true"></span>
+            <div class="schedule-row-text">
+                <span class="schedule-row-name">${escapeHtml(name)}${s.repeatDate != null ? ` <span class="schedule-row-repeat" title="Repeating plan" aria-label="Repeating plan">&#8635;</span>` : ""}</span>
+                ${sub ? `<span class="schedule-row-sub">${escapeHtml(sub)}</span>` : ""}
+                ${s.notes ? `<p class="schedule-notes">${escapeHtml(s.notes)}</p>` : ""}
             </div>
-            ${s.notes ? `<p class="schedule-notes">${escapeHtml(s.notes)}</p>` : ""}
-            <div class="schedule-actions">
-                <button class="schedule-action-btn" data-action="start" ${isStartable ? "" : "disabled"}>Start</button>
-                <button class="schedule-action-btn btn-secondary" data-action="reschedule" ${isEditable ? "" : "disabled"}>Reschedule</button>
-                <button class="schedule-action-btn btn-secondary" data-action="skip" ${isSkippable ? "" : "disabled"}>Skip</button>
-                ${isDeletable ? `<button class="schedule-action-btn btn-danger" data-action="delete">Delete</button>` : ""}
-            </div>
+            ${right}
         </div>
     `;
 }
 
-/* Per-row interactions are wired via delegation on the schedules container —
-   one listener regardless of row count. Handles both action-button clicks
-   and (for COMPLETED rows linked to a session) row-body clicks that
-   navigate to the session summary. */
-function wireScheduleRowActions(listEl, schedules, dayIso) {
+/* Taps on a row (open its summary or workout) and its Start go through
+   one listener; each row gets its ⋮: Reschedule, Skip, Delete, as they
+   apply. */
+function wireScheduleRowActions(listEl, schedules, dayIso, todayIso) {
+    listEl.querySelectorAll(".schedule-row").forEach(function(row) {
+        const schedule = schedules[Number(row.dataset.scheduleIndex)];
+        const status = effectiveStatus(schedule, todayIso);
+        const items = [];
+        /* Reschedule: not a workout that already happened. Delete: every
+           saved row (a COMPLETED one also removes its finished session);
+           a repeat rule's unsaved day has nothing to delete, Skip it. */
+        if (status !== "COMPLETED") items.push({ label: "Reschedule", action: "reschedule", onSelect: () => rescheduleSchedule(schedule, dayIso) });
+        if (status === "PLANNED") items.push({ label: "Skip", action: "skip", onSelect: () => skipSchedule(schedule, dayIso) });
+        if (schedule.id !== null) items.push({ label: "Delete", action: "delete", danger: true, onSelect: () => deleteScheduleAction(schedule, dayIso) });
+        if (items.length === 0) return;
+        const more = createMoreButton(`Options for ${workoutNameById(schedule.workoutId)}`, () => items);
+        more.classList.add("plain");
+        more.dataset.actions = items.map(i => i.action).join(" ");
+        row.appendChild(more);
+    });
+
     listEl.onclick = function(e) {
         const row = e.target.closest(".schedule-row");
         if (!row) return;
@@ -413,14 +500,9 @@ function wireScheduleRowActions(listEl, schedules, dayIso) {
         const schedule = schedules[Number(row.dataset.scheduleIndex)];
         if (!schedule) return;
 
-        const btn = e.target.closest(".schedule-action-btn");
-        if (btn) {
-            if (btn.disabled) return;
-            const action = btn.dataset.action;
-            if (action === "start") startFromSchedule(schedule, dayIso, btn);
-            else if (action === "skip") skipSchedule(schedule, dayIso, btn);
-            else if (action === "delete") deleteScheduleAction(schedule, dayIso, btn);
-            else if (action === "reschedule") rescheduleSchedule(schedule, dayIso, btn);
+        const start = e.target.closest('[data-action="start"]');
+        if (start) {
+            startFromSchedule(schedule, dayIso, start);
             return;
         }
 
@@ -431,14 +513,31 @@ function wireScheduleRowActions(listEl, schedules, dayIso) {
     };
 }
 
+// After a change: the same page again, on that day.
+function redraw(iso) {
+    if (onDayPage) {
+        renderDayDetail(iso);
+        return;
+    }
+    const [y, m] = iso.split("-").map(Number);
+    viewYear = y;
+    viewMonth = m - 1;
+    selectedIso = iso;
+    renderMonth();
+}
+
 function openSessionSummaryFromSchedule(schedule, dayIso) {
     if (!findWorkout(schedule.workoutId)) {
         showErrorBanner("Couldn't find this workout — it may have been deleted.");
         return;
     }
-    viewSessionSummary(schedule.workoutId, schedule.sessionId, schedule.date, function() {
-        setActiveTab("calendar");
-        renderDayDetail(dayIso);
+    const wasDayPage = onDayPage;
+    viewSessionSummary(schedule.workoutId, schedule.sessionId, schedule.date, async function() {
+        selectedIso = dayIso;
+        dayComing = wasDayPage;
+        try { await setActiveTab("calendar"); }
+        finally { dayComing = false; }
+        if (wasDayPage) renderDayDetail(dayIso);
     }, `#/calendar/${dayIso}/sessions/${schedule.sessionId}?workout=${schedule.workoutId}`);
 }
 
@@ -464,9 +563,13 @@ function startFromSchedule(schedule, dayIso, btn) {
     startWorkout(schedule.workoutId, {
         button: btn,
         schedule: schedule,
-        onComplete: function() {
-            setActiveTab("calendar");
-            renderDayDetail(dayIso);
+        onComplete: async function() {
+            const wasDayPage = onDayPage;
+            selectedIso = dayIso;
+            dayComing = wasDayPage;
+            try { await setActiveTab("calendar"); }
+            finally { dayComing = false; }
+            if (wasDayPage) renderDayDetail(dayIso);
         }
     });
 }
@@ -478,34 +581,27 @@ async function savedScheduleId(schedule) {
     return schedule.id;
 }
 
-async function skipSchedule(schedule, dayIso, btn) {
-    btn.disabled = true;
+async function skipSchedule(schedule, dayIso) {
     const name = workoutNameById(schedule.workoutId);
     const confirmed = await showConfirmModal(
         `Skip "${name}" on this day?`,
         "Skip"
     );
-    if (!confirmed) {
-        btn.disabled = false;
-        return;
-    }
+    if (!confirmed) return;
     try {
         const resp = await updateSchedule(await savedScheduleId(schedule), { status: "SKIPPED" });
         if (!resp.ok) {
             showErrorBanner("Couldn't mark this as skipped. Please try again.");
-            btn.disabled = false;
             return;
         }
     } catch (e) {
         showErrorBanner("Couldn't reach the server.");
-        btn.disabled = false;
         return;
     }
-    renderDayDetail(dayIso);
+    redraw(dayIso);
 }
 
-async function deleteScheduleAction(schedule, dayIso, btn) {
-    btn.disabled = true;
+async function deleteScheduleAction(schedule, dayIso) {
     const name = workoutNameById(schedule.workoutId)
         + (schedule._sessionLabel ? ` (${schedule._sessionLabel})` : "");
     /* COMPLETED rows linked to a session delete the workout history too;
@@ -518,35 +614,28 @@ async function deleteScheduleAction(schedule, dayIso, btn) {
             : `Delete the scheduled "${name}" for this day?`,
         "Delete"
     );
-    if (!confirmed) {
-        btn.disabled = false;
-        return;
-    }
+    if (!confirmed) return;
     try {
         if (deletesSession) {
             const sessionResp = await deleteSession(schedule.sessionId);
             if (!sessionResp.ok) {
                 showErrorBanner("Couldn't delete this session. Please try again.");
-                btn.disabled = false;
                 return;
             }
         }
         const resp = await deleteSchedule(schedule.id);
         if (!resp.ok) {
             showErrorBanner("Couldn't delete this schedule. Please try again.");
-            btn.disabled = false;
             return;
         }
     } catch (e) {
         showErrorBanner("Couldn't reach the server.");
-        btn.disabled = false;
         return;
     }
-    renderDayDetail(dayIso);
+    redraw(dayIso);
 }
 
-async function rescheduleSchedule(schedule, dayIso, btn) {
-    btn.disabled = true;
+async function rescheduleSchedule(schedule) {
     const todayIso = isoDate(new Date());
     const result = await showRescheduleModal({
         currentIso: schedule.date,
@@ -565,16 +654,13 @@ async function rescheduleSchedule(schedule, dayIso, btn) {
         }
     });
 
-    if (!result) {
-        btn.disabled = false;
-        return;
-    }
+    if (!result) return;
 
     const newDate = result.schedule.date;
     const [y, m] = newDate.split("-").map(Number);
     viewYear = y;
     viewMonth = m - 1;
-    renderDayDetail(newDate);
+    redraw(newDate);
 }
 
 async function openScheduleModal(iso, openOptions) {
@@ -595,9 +681,13 @@ async function openScheduleModal(iso, openOptions) {
         /* See "tab flash" notes: setActiveTab → renderCalendarPage paints
            never reach the screen because the .then runs before the next
            browser paint. */
+        const wasDayPage = onDayPage;
         async function returnToScheduleModal(reopenOpts) {
-            await setActiveTab("calendar");
-            renderDayDetail(iso);
+            selectedIso = iso;
+            dayComing = wasDayPage;
+            try { await setActiveTab("calendar"); }
+            finally { dayComing = false; }
+            if (wasDayPage) renderDayDetail(iso);
             openScheduleModal(iso, reopenOpts);
         }
 
@@ -612,7 +702,7 @@ async function openScheduleModal(iso, openOptions) {
     }
 
     if (result.action === "save") {
-        renderDayDetail(iso);
+        redraw(iso);
     }
 }
 

@@ -1,5 +1,5 @@
 /* The live workout's exercise on the page (components/exerciseCard.js,
-   views/activeWorkout.js): tabs with a number box (the showing one light
+   views/activeWorkout.js): tabs with a number box and initials (the showing one light
    pink with its count), the exercise's number box before its name, no card
    around it, its sets in a box with + Add Set at the foot, and its notes in
    a box of their own (the note under Notes / Edit). Numbers follow a
@@ -28,6 +28,7 @@ run({ prefix: "livelayout", workoutName: "Layout Day", exercises: 3 }, "#/home",
         const notes = card.querySelector(".notes-box");
         return {
             pills: [...document.querySelectorAll("#exercise-pills .exercise-pill")].map(p => p.querySelector(".exercise-pill-num").textContent),
+            initials: [...document.querySelectorAll("#exercise-pills .exercise-pill")].map(p => p.querySelector(".exercise-pill-name").textContent + "=" + p.getAttribute("aria-label")),
             activeCount: document.querySelector(".exercise-pill.active .exercise-pill-count").textContent,
             num: card.querySelector(".exercise-card-num").textContent,
             numBeforeName: card.querySelector(".exercise-card-num").getBoundingClientRect().right
@@ -41,6 +42,7 @@ run({ prefix: "livelayout", workoutName: "Layout Day", exercises: 3 }, "#/home",
         };
     });
     check("tabs numbered 1, 2, 3", v.pills.join() === "1,2,3", v.pills.join());
+    check("tabs show initials, the full name as their label", v.initials[0] === "BB=Barbell Bench Press - Medium Grip" && v.initials[1] === "3S=3/4 Sit-Up", v.initials.join(" | "));
     check("the showing tab has its count", v.activeCount === "0/3", v.activeCount);
     check("the exercise's number before its name", v.num === "1" && v.numBeforeName, JSON.stringify(v));
     check("no card around the exercise", v.noCard);

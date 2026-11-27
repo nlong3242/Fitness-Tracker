@@ -731,3 +731,14 @@
         opacity: 0.85;
     }
 }
+
+/* Initials on the tabs (BB): no width cap or cut-off needed. */
+.exercise-pill {
+    max-width: none;
+}
+
+.exercise-pill .exercise-pill-name {
+    overflow: visible;
+    font-size: 1.15em;
+    letter-spacing: 0.04em;
+}

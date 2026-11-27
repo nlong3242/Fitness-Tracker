@@ -10,7 +10,7 @@ import { viewPastSessions } from "./pastSessions.js";
 import { settleSaves } from "../components/setInputRow.js";
 import { clearNavGuard, setNavVisible } from "../components/bottomNav.js";
 import { setRoute } from "../router.js";
-import { escapeHtml, formatShortDate } from "../utils/format.js";
+import { escapeHtml, formatShortDate, exerciseInitials } from "../utils/format.js";
 
 /* Editing a finished workout (editing history), on the same set-logging
    page as a live one: its exercises as they were logged (the finish
@@ -220,7 +220,9 @@ export async function editPastSession(workoutId, sessionId, sessionDate, options
 
         const pill = document.createElement("button");
         pill.className = "exercise-pill";
-        pill.innerHTML = `<span class="exercise-pill-num">${i + 1}</span><span class="exercise-pill-name">${escapeHtml(exercise.name)}</span>`;
+        pill.setAttribute("aria-label", exercise.name);
+        pill.title = exercise.name;
+        pill.innerHTML = `<span class="exercise-pill-num">${i + 1}</span><span class="exercise-pill-name" aria-hidden="true">${escapeHtml(exerciseInitials(exercise.name))}</span>`;
         pill.onclick = function() { setActive(i); };
         pillsRow.appendChild(pill);
 

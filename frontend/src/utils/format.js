@@ -31,6 +31,18 @@ export function formatDecimal(n) {
 }
 
 // "2026-11-03" → "3 Nov", or "3 Nov 2025" in another year.
+/* A tab's short name: the first letter or digit of the name's first two
+   words (split at spaces and hyphens). "Barbell Bench Press - Medium
+   Grip" → BB, "3/4 Sit-Up" → 3S, "Deadlift" → D. */
+export function exerciseInitials(name) {
+    return String(name || "").split(/[\s\-–—]+/)
+        .map(word => (word.match(/[\p{L}\p{N}]/u) || [""])[0])
+        .filter(Boolean)
+        .slice(0, 2)
+        .join("")
+        .toUpperCase();
+}
+
 export function formatShortDate(yyyyMmDd) {
     const [y, m, d] = yyyyMmDd.split("-").map(Number);
     const date = new Date(y, m - 1, d);

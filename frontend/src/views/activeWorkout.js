@@ -39,7 +39,7 @@ import { warmHome } from "./home.js";
 import { setRoute } from "../router.js";
 import { resetExercise } from "../components/resetExercise.js";
 import { resetWorkout } from "../components/resetWorkout.js";
-import { escapeHtml } from "../utils/format.js";
+import { escapeHtml, exerciseInitials } from "../utils/format.js";
 import { mountRestTimer, closeRestPanel, stopRest } from "../components/restTimer.js";
 import { mountWorkoutStopwatch } from "../components/workoutStopwatch.js";
 
@@ -564,7 +564,11 @@ export async function startWorkout(workoutId, options) {
         // Pill — tap to jump, long-press + horizontal drag to reorder.
         const pill = document.createElement("button");
         pill.className = "exercise-pill";
-        pill.innerHTML = `<span class="exercise-pill-num">${i + 1}</span><span class="exercise-pill-name">${escapeHtml(exercise.name)}</span><span class="exercise-pill-count"></span>`;
+        // Its number and initials (BB for Barbell Bench Press): short, so
+        // every tab is about the same size; the full name is its label.
+        pill.setAttribute("aria-label", exercise.name);
+        pill.title = exercise.name;
+        pill.innerHTML = `<span class="exercise-pill-num">${i + 1}</span><span class="exercise-pill-name" aria-hidden="true">${escapeHtml(exerciseInitials(exercise.name))}</span><span class="exercise-pill-count"></span>`;
         pill.onclick = function() {
             const idx = Array.from(pillsRow.children).indexOf(pill);
             if (idx >= 0) setActive(idx);

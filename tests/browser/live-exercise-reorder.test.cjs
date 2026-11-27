@@ -22,7 +22,7 @@ run({ prefix: "livereorder", workoutName: "Live Reorder", exercises: 3 }, "#/wor
             return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
         });
         let a, b;
-        const toName = await page.$eval(`#exercise-pills .exercise-pill:nth-child(${to}) .exercise-pill-name`, e => e.textContent);
+        const toName = await page.$eval(`#exercise-pills .exercise-pill:nth-child(${to})`, e => e.getAttribute("aria-label"));
         /* Hold, then start the drag the way a finger does: utils/dragDrop.js
            arms it 180 ms into the press, and then a move of more than 5 px
            over the pill starts it (the app listens on the pill itself; a
@@ -70,7 +70,7 @@ run({ prefix: "livereorder", workoutName: "Live Reorder", exercises: 3 }, "#/wor
             await t.settle();
             const target = await page.evaluate(name => {
                 const pill = [...document.querySelectorAll("#exercise-pills .exercise-pill:not(.dragging)")]
-                    .find(p => p.querySelector(".exercise-pill-name").textContent === name);
+                    .find(p => p.getAttribute("aria-label") === name);
                 const r = pill.getBoundingClientRect();
                 return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
             }, toName);

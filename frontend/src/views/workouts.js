@@ -21,8 +21,25 @@ import { viewPastSessions } from "./pastSessions.js";
 import { startWorkout } from "./activeWorkout.js";
 import { escapeHtml, formatShortDate } from "../utils/format.js";
 import { pixelArt } from "../utils/pixelArt.js";
-import { workoutTypeTag, attachTypeSelect, workoutTypeLabel, UNCATEGORISED } from "../components/workoutType.js";
+import { workoutTypeTag, attachTypeSelect, workoutTypeLabel, UNCATEGORISED, WORKOUT_TYPES } from "../components/workoutType.js";
+import { SEARCH_ICON, FILTER_ICON, openFilterSheet } from "../components/filterSheet.js";
+import { renderCustomToggle } from "../components/categoryPills.js";
 import { setRoute } from "../router.js";
+
+/* Search and the Type filter, as the Exercises tab has them, kept as they
+   were left when the tab is opened again. The eye (mine only) is for when
+   the app comes with example workouts: it only shows once a workout isn't
+   the account's own (builtIn), and hides those. */
+const NO_FILTERS = { type: null };
+let lastView = { query: "", filters: { ...NO_FILTERS }, mineOnly: false };
+
+function matches(workout, view) {
+    const query = view.query.trim().toLowerCase();
+    if (query && !workout.name.toLowerCase().includes(query)) return false;
+    if (view.filters.type !== null && (workout.type || UNCATEGORISED) !== view.filters.type) return false;
+    if (view.mineOnly && workout.builtIn === true) return false;
+    return true;
+}
 
 export function renderWorkouts() {
     clearNavGuard();
@@ -35,6 +52,14 @@ export function renderWorkouts() {
             <h1 class="tab-title">Workouts</h1>
             <button type="button" class="tab-head-btn" id="workouts-create-btn" aria-label="Create workout">${PLUS_ICON}</button>
         </header>
+        <div class="library-searchbar">
+            <label class="search-box">${SEARCH_ICON}<input type="search" id="workouts-search" class="search-box-input" placeholder="Search workouts"
+                   autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search"></label>
+            <button type="button" class="filter-btn" id="workouts-filter-btn" aria-label="Filters" aria-haspopup="dialog">${FILTER_ICON}<span class="filter-btn-dot" hidden></span></button>
+            <button type="button" class="btn-secondary eye-btn" id="workouts-eye-btn" aria-label="Hide example workouts" hidden></button>
+        </div>
+        <p class="custom-only-note" id="workouts-mine-note" hidden>Showing your own workouts only.</p>
+        <div class="active-filters" id="workouts-active-filters" hidden></div>
         <div class="section-label" id="workouts-label"></div>
         <ul id="workout-list" class="workout-cards"></ul>
     `;
@@ -42,12 +67,59 @@ export function renderWorkouts() {
     document.getElementById("workouts-create-btn").onclick = function() { renderCreateWorkoutPage(); };
 
     const list = document.getElementById("workout-list");
-    drawWorkoutRows(list);
+    const search = document.getElementById("workouts-search");
+    const filterBtn = document.getElementById("workouts-filter-btn");
+    const activeFilters = document.getElementById("workouts-active-filters");
+    const eye = document.getElementById("workouts-eye-btn");
+    const mineNote = document.getElementById("workouts-mine-note");
+    const view = { ...lastView, filters: { ...lastView.filters } };
+    search.value = view.query;
+
+    function draw() {
+        lastView = { ...view, filters: { ...view.filters } };
+        search.placeholder = `Search ${state.workouts.length} workout${state.workouts.length === 1 ? "" : "s"}`;
+        // What's picked: a dot on the sliders, and a chip that unpicks it.
+        const on = view.filters.type !== null;
+        filterBtn.querySelector(".filter-btn-dot").hidden = !on;
+        filterBtn.classList.toggle("on", on);
+        activeFilters.hidden = !on;
+        activeFilters.innerHTML = "";
+        if (on) {
+            const label = workoutTypeLabel(view.filters.type);
+            const chip = document.createElement("button");
+            chip.type = "button";
+            chip.className = "filter-chip";
+            chip.setAttribute("aria-label", `Remove filter ${label}`);
+            chip.innerHTML = `${escapeHtml(label)}<span aria-hidden="true">&#10005;</span>`;
+            chip.onclick = function() { view.filters = { ...NO_FILTERS }; draw(); };
+            activeFilters.appendChild(chip);
+        }
+        eye.hidden = !state.workouts.some(w => w.builtIn === true);
+        if (eye.hidden) view.mineOnly = false;
+        renderCustomToggle(eye, mineNote, view.mineOnly, function(next) { view.mineOnly = next; draw(); });
+        drawWorkoutRows(list, view);
+    }
+    filterBtn.onclick = function() {
+        openFilterSheet({
+            sections: [{ key: "type", label: "Type", id: "workouts-type-row",
+                options: [...WORKOUT_TYPES, [UNCATEGORISED, "Uncategorised"]] }],
+            start: view.filters,
+            none: NO_FILTERS,
+            onChange: function(filters) { view.filters = filters; draw(); },
+            count: f => state.workouts.filter(w => matches(w, { ...view, filters: f })).length,
+            noun: ["workout", "workouts"],
+            idPrefix: "workouts"
+        });
+    };
+    search.oninput = function() { view.query = search.value; draw(); };
+    // Return/Search on the keyboard just puts it away.
+    search.onkeydown = function(e) { if (e.key === "Enter") search.blur(); };
+    draw();
     // state.workouts is loaded at startup, so exercise counts can be stale
     // (exercises added or removed since). Draw now, then again once fresh.
     fetchWorkouts().then(function(fresh) {
         state.workouts = fresh;
-        if (list.isConnected) drawWorkoutRows(list);
+        if (list.isConnected) draw();
     }).catch(function() { /* keep the cached list */ });
 }
 
@@ -67,15 +139,22 @@ const PLUS_ICON = pixelArt([
    a full-width Start (Resume for the one in progress), so a known workout
    starts in one tap. An empty workout gets + Add exercises instead.
    Tapping the card opens the workout. */
-function drawWorkoutRows(list) {
+function drawWorkoutRows(list, view) {
     list.innerHTML = "";
+    const all = state.workouts.length;
+    const shown = state.workouts.filter(w => matches(w, view));
+    // "My workouts 6", or "My workouts 1 of 6" while searching or filtering.
     const label = document.getElementById("workouts-label");
     if (label) {
-        label.innerHTML = state.workouts.length
-            ? `My workouts <span class="section-count">${state.workouts.length}</span>` : "";
+        label.innerHTML = all
+            ? `My workouts <span class="section-count">${shown.length === all ? all : `${shown.length} of ${all}`}</span>` : "";
     }
-    if (state.workouts.length === 0) {
+    if (all === 0) {
         list.innerHTML = `<li class="workouts-empty">No workouts yet. Tap + to make your first one.</li>`;
+        return;
+    }
+    if (shown.length === 0) {
+        list.innerHTML = `<li class="workouts-empty">No workouts match.</li>`;
         return;
     }
     const live = liveWorkout();
@@ -89,7 +168,7 @@ function drawWorkoutRows(list) {
         if (known !== undefined) repeats.set(w.id, known);
         fetchRepeat(w.id, today).then(rule => repeats.set(w.id, rule), () => {});
     }
-    for (const workout of state.workouts) {
+    for (const workout of shown) {
         const item = document.createElement("li");
         item.className = "workout-row workout-card";
         item.onclick = function() { viewWorkout(workout.id); };

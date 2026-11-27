@@ -22,7 +22,7 @@ export function workoutTypeTag(type) {
     return `<span class="type-tag">${workoutTypeLabel(type)}</span>`;
 }
 
-/* A drop-down list of every type, plus "Uncategorised" to clear it, laid
+/* A drop-down list of every type, with "Uncategorised" (none) first, laid
    invisibly over display (the tag or field that shows the type), so a tap
    on it opens the phone's own list. onChange(type) gets a new choice;
    returns set(type) to show another (e.g. after a failed save). */
@@ -35,7 +35,7 @@ export function attachTypeSelect(display, current, onChange) {
     select.className = "type-select";
     select.id = display.id + "-select";
     select.setAttribute("aria-label", "Workout type");
-    select.innerHTML = [...WORKOUT_TYPES, [UNCATEGORISED, "Uncategorised"]]
+    select.innerHTML = [[UNCATEGORISED, "Uncategorised"], ...WORKOUT_TYPES]
         .map(([value, label]) => `<option value="${value}">${label}</option>`).join("");
     wrap.appendChild(select);
     // The display is just looked at; the list takes the taps.

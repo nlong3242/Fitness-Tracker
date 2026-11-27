@@ -77,7 +77,7 @@ run({ prefix: "wtab", workoutName: "Push Day", exercises: 2 }, "#/home", async t
     });
     check("a tap on the tag opens the list", covers === "workout-type-btn-select", covers);
     const options = await page.$$eval("#workout-type-btn-select option", os => os.map(o => o.textContent));
-    check("16 choices", options.length === 16 && options[0] === "Full body" && options[15] === "Uncategorised", options.join(","));
+    check("16 choices, Uncategorised first", options.length === 16 && options[0] === "Uncategorised" && options[1] === "Full body", options.join(","));
     check("the current one is chosen", await page.$eval("#workout-type-btn-select", s => s.value) === "UNCATEGORISED");
     const saved = page.waitForResponse(r => r.request().method() === "PATCH" && /\/workouts\/\d+$/.test(r.url()));
     await page.select("#workout-type-btn-select", "PUSH");

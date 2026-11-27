@@ -56,6 +56,11 @@
     padding: 8px 4px;
 }
 
+/* Workouts keeps it hidden until there are example workouts to hide. */
+.eye-btn[hidden] {
+    display: none;
+}
+
 .eye-icon {
     display: block;
     width: 39px;

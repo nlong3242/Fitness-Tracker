@@ -6,22 +6,25 @@ run({ prefix: "wbuttons", workoutName: "Buttons Test" }, "#/workouts", async t =
     const { page, check } = t;
     await t.startWorkout();
 
+    // Add Set spans the sets box, and the Notes row the notes box.
     const box = () => page.evaluate(() => {
         const card = document.querySelector(".exercise-card.active");
-        const inner = card.getBoundingClientRect();
-        const cs = getComputedStyle(card);
-        const contentW = inner.width - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)
-            - parseFloat(cs.borderLeftWidth) - parseFloat(cs.borderRightWidth);
+        const inner = sel => {
+            const el = card.querySelector(sel);
+            const r = el.getBoundingClientRect();
+            const cs = getComputedStyle(el);
+            return Math.round(r.width - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)
+                - parseFloat(cs.borderLeftWidth) - parseFloat(cs.borderRightWidth));
+        };
         const r = sel => { const b = card.querySelector(sel).getBoundingClientRect(); return { w: Math.round(b.width), h: Math.round(b.height) }; };
-        return { contentW: Math.round(contentW), set: r(".add-set-btn"), notes: r(".notes-toggle-btn") };
+        return { setsW: inner(".exercise-sets-box"), notesW: inner(".notes-wrapper"), set: r(".add-set-btn"), notes: r(".notes-toggle-btn") };
     });
 
     const b = await box();
-    check("Add Set spans the card", Math.abs(b.set.w - b.contentW) <= 1, JSON.stringify(b));
-    check("Add Notes spans the card", Math.abs(b.notes.w - b.contentW) <= 1, JSON.stringify(b));
+    check("Add Set spans its box", Math.abs(b.set.w - b.setsW) <= 1, JSON.stringify(b));
+    check("the Notes row spans its box", Math.abs(b.notes.w - b.notesW) <= 1, JSON.stringify(b));
     check("Add Set is at least 44 px tall", b.set.h >= 44, b.set.h);
-    check("Add Notes is at least 40 px tall", b.notes.h >= 40, b.notes.h);
-    check("Add Notes is shorter than Add Set", b.notes.h < b.set.h, `${b.notes.h} < ${b.set.h}`);
+    check("the Notes row is at least 40 px tall", b.notes.h >= 40, b.notes.h);
     await t.shot("workout-buttons-01");
 
     // Add Set still adds a row

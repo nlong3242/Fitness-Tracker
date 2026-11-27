@@ -64,7 +64,7 @@ run({ prefix: "stopwatch", workoutName: "Stopwatch Test" }, "#/workouts", async 
     // 4. The first set sends the Start time with the new session
     const created = page.waitForResponse(r =>
         r.request().method() === "POST" && /\/workouts\/\d+\/sessions$/.test(r.url()), { timeout: 15000 });
-    await page.click(".exercise-card.active > button");
+    await page.click(".exercise-card.active .add-set-btn");
     const row = (await page.$$(".exercise-card.active .set-input-row"))[0];
     const w = await row.$(".weight-input");
     const r = await row.$(".reps-input");

@@ -19,7 +19,7 @@ run({ prefix: "planlink", workoutName: "Linked Day", exercises: 1 }, "#/home", a
         await page.waitForSelector("#home-day-card .home-card-btn.live", { timeout: 15000 });
         await t.settle();
         await page.click("#home-day-card .home-card-btn.live");
-        await page.waitForSelector(".exercise-card.active > .add-set-btn", { timeout: 15000 });
+        await page.waitForSelector(".exercise-card.active .add-set-btn", { timeout: 15000 });
         await t.settle();
     }
 
@@ -30,12 +30,12 @@ run({ prefix: "planlink", workoutName: "Linked Day", exercises: 1 }, "#/home", a
     await page.waitForSelector('.schedule-row [data-action="start"]:not([disabled])');
     await t.settle();
     await page.click('.schedule-row [data-action="start"]');
-    await page.waitForSelector(".exercise-card.active > .add-set-btn", { timeout: 15000 });
+    await page.waitForSelector(".exercise-card.active .add-set-btn", { timeout: 15000 });
     await t.settle();
 
     // 1. Before the first set (only this device knows it's started)
     await leaveReloadResume();
-    await page.click(".exercise-card.active > .add-set-btn");
+    await page.click(".exercise-card.active .add-set-btn");
     const set = (await page.$$(".exercise-card.active .set-input-row")).pop();
     const created = page.waitForResponse(r => r.request().method() === "POST" && /\/workouts\/\d+\/sessions$/.test(r.url()));
     await (await set.$(".weight-input")).type("50");

@@ -41,7 +41,7 @@ run({ prefix: "restoff", workoutName: "Rest Off" }, "#/settings/rest", async t =
 
     // A logged set starts no rest
     await t.startWorkout();
-    await page.click(".exercise-card.active > button");
+    await page.click(".exercise-card.active .add-set-btn");
     const created = t.response("POST", /\/sets\?exerciseId=/);
     const row = (await page.$$(".exercise-card.active .set-input-row"))[0];
     await (await row.$(".weight-input")).type("40");

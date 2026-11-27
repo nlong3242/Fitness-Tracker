@@ -20,11 +20,11 @@ run({ prefix: "twodev", workoutName: "Here Day", exercises: 1 }, "#/home", async
     // Here: start Here Day and log its first set; returns the question asked
     async function logFirstSetHere() {
         await t.startWorkout();
-        await page.waitForSelector(".exercise-card.active > .add-set-btn");
+        await page.waitForSelector(".exercise-card.active .add-set-btn");
         await t.settle(); // last time's sets are in
         // Add Set, then the new row (not one that was already there).
         const before = (await page.$$(".exercise-card.active .set-input-row")).length;
-        await page.click(".exercise-card.active > .add-set-btn");
+        await page.click(".exercise-card.active .add-set-btn");
         await page.waitForFunction(n => document.querySelectorAll(".exercise-card.active .set-input-row").length === n + 1, {}, before);
         const row = (await page.$$(".exercise-card.active .set-input-row")).pop();
         await (await row.$(".weight-input")).type("60");

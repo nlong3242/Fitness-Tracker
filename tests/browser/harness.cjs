@@ -276,7 +276,7 @@ function run(seed, hash, body) {
             async logSet(weight, reps) {
                 const rows = ".exercise-card.active .set-input-row";
                 const before = (await page.$$(rows)).length;
-                await page.click(".exercise-card.active > .add-set-btn");
+                await page.click(".exercise-card.active .add-set-btn");
                 await page.waitForFunction((s, n) => document.querySelectorAll(s).length === n + 1, {}, rows, before);
                 const row = (await page.$$(rows)).pop();
                 const posted = page.waitForResponse(r => r.request().method() === "POST" && /\/sets\?exerciseId=/.test(r.url()),

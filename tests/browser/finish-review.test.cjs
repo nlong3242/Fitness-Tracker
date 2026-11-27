@@ -11,7 +11,7 @@ run({ prefix: "finrev", workoutName: "Fin Day", exercises: 2 }, "#/workouts", as
 
     // Two sets on the first exercise: 60 × 8, 70 × 5
     for (const [w, r] of [[60, 8], [70, 5]]) {
-        await page.click(".exercise-card.active > .add-set-btn");
+        await page.click(".exercise-card.active .add-set-btn");
         const row = (await page.$$(".exercise-card.active .set-input-row")).pop();
         const posted = t.response("POST", /\/sets\?exerciseId=/);
         await (await row.$(".weight-input")).type(String(w));

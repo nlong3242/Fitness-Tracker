@@ -419,6 +419,12 @@ export async function startWorkout(workoutId, options) {
             const rows = card.querySelectorAll(".set-input-row").length;
             const logged = card.querySelectorAll(".set-input-row.saved").length;
             const pill = pillsRow.children[i];
+            // Numbers by place, so a reorder renumbers them.
+            const num = String(i + 1);
+            const pillNum = pill.querySelector(".exercise-pill-num");
+            if (pillNum.textContent !== num) pillNum.textContent = num;
+            const cardNum = card.querySelector(".exercise-card-num");
+            if (cardNum && cardNum.textContent !== num) cardNum.textContent = num;
             const count = pill.querySelector(".exercise-pill-count");
             const text = i === currentIndex && rows > 0 ? `${logged}/${rows}` : "";
             if (count.textContent !== text) count.textContent = text;
@@ -558,7 +564,7 @@ export async function startWorkout(workoutId, options) {
         // Pill — tap to jump, long-press + horizontal drag to reorder.
         const pill = document.createElement("button");
         pill.className = "exercise-pill";
-        pill.innerHTML = `<span class="exercise-pill-name">${escapeHtml(exercise.name)}</span><span class="exercise-pill-count"></span>`;
+        pill.innerHTML = `<span class="exercise-pill-num">${i + 1}</span><span class="exercise-pill-name">${escapeHtml(exercise.name)}</span><span class="exercise-pill-count"></span>`;
         pill.onclick = function() {
             const idx = Array.from(pillsRow.children).indexOf(pill);
             if (idx >= 0) setActive(idx);

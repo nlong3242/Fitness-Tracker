@@ -40,14 +40,20 @@ export function appendExerciseCard(cards, workout, exercise, i, { saved, elsewhe
     // Under the name: its category and equipment ("Chest · Barbell").
     const sub = [exercise.category ? formatCategoryLabel(exercise.category) : null,
         exercise.equipment && exercise.equipment !== "None" ? exercise.equipment : null].filter(Boolean).join(" · ");
+    // Its place in the workout in a box before the name (the live page
+    // renumbers it after a reorder), then the name, then the sets in a box
+    // with + Add Set at its foot, and the notes in a box of their own.
     card.innerHTML = `
         <div class="exercise-card-head">
+            <span class="exercise-card-num">${i + 1}</span>
             <div class="exercise-card-name">
                 <h3 class="exercise-card-title">${escapeHtml(exercise.name)}</h3>
                 ${sub ? `<span class="exercise-card-sub">${escapeHtml(sub)}</span>` : ""}
             </div>
         </div>
-        <div id="sets-${i}"></div>
+        <div class="exercise-sets-box">
+            <div id="sets-${i}"></div>
+        </div>
     `;
     card.querySelector(".exercise-card-title").onclick = function() {
         showExerciseReadOnlyModal(exercise);
@@ -79,8 +85,8 @@ export function appendExerciseCard(cards, workout, exercise, i, { saved, elsewhe
         renumberSetRows(i, exercise);
     };
 
-    card.appendChild(addSetBtn);
-    // Notes as the card's last row: "Notes  Add a note  ›".
+    card.querySelector(".exercise-sets-box").appendChild(addSetBtn);
+    // Notes in their box: "Notes  Add a note  ›", or the note itself.
     const notes = createNotesPanel(exercise);
     notes.querySelector(".notes-toggle-btn").innerHTML =
         `<span class="notes-row-label">Notes</span><span class="notes-row-sub">Add a note</span><span class="notes-row-chevron" aria-hidden="true">&#8250;</span>`;

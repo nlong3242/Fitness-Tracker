@@ -50,17 +50,17 @@ run({ prefix: "calfuture", workoutName: "Later Day", exercises: 1 }, "#/home", a
         let target = rows[0];
         for (const r of rows) if ((await r.$eval(".schedule-row-name", n => n.textContent)).startsWith(rowName)) target = r;
         await (await target.$('[data-action="start"]')).click();
-        await page.waitForSelector(".exercise-card.active > .add-set-btn", { timeout: 15000 });
+        await page.waitForSelector(".exercise-card.active .add-set-btn", { timeout: 15000 });
         await t.settle();
         await t.tap("#workout-home-btn");
         await page.waitForSelector("#home-day-card .home-card-btn.live");
         await t.settle();
         await t.tap("#home-day-card .home-card-btn.live");
-        await page.waitForSelector(".exercise-card.active > .add-set-btn");
+        await page.waitForSelector(".exercise-card.active .add-set-btn");
         await t.settle();
         // Add Set, then the new row (not one that was already there).
         const before = (await page.$$(".exercise-card.active .set-input-row")).length;
-        await page.click(".exercise-card.active > .add-set-btn");
+        await page.click(".exercise-card.active .add-set-btn");
         await page.waitForFunction(n => document.querySelectorAll(".exercise-card.active .set-input-row").length === n + 1, {}, before);
         const set = (await page.$$(".exercise-card.active .set-input-row")).pop();
         const posted = t.response("POST", /\/sets\?exerciseId=/);

@@ -73,7 +73,7 @@ run({ prefix: "edexer", workoutName: "Past Exercises", exercises: 2 }, "#/workou
         await page.click("#picker-add-btn");
     };
     const logSet = async (weight, reps) => {
-        await page.click(".exercise-card.active > .add-set-btn");
+        await page.click(".exercise-card.active .add-set-btn");
         const row = (await page.$$(".exercise-card.active .set-input-row")).pop();
         const posted = t.response("POST", /\/sets\?exerciseId=/);
         await (await row.$(".weight-input")).type(String(weight));

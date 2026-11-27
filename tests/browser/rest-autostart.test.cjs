@@ -24,7 +24,7 @@ run({ prefix: "autorest", workoutName: "Auto Rest", restSeconds: 45 }, "#/workou
     const rows = () => page.$$(".exercise-card.active .set-input-row");
     const setPost = () => t.response("POST", /\/sets\?exerciseId=/);
     const setPut = () => t.response("PUT", /\/sets\/\d+$/);
-    const addSet = () => page.click(".exercise-card.active > button");
+    const addSet = () => page.click(".exercise-card.active .add-set-btn");
     const stopRest = async () => {
         await page.click("#rest-timer-btn");
         await page.click(".rest-timer-stop");

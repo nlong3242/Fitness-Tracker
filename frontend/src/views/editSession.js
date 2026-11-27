@@ -220,7 +220,7 @@ export async function editPastSession(workoutId, sessionId, sessionDate, options
 
         const pill = document.createElement("button");
         pill.className = "exercise-pill";
-        pill.innerHTML = `<span class="exercise-pill-name">${escapeHtml(exercise.name)}</span>`;
+        pill.innerHTML = `<span class="exercise-pill-num">${i + 1}</span><span class="exercise-pill-name">${escapeHtml(exercise.name)}</span>`;
         pill.onclick = function() { setActive(i); };
         pillsRow.appendChild(pill);
 

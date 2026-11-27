@@ -551,3 +551,183 @@
 .finish-stats .stat-unit {
     margin-left: 6px;
 }
+
+/* ---------- The exercise on the page, not in a card ----------
+   A number box and the name, then the sets in a box with + Add Set at its
+   foot, and the notes in a box of their own. The two boxes reach a little
+   wider than the text above them. */
+.exercise-card {
+    margin: 14px 0 12px;
+    padding: 0;
+    background: none;
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+}
+
+.exercise-card-head {
+    align-items: center;
+    gap: 10px;
+}
+
+.exercise-card-num {
+    flex-shrink: 0;
+    width: 40px;
+    height: 40px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    font-size: 1.3em;
+    color: var(--text-primary);
+    background: var(--surface);
+    border: 2px solid var(--frame);
+    border-radius: 3px;
+    box-shadow: 0 2px 0 var(--shadow-hard);
+}
+
+.exercise-card .exercise-card-title {
+    font-size: 1.35em;
+}
+
+.exercise-card-head .more-btn {
+    margin-top: 0;
+}
+
+.exercise-sets-box,
+.exercise-card .notes-wrapper {
+    margin: 12px -8px 0;
+    background: var(--surface);
+    border: 2px solid var(--frame);
+    border-radius: 4px;
+    box-shadow: var(--panel-shadow);
+}
+
+.exercise-sets-box {
+    padding: 8px 12px 12px;
+}
+
+.exercise-sets-box .add-set-btn {
+    margin-top: 10px;
+}
+
+/* Bigger set rows. */
+.exercise-card .set-input {
+    padding: 15px 14px;
+    font-size: 1.3em;
+}
+
+.exercise-card .set-input-row.saved .set-input {
+    padding: 13px 12px;
+}
+
+.exercise-card .set-input-row .set-input-num {
+    font-size: 1.3em;
+}
+
+/* Notes: "Notes  Add a note  ›" as the box's one row, or the note under a
+   Notes / Edit line. */
+.exercise-card .notes-wrapper {
+    padding: 2px 12px;
+}
+
+.exercise-card .notes-toggle-btn,
+.exercise-card .notes-toggle-btn:active {
+    width: 100%;
+    min-height: 48px;
+}
+
+.exercise-card .notes-box,
+.exercise-card .notes-box:hover {
+    position: relative;
+    margin: 0;
+    padding: 34px 0 12px;
+    font-size: 0.85em;
+    line-height: 1.45;
+    background: none;
+    border: none;
+}
+
+.exercise-card .notes-box::before,
+.exercise-card .notes-box::after {
+    position: absolute;
+    top: 10px;
+    line-height: 1.2;
+}
+
+.exercise-card .notes-box::before {
+    content: "Notes";
+    left: 0;
+    font-size: 1.18em;
+}
+
+.exercise-card .notes-box::after {
+    content: "Edit";
+    right: 0;
+    font-size: 0.8em;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--text-muted);
+}
+
+.exercise-card .notes-panel {
+    padding: 10px 0 12px;
+}
+
+/* The tabs: a number box, the name, and on the showing one its count.
+   The showing one is light pink; one with every set logged has a green
+   number. */
+.exercise-pill,
+.exercise-pill:active {
+    height: 46px;
+    max-width: 200px;
+    gap: 8px;
+    padding: 0 12px 0 6px;
+    font-size: 0.9em;
+    color: var(--text-primary);
+    background: var(--surface);
+    border: 2px solid var(--frame);
+    box-shadow: 0 2px 0 var(--shadow-hard);
+}
+
+.exercise-pill-num {
+    flex-shrink: 0;
+    width: 28px;
+    height: 28px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    border: 2px solid var(--frame);
+    border-radius: 3px;
+    background: var(--surface);
+}
+
+.exercise-pill.active,
+.exercise-pill.active:active {
+    color: var(--text-primary);
+    background: var(--accent-pink-light);
+    border-color: var(--accent-pink-deep);
+    box-shadow: 0 2px 0 var(--accent-pink-deep);
+}
+
+.exercise-pill.active .exercise-pill-num {
+    border-color: var(--accent-pink-deep);
+}
+
+.exercise-pill.done {
+    color: var(--text-primary);
+    border-color: var(--frame);
+}
+
+.exercise-pill.done .exercise-pill-num {
+    color: var(--action-text);
+    border-color: var(--action);
+}
+
+@media (hover: hover) {
+    .exercise-pill:hover:not(.active) {
+        background: var(--surface);
+        opacity: 0.85;
+    }
+}

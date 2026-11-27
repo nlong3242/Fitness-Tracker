@@ -136,7 +136,7 @@ run({ prefix: "restset", workoutName: "Settings Rest" }, "#/settings", async t =
     check("timer panel highlights no quick time for 2:15",
         (await page.$$eval("#rest-timer-panel .rest-timer-chip.mine", els => els.length)) === 0);
     await page.mouse.click(195, 150); // close the panel
-    await page.click(".exercise-card.active > button");
+    await page.click(".exercise-card.active .add-set-btn");
     const created = t.response("POST", /\/sets\?exerciseId=/);
     const row = (await page.$$(".exercise-card.active .set-input-row"))[0];
     await (await row.$(".weight-input")).type("40");

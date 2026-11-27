@@ -122,7 +122,7 @@ run({ prefix: "editses", workoutName: "Edit Past", exercises: 1 }, "#/workouts",
     const liveSets = await t.api("GET", `/sessions/${live.id}/sets`);
     check("with its set", liveSets.length === 1 && liveSets[0].weight === 90, JSON.stringify(liveSets));
     // One back, so it isn't tidied away on leaving (edit-session-exercises).
-    await page.click(".exercise-card.active > .add-set-btn");
+    await page.click(".exercise-card.active .add-set-btn");
     const backRow = (await page.$$(".exercise-card.active .set-input-row")).pop();
     const postedBack = page.waitForResponse(x => x.request().method() === "POST" && /\/sets\?exerciseId=/.test(x.url()));
     await (await backRow.$(".weight-input")).type("22");

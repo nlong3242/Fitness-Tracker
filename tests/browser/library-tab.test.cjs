@@ -103,9 +103,29 @@ run({ prefix: "libtab", workoutName: "Lib Day", exercises: 1 }, "#/home", async 
     check("dragged from a pill: closes without picking it", (await chips()).length === 0);
     // A quick flick down closes it from a short way.
     await openSheet();
-    await dragFrom(handle.x + handle.width / 2, handle.y + 8, 60, { steps: 2 });
+    /* Sent inside the page in one go, so it's quick on any machine: the
+       sheet reads a flick from the moves in the last 80 ms, and with the
+       full set running, each of Puppeteer's mouse steps (a round trip to
+       the browser) can take longer than that, a stopped finger. */
+    await page.evaluate((x, y) => {
+        const sheet = document.querySelector(".sheet");
+        const at = (type, dy) => sheet.dispatchEvent(new PointerEvent(type, {
+            pointerId: 1, pointerType: "mouse", isPrimary: true, button: 0, buttons: type === "pointerup" ? 0 : 1,
+            clientX: x, clientY: y + dy, bubbles: true, cancelable: true }));
+        at("pointerdown", 0);
+        at("pointermove", 30);
+        at("pointermove", 60);
+        at("pointerup", 60);
+    }, handle.x + handle.width / 2, handle.y + 8);
     await page.waitForFunction(() => !document.querySelector(".sheet-backdrop"), { timeout: 3000 }).catch(() => {});
     check("a flick down closes it", !(await page.$(".sheet-backdrop")));
+    // The same 60 px let go after a pause isn't a flick: it springs back.
+    await openSheet();
+    await dragFrom(handle.x + handle.width / 2, handle.y + 8, 60, { pause: true });
+    await t.settle();
+    check("the same drag, let go slowly: stays open", !!(await page.$(".sheet-backdrop.open")) && await sheetTop() === restTop);
+    await page.mouse.click(4, 4);
+    await page.waitForFunction(() => !document.querySelector(".sheet-backdrop"));
 
     // A pick applies at once, behind the open sheet; the count follows.
     await openSheet();

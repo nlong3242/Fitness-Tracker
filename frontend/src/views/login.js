@@ -24,7 +24,7 @@ let showing = false;
 // (SignupRequest). The browser's own email check accepts "name@gmail".
 const EMAIL_FORMAT = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
-const ICON = "icons/apple-touch-icon.png";
+export const ICON = "icons/apple-touch-icon.png";
 
 // Real screens of the app (images/onboarding, taken from a seeded test run).
 const SLIDES = [
@@ -232,7 +232,7 @@ function serverMessage(result) {
     return "Something went wrong. Please try again.";
 }
 
-function backRow(extra = "") {
+export function backRow(extra = "") {
     return `<div class="onb-top">
         <button type="button" class="back-link" id="onb-back">${BACK_GLYPH} Back</button>${extra}
     </div>`;
@@ -316,7 +316,7 @@ function loginHtml() {
 // a short line, the field(s), the button at the bottom.
 const STEPS = 5;
 
-function stepHtml(n, title, text, fields, button) {
+export function stepHtml(n, title, text, fields, button, after = "") {
     return `
         <form class="onb-page onb-step" id="auth-form" data-step="${n}" novalidate>
             ${backRow(`<span class="onb-step-count">Step ${n} of ${STEPS}</span>`)}
@@ -329,7 +329,7 @@ function stepHtml(n, title, text, fields, button) {
                 <p class="auth-error" id="auth-error" role="alert" hidden></p>
             </div>
             <div class="onb-bottom">
-                <button type="submit" class="onb-main" id="auth-submit">${button}</button>
+                <button type="submit" class="onb-main" id="auth-submit">${button}</button>${after}
             </div>
         </form>`;
 }

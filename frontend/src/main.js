@@ -3,8 +3,7 @@ import { fetchWorkouts, fetchUnfinishedSession, fetchMe, fetchProfile, setUnauth
 import { getToken, rememberLoggedInHere } from "./auth.js";
 import { renderBottomNav } from "./components/bottomNav.js";
 import { renderLoginPage } from "./views/login.js";
-import { showProfileSetup } from "./views/profile.js";
-import { renderHomePage } from "./views/home.js";
+import { showSetupSteps } from "./views/setup.js";
 import { restoreRoute } from "./router.js";
 import { tidyLeftSessions } from "./views/editSession.js";
 import { initLiveWorkout } from "./components/liveWorkout.js";
@@ -94,6 +93,9 @@ async function bootstrap() {
         state.profile = await fetchProfile();
         needsProfile = state.profile === null;
     } catch (e) { /* keep going without it */ }
+    // No profile yet (just signed up, or closed part-way through): the
+    // sign-up steps from step 3 go over the app until it's saved.
+    if (needsProfile) showSetupSteps();
     await restoreInProgressSession();
     renderBottomNav();
     initLiveWorkout();
@@ -101,8 +103,6 @@ async function bootstrap() {
     await restoreRoute();
     // A past workout emptied on its editing page while the app closed there.
     tidyLeftSessions();
-    // Home shows the name and weekly goal: draw it again once they exist.
-    if (needsProfile) showProfileSetup(function() { if (document.getElementById("home-greeting")) renderHomePage(); });
     startIdleWatch();
     checkLoginWhenShown();
 }

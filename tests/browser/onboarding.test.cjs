@@ -236,5 +236,5 @@ run({ prefix: "onboard", workoutName: "Onboard Day" }, "#/home", async t => {
     await Promise.all([page.waitForNavigation({ waitUntil: "domcontentloaded" }), page.click("#auth-submit")]);
     check("Create account: logged in as the new account", await t.waitFor(() => !!localStorage.getItem("fitness.authToken"))
         && !(await page.$("#auth-screen")));
-    check("…and asked about themselves next", !!(await page.waitForSelector("#profile-setup", { timeout: 15000 }).catch(() => null)));
+    check("…and on to step 3", !!(await page.waitForSelector("#setup-screen[data-page=name]", { timeout: 15000 }).catch(() => null)));
 });

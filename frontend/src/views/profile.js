@@ -4,14 +4,11 @@ import { fetchProfile, saveProfile } from "../api.js";
 import { state } from "../state.js";
 import { renderSettingsPage } from "./settings.js";
 
-/* The profile form, used two ways:
-   - showProfileSetup(): once, when an account has no profile yet (right
-     after sign-up, or an account from before profiles). A full-screen
-     layer like the login page, with Save only: the name is required.
-   - renderProfilePage(): edit it any time from Settings.
-   Only the name is required; the rest can stay blank. */
+/* The profile form: renderProfilePage(), edit it any time from Settings.
+   Only the name is required; the rest can stay blank. A new account fills
+   it in the sign-up steps instead (views/setup.js). */
 
-const MAX_GOAL = 14;   // twice a day; the server checks the same
+export const MAX_GOAL = 14;   // twice a day; the server checks the same
 
 /* Two cards like Settings: You (name, date of birth, height) and Goal (workouts a
    week, − n +), then a full-width button. Date of Birth shows the date and the age;
@@ -61,7 +58,7 @@ function formHtml(saveLabel) {
 }
 
 // "12 Mar 1998 · 28", or "Pick a date".
-function birthText(iso) {
+export function birthText(iso) {
     if (!iso) return `<span class="profile-placeholder">Pick a date</span>`;
     const [y, m, d] = iso.split("-").map(Number);
     const now = new Date();
@@ -71,12 +68,12 @@ function birthText(iso) {
     return age >= 0 ? `${date} · ${age}` : date;
 }
 
-function localIso(date) {
+export function localIso(date) {
     return date.toLocaleDateString("en-CA"); // YYYY-MM-DD, local time
 }
 
 // This week's Monday (Monday-start weeks, like Home and the calendar).
-function thisMonday() {
+export function thisMonday() {
     const now = new Date();
     return new Date(now.getFullYear(), now.getMonth(), now.getDate() - (now.getDay() + 6) % 7);
 }
@@ -187,27 +184,6 @@ function wireForm(profile, onSaved) {
             submit.disabled = false;
         }
     };
-}
-
-// Below the login layer (z-index 2000): if the login lapses meanwhile, the
-// login page shows on top, and this is still here after logging in again.
-export function showProfileSetup(onDone) {
-    if (document.getElementById("profile-setup")) return;
-    const screen = document.createElement("div");
-    screen.className = "auth-screen profile-setup";
-    screen.id = "profile-setup";
-    screen.innerHTML = `
-        <div class="auth-page profile-setup-page">
-            <h2 class="page-title profile-heading">Welcome!</h2>
-            <p class="profile-intro">Tell the app a little about you. Only your name is needed; the rest can wait, and you can change it any time in Settings.</p>
-            ${formHtml("Let's go")}
-        </div>
-    `;
-    document.body.appendChild(screen);
-    wireForm(null, function() {
-        screen.remove();
-        if (onDone) onDone();
-    });
 }
 
 export async function renderProfilePage() {

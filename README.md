@@ -12,7 +12,7 @@ A mobile-first workout tracker: plan workouts, log every set at the gym, and see
 
 ## Testing
 
-401 backend tests and 51 browser test scripts. Both run on GitHub Actions for every push and pull request.
+401 backend tests and 53 browser test scripts. Both run on GitHub Actions for every push and pull request.
 
 - **Service and repository tests** (`@DataJpaTest`) run the business logic and queries against an in-memory database, such as auth, bodyweight, exercise history and finishing a workout.
 - **MockMvc tests** call the REST endpoints the way the app does, checking status codes, JSON and validation. [`DataIsolationTest`](backend/fitness-tracker/src/test/java/com/tsu2track/fitness_tracker/DataIsolationTest.java) has account B try every endpoint with account A's ids, and expects "not found" each time.
@@ -71,8 +71,9 @@ How to run them is under [Running the tests](#running-the-tests).
 - Every page you open has the same **‹ Back** at its top left, going back to where you came from.
 
 ### Accounts
-- Sign up with an **invite code**, then log in. Each account only sees its own data.
-- A **profile** (name, optional date of birth, height, weekly goal).
+- A first open shows a **Welcome** page and four **intro slides** (real screens of the app), then **sign-up in five steps**: invite code, email and password (the account is made here), name, weekly goal, and an optional date of birth and height. Then "Make my first workout" or look around first. Closing the app part-way through picks up again at the name.
+- **Log in** has its own page; after logging out, or when a login expires, the app opens straight on it. Each account only sees its own data.
+- A **profile** (name, optional date of birth, height, weekly goal), edited in Settings.
 - **Settings**: edit the profile, set the timers (rest time, stopwatch on/off), change the password, and log out on this device or everywhere.
 
 ## Tech stack

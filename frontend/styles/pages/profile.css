@@ -1,22 +1,6 @@
 /* Profile — views/profile.js. Two cards like Settings (You, Goal), a row
    each with the label on the left and its field on the right, then a
-   full-width button. The first-time set-up is the same form in the login
-   layer, one step lower. */
-
-/* Under the login page (2000), so a lapsed login still shows on top. */
-.profile-setup {
-    z-index: 1900;
-}
-
-.profile-heading {
-    margin-top: 24px;
-}
-
-.profile-intro {
-    margin: -4px 2px 18px;
-    font-size: 0.9em;
-    color: var(--text-on-bg-muted);
-}
+   full-width button. */
 
 .profile-card {
     margin-bottom: 14px;

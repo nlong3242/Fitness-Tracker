@@ -1,6 +1,6 @@
 /* Profile in the Settings style (views/profile.js): You (Name, Date of Birth with
-   the age, Height) and Goal (workouts a week, − n +) cards, then Save; the
-   first-time set-up is the same form under "Welcome!" with Let's go. */
+   the age, Height) and Goal (workouts a week, − n +) cards, then Save. A new
+   account's first set-up is the sign-up steps (onboarding-setup). */
 const { run } = require("./harness.cjs");
 
 run({ prefix: "profile", workoutName: "Prof Day", exercises: 1 }, "#/home", async t => {
@@ -55,19 +55,4 @@ run({ prefix: "profile", workoutName: "Prof Day", exercises: 1 }, "#/home", asyn
     await page.waitForSelector("#settings-profile-btn");
     const server = await t.api("GET", "/profile");
     check("saved", server.birthDate === "2000-01-05" && server.weeklyGoal === 4 && server.heightCm === 178, JSON.stringify(server));
-
-    // The first-time set-up: the same form under Welcome!
-    await page.evaluate(() => import(new URL("src/views/profile.js", location.href).href).then(m => m.showProfileSetup()));
-    await page.waitForSelector("#profile-setup #profile-form");
-    await t.settle();
-    const s = await page.evaluate(() => ({
-        title: document.querySelector("#profile-setup .page-title").textContent,
-        name: document.getElementById("profile-name").value,
-        born: document.getElementById("profile-birth-text").textContent,
-        save: document.getElementById("profile-submit").textContent.trim()
-    }));
-    check("set-up: Welcome!, empty, Let's go", s.title === "Welcome!" && s.name === "" && s.born === "Pick a date" && s.save === "Let's go", JSON.stringify(s));
-    await page.click("#profile-submit");
-    check("set-up: the name is needed", await page.$eval("#profile-error", e => !e.hidden && e.textContent === "Name is required."));
-    await t.shot("profile-setup");
 });

@@ -1,4 +1,4 @@
-import { CATEGORY_ORDER, EQUIPMENT, EXERCISE_TYPES, LOG_TYPES } from "../config.js";
+import { CATEGORY_ORDER, EQUIPMENT, EXERCISE_TYPES, LOG_TYPES, MUSCLES, parseMuscles } from "../config.js";
 import { clearNavGuard, getNavGuard, setNavGuard } from "../components/bottomNav.js";
 import { showConfirmModal } from "../components/modals.js";
 import {
@@ -47,7 +47,6 @@ export function renderExerciseEditPage(exercise, opts) {
         title: "Edit Exercise",
         saveLabel: "Save",
         initial: exercise,
-        musclesPlaceholder: "None",
         confirmTypeChange: true
     });
     setNavGuard(form.confirmLeave);
@@ -88,7 +87,6 @@ export function renderExerciseCreatePage(opts) {
         title: "New Exercise",
         saveLabel: "Create",
         initial: { category: CATEGORY_ORDER.includes(opts.category) ? opts.category : null },
-        musclesPlaceholder: "e.g. Chest, Triceps",
         alwaysSavable: true
     });
     setNavGuard(async function() {
@@ -117,7 +115,8 @@ function renderExerciseForm(cfg) {
     const original = {
         name: cfg.initial.name || "",
         category: cfg.initial.category || null,
-        primaryMuscleGroups: cfg.initial.primaryMuscleGroups || "",
+        // Read into the list's spelling, so an old typed-in value isn't a change.
+        primaryMuscleGroups: parseMuscles(cfg.initial.primaryMuscleGroups).join(", "),
         exerciseType: cfg.initial.exerciseType || "",
         equipment: cfg.initial.equipment || "",
         cues: cfg.initial.cues || "",
@@ -131,6 +130,15 @@ function renderExerciseForm(cfg) {
     // Equipment from before (or not in the list) stays a choice, so it's kept.
     const equipmentChoices = original.equipment && !EQUIPMENT.includes(original.equipment)
         ? [...EQUIPMENT, original.equipment] : EQUIPMENT;
+
+    /* The main muscle from a drop-down (Uncategorised: none). Any others
+       the exercise already has (built-ins often list two) stay after it,
+       shown under the drop-down. One typed in before the list that isn't
+       on it stays a choice, picked, until another is. */
+    const startMuscles = parseMuscles(original.primaryMuscleGroups);
+    const otherMuscles = startMuscles.slice(1);
+    const mainChoices = startMuscles.length > 0 && !MUSCLES.includes(startMuscles[0])
+        ? [...MUSCLES, startMuscles[0]] : MUSCLES;
 
     const container = document.getElementById("app-content");
     container.innerHTML = `
@@ -160,8 +168,14 @@ function renderExerciseForm(cfg) {
                 <p class="exe-field-note" id="exe-logtype-note" hidden>Applies after your current workout</p>
             </div>
             <div class="modal-field">
-                <label class="modal-field-label" for="exe-muscles">Primary Muscle Groups</label>
-                <input type="text" id="exe-muscles" maxlength="255" placeholder="${escapeHtml(cfg.musclesPlaceholder)}">
+                <label class="modal-field-label" for="exe-muscle">Main Muscle</label>
+                <span class="modal-select">
+                    <select id="exe-muscle">
+                        <option value="">Uncategorised</option>
+                        ${mainChoices.map(m => `<option value="${escapeHtml(m)}">${escapeHtml(m)}</option>`).join("")}
+                    </select>
+                </span>
+                <p class="exe-field-note" id="exe-muscle-others" hidden></p>
             </div>
             <div class="modal-field">
                 <span class="modal-field-label">Exercise Type</span>
@@ -195,7 +209,12 @@ function renderExerciseForm(cfg) {
     document.getElementById("app-scroll").scrollTo(0, 0);
 
     const nameInput = document.getElementById("exe-name");
-    const musclesInput = document.getElementById("exe-muscles");
+    const muscleSelect = document.getElementById("exe-muscle");
+    const musclesNote = document.getElementById("exe-muscle-others");
+    muscleSelect.value = startMuscles[0] || "";
+    // The main one first, then the others it had.
+    function others() { return otherMuscles.filter(m => m !== muscleSelect.value); }
+    function musclesText() { return [muscleSelect.value, ...others()].filter(Boolean).join(", "); }
     const equipmentSelect = document.getElementById("exe-equipment");
     const logTypeSelect = document.getElementById("exe-logtype");
     const logTypeField = document.getElementById("exe-logtype-field");
@@ -204,7 +223,6 @@ function renderExerciseForm(cfg) {
     const saveBtn = document.getElementById("exe-save-btn");
     const errorEl = document.getElementById("exe-error");
     nameInput.value = original.name;
-    musclesInput.value = original.primaryMuscleGroups;
     equipmentSelect.value = original.equipment;
     logTypeSelect.value = original.logType;
     cuesInput.value = original.cues;
@@ -223,7 +241,7 @@ function renderExerciseForm(cfg) {
         return {
             name: nameInput.value,
             category: category,
-            primaryMuscleGroups: musclesInput.value,
+            primaryMuscleGroups: musclesText(),
             exerciseType: exerciseType,
             equipment: equipmentSelect.value,
             cues: cuesInput.value,
@@ -247,6 +265,9 @@ function renderExerciseForm(cfg) {
         for (const b of container.querySelectorAll("[data-type]")) {
             b.classList.toggle("selected", b.dataset.type === exerciseType);
         }
+        musclesNote.hidden = others().length === 0;
+        musclesNote.textContent = `Also works: ${others().join(", ")}`;
+        muscleSelect.classList.toggle("unset", muscleSelect.value === "");
         logTypeField.hidden = category === "CARDIO";
         // Still waiting, or another change that will wait the same way.
         logTypeNote.hidden = !(cfg.initial.pendingLogType && logType() !== loggedNow);
@@ -271,8 +292,8 @@ function renderExerciseForm(cfg) {
             refresh();
         };
     }
+    muscleSelect.onchange = refresh;
     nameInput.oninput = refresh;
-    musclesInput.oninput = refresh;
     equipmentSelect.onchange = refresh;
     logTypeSelect.onchange = refresh;
     cuesInput.oninput = function() { fitCues(); refresh(); };
@@ -304,7 +325,7 @@ function renderExerciseForm(cfg) {
             await form.onSave({
                 name: name,
                 category: category,
-                primaryMuscleGroups: musclesInput.value.trim() || null,
+                primaryMuscleGroups: musclesText() || null,
                 exerciseType: exerciseType.trim() || null,
                 equipment: equipmentSelect.value || null,
                 cues: cuesInput.value.trim() || null,

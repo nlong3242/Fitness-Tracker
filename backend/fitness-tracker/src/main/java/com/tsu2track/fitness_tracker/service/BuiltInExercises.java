@@ -148,7 +148,7 @@ public class BuiltInExercises implements SmartInitializingSingleton {
             exercise.setSourceId(entry.id());
             exercise.setName(entry.name());
             exercise.setCategory(group);
-            exercise.setPrimaryMuscleGroups(String.join(", ", capitalized(entry.primaryMuscles())));
+            exercise.setPrimaryMuscleGroups(String.join(", ", musclesOf(entry)));
             exercise.setExerciseType(capitalize(entry.mechanic()));
             exercise.setEquipment("e-z curl bar".equals(entry.equipment()) ? "EZ Bar" : capitalize(entry.equipment()));
             exercise.setLevel(capitalize(entry.level()));
@@ -187,9 +187,20 @@ public class BuiltInExercises implements SmartInitializingSingleton {
         }
     }
 
-    private static List<String> capitalized(List<String> words) {
+    /* The muscles as the app lists them (frontend config.js MUSCLES): the
+       file's "middle back" isn't one (its rows are Lats, its shrug Traps)
+       and "lower back" is the Erectors. Capitalised, each once. */
+    public static List<String> musclesOf(Entry entry) {
         List<String> out = new ArrayList<>();
-        for (String w : words) out.add(capitalize(w));
+        for (String m : entry.primaryMuscles()) {
+            String name = switch (m) {
+                case "middle back" -> entry.name().toLowerCase(Locale.ROOT).contains("shrug") ? "traps" : "lats";
+                case "lower back" -> "erectors";
+                default -> m;
+            };
+            String muscle = capitalize(name);
+            if (!out.contains(muscle)) out.add(muscle);
+        }
         return out;
     }
 

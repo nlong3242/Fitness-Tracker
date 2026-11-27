@@ -1,20 +1,18 @@
 import { fetchExercise, fetchExercises, keptExercise, keptExercises } from "../api.js";
 import { renderCustomToggle } from "../components/categoryPills.js";
-import { CATEGORY_ORDER } from "../config.js";
-import { formatCategoryLabel } from "../utils/format.js";
-import { renderLibraryList } from "../components/libraryList.js";
+import { CATEGORY_ORDER, MUSCLES } from "../config.js";
+import { escapeHtml, formatCategoryLabel } from "../utils/format.js";
+import { renderLibraryList, filterExercises } from "../components/libraryList.js";
 import { clearNavGuard } from "../components/bottomNav.js";
 import { pixelArt } from "../utils/pixelArt.js";
 import { renderExercisePage } from "./exercisePage.js";
 import { renderExerciseCreatePage } from "./exerciseEdit.js";
 import { setRoute } from "../router.js";
 
-// initialQuery and initialCustomOnly: the search and the Custom only switch
-// to keep when coming back from an exercise.
-/* What the library last showed (category, search, Custom only), so coming
-   back from another tab returns to the same list, where it was scrolled
-   (pageTransition.js keeps the scroll). */
-let lastView = { category: "ALL", query: "", customOnly: false };
+/* What the library last showed (filters, search, Custom only), so coming
+   back from an exercise or another tab returns to the same list, where it
+   was scrolled (pageTransition.js keeps the scroll). */
+let lastView = { filters: { category: "ALL", muscle: null, side: null, bodyweight: false }, query: "", customOnly: false };
 
 const SEARCH_ICON = pixelArt([
     "..oooo...",
@@ -43,11 +41,23 @@ const FILTER_ICON = pixelArt([
     "......oo........",
 ], { o: "#3B2723" }, "filter-btn-icon");
 
-/* The Filters sheet, up from the bottom: the categories as pills, one
-   picked at a time (picking the picked one, or Clear, shows them all).
-   A pick applies and closes it; a tap outside, the handle or Esc closes
-   it as it was. */
-function openFilterSheet(selected, onPick) {
+/* The filters: one category, one muscle, one side (or any), bodyweight
+   only or not. NO_FILTERS shows everything. */
+const NO_FILTERS = { category: "ALL", muscle: null, side: null, bodyweight: false };
+const SIDES = [["ONE", "One side"], ["BOTH", "Both sides"]];
+
+function filtersOn(f) {
+    return f.category !== "ALL" || f.muscle !== null || f.side !== null || f.bodyweight;
+}
+
+/* The Filters sheet, up from the bottom: Category, Muscle (smaller
+   pills, there are 16), Sides and Availability; one pick in each section (picking the picked
+   one unpicks it), the sections together. Every pick applies at once
+   (onChange), the list behind it following, and it stays open until it's
+   closed: "Show N exercises", a tap outside, the handle, a drag down or
+   Esc. count(filters) is how many would show. */
+function openFilterSheet(start, onChange, count) {
+    let filters = { ...start };
     const backdrop = document.createElement("div");
     backdrop.className = "sheet-backdrop";
     backdrop.innerHTML = `
@@ -57,37 +67,75 @@ function openFilterSheet(selected, onPick) {
                 <h2 class="sheet-title">Filters</h2>
                 <button type="button" class="sheet-clear" id="library-filter-clear">Clear</button>
             </div>
-            <div class="section-label">Category</div>
-            <div id="library-pill-row" class="sheet-pills"></div>
+            <div class="sheet-body">
+                <div class="section-label">Category</div>
+                <div id="library-pill-row" class="sheet-pills" data-section="category"></div>
+                <div class="section-label">Muscle</div>
+                <div id="library-muscle-row" class="sheet-pills small" data-section="muscle"></div>
+                <div class="section-label">Sides</div>
+                <div id="library-side-row" class="sheet-pills" data-section="side"></div>
+                <div class="section-label">Availability</div>
+                <div id="library-avail-row" class="sheet-pills" data-section="bodyweight"></div>
+            </div>
+            <button type="button" class="sheet-show" id="library-filter-show"></button>
         </div>
     `;
-    const pills = backdrop.querySelector("#library-pill-row");
-    for (const cat of CATEGORY_ORDER) {
-        const pill = document.createElement("button");
-        pill.type = "button";
-        pill.className = "filter-pill" + (cat === selected ? " selected" : "");
-        pill.textContent = formatCategoryLabel(cat);
-        pill.onclick = function() { close(cat === selected ? "ALL" : cat); };
-        pills.appendChild(pill);
+    const sections = {
+        category: CATEGORY_ORDER.map(c => [c, formatCategoryLabel(c)]),
+        muscle: MUSCLES.map(m => [m, m]),
+        side: SIDES,
+        bodyweight: [[true, "Bodyweight only"]]
+    };
+    function draw() {
+        for (const row of backdrop.querySelectorAll("[data-section]")) {
+            const key = row.dataset.section;
+            row.innerHTML = "";
+            for (const [value, label] of sections[key]) {
+                const pill = document.createElement("button");
+                pill.type = "button";
+                pill.className = "filter-pill" + (filters[key] === value ? " selected" : "");
+                pill.textContent = label;
+                pill.onclick = function() {
+                    filters = { ...filters, [key]: filters[key] === value ? NO_FILTERS[key] : value };
+                    changed();
+                };
+                row.appendChild(pill);
+            }
+        }
+        backdrop.querySelector("#library-filter-clear").disabled = !filtersOn(filters);
+        const n = count(filters);
+        backdrop.querySelector("#library-filter-show").textContent =
+            n === 0 ? "No exercises match" : `Show ${n} exercise${n === 1 ? "" : "s"}`;
     }
-    const clear = backdrop.querySelector("#library-filter-clear");
-    clear.disabled = selected === "ALL";
-    clear.onclick = function() { close("ALL"); };
-    backdrop.querySelector(".sheet-handle").onclick = function() { close(null); };
-    backdrop.onclick = function(e) { if (e.target === backdrop) close(null); };
-    function onKey(e) { if (e.key === "Escape") close(null); }
+    function changed() {
+        draw();
+        onChange(filters);
+    }
+    draw();
+    backdrop.querySelector("#library-filter-clear").onclick = function() {
+        filters = { ...NO_FILTERS };
+        changed();
+    };
+    backdrop.querySelector("#library-filter-show").onclick = function() { close(); };
+    backdrop.querySelector(".sheet-handle").onclick = function() { close(); };
+    backdrop.onclick = function(e) { if (e.target === backdrop) close(); };
+    function onKey(e) { if (e.key === "Escape") close(); }
     document.addEventListener("keydown", onKey);
     document.body.appendChild(backdrop);
+    const sheet = backdrop.querySelector(".sheet");
+    const body = backdrop.querySelector(".sheet-body");
+    sheet.classList.toggle("scrolls", body.scrollHeight > body.clientHeight + 1);
     requestAnimationFrame(function() { backdrop.classList.add("open"); });
 
     /* Dragged down from anywhere on it, it follows the finger; let go far
        enough down (or flicked down) and it closes as it was, else it
        springs back. A drag never counts as a tap on a pill. */
-    const sheet = backdrop.querySelector(".sheet");
     let drag = null;
     sheet.addEventListener("pointerdown", function(e) {
         if (closed || (e.pointerType === "mouse" && e.button !== 0)) return;
-        drag = { id: e.pointerId, y: e.clientY, moved: false, dy: 0, lastY: e.clientY, lastT: e.timeStamp, speed: 0 };
+        // A body too tall to fit scrolls instead; then only the top drags.
+        if (sheet.classList.contains("scrolls") && e.target.closest(".sheet-body")) return;
+        drag = { id: e.pointerId, y: e.clientY, moved: false, dy: 0, samples: [{ y: e.clientY, t: e.timeStamp }] };
     });
     sheet.addEventListener("pointermove", function(e) {
         if (!drag || e.pointerId !== drag.id) return;
@@ -98,10 +146,8 @@ function openFilterSheet(selected, onPick) {
             sheet.setPointerCapture(e.pointerId);
             sheet.style.transition = "none";
         }
-        const dt = Math.max(1, e.timeStamp - drag.lastT);
-        drag.speed = (e.clientY - drag.lastY) / dt;
-        drag.lastY = e.clientY;
-        drag.lastT = e.timeStamp;
+        drag.samples.push({ y: e.clientY, t: e.timeStamp });
+        if (drag.samples.length > 20) drag.samples.shift();
         drag.dy = dy;
         sheet.style.transform = `translateY(${dy}px)`;
     });
@@ -116,17 +162,26 @@ function openFilterSheet(selected, onPick) {
         sheet.addEventListener("click", swallow, true);
         setTimeout(function() { sheet.removeEventListener("click", swallow, true); }, 0);
         sheet.style.transition = "";
-        if (e.type !== "pointercancel" && (ended.dy > Math.min(90, sheet.offsetHeight / 3) || ended.speed > 0.5)) {
-            close(null);
+        if (e.type !== "pointercancel" && (ended.dy > Math.min(90, sheet.offsetHeight / 3) || flickSpeed(ended.samples, e) > 0.5)) {
+            close();
         } else {
             sheet.style.transform = "";
         }
+    }
+    /* How fast it was moving down as it was let go (px per ms): over the
+       last 80 ms, not the last two moves (they can come bunched, a slow
+       drag looking like a flick); 0 if the finger had stopped. */
+    function flickSpeed(samples, up) {
+        const recent = samples.filter(p => up.timeStamp - p.t <= 80);
+        if (recent.length === 0) return 0;
+        const first = recent[0];
+        return (up.clientY - first.y) / Math.max(16, up.timeStamp - first.t);
     }
     sheet.addEventListener("pointerup", endDrag);
     sheet.addEventListener("pointercancel", endDrag);
 
     let closed = false;
-    function close(pick) {
+    function close() {
         if (closed) return;
         closed = true;
         document.removeEventListener("keydown", onKey);
@@ -137,17 +192,12 @@ function openFilterSheet(selected, onPick) {
         const done = function() { backdrop.remove(); };
         if (matchMedia("(prefers-reduced-motion: reduce)").matches) done();
         else setTimeout(done, 220);
-        if (pick !== null) onPick(pick);
     }
 }
 
-export async function renderExerciseLibrary(initialCategory, initialQuery, initialCustomOnly) {
-    // From the tab (no arguments): as it was left.
-    if (arguments.length === 0) {
-        initialCategory = lastView.category;
-        initialQuery = lastView.query;
-        initialCustomOnly = lastView.customOnly;
-    }
+// As it was left (lastView); view changes some of it ({ filters, query, customOnly }).
+export async function renderExerciseLibrary(view) {
+    const shown = { ...lastView, ...(view || {}) };
     clearNavGuard();
     setRoute("#/exercises");
     const container = document.getElementById("app-content");
@@ -169,14 +219,17 @@ export async function renderExerciseLibrary(initialCategory, initialQuery, initi
         <button type="button" class="floating-btn" id="library-create-btn">Create Exercise</button>
     `;
 
-    let selectedCategory = initialCategory || "ALL";
-    let customOnly = !!initialCustomOnly;
+    let filters = { ...NO_FILTERS, ...shown.filters };
+    let customOnly = !!shown.customOnly;
 
     document.getElementById("library-create-btn").onclick = function() {
         renderExerciseCreatePage({
-            category: selectedCategory,
-            onCancel: function() { renderExerciseLibrary(selectedCategory, search.value, customOnly); },
-            onCreated: function(created) { renderExerciseLibrary(created.category, "", customOnly); }
+            category: filters.category,
+            onCancel: function() { renderExerciseLibrary(); },
+            // Shown in its category, whatever else was filtered.
+            onCreated: function(created) {
+                renderExerciseLibrary({ filters: { ...NO_FILTERS, category: created.category }, query: "" });
+            }
         });
     };
 
@@ -216,36 +269,55 @@ export async function renderExerciseLibrary(initialCategory, initialQuery, initi
         }
         renderExercisePage(exercise, {
             routeFor: id => `#/exercises/${id}`,
-            onBack: function() { renderExerciseLibrary(selectedCategory, search.value, customOnly); }
+            onBack: function() { renderExerciseLibrary(); }
         });
     }
 
     const search = document.getElementById("library-search");
-    search.value = initialQuery || "";
+    search.value = shown.query || "";
     function renderList() {
-        lastView = { category: selectedCategory, query: search.value, customOnly };
+        lastView = { filters, query: search.value, customOnly };
         search.placeholder = `Search ${exercises.length} exercises`;
-        renderLibraryList(groupsContainer, exercises, selectedCategory, onRowClick, search.value, customOnly);
+        renderLibraryList(groupsContainer, exercises, filters.category, onRowClick, search.value, customOnly, filters);
+    }
+    // What's picked: a dot on the sliders, and a chip each that unpicks it.
+    function drawChips() {
+        const on = filtersOn(filters);
+        filterBtn.querySelector(".filter-btn-dot").hidden = !on;
+        filterBtn.classList.toggle("on", on);
+        activeFilters.hidden = !on;
+        activeFilters.innerHTML = "";
+        const chips = [
+            filters.category !== "ALL" && [formatCategoryLabel(filters.category), { category: "ALL" }],
+            filters.muscle !== null && [filters.muscle, { muscle: null }],
+            filters.side !== null && [SIDES.find(x => x[0] === filters.side)[1], { side: null }],
+            filters.bodyweight && ["Bodyweight only", { bodyweight: false }]
+        ].filter(Boolean);
+        for (const [label, off] of chips) {
+            const chip = document.createElement("button");
+            chip.type = "button";
+            chip.className = "filter-chip";
+            chip.setAttribute("aria-label", `Remove filter ${label}`);
+            chip.innerHTML = `${escapeHtml(label)}<span aria-hidden="true">&#10005;</span>`;
+            chip.onclick = function() { pick({ ...filters, ...off }); };
+            activeFilters.appendChild(chip);
+        }
     }
     function rerender() {
-        // The picked category: a dot on the sliders and a chip that clears it.
-        const filtered = selectedCategory !== "ALL";
-        filterBtn.querySelector(".filter-btn-dot").hidden = !filtered;
-        filterBtn.classList.toggle("on", filtered);
-        activeFilters.hidden = !filtered;
-        activeFilters.innerHTML = filtered
-            ? `<button type="button" class="filter-chip" aria-label="Show all categories">${formatCategoryLabel(selectedCategory)}<span aria-hidden="true">&#10005;</span></button>`
-            : "";
-        if (filtered) activeFilters.firstChild.onclick = function() { pick("ALL"); };
-        filterBtn.onclick = function() { openFilterSheet(selectedCategory, pick); };
+        drawChips();
+        filterBtn.onclick = function() {
+            openFilterSheet(filters, pick, function(f) {
+                return filterExercises(exercises, f.category, search.value, customOnly, f).length;
+            });
+        };
         renderCustomToggle(toggleButton, customNote, customOnly, function(on) {
             customOnly = on;
             rerender();
         });
         renderList();
     }
-    function pick(cat) {
-        selectedCategory = cat;
+    function pick(next) {
+        filters = next;
         rerender();
     }
     search.oninput = renderList;

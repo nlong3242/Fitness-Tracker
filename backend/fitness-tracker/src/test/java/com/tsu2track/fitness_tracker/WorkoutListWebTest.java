@@ -103,6 +103,26 @@ class WorkoutListWebTest {
         assertThat(JsonPath.<List<String>>read(all, "$[?(@.name == 'Aaa Custom Press')].equipment")).containsExactly("Barbell");
     }
 
+    // The library's Muscle and Sides filters read these from the list.
+    @Test
+    void theLibraryListCarriesMusclesAndSides() throws Exception {
+        mvc.perform(post("/exercises").header("Authorization", bearer).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\": \"Aaa One Arm Row\", \"category\": \"BACK\", \"primaryMuscleGroups\": \"Lats, Biceps\", \"unilateral\": true}"))
+            .andExpect(status().isOk());
+        mvc.perform(post("/exercises").header("Authorization", bearer).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\": \"Aaa Plain Row\", \"category\": \"BACK\"}"))
+            .andExpect(status().isOk());
+        String all = mvc.perform(get("/exercises").header("Authorization", bearer))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat(JsonPath.<List<String>>read(all, "$[?(@.name == 'Aaa One Arm Row')].muscles")).containsExactly("Lats, Biceps");
+        assertThat(JsonPath.<List<Boolean>>read(all, "$[?(@.name == 'Aaa One Arm Row')].unilateral")).containsExactly(true);
+        assertThat(JsonPath.<List<Boolean>>read(all, "$[?(@.name == 'Aaa Plain Row')].unilateral")).containsExactly(false);
+        // A built-in one-arm exercise is one side; its muscles come with it.
+        assertThat(JsonPath.<List<Boolean>>read(all, "$[?(@.name == 'One-Arm Dumbbell Row')].unilateral")).containsExactly(true);
+        assertThat(JsonPath.<List<String>>read(all, "$[?(@.name == 'One-Arm Dumbbell Row')].muscles")).containsExactly("Lats");
+        assertThat(JsonPath.<List<String>>read(all, "$[?(@.muscles =~ /.*(Middle|Lower) back.*/)].name")).isEmpty();
+    }
+
     // ----- helpers -----
 
     private String list() throws Exception {

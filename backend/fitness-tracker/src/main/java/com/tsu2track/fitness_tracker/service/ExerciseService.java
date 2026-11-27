@@ -62,7 +62,10 @@ public class ExerciseService {
     // A row of the library list: just enough to list, search and filter.
     // The rest (cues, notes, ...) comes with findById when one is opened,
     // so the list of hundreds stays small.
-    public record ListItem(Long id, String name, ExerciseCategory category, String equipment, boolean builtIn) {}
+    // muscles: as stored ("Chest, Triceps"); unilateral: one side at a time
+    // (null, from before it was asked, counts as both).
+    public record ListItem(Long id, String name, ExerciseCategory category, String equipment,
+                           String muscles, boolean unilateral, boolean builtIn) {}
 
     // The library: Custom and built-in together (less the hidden ones), A-Z.
     public List<ListItem> findAll() {
@@ -74,7 +77,8 @@ public class ExerciseService {
         }
         all.sort(Comparator.comparing(Exercise::getName, String.CASE_INSENSITIVE_ORDER));
         return all.stream()
-            .map(e -> new ListItem(e.getId(), e.getName(), e.getCategory(), e.getEquipment(), e.isBuiltIn()))
+            .map(e -> new ListItem(e.getId(), e.getName(), e.getCategory(), e.getEquipment(),
+                e.getPrimaryMuscleGroups(), Boolean.TRUE.equals(e.getUnilateral()), e.isBuiltIn()))
             .toList();
     }
 

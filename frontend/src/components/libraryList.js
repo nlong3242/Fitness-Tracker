@@ -1,15 +1,21 @@
 import { escapeHtml, formatCategoryLabel } from "../utils/format.js";
 import { groupExercisesByCategory } from "./categoryPills.js";
+import { parseMuscles } from "../config.js";
 
 /* The exercises a list shows: those in the chosen pill (a muscle group or
    "ALL"), only the user's own with Custom only on, whose name has every
    word typed in the search box, in any order. Used by the library and the
-   picker. */
-export function filterExercises(exercises, category, query, customOnly) {
+   picker. more (the library's other filters, optional): { muscle, side
+   ("ONE" | "BOTH"), bodyweight }, each null/false for any. */
+export function filterExercises(exercises, category, query, customOnly, more) {
     const words = (query || "").toLowerCase().split(/\s+/).filter(Boolean);
+    const { muscle = null, side = null, bodyweight = false } = more || {};
     return exercises.filter(function(e) {
         if (customOnly && e.builtIn) return false;
         if (category !== "ALL" && (e.category || "CHEST") !== category) return false;
+        if (muscle !== null && !parseMuscles(e.muscles).includes(muscle)) return false;
+        if (side !== null && (side === "ONE") !== (e.unilateral === true)) return false;
+        if (bodyweight && (e.equipment || "").toLowerCase() !== "body only") return false;
         const name = (e.name || "").toLowerCase();
         return words.every(w => name.includes(w));
     });
@@ -45,11 +51,13 @@ function buildLibraryRow(exercise, onRowClick) {
     return li;
 }
 
-export function renderLibraryList(container, exercises, selectedCategory, onRowClick, query, customOnly) {
+export function renderLibraryList(container, exercises, selectedCategory, onRowClick, query, customOnly, more) {
     container.innerHTML = "";
-    const shown = filterExercises(exercises, selectedCategory, query, customOnly);
+    const shown = filterExercises(exercises, selectedCategory, query, customOnly, more);
     if (shown.length === 0) {
-        container.innerHTML = `<div class="empty-sessions">${emptyListMessage(selectedCategory, query, customOnly)}</div>`;
+        const others = more && (more.muscle || more.side || more.bodyweight);
+        container.innerHTML = `<div class="empty-sessions">${others && !(query && query.trim())
+            ? "No exercises match these filters." : emptyListMessage(selectedCategory, query, customOnly)}</div>`;
         return;
     }
 

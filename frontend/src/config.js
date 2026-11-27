@@ -60,3 +60,40 @@ export const EQUIPMENT = [
     "Barbell", "Dumbbell", "Cable", "Machine", "Kettlebells", "Body only",
     "Bands", "EZ Bar", "Exercise ball", "Medicine ball", "Other"
 ];
+
+/* Muscles an exercise works, spelled as the built-in exercises store
+   them (BuiltInExercises.musclesOf), by body area. Picked on the exercise
+   form; the library filters by them. An exercise's muscles are stored as
+   one string, its main one first: "Chest, Triceps". */
+export const MUSCLES = [
+    "Chest", "Shoulders", "Triceps", "Biceps", "Forearms",
+    "Lats", "Traps", "Erectors", "Neck",
+    "Abdominals", "Quadriceps", "Hamstrings", "Glutes", "Calves",
+    "Adductors", "Abductors"
+];
+
+// Words typed in before the list, read as one of MUSCLES.
+const MUSCLE_ALIASES = {
+    abs: "Abdominals", core: "Abdominals", quads: "Quadriceps", hams: "Hamstrings",
+    delts: "Shoulders", shoulder: "Shoulders", tris: "Triceps", bis: "Biceps",
+    glute: "Glutes", calf: "Calves", lat: "Lats", trap: "Traps", pecs: "Chest",
+    // Names from before: no "middle back" any more (its rows are Lats),
+    // and the lower back is the Erectors.
+    "middle back": "Lats", "lower back": "Erectors", erector: "Erectors",
+    "spinal erectors": "Erectors"
+};
+
+/* "tris, chest" → ["Triceps", "Chest"]: each read as one of MUSCLES, in
+   the order given (the first is the main one), each once; a word that
+   isn't one is kept as it was typed, not lost. */
+export function parseMuscles(text) {
+    const out = [];
+    for (const raw of (text || "").split(/[,;/]+/)) {
+        const word = raw.trim();
+        if (!word) continue;
+        const lower = word.toLowerCase();
+        const muscle = MUSCLES.find(m => m.toLowerCase() === lower) || MUSCLE_ALIASES[lower] || word;
+        if (!out.some(o => o.toLowerCase() === muscle.toLowerCase())) out.push(muscle);
+    }
+    return out;
+}

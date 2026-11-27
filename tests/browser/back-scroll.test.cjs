@@ -64,6 +64,8 @@ run({ prefix: "backscroll", workoutName: "Long Day", exercises: 3 }, "#/exercise
     await page.waitForSelector("#library-pill-row .filter-pill");
     await page.evaluate(() => [...document.querySelectorAll("#library-pill-row .filter-pill")].find(b => b.textContent === "Legs").click());
     await page.waitForFunction(() => { const c = document.querySelector("#library-active-filters .filter-chip"); return c && c.textContent.startsWith("Legs"); });
+    await page.click("#library-filter-show");
+    await page.waitForFunction(() => !document.querySelector(".sheet-backdrop"));
     await t.settle();
     await scrollTo(800);
     await page.click('#bottom-nav [data-tab="calendar"]');

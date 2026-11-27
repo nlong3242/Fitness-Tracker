@@ -1,8 +1,8 @@
 /* The Exercises tab (views/library.js, components/libraryList.js): no
-   Back; a search box with a magnifier and the count; categories on one
-   line that scrolls sideways; rows straight on the page (no box each)
-   with the equipment and a Custom tag on a grey line; Create Exercise
-   floating above the tab bar, never covering the last row. */
+   Back; a search box with a magnifier and the count; a Filters sheet
+   (category, muscle, sides, bodyweight); rows straight on the page (no
+   box each) with the equipment and a Custom tag on a grey line; Create
+   Exercise floating above the tab bar, never covering the last row. */
 const { run } = require("./harness.cjs");
 
 run({ prefix: "libtab", workoutName: "Lib Day", exercises: 1 }, "#/home", async t => {
@@ -25,42 +25,61 @@ run({ prefix: "libtab", workoutName: "Lib Day", exercises: 1 }, "#/home", async 
     check("the search says how many", placeholder === `Search ${all.length} exercises`, placeholder);
     check("a magnifier in the search box", !!(await page.$(".search-box svg")));
 
-    // Categories live in the Filters sheet, not on the page.
+    // Filters live in a sheet, not on the page.
     check("no pills on the page", !(await page.$("#app-content .filter-pill")));
-    check("no category picked: no chip, no dot",
+    check("nothing picked: no chip, no dot",
         !(await page.$("#library-active-filters .filter-chip")) && await page.$eval(".filter-btn-dot", d => d.hidden));
-    await page.click("#library-filter-btn");
-    await page.waitForSelector(".sheet-backdrop.open #library-pill-row .filter-pill");
-    await t.settle();
-    const sheet = await page.evaluate(() => ({
-        title: document.querySelector(".sheet-title").textContent,
-        label: document.querySelector(".sheet .section-label").textContent,
-        pills: [...document.querySelectorAll("#library-pill-row .filter-pill")].map(p => p.textContent),
-        clearOff: document.getElementById("library-filter-clear").disabled,
-        bottom: Math.round(document.querySelector(".sheet").getBoundingClientRect().bottom)
-    }));
-    check("the sheet: Filters, Category, every category",
-        sheet.title === "Filters" && sheet.label === "Category" && sheet.pills.join(",") === "Chest,Arms,Back,Legs,Shoulders,Core,Cardio,Other",
-        JSON.stringify(sheet));
-    check("up from the bottom", sheet.bottom === 844, String(sheet.bottom));
-    check("Clear is off with nothing picked", sheet.clearOff);
-    await t.shot("library-filters");
-    // A tap outside closes it as it was.
-    await page.mouse.click(195, 60);
-    await page.waitForFunction(() => !document.querySelector(".sheet-backdrop"));
-    check("a tap outside closes it, nothing picked", !(await page.$("#library-active-filters .filter-chip")));
-
-    // Dragged down: follows, springs back from a short drag, closes from a long one.
     const openSheet = async () => {
         await page.click("#library-filter-btn");
         await page.waitForSelector(".sheet-backdrop.open #library-pill-row .filter-pill");
         await t.settle();
     };
+    const closeSheet = async () => {
+        await page.click("#library-filter-show");
+        await page.waitForFunction(() => !document.querySelector(".sheet-backdrop"));
+    };
+    const pickIn = (row, label) => page.evaluate((r, l) =>
+        [...document.querySelectorAll(`#${r} .filter-pill`)].find(p => p.textContent === l).click(), row, label);
+    const chips = () => page.$$eval("#library-active-filters .filter-chip", cs => cs.map(c => c.textContent.replace("✕", "")));
+    const showLabel = () => page.$eval("#library-filter-show", b => b.textContent);
+    const rowCount = () => page.$$eval(".library-row", rs => rs.length);
+
+    await openSheet();
+    const sheet = await page.evaluate(() => ({
+        title: document.querySelector(".sheet-title").textContent,
+        labels: [...document.querySelectorAll(".sheet .section-label")].map(l => l.textContent),
+        cats: [...document.querySelectorAll("#library-pill-row .filter-pill")].map(p => p.textContent),
+        muscles: [...document.querySelectorAll("#library-muscle-row .filter-pill")].map(p => p.textContent),
+        sides: [...document.querySelectorAll("#library-side-row .filter-pill")].map(p => p.textContent),
+        avail: [...document.querySelectorAll("#library-avail-row .filter-pill")].map(p => p.textContent),
+        clearOff: document.getElementById("library-filter-clear").disabled,
+        bottom: Math.round(document.querySelector(".sheet").getBoundingClientRect().bottom),
+        top: Math.round(document.querySelector(".sheet").getBoundingClientRect().top),
+        scrolls: document.querySelector(".sheet").classList.contains("scrolls")
+    }));
+    check("the sheet: Category, Muscle, Sides, Availability",
+        sheet.title === "Filters" && sheet.labels.join(",") === "Category,Muscle,Sides,Availability", JSON.stringify(sheet.labels));
+    check("every category", sheet.cats.join(",") === "Chest,Arms,Back,Legs,Shoulders,Core,Cardio,Other", sheet.cats.join(","));
+    check("muscles: 16 smaller pills by area; the sides; bodyweight only",
+        sheet.muscles.length === 16 && sheet.muscles[0] === "Chest"
+        && sheet.muscles.includes("Erectors") && !sheet.muscles.includes("Middle back") && !sheet.muscles.includes("Lower back") && sheet.sides.join(",") === "One side,Both sides" && sheet.avail.join(",") === "Bodyweight only",
+        JSON.stringify(sheet));
+    check("up from the bottom, fits the screen without scrolling", sheet.bottom === 844 && sheet.top > 0 && !sheet.scrolls,
+        JSON.stringify(sheet));
+    check("Clear is off with nothing picked", sheet.clearOff);
+    check("Show says how many", await showLabel() === `Show ${all.length} exercises`, await showLabel());
+    await t.shot("library-filters");
+    // A tap outside closes it as it was.
+    await page.mouse.click(195, 20);
+    await page.waitForFunction(() => !document.querySelector(".sheet-backdrop"));
+    check("a tap outside closes it, nothing picked", (await chips()).length === 0);
+
+    // Dragged down: follows, springs back from a short drag, closes from a long one.
     const sheetTop = () => page.$eval(".sheet", s => Math.round(s.getBoundingClientRect().top));
     const dragFrom = async (x, y, dy, opts = {}) => {
         await page.mouse.move(x, y);
         await page.mouse.down();
-        await page.mouse.move(x, y + dy, { steps: 12 });
+        await page.mouse.move(x, y + dy, { steps: opts.steps || 12 });
         if (opts.during) await opts.during();
         if (opts.pause) await new Promise(r => setTimeout(r, 150)); // let go slowly: no flick
         await page.mouse.up();
@@ -73,58 +92,81 @@ run({ prefix: "libtab", workoutName: "Lib Day", exercises: 1 }, "#/home", async 
     check("follows the finger", midTop === restTop + 30, `${midTop} vs ${restTop}`);
     await t.settle();
     check("a short drag: springs back", !!(await page.$(".sheet-backdrop.open")) && await sheetTop() === restTop, String(await sheetTop()));
-    await dragFrom(handle.x + handle.width / 2, handle.y + 8, 160, { pause: true });
+    await dragFrom(handle.x + handle.width / 2, handle.y + 8, 200, { pause: true });
     await page.waitForFunction(() => !document.querySelector(".sheet-backdrop"));
-    check("a long drag: closes, nothing picked", !(await page.$("#library-active-filters .filter-chip")));
+    check("a long drag: closes, nothing picked", (await chips()).length === 0);
     // A drag that starts on a pill moves the sheet; it doesn't pick the pill.
     await openSheet();
     const chestPill = await (await page.$("#library-pill-row .filter-pill")).boundingBox();
-    await dragFrom(chestPill.x + 10, chestPill.y + 10, 160, { pause: true });
+    await dragFrom(chestPill.x + 10, chestPill.y + 10, 200, { pause: true });
     await page.waitForFunction(() => !document.querySelector(".sheet-backdrop"));
-    check("dragged from a pill: closes without picking it", !(await page.$("#library-active-filters .filter-chip")));
+    check("dragged from a pill: closes without picking it", (await chips()).length === 0);
     // A quick flick down closes it from a short way.
     await openSheet();
-    await dragFrom(handle.x + handle.width / 2, handle.y + 8, 60);
+    await dragFrom(handle.x + handle.width / 2, handle.y + 8, 60, { steps: 2 });
     await page.waitForFunction(() => !document.querySelector(".sheet-backdrop"), { timeout: 3000 }).catch(() => {});
     check("a flick down closes it", !(await page.$(".sheet-backdrop")));
-    // A plain tap on a pill after all that still picks it (no tap left swallowed).
-    await openSheet();
-    await page.click("#library-pill-row .filter-pill");
-    await page.waitForFunction(() => !document.querySelector(".sheet-backdrop"));
-    check("a tap still picks", ((await page.$eval("#library-active-filters .filter-chip", c => c.textContent)) || "").startsWith("Chest"));
-    await page.click("#library-active-filters .filter-chip");
-    await page.waitForFunction(() => !document.querySelector("#library-active-filters .filter-chip"));
 
-    // Pick Legs: applies, closes, a chip and a dot show it.
-    await page.click("#library-filter-btn");
-    await page.waitForSelector(".sheet-backdrop.open #library-pill-row .filter-pill");
-    await page.evaluate(() => [...document.querySelectorAll("#library-pill-row .filter-pill")].find(p => p.textContent === "Legs").click());
-    await page.waitForFunction(() => !document.querySelector(".sheet-backdrop"));
+    // A pick applies at once, behind the open sheet; the count follows.
+    await openSheet();
+    await page.click("#library-pill-row .filter-pill"); // Chest (a plain tap still picks)
+    await t.settle();
+    const chestCount = all.filter(e => e.category === "CHEST").length;
+    check("a pick applies, the sheet stays open", !!(await page.$(".sheet-backdrop.open")) && (await chips()).join() === "Chest",
+        (await chips()).join());
+    check("the list behind follows", await rowCount() === chestCount, String(await rowCount()));
+    check("Show counts what's left", await showLabel() === `Show ${chestCount} exercises`, await showLabel());
+    // Sections combine: Legs + Quadriceps + One side.
+    await pickIn("library-pill-row", "Legs");
+    await pickIn("library-muscle-row", "Quadriceps");
+    await pickIn("library-side-row", "One side");
+    await t.settle();
+    const legsOneQuad = all.filter(e => e.category === "LEGS" && e.unilateral && (e.muscles || "").includes("Quadriceps")).length;
+    check("one per section: Legs replaced Chest", (await chips()).join() === "Legs,Quadriceps,One side", (await chips()).join());
+    check("they combine", legsOneQuad > 0 && await rowCount() === legsOneQuad, `${await rowCount()} vs ${legsOneQuad}`);
+    await t.shot("library-filters-picked");
+    // Picking the picked one unpicks it.
+    await pickIn("library-side-row", "One side");
+    await t.settle();
+    check("the picked one again unpicks it", (await chips()).join() === "Legs,Quadriceps", (await chips()).join());
+    await closeSheet();
     const legs = await page.evaluate(() => ({
-        chip: (document.querySelector("#library-active-filters .filter-chip") || {}).textContent,
         dot: !document.querySelector(".filter-btn-dot").hidden,
         label: document.querySelector(".library-group-heading").textContent.replace(/\s+/g, " ").trim(),
         groups: document.querySelectorAll(".library-group-heading").length
     }));
-    const legCount = all.filter(e => e.category === "LEGS").length;
-    check("Legs picked: a chip and a dot", legs.chip === "Legs✕" && legs.dot, JSON.stringify(legs));
-    check("only Legs, labelled with its count", legs.groups === 1 && legs.label === `Legs ${legCount}`, JSON.stringify(legs));
+    const legQuad = all.filter(e => e.category === "LEGS" && (e.muscles || "").includes("Quadriceps")).length;
+    check("closed: a chip each and a dot", legs.dot && (await chips()).join() === "Legs,Quadriceps", JSON.stringify(legs));
+    check("one list, labelled with its count", legs.groups === 1 && legs.label === `Legs ${legQuad}`, JSON.stringify(legs));
     await t.shot("library-legs");
-    // The chip clears it.
-    await page.click("#library-active-filters .filter-chip");
-    await page.waitForFunction(() => document.querySelectorAll(".library-group-heading").length > 1);
-    check("the chip clears it", !(await page.$("#library-active-filters .filter-chip")) && await page.$eval(".filter-btn-dot", d => d.hidden));
-    // Clear in the sheet does too.
-    await page.click("#library-filter-btn");
-    await page.waitForSelector(".sheet-backdrop.open #library-pill-row .filter-pill");
-    await page.evaluate(() => [...document.querySelectorAll("#library-pill-row .filter-pill")].find(p => p.textContent === "Core").click());
-    await page.waitForFunction(() => !document.querySelector(".sheet-backdrop"));
-    await page.click("#library-filter-btn");
-    await page.waitForSelector(".sheet-backdrop.open #library-filter-clear:not(:disabled)");
+    // A chip unpicks just its own.
+    await page.evaluate(() => [...document.querySelectorAll("#library-active-filters .filter-chip")].find(c => c.textContent.startsWith("Quadriceps")).click());
+    await t.settle();
+    check("a chip unpicks only its own", (await chips()).join() === "Legs", (await chips()).join());
+    // Bodyweight only, and Both sides.
+    await openSheet();
+    await pickIn("library-avail-row", "Bodyweight only");
+    await pickIn("library-side-row", "Both sides");
+    await t.settle();
+    const bwBoth = all.filter(e => e.category === "LEGS" && !e.unilateral && (e.equipment || "").toLowerCase() === "body only").length;
+    check("bodyweight only, both sides", bwBoth > 0 && await rowCount() === bwBoth, `${await rowCount()} vs ${bwBoth}`);
+    // Clear: everything, and Show counts them all.
     await page.click("#library-filter-clear");
-    await page.waitForFunction(() => !document.querySelector(".sheet-backdrop") && document.querySelectorAll(".library-group-heading").length > 1);
-    check("Clear shows them all again", true);
+    await t.settle();
+    check("Clear unpicks everything", (await chips()).length === 0 && await showLabel() === `Show ${all.length} exercises`, await showLabel());
+    check("and turns itself off", await page.$eval("#library-filter-clear", b => b.disabled));
+    await closeSheet();
+    check("all groups back", await page.$$eval(".library-group-heading", hs => hs.length) > 1);
     check("the page doesn't scroll sideways", await page.evaluate(() => document.documentElement.scrollWidth) <= 390);
+
+    // Nothing matches: the sheet and the list say so.
+    await openSheet();
+    await pickIn("library-pill-row", "Cardio");
+    await pickIn("library-muscle-row", "Neck");
+    await t.settle();
+    check("nothing left: Show says so", await showLabel() === "No exercises match", await showLabel());
+    await page.click("#library-filter-clear");
+    await closeSheet();
 
     // Rows: no box each; the grey line.
     const row = name => page.$$eval(".library-row", (rows, n) => {

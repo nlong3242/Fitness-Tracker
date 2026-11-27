@@ -382,3 +382,54 @@
 .sheet {
     touch-action: none;
 }
+
+/* Four sections: the sheet is as tall as they need, up to most of the
+   screen; past that its body scrolls (then only the top drags it). */
+.sheet {
+    display: flex;
+    flex-direction: column;
+    max-height: calc(100% - max(40px, env(safe-area-inset-top)));
+}
+
+.sheet-head {
+    flex-shrink: 0;
+}
+
+.sheet-body {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+
+.sheet.scrolls .sheet-body {
+    touch-action: pan-y;
+}
+
+.sheet-pills + .section-label {
+    margin-top: 14px;
+}
+
+/* Closes the sheet; says how many the picks leave. */
+.sheet-show {
+    flex-shrink: 0;
+    width: 100%;
+    margin-top: 16px;
+    padding: 12px;
+    font-size: 1.1em;
+}
+
+/* The 16 muscles: smaller pills, so the sheet stays calm. */
+.sheet-pills.small {
+    gap: 6px;
+}
+
+.sheet-pills.small .filter-pill {
+    padding: 5px 10px;
+    font-size: 0.88em;
+}
+
+/* Nothing picked on the form ("Uncategorised"): greyed like a placeholder. */
+.modal-field select.unset {
+    color: var(--text-muted);
+}

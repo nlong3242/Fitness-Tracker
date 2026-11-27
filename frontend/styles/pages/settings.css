@@ -1,37 +1,115 @@
-/* Settings — views/settings.js. Change password reuses the login page's
-   panel and fields (auth.css). */
+/* Settings — views/settings.js: Settings, Timers, Change password (which
+   reuses the login page's panel and fields, auth.css). */
 
-.settings-panel {
+/* Cards of rows, in Home's style: one frame, dashed lines between rows. */
+.settings-card {
+    margin-bottom: 14px;
+    padding: 2px 12px;
     background-color: var(--surface);
     border: 2px solid var(--frame);
     border-radius: 4px;
     box-shadow: var(--panel-shadow);
-    padding: 14px;
-    margin-bottom: 20px;
 }
 
-.settings-label {
-    display: block;
-    color: var(--text-muted);
-    font-size: 0.9em;
-    margin-bottom: 4px;
-}
-
-.settings-email {
-    display: block;
+/* A row: its name with what's set under it, a › on the right. Drawn as
+   a plain row, not a button. */
+.settings-row,
+.settings-row:active {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    min-height: 50px;
+    padding: 8px 0;
+    margin: 0;
+    text-align: left;
+    font-size: 1.08em;
+    font-weight: normal;
     color: var(--text-primary);
+    background: none;
+    border: none;
+    border-bottom: 2px dashed var(--frame-soft);
+    border-radius: 0;
+    box-shadow: none;
+}
+
+.settings-row:last-child {
+    border-bottom: none;
+}
+
+.settings-row:active {
+    transform: translateY(2px);
+}
+
+@media (hover: hover) {
+    .settings-row:hover {
+        background: none;
+        opacity: 0.75;
+    }
+}
+
+.settings-row.danger {
+    color: var(--danger);
+}
+
+.settings-row:disabled {
+    opacity: 0.5;
+}
+
+.settings-row-text {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.settings-row-label {
+    color: inherit;
+}
+
+.settings-row-sub {
+    font-size: 0.75em;
+    color: var(--text-muted);
+}
+
+/* Who's logged in: a letter in a pink square, the name and email. */
+.settings-me {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 12px;
+}
+
+.settings-avatar {
+    width: 46px;
+    height: 46px;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    font-size: 1.5em;
+    color: var(--text-primary);
+    background: var(--accent-pink);
+    border: 2px solid var(--frame);
+    border-radius: 4px;
+}
+
+.settings-name {
+    color: var(--text-primary);
+    font-size: 1.25em;
     overflow-wrap: anywhere;
 }
 
-.settings-actions {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
+.settings-name[hidden] {
+    display: none;
 }
 
-.settings-actions button {
-    width: 100%;
-    padding: 14px;
+.settings-email {
+    font-size: 0.85em;
+    color: var(--text-muted);
+    overflow-wrap: anywhere;
 }
 
 .settings-notice {
@@ -43,25 +121,24 @@
     color: var(--danger);
 }
 
-.settings-name {
-    display: block;
-    color: var(--text-primary);
-    font-size: 1.15em;
-    font-weight: 600;
-    margin-bottom: 2px;
-    overflow-wrap: anywhere;
+/* The Timers page's cards hold a switch or the rest controls. */
+.settings-panel {
+    padding: 12px;
 }
 
-.settings-name[hidden] {
-    display: none;
+.settings-label {
+    display: block;
+    color: var(--text-muted);
+    font-size: 0.9em;
+    margin-bottom: 4px;
 }
 
 /* Rest timer page: − time + on top, the rest timer's 8 quick times
    (components/rest-timer.css) under it, a "Saved" line last. */
 .settings-hint {
     color: var(--text-on-bg-muted);
-    font-size: 0.95em;
-    margin: -8px 0 0;
+    font-size: 0.8em;
+    margin: -4px 2px 0;
 }
 
 .rest-settings-row {
@@ -102,20 +179,11 @@
 
 /* Timers page: the stopwatch's on/off switch (views/settings.js), a
    pixel track with a square knob: sage and knob right when on. */
-.settings-hint + .settings-panel {
-    margin-top: 22px;
-}
-
 .settings-switch-row {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 12px;
-}
-
-.settings-switch-label {
-    color: var(--text-primary);
-    font-size: 1.15em;
 }
 
 .settings-switch,
@@ -165,4 +233,43 @@
 
 @media (prefers-reduced-motion: reduce) {
     .settings-switch-knob { transition: none; }
+}
+
+/* The Timers page's quick times: smaller than in the workout's timer, the
+   picked one pink like the app's other picked pills (the workout's own
+   timer keeps it green). */
+#rest-settings .rest-timer-chips {
+    gap: 6px;
+}
+
+#rest-settings .rest-timer-chip {
+    min-height: 40px;
+    font-size: 1.05em;
+}
+
+#rest-settings .rest-timer-chip.mine {
+    background-color: var(--accent-pink);
+    box-shadow:
+        inset -2px -2px 0 var(--accent-pink-shade),
+        inset 2px 2px 0 var(--accent-pink-light),
+        0 2px 0 var(--frame);
+}
+
+#rest-settings .rest-settings-row {
+    margin: 0 0 12px;
+}
+
+#rest-settings .rest-settings-step {
+    width: 46px;
+    height: 44px;
+    font-size: 1.5em;
+}
+
+#rest-settings .rest-settings-status:empty,
+#stopwatch-settings .rest-settings-status:empty {
+    display: none;
+}
+
+#stopwatch-settings .settings-switch-row .settings-row-label {
+    font-size: 1.08em;
 }

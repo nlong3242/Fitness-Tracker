@@ -20,8 +20,8 @@ run({ prefix: "restset", workoutName: "Settings Rest" }, "#/settings", async t =
     // 1. Settings has a button; the controls are on their own page
     await page.waitForSelector("#settings-rest-btn");
     check("Settings itself has no rest controls", (await page.$("#rest-settings")) === null);
-    const order = await page.$$eval(".settings-actions button", bs => bs.map(b => b.textContent.trim()).join(" | "));
-    check("Timers button after Profile", order.startsWith("Profile | Timers"), order);
+    const order = await page.$$eval(".settings-actions .settings-row-label", bs => bs.map(b => b.textContent.trim()).join(" | "));
+    check("Timers row after Profile and Bodyweight", order.startsWith("Profile | Bodyweight | Timers"), order);
     await t.shot("rest-settings-00-settings");
     await page.click("#settings-rest-btn");
     await page.waitForSelector("#rest-settings-value");

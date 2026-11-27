@@ -2,13 +2,16 @@ import { clearNavGuard } from "../components/bottomNav.js";
 import { setRoute } from "../router.js";
 import { backToHome } from "./home.js";
 import { fetchBodyWeightHistory, logBodyWeight, deleteBodyWeight } from "../api.js";
-import { showWeighInModal } from "../components/modals.js";
+import { showWeighInModal, showConfirmModal } from "../components/modals.js";
 import { lineChartHtml } from "../components/lineChart.js";
+import { createMoreButton } from "../components/actionMenu.js";
 
-/* Bodyweight history — opened by tapping the Bodyweight tile on Home.
-   A chart over the chosen range (1W / 1M / 3M / All), then every weigh-in by
-   month, newest first, with the change since the one before. Tap a row to
-   fix or delete it; "Add Weigh-in" fills in a missed day. */
+/* Bodyweight history — opened from the Bodyweight tile on Home or from
+   Settings. A card with the latest weight, the change over the chosen
+   range (1W / 1M / 3M / All) and its chart; then every weigh-in by month,
+   newest first, a card each, with the change since the one before. Tap a
+   row (or its ⋮ → Edit) to fix it, ⋮ → Delete to remove it; the + in the
+   corner fills in a missed day. */
 
 const RANGES = [
     { key: "1W", days: 7 },
@@ -17,30 +20,50 @@ const RANGES = [
     { key: "All", days: null },
 ];
 
-let range = "1W";   // kept while the app is open
+let range = "1M";   // kept while the app is open
+let from = "home";  // where Back goes: "home" (Home's tile) or "settings"
 
-export async function renderBodyWeightPage() {
+// options.from: "settings" when opened from Settings; otherwise Home.
+export async function renderBodyWeightPage(options) {
+    if (options && options.from) from = options.from;
     clearNavGuard();
     setRoute("#/bodyweight");
     const container = document.getElementById("app-content");
     container.innerHTML = `
         <div class="page-actions page-top">
-            <button type="button" class="back-link" id="bw-back-btn"><svg class="back-glyph" viewBox="0 0 10 16" aria-hidden="true"><path d="M8 2 2 8l6 6"/></svg> Back</button>
+            <button type="button" class="back-link" id="bw-back-btn"><svg class="back-glyph" viewBox="0 0 10 16" aria-hidden="true"><path d="M8 2 2 8l6 6"/></svg> ${from === "settings" ? "Settings" : "Home"}</button>
         </div>
-        <h2 class="page-title">Bodyweight</h2>
-        <div class="page-actions">
-            <button id="bw-add-btn">Add Weigh-in</button>
+        <div class="tab-head bw-head">
+            <h2 class="page-title">Bodyweight</h2>
+            <button type="button" class="tab-head-btn bw-add" id="bw-add-btn" aria-label="Add a weigh-in">+</button>
         </div>
         <div class="bw-chart-panel">
-            <div class="chart-range-row" role="group" aria-label="Chart range">
-                ${RANGES.map(r => `<button type="button" class="filter-pill bw-range" data-range="${r.key}">${r.key}</button>`).join("")}
+            <div class="bw-now">
+                <span class="bw-now-col">
+                    <span class="bw-label">Now</span>
+                    <span class="bw-big" id="bw-latest">–</span>
+                </span>
+                <span class="bw-now-col right">
+                    <span class="bw-label" id="bw-change-label"></span>
+                    <span class="bw-chart-change" id="bw-change"></span>
+                </span>
+            </div>
+            <div class="bw-ranges" role="group" aria-label="Chart range">
+                ${RANGES.map(r => `<button type="button" class="bw-range" data-range="${r.key}">${r.key}</button>`).join("")}
             </div>
             <div id="bw-chart"></div>
         </div>
         <div id="bw-list"><p class="bw-empty">Loading…</p></div>
     `;
-    // Opened from Home's tile: back to the day it showed.
-    document.getElementById("bw-back-btn").onclick = backToHome;
+    document.getElementById("bw-back-btn").onclick = async function() {
+        if (from === "settings") {
+            const { renderSettingsPage } = await import("./settings.js");
+            renderSettingsPage();
+        } else {
+            // Opened from Home's tile: back to the day it showed.
+            backToHome();
+        }
+    };
 
     let entries;
     try {
@@ -70,14 +93,27 @@ export async function renderBodyWeightPage() {
 
     document.getElementById("bw-add-btn").onclick = function() { openModal(null); };
 
+    async function remove(entry) {
+        const confirmed = await showConfirmModal(`Delete the weigh-in from ${rowDate(entry.date)}?`, "Delete");
+        if (!confirmed) return;
+        try { await deleteBodyWeight(entry.date); } catch (e) {
+            await showConfirmModal("Couldn't delete it. Check your connection and try again.", "OK");
+            return;
+        }
+        renderBodyWeightPage();
+    }
+
     for (const btn of document.querySelectorAll(".bw-range")) {
         btn.onclick = function() {
             range = btn.dataset.range;
             showChart(entries, today);
         };
     }
+    const latest = entries[entries.length - 1];
+    document.getElementById("bw-latest").innerHTML = latest
+        ? `${latest.weightKg.toFixed(1)}<span class="bw-unit">kg</span>` : "–";
     showChart(entries, today);
-    showList(entries, openModal);
+    showList(entries, openModal, remove);
 }
 
 function showChart(entries, today) {
@@ -96,6 +132,14 @@ function showChart(entries, today) {
     // shows every weigh-in.
     const missing = entries.length < 2 ? "Log a couple of days to see a chart."
         : `${shown.length === 0 ? "No weigh-ins" : "Only 1 weigh-in"} in the last ${days} days.`;
+    // The change over the range, by the latest weight (green: down).
+    const label = { "1W": "This week", "1M": "This month", "3M": "3 months", All: "Since the first" }[range];
+    const change = shown.length < 2 ? null
+        : Math.round((shown[shown.length - 1].weightKg - shown[0].weightKg) * 10) / 10;
+    document.getElementById("bw-change-label").textContent = change === null ? "" : label;
+    const changeEl = document.getElementById("bw-change");
+    changeEl.textContent = change === null ? "" : change === 0 ? "No change" : `${change > 0 ? "+" : "−"}${Math.abs(change).toFixed(1)} kg`;
+    changeEl.classList.toggle("down", change !== null && change < 0);
     document.getElementById("bw-chart").innerHTML = shown.length < 2
         ? `<p class="chart-empty">${missing}</p>`
         : chartHtml(shown, from, today);
@@ -104,11 +148,10 @@ function showChart(entries, today) {
 function chartHtml(points, fromIso, toIso) {
     const first = points[0], last = points[points.length - 1];
     const kgs = points.map(p => p.weightKg);
-    const change = Math.round((last.weightKg - first.weightKg) * 10) / 10;
     return lineChartHtml({
         head: {
             left: `${Math.max(...kgs).toFixed(1)} high · ${Math.min(...kgs).toFixed(1)} low`,
-            right: `<span class="bw-chart-change${change < 0 ? " down" : ""}">${change === 0 ? "No change" : `${change < 0 ? "▼" : "▲"} ${Math.abs(change).toFixed(1)} kg`}</span>`,
+            right: "",
         },
         lines: [{ points: points.map(p => ({ date: p.date, value: p.weightKg })) }],
         fromIso, toIso,
@@ -117,10 +160,10 @@ function chartHtml(points, fromIso, toIso) {
     });
 }
 
-function showList(entries, openModal) {
+function showList(entries, openModal, remove) {
     const list = document.getElementById("bw-list");
     if (entries.length === 0) {
-        list.innerHTML = `<p class="bw-empty">No weigh-ins yet. Log today's from the Home page, or add a past day.</p>`;
+        list.innerHTML = `<p class="bw-empty">No weigh-ins yet. Log today's from the Home page, or tap + to add a past day.</p>`;
         return;
     }
     // Newest first; each change is against the weigh-in before it.
@@ -129,31 +172,43 @@ function showList(entries, openModal) {
         change: i > 0 ? Math.round((e.weightKg - entries[i - 1].weightKg) * 10) / 10 : null,
     })).reverse();
 
-    let html = "";
-    let month = null;
+    // A month label with its count, then a card of its rows.
+    const months = [];
     for (const r of rows) {
         const m = monthLabel(r.date);
-        if (m !== month) {
-            if (month !== null) html += "</ul>";
-            html += `<h3 class="bw-month">${m}</h3><ul class="bw-rows">`;
-            month = m;
-        }
-        const change = r.change === null ? ""
-            : r.change === 0 ? "–"
-            : `${r.change < 0 ? "▼" : "▲"} ${Math.abs(r.change).toFixed(1)}`;
-        html += `
-            <li class="bw-row" data-date="${r.date}" role="button" tabindex="0">
-                <span class="bw-row-date">${rowDate(r.date)}</span>
-                <span class="bw-row-kg">${r.weightKg.toFixed(1)}<span class="bw-row-unit"> kg</span></span>
-                <span class="bw-row-change${r.change < 0 ? " down" : ""}">${change}</span>
-            </li>`;
+        if (months.length === 0 || months[months.length - 1].label !== m) months.push({ label: m, rows: [] });
+        months[months.length - 1].rows.push(r);
     }
-    list.innerHTML = html + "</ul>";
+    list.innerHTML = months.map(m => `
+        <div class="section-label bw-month">${m.label} <span class="section-count">${m.rows.length}</span></div>
+        <div class="bw-rows">${m.rows.map(r => {
+            const d = parse(r.date);
+            const change = r.change === null ? ""
+                : r.change === 0 ? "±0"
+                : `${r.change > 0 ? "+" : "−"}${Math.abs(r.change).toFixed(1)}`;
+            return `
+            <div class="bw-row" data-date="${r.date}" role="button" tabindex="0" aria-label="${rowDate(r.date)}">
+                <span class="bw-day" aria-hidden="true">
+                    <span class="bw-dow">${d.toLocaleDateString("en-GB", { weekday: "short" })}</span>
+                    <span class="bw-dnum">${d.getDate()}</span>
+                </span>
+                <span class="bw-row-kg">${r.weightKg.toFixed(1)}<span class="bw-row-unit">kg</span></span>
+                <span class="bw-row-change${r.change < 0 ? " down" : ""}">${change}</span>
+            </div>`;
+        }).join("")}</div>`).join("");
 
-    for (const li of list.querySelectorAll(".bw-row")) {
-        const entry = entries.find(e => e.date === li.dataset.date);
-        li.onclick = function() { openModal(entry); };
-        li.onkeydown = function(e) { if (e.key === "Enter") openModal(entry); };
+    for (const row of list.querySelectorAll(".bw-row")) {
+        const entry = entries.find(e => e.date === row.dataset.date);
+        row.onclick = function() { openModal(entry); };
+        row.onkeydown = function(e) { if (e.key === "Enter" && e.target === row) openModal(entry); };
+        const more = createMoreButton(`Options for the weigh-in from ${rowDate(entry.date)}`, function() {
+            return [
+                { label: "Edit weigh-in", onSelect: function() { openModal(entry); } },
+                { label: "Delete", danger: true, onSelect: function() { remove(entry); } }
+            ];
+        });
+        more.classList.add("plain");
+        row.appendChild(more);
     }
 }
 

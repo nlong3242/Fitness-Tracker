@@ -1,7 +1,7 @@
 import { setActiveTab, clearNavGuard } from "../components/bottomNav.js";
 import { showConfirmModal } from "../components/modals.js";
 import { setRoute } from "../router.js";
-import { fetchMe, logout, logoutEverywhere, changePassword, saveRestSeconds, saveShowWorkoutTimer } from "../api.js";
+import { fetchMe, logout, logoutEverywhere, changePassword, saveRestSeconds, saveShowWorkoutTimer, fetchBodyWeightSummary, keptBodyWeightSummary } from "../api.js";
 import {
     getRestSeconds, formatRest, QUICK_TIMES, STEP_SECONDS, MIN_REST_SECONDS, MAX_REST_SECONDS
 } from "../components/restTimer.js";
@@ -9,9 +9,13 @@ import { showWorkoutTimer } from "../components/workoutStopwatch.js";
 import { clearToken } from "../auth.js";
 import { state } from "../state.js";
 import { renderProfilePage } from "./profile.js";
+import { renderBodyWeightPage } from "./bodyweight.js";
+import { escapeHtml } from "../utils/format.js";
 
-/* Settings — opened from the gear on Home: who's logged in, Profile,
-   Timers, Change password, Log out, and Log out everywhere. */
+/* Settings — opened from the gear on Home: a card with who's logged in,
+   then rows in sections, each with a line saying what's set:
+   You (Profile, Bodyweight), Workouts (Timers), Account (Change password,
+   Log out, Log out everywhere). */
 
 // Kept on this device for whoever is logged in; the next account mustn't
 // inherit them (see router.js, drafts.js, session.js).
@@ -22,33 +26,49 @@ export async function renderSettingsPage(notice = "") {
     clearNavGuard();
     setRoute("#/settings");
     const container = document.getElementById("app-content");
+    const name = state.profile && state.profile.name ? state.profile.name : "";
+    const row = (id, label, sub, cls = "") => `
+            <button type="button" class="settings-row${cls}" id="${id}">
+                <span class="settings-row-text">
+                    <span class="settings-row-label">${label}</span>
+                    ${sub !== null ? `<span class="settings-row-sub" id="${id}-sub">${sub}</span>` : ""}
+                </span>
+                ${cls ? "" : `<span class="home-chevron" aria-hidden="true">&#8250;</span>`}
+            </button>`;
     container.innerHTML = `
         <div class="page-actions page-top">
-            <button type="button" class="back-link" id="settings-back-btn"><svg class="back-glyph" viewBox="0 0 10 16" aria-hidden="true"><path d="M8 2 2 8l6 6"/></svg> Back</button>
+            <button type="button" class="back-link" id="settings-back-btn"><svg class="back-glyph" viewBox="0 0 10 16" aria-hidden="true"><path d="M8 2 2 8l6 6"/></svg> Home</button>
         </div>
         <h2 class="page-title">Settings</h2>
         <p class="settings-notice" id="settings-notice" role="status" hidden></p>
-        <div class="settings-panel">
-            <span class="settings-label">Logged in as</span>
-            <span class="settings-name" id="settings-name" hidden></span>
-            <span class="settings-email" id="settings-email">…</span>
+        <div class="settings-card settings-me">
+            <span class="settings-avatar" id="settings-avatar" aria-hidden="true">${escapeHtml((name || "?").charAt(0).toUpperCase())}</span>
+            <span class="settings-row-text">
+                <span class="settings-name" id="settings-name"${name ? "" : " hidden"}>${escapeHtml(name)}</span>
+                <span class="settings-email" id="settings-email">…</span>
+            </span>
         </div>
-        <div class="settings-actions">
-            <button class="btn-secondary" id="settings-profile-btn">Profile</button>
-            <button class="btn-secondary" id="settings-rest-btn">Timers</button>
-            <button class="btn-secondary" id="settings-password-btn">Change password</button>
-            <button class="btn-danger" id="settings-logout-btn">Log out</button>
-            <button class="btn-danger" id="settings-logout-all-btn">Log out everywhere</button>
+        <div class="section-label">You</div>
+        <div class="settings-card settings-actions">
+            ${row("settings-profile-btn", "Profile", "Name, weekly goal")}
+            ${row("settings-bodyweight-btn", "Bodyweight", "")}
+        </div>
+        <div class="section-label">Workouts</div>
+        <div class="settings-card settings-actions">
+            ${row("settings-rest-btn", "Timers", timersSummary())}
+        </div>
+        <div class="section-label">Account</div>
+        <div class="settings-card settings-actions">
+            ${row("settings-password-btn", "Change password", null)}
+            ${row("settings-logout-btn", "Log out", null, " danger")}
+            ${row("settings-logout-all-btn", "Log out everywhere", null, " danger")}
         </div>
     `;
     showNotice(notice);
-    if (state.profile) {
-        const name = document.getElementById("settings-name");
-        name.textContent = state.profile.name;
-        name.hidden = false;
-    }
     document.getElementById("settings-back-btn").onclick = function() { setActiveTab("home"); };
     document.getElementById("settings-profile-btn").onclick = function() { renderProfilePage(); };
+    document.getElementById("settings-bodyweight-btn").onclick = function() { renderBodyWeightPage({ from: "settings" }); };
+    showBodyweightSummary();
     document.getElementById("settings-password-btn").onclick = function() { renderChangePasswordPage(); };
     document.getElementById("settings-logout-btn").onclick = logOut;
     document.getElementById("settings-logout-all-btn").onclick = logOutEverywhere;
@@ -58,10 +78,36 @@ export async function renderSettingsPage(notice = "") {
         const me = await fetchMe();
         const email = document.getElementById("settings-email");
         if (email) email.textContent = me.email;
+        const avatar = document.getElementById("settings-avatar");
+        if (avatar && !name && me.email) avatar.textContent = me.email.charAt(0).toUpperCase();
     } catch (e) {
         const email = document.getElementById("settings-email");
         if (email) email.textContent = "Unavailable";
     }
+}
+
+// "Rest 3:00 · stopwatch on", under Timers.
+function timersSummary() {
+    return `Rest ${formatRest(getRestSeconds())} · stopwatch ${showWorkoutTimer() ? "on" : "off"}`;
+}
+
+/* "72.4 kg · 2 days ago" under Bodyweight: as last read this session at
+   once, then the server's. */
+async function showBodyweightSummary() {
+    const today = new Date().toLocaleDateString("en-CA");
+    const draw = function(summary) {
+        const sub = document.getElementById("settings-bodyweight-btn-sub");
+        if (!sub || !summary) return;
+        const latest = summary.latest;
+        sub.textContent = latest ? `${latest.weightKg.toFixed(1)} kg · ${daysAgoText(latest.date, today)}` : "No weigh-ins yet";
+    };
+    draw(keptBodyWeightSummary(today));
+    try { draw(await fetchBodyWeightSummary(today)); } catch (e) { /* the line stays as it was */ }
+}
+
+function daysAgoText(iso, today) {
+    const days = Math.round((new Date(today) - new Date(iso)) / 86400000);
+    return days === 0 ? "today" : days === 1 ? "yesterday" : `${days} days ago`;
 }
 
 /* Timers page (Settings → Timers), both saved with the account:
@@ -81,12 +127,16 @@ export function renderRestTimerPage() {
     const container = document.getElementById("app-content");
     container.innerHTML = `
         <div class="page-actions page-top">
-            <button type="button" class="back-link" id="rest-back-btn"><svg class="back-glyph" viewBox="0 0 10 16" aria-hidden="true"><path d="M8 2 2 8l6 6"/></svg> Back</button>
+            <button type="button" class="back-link" id="rest-back-btn"><svg class="back-glyph" viewBox="0 0 10 16" aria-hidden="true"><path d="M8 2 2 8l6 6"/></svg> Settings</button>
         </div>
         <h2 class="page-title">Timers</h2>
-        <div class="settings-panel" id="stopwatch-settings">
+        <div class="section-label">During a workout</div>
+        <div class="settings-card settings-panel" id="stopwatch-settings">
             <div class="settings-switch-row">
-                <span class="settings-switch-label" id="stopwatch-switch-label">Workout stopwatch</span>
+                <span class="settings-row-text">
+                    <span class="settings-row-label" id="stopwatch-switch-label">Workout stopwatch</span>
+                    <span class="settings-row-sub">How long it's taken, next to its name. Saved with each workout either way.</span>
+                </span>
                 <button type="button" class="settings-switch" id="stopwatch-switch" role="switch"
                         aria-checked="true" aria-labelledby="stopwatch-switch-label">
                     <span class="settings-switch-knob"></span>
@@ -94,10 +144,8 @@ export function renderRestTimerPage() {
             </div>
             <span class="rest-settings-status" id="stopwatch-status" role="status"></span>
         </div>
-        <p class="settings-hint">Shows how long the workout has taken, next to its name. The
-            time is saved with each workout either way.</p>
-        <div class="settings-panel rest-settings" id="rest-settings">
-            <span class="settings-label">Rest between sets</span>
+        <div class="section-label">Rest between sets</div>
+        <div class="settings-card settings-panel rest-settings" id="rest-settings">
             <div class="rest-settings-row">
                 <button type="button" class="btn-secondary rest-settings-step" id="rest-settings-minus"
                         aria-label="15 seconds less">−</button>
@@ -273,7 +321,7 @@ export function renderChangePasswordPage() {
     const container = document.getElementById("app-content");
     container.innerHTML = `
         <div class="page-actions page-top">
-            <button type="button" class="back-link" id="password-back-btn"><svg class="back-glyph" viewBox="0 0 10 16" aria-hidden="true"><path d="M8 2 2 8l6 6"/></svg> Back</button>
+            <button type="button" class="back-link" id="password-back-btn"><svg class="back-glyph" viewBox="0 0 10 16" aria-hidden="true"><path d="M8 2 2 8l6 6"/></svg> Settings</button>
         </div>
         <h2 class="page-title">Change password</h2>
         <form class="auth-panel" id="password-form" novalidate>

@@ -1,0 +1,97 @@
+/* Settings, Bodyweight and Timers in Home's style (views/settings.js,
+   bodyweight.js): Settings is a card with who's logged in, then rows in
+   You / Workouts / Account, each saying what's set; Bodyweight opens from
+   there too, with the latest weight, the range's change, the chart and
+   the weigh-ins by month, each with a ⋮. */
+const { run } = require("./harness.cjs");
+
+run({ prefix: "setpages", workoutName: "Set Day", exercises: 1 }, "#/home", async t => {
+    const { page, check } = t;
+    const day = n => new Date(Date.now() - n * 86400000).toLocaleDateString("en-CA");
+    for (const [n, kg] of [[20, 74.0], [9, 73.4], [5, 73.1], [2, 72.6]]) {
+        await t.api("PUT", `/bodyweight/${day(n)}`, { weightKg: kg });
+    }
+
+    await page.evaluate(() => { location.hash = "#/settings"; });
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await t.appStarted();
+    await page.waitForSelector("#settings-profile-btn");
+    await page.waitForFunction(() => /kg/.test(document.getElementById("settings-bodyweight-btn-sub").textContent)
+        && document.getElementById("settings-email").textContent !== "…");
+    await t.settle();
+    const s = await page.evaluate(() => ({
+        back: document.getElementById("settings-back-btn").textContent.trim(),
+        avatar: document.getElementById("settings-avatar").textContent,
+        name: document.getElementById("settings-name").textContent,
+        sections: [...document.querySelectorAll(".section-label")].map(l => l.textContent.trim()),
+        rows: [...document.querySelectorAll(".settings-row")].map(r => r.querySelector(".settings-row-label").textContent),
+        bw: document.getElementById("settings-bodyweight-btn-sub").textContent,
+        timers: document.getElementById("settings-rest-btn-sub").textContent,
+        danger: [...document.querySelectorAll(".settings-row.danger")].map(r => r.textContent.trim()),
+        fits: document.documentElement.scrollWidth <= 390
+    }));
+    check("Back says Home", s.back === "Home", s.back);
+    check("who's logged in: a letter and the name", s.avatar === "T" && s.name === "Tester", JSON.stringify(s));
+    check("You, Workouts, Account", s.sections.join() === "You,Workouts,Account", s.sections.join());
+    check("rows in order", s.rows.join() === "Profile,Bodyweight,Timers,Change password,Log out,Log out everywhere", s.rows.join());
+    check("Bodyweight says the latest", s.bw === "72.6 kg · 2 days ago", s.bw);
+    check("Timers says what's set", /^Rest \d+:\d\d · stopwatch (on|off)$/.test(s.timers), s.timers);
+    check("Log out rows in red", s.danger.join() === "Log out,Log out everywhere");
+    check("fits at 390px", s.fits);
+    await t.shot("settings");
+
+    // Bodyweight from Settings
+    await t.tap("#settings-bodyweight-btn");
+    await page.waitForSelector(".bw-row");
+    await t.settle();
+    const bw = await page.evaluate(() => ({
+        back: document.getElementById("bw-back-btn").textContent.trim(),
+        latest: document.getElementById("bw-latest").textContent,
+        changeLabel: document.getElementById("bw-change-label").textContent,
+        change: document.getElementById("bw-change").textContent,
+        down: document.getElementById("bw-change").classList.contains("down"),
+        range: document.querySelector(".bw-range.selected").textContent,
+        rows: [...document.querySelectorAll(".bw-row")].map(r => ({
+            kg: r.querySelector(".bw-row-kg").textContent, change: r.querySelector(".bw-row-change").textContent,
+            more: !!r.querySelector(".more-btn.plain")
+        })),
+        fits: document.documentElement.scrollWidth <= 390
+    }));
+    check("Back says Settings", bw.back === "Settings", bw.back);
+    check("the latest, big", bw.latest === "72.6kg", bw.latest);
+    check("1M: this month's change, green when down",
+        bw.range === "1M" && bw.changeLabel === "This month" && bw.change === "−1.4 kg" && bw.down, JSON.stringify(bw));
+    check("weigh-ins newest first with the change and a ⋮",
+        bw.rows[0].kg === "72.6kg" && bw.rows[0].change === "−0.5" && bw.rows.every(r => r.more), JSON.stringify(bw.rows));
+    check("fits at 390px", bw.fits);
+    await t.shot("bodyweight");
+
+    // ⋮ → Delete
+    await page.click(".bw-row .more-btn");
+    await page.waitForSelector(".action-menu-item");
+    const items = await page.$$eval(".action-menu-item", b => b.map(x => x.textContent));
+    check("⋮: Edit weigh-in, Delete", items.join() === "Edit weigh-in,Delete", items.join());
+    await page.evaluate(() => [...document.querySelectorAll(".action-menu-item")].find(i => i.textContent === "Delete").click());
+    await page.waitForSelector(".modal-confirm");
+    await t.settle();
+    await page.click(".modal-confirm");
+    await page.waitForFunction(() => document.getElementById("bw-latest")?.textContent === "73.1kg");
+    check("deleted: the one before is the latest", (await t.api("GET", "/bodyweight")).length === 3);
+
+    // Back to Settings, then Timers
+    await t.tap("#bw-back-btn");
+    await page.waitForSelector("#settings-rest-btn");
+    check("Back goes to Settings", await page.evaluate(() => location.hash) === "#/settings");
+    await t.tap("#settings-rest-btn");
+    await page.waitForSelector("#rest-settings-value");
+    await t.settle();
+    const tm = await page.evaluate(() => ({
+        back: document.getElementById("rest-back-btn").textContent.trim(),
+        sections: [...document.querySelectorAll(".section-label")].map(l => l.textContent.trim()),
+        fits: document.documentElement.scrollWidth <= 390
+    }));
+    check("Timers: Back says Settings, two sections",
+        tm.back === "Settings" && tm.sections.join() === "During a workout,Rest between sets", JSON.stringify(tm));
+    check("Timers: fits at 390px", tm.fits);
+    await t.shot("timers");
+});

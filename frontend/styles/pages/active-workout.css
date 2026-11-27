@@ -69,7 +69,9 @@
     align-items: center;
     justify-content: center;
     padding: 0;
-    touch-action: pan-y;
+    /* A swipe scrolls the row of tabs sideways (or the page); a long press
+       then a move drags one (utils/dragDrop.js stops the scroll then). */
+    touch-action: pan-x pan-y;
     /* The long press to drag must not select the number or pop iOS's callout. */
     -webkit-user-select: none;
     user-select: none;

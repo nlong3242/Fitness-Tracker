@@ -19,6 +19,12 @@ export function attachLongPressDrag(rowEl, opts) {
     rowEl.addEventListener("contextmenu", function(e) {
         if (state === "armed" || state === "dragging") e.preventDefault();
     });
+    // Once the long press has armed a drag, the finger moving must drag,
+    // not scroll: the row may let the page or its list scroll (the live
+    // workout's tabs scroll sideways), so a quick swipe still scrolls.
+    rowEl.addEventListener("touchmove", function(e) {
+        if ((state === "armed" || state === "dragging") && e.cancelable) e.preventDefault();
+    }, { passive: false });
 
     function onPointerDown(e) {
         if (e.pointerType === "mouse" && e.button !== 0) return;

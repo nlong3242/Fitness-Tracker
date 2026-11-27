@@ -91,7 +91,7 @@ function setRowHtml(label, columns, set, prev) {
         : `<div class="summary-set-cell summary-set-empty">-</div>`).join("");
     return `
         <div class="summary-set-row" data-cols="${columns.length}">
-            <div class="summary-set-num">${label}</div>
+            <div class="summary-set-num"><span>${label}</span></div>
             ${cells}
         </div>
     `;
@@ -115,7 +115,7 @@ export function sessionSummaryRoute(workoutId, sessionId, sessionDate) {
    - mode: "final" (default) or "preview" — preview adds a Finish button and
      skips the previous-totals fetch (no completed session to compare against)
    - onFinish: required when mode is "preview"
-   - headingPrefix: text before workout name (default "Workout Summary -")
+   - headingPrefix: text before workout name (default none)
    - onExerciseClick(exercise): when provided, each summary exercise card
      becomes clickable and calls this with the exercise reference instead
      of opening the read-only modal */
@@ -127,7 +127,7 @@ export async function renderWorkoutSummary(workout, sessionId, sessionDate, opti
     const onFinish = opts.onFinish;
     const onExerciseClick = opts.onExerciseClick;
     const backLabel = opts.backLabel || "Back";
-    const headingPrefix = opts.headingPrefix || "Workout Summary -";
+    const headingPrefix = opts.headingPrefix ? `${opts.headingPrefix} ` : "";
 
     if (mode === "final") clearNavGuard();
 
@@ -171,12 +171,12 @@ export async function renderWorkoutSummary(workout, sessionId, sessionDate, opti
     const statBox = (label, key) => `
             <div class="stat-box">
                 <div class="stat-label">${label}</div>
-                <div class="stat-value" data-stat="${key}">${known ? known[key] : "–"}</div>
+                <div class="stat-value" data-stat="${key}">${known ? statText(key, known[key]) : "–"}</div>
             </div>`;
 
     target.innerHTML = `
         ${topBackHtml}
-        <h2 class="page-title">${headingPrefix} ${escapeHtml(workout.name)}</h2>
+        <h2 class="page-title summary-title">${headingPrefix}${escapeHtml(workout.name)}</h2>
         ${formattedDate ? `
             <div class="summary-date-row">
                 <div class="summary-date">${formattedDate}</div>
@@ -185,8 +185,9 @@ export async function renderWorkoutSummary(workout, sessionId, sessionDate, opti
             ${statBox("Exercises", "exercises")}
             ${statBox("Sets", "sets")}
             ${statBox("Reps", "reps")}
-            ${statBox(`Volume<span class="stat-unit">(kg)</span>`, "volume")}
+            ${statBox("Volume", "volume")}
         </div>
+        <div class="summary-vs" id="summary-vs" hidden></div>
         <div id="summary-exercises"></div>
         ${actionsHtml}
     `;
@@ -226,7 +227,13 @@ export async function renderWorkoutSummary(workout, sessionId, sessionDate, opti
     const prev = extras && extras.prev;
     for (const key of ["exercises", "sets", "reps", "volume"]) {
         target.querySelector(`[data-stat="${key}"]`).innerHTML =
-            `${totals[key]}${prev ? deltaSpan(totals[key] - prev[key]) : ""}`;
+            `${statText(key, totals[key])}${prev ? deltaSpan(totals[key] - prev[key], n => bigNumber(n)) : ""}`;
+    }
+    // What the changes are measured against.
+    if (prev && prev.date) {
+        const vs = target.querySelector("#summary-vs");
+        vs.textContent = `Compared with ${formatShortDate(prev.date)}`;
+        vs.hidden = false;
     }
     // How long it took (Start to Finish) as the stopwatch read it, right of
     // the date; nothing for an older session that didn't record it.
@@ -256,12 +263,12 @@ export async function renderWorkoutSummary(workout, sessionId, sessionDate, opti
                 const prevRight = lastSets.filter(s => s.side === "RIGHT");
                 const pairs = Math.max(leftSets.length, rightSets.length);
                 for (let k = 0; k < pairs; k++) {
-                    rows += setRowHtml(`Set L${k + 1}`, columns, leftSets[k], prevLeft[k]);
-                    rows += setRowHtml(`Set R${k + 1}`, columns, rightSets[k], prevRight[k]);
+                    rows += setRowHtml(`L${k + 1}`, columns, leftSets[k], prevLeft[k]);
+                    rows += setRowHtml(`R${k + 1}`, columns, rightSets[k], prevRight[k]);
                 }
             } else {
                 for (let k = 0; k < exercise.sets.length; k++) {
-                    rows += setRowHtml(`Set ${String(k + 1).padStart(2, "0")}`, columns, exercise.sets[k], lastSets[k]);
+                    rows += setRowHtml(String(k + 1), columns, exercise.sets[k], lastSets[k]);
                 }
             }
             setsTableHtml = `
@@ -279,8 +286,10 @@ export async function renderWorkoutSummary(workout, sessionId, sessionDate, opti
         exerciseCard.className = "summary-exercise-card";
         if (onExerciseClick || editable) exerciseCard.classList.add("clickable");
         exerciseCard.innerHTML = `
-            <div class="summary-exercise-name">${escapeHtml(exercise.name)}</div>
-            <div class="summary-exercise-count">${exercise.sets.length} ${exercise.sets.length === 1 ? "set" : "sets"}</div>
+            <div class="summary-exercise-head">
+                <div class="summary-exercise-name">${escapeHtml(exercise.name)}</div>
+                <div class="summary-exercise-count">${exercise.sets.length} ${exercise.sets.length === 1 ? "set" : "sets"}</div>
+            </div>
             ${elsewhere ? `<p class="last-done-note">Compared with ${escapeHtml(elsewhere.workoutName || "another workout")}, ${formatShortDate(elsewhere.date)}</p>` : ""}
             ${setsTableHtml}
         `;
@@ -310,6 +319,16 @@ export async function renderWorkoutSummary(workout, sessionId, sessionDate, opti
         cards.appendChild(exerciseCard);
     });
     exercisesContainer.appendChild(cards);
+}
+
+// 2730 → "2,730", 62.5 → "62.5".
+function bigNumber(n) {
+    return Number(formatDecimal(n)).toLocaleString("en-GB");
+}
+
+// A stat's value; volume with its kg.
+function statText(key, value) {
+    return key === "volume" ? `${bigNumber(value)}<span class="stat-unit">kg</span>` : String(value);
 }
 
 // Exercises with sets, sets, reps and volume (weight × reps), for the stat boxes.

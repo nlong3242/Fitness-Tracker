@@ -78,9 +78,33 @@ public class SessionService {
         this.calendarPlans = calendarPlans;
     }
 
-    public Page<Session> findSessions(Long workoutId, Pageable pageable) {
+    /* Past sessions, newest first, a page at a time: each with its sets
+       and volume, and which one (finished, with any volume) has the
+       workout's most volume of all, on whatever page it falls. */
+    public Page<SessionController.PastSession> findSessions(Long workoutId, Pageable pageable) {
         ownedWorkout(workoutId);
-        return sessionRepository.findByWorkout_IdOrderByDateDescIdDesc(workoutId, pageable);
+        Page<Session> page = sessionRepository.findByWorkout_IdOrderByDateDescIdDesc(workoutId, pageable);
+        Map<Long, Long> sets = new HashMap<>();
+        Map<Long, Double> volume = new HashMap<>();
+        for (Object[] row : exerciseSetRepository.findSessionTotals(workoutId)) {
+            sets.put((Long) row[0], ((Number) row[1]).longValue());
+            volume.put((Long) row[0], row[2] == null ? 0.0 : ((Number) row[2]).doubleValue());
+        }
+        // The best: most volume among finished sessions; a tie goes to the
+        // one that set it first (the lower id).
+        Long best = null;
+        for (Session s : sessionRepository.findByWorkout_IdAndFinishedTrue(workoutId)) {
+            double v = volume.getOrDefault(s.getId(), 0.0);
+            if (v <= 0) continue;
+            double bestSoFar = best == null ? 0 : volume.get(best);
+            if (v > bestSoFar || (v == bestSoFar && s.getId() < best)) best = s.getId();
+        }
+        final Long bestId = best;
+        return page.map(s -> new SessionController.PastSession(
+            s.getId(), s.getDate(), s.isFinished(), s.getDurationSeconds(),
+            sets.getOrDefault(s.getId(), 0L),
+            volume.getOrDefault(s.getId(), 0.0),
+            s.getId().equals(bestId)));
     }
 
     /* The workout the user is still in the middle of (started, never
@@ -661,6 +685,7 @@ public class SessionService {
         totals.setVolume(volumeTotal);
         totals.setDurationSeconds(durationTotal);
         totals.setDistanceKm(distanceTotal);
+        totals.setDate(previous.get().getDate());
         return Optional.of(totals);
     }
 

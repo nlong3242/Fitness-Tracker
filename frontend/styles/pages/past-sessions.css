@@ -1,48 +1,137 @@
-/* Past sessions — views/pastSessions.js.
-   Owns the clickable rows that list a workout's session history. */
+/* Past sessions — views/pastSessions.js. A card per month (Home's
+   style: one frame, dashed lines between rows), a row per session: the
+   day in a small box, sets and volume, the time under them, a plain ⋮. */
+
+.past-title {
+    margin-bottom: 2px;
+}
+
+.past-sub {
+    margin: 0 2px 16px;
+    font-size: 0.9em;
+    color: var(--text-on-bg-muted);
+}
+
+.past-card {
+    margin-bottom: 14px;
+    padding: 2px 12px;
+    background-color: var(--surface);
+    border: 2px solid var(--frame);
+    border-radius: 4px;
+    box-shadow: var(--panel-shadow);
+}
 
 .session-row {
     display: flex;
     align-items: center;
-    background-color: var(--surface);
+    gap: 12px;
+    padding: 10px 0;
     color: var(--text-primary);
-    padding: 12px 16px;
-    margin: 8px 0;
-    border: 2px solid var(--frame);
-    border-radius: 4px;
-    box-shadow: var(--row-shadow);
+    border-bottom: 2px dashed var(--frame-soft);
     cursor: pointer;
-    transition: background-color 0.15s, transform 0.1s;
+    transition: transform 0.1s;
 }
 
-/* The date takes the room (and wraps if it must); how long the workout
-   took and the ⋮ (components/action-menu.css) sit on the right. */
+.session-row:last-child {
+    border-bottom: none;
+}
+
+.session-day {
+    flex-shrink: 0;
+    width: 40px;
+    height: 42px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    background: var(--surface-sunk);
+    border: 2px solid var(--frame);
+    border-radius: 3px;
+    line-height: 1;
+}
+
+.session-dow {
+    font-size: 0.62em;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--text-muted);
+}
+
+.session-dnum {
+    font-size: 1.25em;
+    margin-top: 2px;
+}
+
+/* The sets and volume take the room; the ⋮ sits on the right. */
 .session-date {
     flex: 1;
     min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+
+.session-main {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px 6px;
+    font-size: 1.08em;
+}
+
+.session-sub {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 0.82em;
+    color: var(--text-muted);
+}
+
+.session-sub svg {
+    width: 13px;
+    height: 13px;
 }
 
 .session-length {
-    flex-shrink: 0;
     font-variant-numeric: tabular-nums;
-    margin-left: 10px;
-    color: var(--text-muted);
     white-space: nowrap;
 }
 
-.session-row .more-btn {
-    margin-left: 8px;
+.best-tag {
+    font-size: 0.6em;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    padding: 2px 5px;
+    background: var(--action);
+    color: #fff;
+    border-radius: 2px;
+    white-space: nowrap;
+}
+
+/* The ⋮ without its box: three dots on the row. */
+.more-btn.plain {
+    width: 32px;
+    margin: -6px 0;
+}
+
+.more-btn.plain .more-box {
+    background: none;
+    border: none;
+    box-shadow: none;
+}
+
+.more-btn.plain[aria-expanded="true"] .more-box {
+    background-color: var(--accent-pink);
+}
+
+.past-older {
+    width: 100%;
+    margin-top: 4px;
 }
 
 @media (hover: hover) {
-    .session-row:hover {
-        background-color: var(--surface-hover);
-        transform: translateY(-1px);
+    .more-btn.plain:hover .more-box {
+        background: none;
     }
-}
-
-.session-index {
-    font-weight: bold;
-    color: var(--text-muted);
-    margin-right: 8px;
 }

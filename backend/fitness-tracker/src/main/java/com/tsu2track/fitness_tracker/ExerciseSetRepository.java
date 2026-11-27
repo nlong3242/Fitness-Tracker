@@ -14,6 +14,15 @@ public interface ExerciseSetRepository extends JpaRepository<ExerciseSet, Long> 
     Optional<ExerciseSet> findByIdAndSession_UserId(Long id, Long userId);
     List<ExerciseSet> findByExercise_IdAndSession_Id(Long exerciseId, Long sessionId);
     List<ExerciseSet> findBySession_Id(Long sessionId);
+
+    // Past sessions: each session of the workout with its set count and
+    // volume (weight × reps; 0 for sets that log no weight), [sessionId, sets, volume].
+    @Query("""
+        SELECT s.session.id, COUNT(s), SUM(s.weight * s.reps) FROM ExerciseSet s
+        WHERE s.session.workout.id = :workoutId
+        GROUP BY s.session.id
+        """)
+    List<Object[]> findSessionTotals(@Param("workoutId") Long workoutId);
     long countBySession_Id(Long sessionId);
     boolean existsBySession_Id(Long sessionId);
 

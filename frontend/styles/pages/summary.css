@@ -1,9 +1,14 @@
-/* Workout summary — views/summary.js.
-   Renders end-of-session and historical session views with:
-   - 2x2 stat grid (.summary-stats / .stat-box)
-   - per-exercise card (.summary-exercise-card) with a sets table
-     (.summary-set-header + .summary-set-row + .summary-set-cell)
+/* Workout summary — views/summary.js, in Home's style:
+   - the four numbers in one card, 2×2, dashed lines between them
+     (.summary-stats / .stat-box), with "Compared with 23 Nov" under it
+   - a card per exercise (.summary-exercise-card): name and set count on
+     one line, then a sets table (.summary-set-header + .summary-set-row)
+     with dashed lines, each set's number in a small box
    - delta badges (.delta.pos / .delta.neg) inline in numbers */
+
+.summary-title {
+    margin-bottom: 2px;
+}
 
 /* The date, and on the right how long the workout took (Start to Finish)
    as the stopwatch read it. */
@@ -12,71 +17,107 @@
     align-items: center;
     justify-content: space-between;
     gap: 12px;
-    margin-bottom: 15px;
+    margin: 0 2px 16px;
 }
 
 .summary-date {
-    font-size: 1.1em;
+    font-size: 0.9em;
     color: var(--text-on-bg-muted);
 }
 
-/* "Took 1 h 02 min": Start to Finish, under the date (a date is
-   followed by it, so the date gives up its gap). */
+/* How long it took (Start to Finish), as the stopwatch read it. */
 .summary-length {
     display: flex;
     align-items: center;
     gap: 5px;
     flex-shrink: 0;
-    font-size: 1.3em;
+    font-size: 1.2em;
     color: var(--text-on-bg);
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
 }
 
 .summary-length svg {
-    width: 20px;
-    height: 20px;
+    width: 19px;
+    height: 19px;
 }
 
 .summary-stats {
     display: grid;
     grid-template-columns: 1fr 1fr;
-    gap: 10px;
-    margin-bottom: 15px;
-}
-
-.stat-box {
+    margin-bottom: 6px;
     background-color: var(--surface);
-    color: var(--text-primary);
-    padding: 15px;
     border: 2px solid var(--frame);
     border-radius: 4px;
     box-shadow: var(--panel-shadow);
 }
 
-.stat-label {
-    font-weight: bold;
-    font-size: 1.1em;
-    margin-bottom: 8px;
+.stat-box {
+    min-width: 0;
+    padding: 10px 12px 8px;
     color: var(--text-primary);
+}
+
+.stat-box:nth-child(even) {
+    border-left: 2px dashed var(--frame-soft);
+}
+
+.stat-box:nth-child(n+3) {
+    border-top: 2px dashed var(--frame-soft);
+}
+
+.stat-label {
+    font-size: 0.66em;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--text-muted);
+    margin-bottom: 2px;
 }
 
 .stat-unit {
-    font-size: 0.7em;
+    font-size: 0.6em;
     font-weight: normal;
     color: var(--text-muted);
+    margin-left: 2px;
 }
 
 .stat-value {
-    font-size: 1.3em;
+    font-size: 1.8em;
+    line-height: 1.1;
     color: var(--text-primary);
+    white-space: nowrap;
+}
+
+/* The change from last time, on its own line under the number. */
+.stat-value .delta {
+    display: block;
+    font-size: 0.45em;
+    line-height: 1.6;
+}
+
+/* Keeps the boxes level when one has no change to show. */
+.stat-value:not(:has(.delta))::after {
+    content: "\00a0";
+    display: block;
+    font-size: 0.45em;
+    line-height: 1.6;
+}
+
+.summary-vs {
+    margin: 0 2px 16px;
+    font-size: 0.8em;
+    color: var(--text-on-bg-muted);
+}
+
+.summary-stats:has(+ .summary-vs[hidden]) {
+    margin-bottom: 16px;
 }
 
 .summary-exercise-card {
     background-color: var(--surface);
     color: var(--text-primary);
-    padding: 18px;
-    margin: 12px 0;
+    padding: 10px 12px 8px;
+    margin: 0 0 14px;
     border: 2px solid var(--frame);
     border-radius: 4px;
     box-shadow: var(--panel-shadow);
@@ -96,11 +137,20 @@
     }
 }
 
+/* Name and set count on one line, over a solid rule. */
+.summary-exercise-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+    padding-bottom: 6px;
+    border-bottom: 2px solid var(--border);
+}
+
 .summary-exercise-name {
     font-size: 1.2em;
-    font-weight: bold;
     cursor: pointer;
-    display: inline-block;
+    min-width: 0;
     color: var(--text-primary);
 }
 
@@ -111,9 +161,10 @@
 }
 
 .summary-exercise-count {
-    color: var(--action-text);
-    font-weight: bold;
-    margin-bottom: 10px;
+    flex-shrink: 0;
+    font-size: 0.82em;
+    color: var(--text-muted);
+    white-space: nowrap;
 }
 
 /* The review's Finish Workout floats at the bottom, in reach wherever the
@@ -172,40 +223,79 @@
 /* "Compared with Push Day, 14 Nov": the arrows compare with another
    workout (pink box from active-workout.css's .last-done-note). */
 .summary-exercise-card .last-done-note {
-    margin: 0 0 10px;
+    margin: 8px 0 2px;
 }
 
 .summary-set-header,
 .summary-set-row {
     display: grid;
-    grid-template-columns: 70px 1fr 1fr;
+    grid-template-columns: 42px 1fr 1fr;
     align-items: center;
-    padding: 8px 0;
+    padding: 10px 0;
 }
 
 /* A Reps or Time exercise has one column (views/summary.js data-cols). */
 .summary-set-header[data-cols="1"],
 .summary-set-row[data-cols="1"] {
-    grid-template-columns: 70px 1fr;
+    grid-template-columns: 42px 1fr;
 }
 
 .summary-set-header {
+    padding: 10px 0 2px;
+    font-size: 0.72em;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
     color: var(--text-muted);
-    font-weight: bold;
-    border-bottom: 1px solid var(--border);
+}
+
+.summary-set-header .stat-unit {
+    font-size: 1em;
+    text-transform: none;
 }
 
 .summary-set-row {
-    border-bottom: 1px solid var(--border);
+    font-size: 1.25em;
+    border-bottom: 2px dashed var(--frame-soft);
 }
 
-.summary-set-num {
-    font-weight: bold;
-    color: var(--text-primary);
+.summary-set-row:has(+ .notes-wrapper),
+.summary-set-row:last-child {
+    border-bottom: none;
+}
+
+/* The set's number in a small sunk box. */
+.summary-set-num span {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 26px;
+    height: 26px;
+    padding: 0 4px;
+    box-sizing: border-box;
+    font-size: 0.7em;
+    color: var(--text-muted);
+    background: var(--surface-sunk);
+    border-radius: 3px;
 }
 
 .summary-set-empty {
     color: var(--text-muted);
+}
+
+/* Add Notes as a small text link under the sets. */
+.summary-exercise-card .notes-toggle-btn {
+    margin-top: 4px;
+    padding: 4px 0;
+    background: none;
+    border: none;
+    box-shadow: none;
+    color: var(--accent-pink-deep);
+    font-size: 0.9em;
+    font-weight: 400;
+}
+
+.summary-exercise-card .notes-toggle-btn::before {
+    content: "+ ";
 }
 
 /* Delta badges used inline inside .stat-value and .summary-set-cell.

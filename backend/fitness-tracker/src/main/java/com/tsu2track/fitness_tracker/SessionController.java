@@ -33,8 +33,12 @@ public class SessionController {
         this.exerciseHistoryService = exerciseHistoryService;
     }
 
+    // A row on Past sessions. bestVolume: the workout's most volume (finished).
+    public record PastSession(Long id, LocalDate date, boolean finished, Long durationSeconds,
+                              long sets, double volume, boolean bestVolume) {}
+
     @GetMapping("/workouts/{workoutId}/sessions")
-    public Page<Session> getSessions(
+    public Page<PastSession> getSessions(
         @PathVariable Long workoutId,
         @RequestParam(defaultValue = "0") int page,
         @RequestParam(defaultValue = "5") int size
@@ -227,7 +231,10 @@ public class SessionController {
         private double volume;
         private int durationSeconds;   // Time and Distance & time sets
         private double distanceKm;
+        private LocalDate date;        // the session these are from ("Compared with Mon 23 Nov")
 
+        public LocalDate getDate() { return date; }
+        public void setDate(LocalDate date) { this.date = date; }
         public int getExercises() { return exercises; }
         public int getSets() { return sets; }
         public int getReps() { return reps; }

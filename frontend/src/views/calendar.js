@@ -32,6 +32,17 @@ async function refreshWorkoutsCache() {
     catch (e) { /* keep the stale cache rather than blanking the UI */ }
 }
 
+/* The refresh runs alongside drawing rather than before it, so the page
+   shows at once; what uses the list (names on the grid, the day's Start)
+   waits for it together with its own request. Never rejects. */
+let workoutsFresh = Promise.resolve();
+function refreshWorkouts() {
+    workoutsFresh = refreshWorkoutsCache();
+}
+
+// navigateToCalendarDay is switching to the tab to show a day, not the month.
+let dayComing = false;
+
 const WEEKDAY_LABELS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
 let viewYear;
@@ -49,13 +60,8 @@ export async function renderCalendarPage() {
         viewYear = today.getFullYear();
         viewMonth = today.getMonth();
     }
-    /* Callers like navigateToCalendarDay call setActiveTab("calendar") and
-       then immediately paint the day detail, which lands while this fetch
-       is still in flight. If any calendar view rendered in the meantime,
-       don't paint the month grid over it. */
-    const tokenAtStart = renderToken;
-    await refreshWorkoutsCache();
-    if (renderToken !== tokenAtStart) return;
+    if (dayComing) return;
+    refreshWorkouts();
     renderMonth();
 }
 
@@ -63,16 +69,15 @@ export async function renderCalendarPage() {
    jump straight to a day's detail. Aligns viewYear/viewMonth so the
    bottom-nav tap on Calendar lands on the right month grid.
    renderCalendarPage (kicked off by setActiveTab) skips its month paint
-   when renderDayDetail has rendered first — see the token check there. */
+   (dayComing), so the month never shows for a moment before the day. */
 export async function navigateToCalendarDay(iso) {
     const [y, m] = iso.split("-").map(Number);
     viewYear = y;
     viewMonth = m - 1;
-    /* Refresh BEFORE setActiveTab so renderDayDetail (fire-and-forget
-       after setActiveTab returns) sees fresh data — setActiveTab's
-       internal renderCalendarPage call races concurrently. */
-    await refreshWorkoutsCache();
-    await setActiveTab("calendar");
+    refreshWorkouts();
+    dayComing = true;
+    try { await setActiveTab("calendar"); }
+    finally { dayComing = false; }
     renderDayDetail(iso);
 }
 
@@ -145,7 +150,7 @@ async function renderMonth() {
     };
 
     try {
-        const schedules = await fetchSchedulesInRange(days[0].iso, days[days.length - 1].iso);
+        const [schedules] = await Promise.all([fetchSchedulesInRange(days[0].iso, days[days.length - 1].iso), workoutsFresh]);
         if (myToken !== renderToken) return;
         mountSchedulesIntoGrid(container, schedules);
     } catch (e) {
@@ -283,7 +288,7 @@ async function renderDayDetail(iso) {
 
     let schedules;
     try {
-        schedules = await fetchSchedulesByDate(iso);
+        [schedules] = await Promise.all([fetchSchedulesByDate(iso), workoutsFresh]);
     } catch (e) {
         if (myToken !== renderToken) return;
         showErrorBanner("Couldn't load this day's schedules.");

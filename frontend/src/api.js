@@ -9,7 +9,43 @@ export function setUnauthorizedHandler(fn) {
     onUnauthorized = fn;
 }
 
+/* Answers kept from earlier reads, so a page opened again draws at once
+   and then refreshes (keptAnswer / requestKept). Any change sent to the
+   server empties it, before and after: nothing kept can be older than a
+   change made on this device, and a read that was under way during a
+   change isn't kept. Another device's changes show with the refresh.
+   Memory only: a reload starts empty. */
+const kept = new Map();
+let writes = 0;
+
+function changed() {
+    writes++;
+    kept.clear();
+}
+
+// A copy of what's kept for this read, or undefined: pages change the
+// objects they're given.
+function keptAnswer(path) {
+    return kept.has(path) ? structuredClone(kept.get(path)) : undefined;
+}
+
+async function requestKept(path) {
+    const at = writes;
+    const data = await requestJson("GET", path);
+    if (at === writes) kept.set(path, structuredClone(data));
+    return data;
+}
+
 async function request(method, path, body) {
+    if (method !== "GET") changed();
+    try {
+        return await send(method, path, body);
+    } finally {
+        if (method !== "GET") changed();
+    }
+}
+
+async function send(method, path, body) {
     const opts = { method, headers: {} };
     const token = getToken();
     if (token) {
@@ -149,7 +185,12 @@ export function deleteWorkout(workoutId) {
 // --- Workout exercises ---
 
 export function fetchWorkoutExercises(workoutId) {
-    return requestJson("GET", `/workouts/${workoutId}/exercises`);
+    return requestKept(`/workouts/${workoutId}/exercises`);
+}
+
+// The list from an earlier fetchWorkoutExercises, or undefined.
+export function keptWorkoutExercises(workoutId) {
+    return keptAnswer(`/workouts/${workoutId}/exercises`);
 }
 
 export function linkExerciseToWorkout(workoutId, exerciseId) {
@@ -270,7 +311,11 @@ export function finishSession(sessionId, orderedExerciseIds, finishedAt, exact) 
 //   sides: [{ side, weight, reps, durationSeconds, distanceKm }] } | null };
 //   today (local YYYY-MM-DD) decides which plans still count as upcoming.
 export function fetchOverview(weekStart, today) {
-    return requestJson("GET", `/sessions/overview?weekStart=${weekStart}&today=${today}`);
+    return requestKept(`/sessions/overview?weekStart=${weekStart}&today=${today}`);
+}
+
+export function keptOverview(weekStart, today) {
+    return keptAnswer(`/sessions/overview?weekStart=${weekStart}&today=${today}`);
 }
 
 // One week's days for Home's week strip, Monday (weekStart, local
@@ -279,7 +324,11 @@ export function fetchOverview(weekStart, today) {
 //   workoutId, workoutName }], skipped: [same, marked skipped] }]. The
 //   overview carries this week's too.
 export function fetchWeek(weekStart) {
-    return requestJson("GET", `/sessions/week?weekStart=${weekStart}`);
+    return requestKept(`/sessions/week?weekStart=${weekStart}`);
+}
+
+export function keptWeek(weekStart) {
+    return keptAnswer(`/sessions/week?weekStart=${weekStart}`);
 }
 
 // --- Exercise history ---
@@ -296,7 +345,11 @@ export function fetchExerciseHistory(exerciseId, page, size) {
 // { latest: { date, weightKg } | null, weekChange: number | null } as of
 // `today` (local YYYY-MM-DD).
 export function fetchBodyWeightSummary(today) {
-    return requestJson("GET", `/bodyweight/summary?today=${today}`);
+    return requestKept(`/bodyweight/summary?today=${today}`);
+}
+
+export function keptBodyWeightSummary(today) {
+    return keptAnswer(`/bodyweight/summary?today=${today}`);
 }
 
 // Every weigh-in, oldest first: [{ date, weightKg }, ...].
@@ -395,10 +448,18 @@ async function postRepeatDay(day) {
 
 // The rule in force today or the next to start, or null.
 export async function fetchRepeat(workoutId, today) {
-    const response = await request("GET", `/workouts/${workoutId}/repeat?today=${today}`);
-    if (response.status === 204) return null;
-    if (!response.ok) throw new ApiError(response);
-    return response.json();
+    const path = `/workouts/${workoutId}/repeat?today=${today}`;
+    const at = writes;
+    const response = await request("GET", path);
+    if (response.status !== 204 && !response.ok) throw new ApiError(response);
+    const rule = response.status === 204 ? null : await response.json();
+    if (at === writes) kept.set(path, rule);
+    return rule;
+}
+
+// The rule from an earlier fetchRepeat (null: none), or undefined.
+export function keptRepeat(workoutId, today) {
+    return keptAnswer(`/workouts/${workoutId}/repeat?today=${today}`);
 }
 
 // Returns the raw response, like the schedule calls above.
@@ -428,11 +489,19 @@ export function deleteSet(setId) {
 // --- Exercises ---
 
 export function fetchExercises() {
-    return requestJson("GET", "/exercises");
+    return requestKept("/exercises");
+}
+
+export function keptExercises() {
+    return keptAnswer("/exercises");
 }
 
 export function fetchExercise(exerciseId) {
-    return requestJson("GET", `/exercises/${exerciseId}`);
+    return requestKept(`/exercises/${exerciseId}`);
+}
+
+export function keptExercise(exerciseId) {
+    return keptAnswer(`/exercises/${exerciseId}`);
 }
 
 export function createExercise(data) {

@@ -1,6 +1,8 @@
 import { findWorkout } from "../state.js";
 import {
     fetchWorkoutExercises,
+    keptWorkoutExercises,
+    keptRepeat,
     reorderWorkoutExercises,
     removeWorkoutExercise,
     createSchedule,
@@ -29,8 +31,14 @@ import { setRoute } from "../router.js";
 export async function viewWorkout(workoutId) {
     clearNavGuard();
     const workout = findWorkout(workoutId);
-    workout.exercises = await fetchWorkoutExercises(workout.id);
     setRoute(`#/workouts/${workoutId}`);
+    /* Drawn at once, without waiting for the server: the list as last
+       fetched this session if it was, else a blank row per exercise (the
+       workout list has the count) so nothing jumps when it comes. Then
+       the server's list, redrawn only if it differs. */
+    const kept = keptWorkoutExercises(workoutId);
+    let loaded = kept !== undefined;
+    if (loaded) workout.exercises = kept;
 
     const container = document.getElementById("app-content");
     container.innerHTML = `
@@ -99,6 +107,12 @@ export async function viewWorkout(workoutId) {
 
     function rebuildExerciseList() {
         list.innerHTML = "";
+        if (!loaded) {
+            // Start loads the exercises itself, so it can be pressed already.
+            startBtn.disabled = !(workout.exerciseCount > 0);
+            for (let i = 0; i < (workout.exerciseCount || 0); i++) list.appendChild(placeholderRow());
+            return;
+        }
         startBtn.disabled = workout.exercises.length === 0;
         if (workout.exercises.length === 0) {
             emptyState.textContent = `No exercises for "${workout.name}" yet.`;
@@ -135,6 +149,35 @@ export async function viewWorkout(workoutId) {
         }
     }
     rebuildExerciseList();
+
+    let fresh;
+    try {
+        fresh = await fetchWorkoutExercises(workout.id);
+    } catch (e) {
+        if (!loaded && list.isConnected) {
+            list.innerHTML = "";
+            emptyState.textContent = "Couldn't load the exercises. Check your connection, then go back and open the workout again.";
+            emptyState.hidden = false;
+        }
+        return;
+    }
+    if (!list.isConnected) return; // left the page meanwhile
+    if (loaded && JSON.stringify(fresh) === JSON.stringify(workout.exercises)) return;
+    workout.exercises = fresh;
+    loaded = true;
+    rebuildExerciseList();
+}
+
+// A blank exercise row, the height of a real one, while the list loads.
+function placeholderRow() {
+    const item = document.createElement("li");
+    item.className = "exercise-row row-placeholder";
+    item.setAttribute("aria-hidden", "true");
+    item.innerHTML = "&nbsp;";
+    const more = createMoreButton("", function() { return []; });
+    more.tabIndex = -1;
+    item.appendChild(more);
+    return item;
 }
 
 /* "↻ Repeats Mon, Thu" when the workout has a repeating plan, with Edit and Stop
@@ -143,7 +186,14 @@ export async function viewWorkout(workoutId) {
    away. Skipping or moving one day is on the calendar. */
 async function showRepeatLine(workout, setMenuItems) {
     const today = isoToday();
-    const rule = await fetchRepeat(workout.id, today).catch(() => null);
+    // As last read this session at once (no jump on coming back), then the server's.
+    const known = keptRepeat(workout.id, today);
+    if (known !== undefined) drawRepeatLine(workout, known, today, setMenuItems);
+    const rule = await fetchRepeat(workout.id, today).catch(() => known === undefined ? null : known);
+    drawRepeatLine(workout, rule, today, setMenuItems);
+}
+
+function drawRepeatLine(workout, rule, today, setMenuItems) {
     const line = document.getElementById("workout-repeat");
     if (line === null) return; // left the page meanwhile
     line.hidden = rule === null;

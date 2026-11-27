@@ -24,27 +24,29 @@ import { editPastSession } from "./editSession.js";
 export async function viewSessionSummary(workoutId, sessionId, sessionDate, onBack, route) {
     clearNavGuard();
     const workout = findWorkout(workoutId);
-
-    const snapshotExercises = await fetchSessionExercises(sessionId);
-    const sets = await fetchSessionSets(sessionId);
     setRoute(route || sessionSummaryRoute(workoutId, sessionId, sessionDate));
 
-    const setsByExerciseId = new Map();
-    for (const set of sets) {
-        if (!setsByExerciseId.has(set.exerciseId)) {
-            setsByExerciseId.set(set.exerciseId, []);
+    // The session's exercises (as logged) with their sets, both at once.
+    async function load() {
+        const [snapshotExercises, sets] = await Promise.all([
+            fetchSessionExercises(sessionId), fetchSessionSets(sessionId)]);
+        const setsByExerciseId = new Map();
+        for (const set of sets) {
+            if (!setsByExerciseId.has(set.exerciseId)) {
+                setsByExerciseId.set(set.exerciseId, []);
+            }
+            setsByExerciseId.get(set.exerciseId).push(set);
         }
-        setsByExerciseId.get(set.exerciseId).push(set);
+        for (const snapshot of snapshotExercises) {
+            snapshot.id = snapshot.exerciseId;
+            snapshot.sets = setsByExerciseId.get(snapshot.exerciseId) || [];
+        }
+        return snapshotExercises;
     }
-
-    for (const snapshot of snapshotExercises) {
-        snapshot.id = snapshot.exerciseId;
-        snapshot.sets = setsByExerciseId.get(snapshot.exerciseId) || [];
-    }
-    workout.exercises = snapshotExercises;
 
     const back = onBack || function() { viewWorkout(workoutId); };
     await renderWorkoutSummary(workout, sessionId, sessionDate, {
+        load: load,
         onBack: back,
         justFinished: /[?&]done=1(&|$)/.test(route || ""),
         // Back from editing it: this summary again, opened the same way.
@@ -99,8 +101,10 @@ export function sessionSummaryRoute(workoutId, sessionId, sessionDate) {
     return `#/workouts/${workoutId}/sessions/${sessionId}?date=${sessionDate}`;
 }
 
-/* options: { onBack, target?, mode?, onFinish?, backLabel?, headingPrefix?,
+/* options: { onBack, load?, target?, mode?, onFinish?, backLabel?, headingPrefix?,
               onExerciseClick?, reopen?, justFinished? }
+   - load(): the exercises with their sets, fetched while the page's frame
+     already shows (else workout.exercises is used); throws if it fails
    - justFinished: the summary right after Finish. Still part of the
      workout, so no tab bar (bottom-nav.css .task-flow)
    - target: element to write into (defaults to #app-content)
@@ -127,42 +131,24 @@ export async function renderWorkoutSummary(workout, sessionId, sessionDate, opti
 
     if (mode === "final") clearNavGuard();
 
-    let exercisesCount = 0;
-    let setsCount = 0;
-    let repsTotal = 0;
-    let volumeTotal = 0;
-    for (const exercise of workout.exercises) {
-        if (exercise.sets.length > 0) {
-            exercisesCount++;
-        }
-        for (const set of exercise.sets) {
-            setsCount++;
-            repsTotal += set.reps;
-            volumeTotal += set.weight * set.reps;
-        }
-    }
+    /* Drawn at once: Back, title, date and the stat boxes (blank until the
+       sets are in, when the session is loaded here). Everything else is
+       asked for together and filled in one go: the old page doesn't stay
+       up while requests run one after another, and cards don't arrive one
+       by one. */
+    const exercisesReady = opts.load ? opts.load() : Promise.resolve(workout.exercises);
+    // Last time's totals and the stopwatch's length; failing just leaves them out.
+    const extrasReady = mode === "final" && sessionId !== null
+        ? Promise.all([fetchPreviousTotals(workout.id, sessionId), fetchSession(sessionId).catch(() => null)])
+            .then(async ([prevResponse, session]) => ({
+                prev: prevResponse.ok ? await prevResponse.json() : null,
+                session
+            }))
+            .catch(() => null)
+        : Promise.resolve(null);
 
     const formattedDate = sessionDate ? formatSessionDate(sessionDate) : "";
-
-    let exercisesDelta = "", setsDelta = "", repsDelta = "", volumeDelta = "";
-    // How long it took (Start to Finish) as the stopwatch read it, right of
-    // the date once finished; nothing for an older session that didn't
-    // record it, or if it can't be loaded.
-    let lengthText = null;
-    if (mode === "final" && sessionId !== null) {
-        const [prevTotalsResponse, session] = await Promise.all([
-            fetchPreviousTotals(workout.id, sessionId),
-            fetchSession(sessionId).catch(() => null)
-        ]);
-        lengthText = session && session.durationSeconds != null ? formatDuration(session.durationSeconds) : null;
-        if (prevTotalsResponse.ok) {
-            const prev = await prevTotalsResponse.json();
-            exercisesDelta = deltaSpan(exercisesCount - prev.exercises);
-            setsDelta = deltaSpan(setsCount - prev.sets);
-            repsDelta = deltaSpan(repsTotal - prev.reps);
-            volumeDelta = deltaSpan(volumeTotal - prev.volume);
-        }
-    }
+    const known = opts.load ? null : totalsOf(workout.exercises);
 
     // Fixed at the bottom, in reach wherever the review is scrolled: the
     // picker's pink Add bar, on a solid strip the page scrolls under.
@@ -182,35 +168,29 @@ export async function renderWorkoutSummary(workout, sessionId, sessionDate, opti
         ? (onBack ? `<button type="button" class="back-link" id="summary-top-back-btn"><svg class="back-glyph" viewBox="0 0 10 16" aria-hidden="true"><path d="M8 2 2 8l6 6"/></svg> Back</button>` : "")
         : `<div class="page-actions page-top${opts.justFinished ? " task-flow" : ""}"><button type="button" class="back-link" id="summary-back-btn"><svg class="back-glyph" viewBox="0 0 10 16" aria-hidden="true"><path d="M8 2 2 8l6 6"/></svg> ${backLabel}</button></div>`;
 
+    const statBox = (label, key) => `
+            <div class="stat-box">
+                <div class="stat-label">${label}</div>
+                <div class="stat-value" data-stat="${key}">${known ? known[key] : "–"}</div>
+            </div>`;
+
     target.innerHTML = `
         ${topBackHtml}
         <h2 class="page-title">${headingPrefix} ${escapeHtml(workout.name)}</h2>
-        ${formattedDate || lengthText ? `
+        ${formattedDate ? `
             <div class="summary-date-row">
                 <div class="summary-date">${formattedDate}</div>
-                ${lengthText ? `<span class="summary-length" id="summary-length" aria-label="Workout time ${lengthText}">${STOPWATCH_ICON}<span class="summary-length-time">${lengthText}</span></span>` : ""}
             </div>` : ""}
         <div class="summary-stats">
-            <div class="stat-box">
-                <div class="stat-label">Exercises</div>
-                <div class="stat-value">${exercisesCount}${exercisesDelta}</div>
-            </div>
-            <div class="stat-box">
-                <div class="stat-label">Sets</div>
-                <div class="stat-value">${setsCount}${setsDelta}</div>
-            </div>
-            <div class="stat-box">
-                <div class="stat-label">Reps</div>
-                <div class="stat-value">${repsTotal}${repsDelta}</div>
-            </div>
-            <div class="stat-box">
-                <div class="stat-label">Volume<span class="stat-unit">(kg)</span></div>
-                <div class="stat-value">${volumeTotal}${volumeDelta}</div>
-            </div>
+            ${statBox("Exercises", "exercises")}
+            ${statBox("Sets", "sets")}
+            ${statBox("Reps", "reps")}
+            ${statBox(`Volume<span class="stat-unit">(kg)</span>`, "volume")}
         </div>
         <div id="summary-exercises"></div>
         ${actionsHtml}
     `;
+    const heading = target.querySelector(".page-title");
 
     if (mode === "preview") {
         alignPageStrips();
@@ -222,16 +202,46 @@ export async function renderWorkoutSummary(workout, sessionId, sessionDate, opti
     }
 
     const exercisesContainer = target.querySelector("#summary-exercises");
-    for (const exercise of workout.exercises) {
-        let lastSets = await fetchLastSets(workout.id, exercise.id, sessionId);
-        // Never done in this workout before (added or swapped in): compare
-        // with the last time in any workout, and say which (as the live
-        // workout does). Failing just means no arrows.
-        let elsewhere = null;
-        if (lastSets.length === 0 && exercise.sets.length > 0) {
-            elsewhere = await fetchLastDone(exercise.id, sessionId ?? undefined).catch(() => null);
-            if (elsewhere) lastSets = elsewhere.sets;
+    let exercises;
+    let hints;
+    let extras;
+    try {
+        exercises = await exercisesReady;
+        workout.exercises = exercises;
+        // Each exercise's last time, all asked for at once.
+        [hints, extras] = await Promise.all([
+            Promise.all(exercises.map(ex => lastTimeOf(workout.id, ex, sessionId))),
+            extrasReady
+        ]);
+    } catch (e) {
+        if (heading.isConnected) {
+            exercisesContainer.innerHTML = `<p class="empty-sessions">Couldn't load this workout. Check your connection and try again.</p>`;
         }
+        // The router falls back to the list when a session is gone.
+        throw e;
+    }
+    if (!heading.isConnected) return; // left the page meanwhile
+
+    const totals = totalsOf(exercises);
+    const prev = extras && extras.prev;
+    for (const key of ["exercises", "sets", "reps", "volume"]) {
+        target.querySelector(`[data-stat="${key}"]`).innerHTML =
+            `${totals[key]}${prev ? deltaSpan(totals[key] - prev[key]) : ""}`;
+    }
+    // How long it took (Start to Finish) as the stopwatch read it, right of
+    // the date; nothing for an older session that didn't record it.
+    const session = extras && extras.session;
+    const dateRow = target.querySelector(".summary-date-row");
+    if (dateRow && session && session.durationSeconds != null) {
+        const lengthText = formatDuration(session.durationSeconds);
+        dateRow.insertAdjacentHTML("beforeend",
+            `<span class="summary-length" id="summary-length" aria-label="Workout time ${lengthText}">${STOPWATCH_ICON}<span class="summary-length-time">${lengthText}</span></span>`);
+    }
+
+    const cards = document.createDocumentFragment();
+    exercises.forEach(function(exercise, i) {
+        let lastSets = hints[i].lastSets;
+        const elsewhere = hints[i].elsewhere;
         const isUnilateral = exercise.unilateral === true;
 
         const columns = logColumns(exercise.logType);
@@ -297,6 +307,35 @@ export async function renderWorkoutSummary(workout, sessionId, sessionDate, opti
             }
         }
 
-        exercisesContainer.appendChild(exerciseCard);
+        cards.appendChild(exerciseCard);
+    });
+    exercisesContainer.appendChild(cards);
+}
+
+// Exercises with sets, sets, reps and volume (weight × reps), for the stat boxes.
+function totalsOf(exercises) {
+    const totals = { exercises: 0, sets: 0, reps: 0, volume: 0 };
+    for (const exercise of exercises) {
+        if (exercise.sets.length > 0) totals.exercises++;
+        for (const set of exercise.sets) {
+            totals.sets++;
+            totals.reps += set.reps;
+            totals.volume += set.weight * set.reps;
+        }
     }
+    return totals;
+}
+
+/* The sets to compare an exercise with: its last time in this workout;
+   never done in this workout before (added or swapped in), the last time
+   in any workout, saying which (as the live workout does). Failing just
+   means no arrows. */
+async function lastTimeOf(workoutId, exercise, sessionId) {
+    let lastSets = await fetchLastSets(workoutId, exercise.id, sessionId).catch(() => []);
+    let elsewhere = null;
+    if (lastSets.length === 0 && exercise.sets.length > 0) {
+        elsewhere = await fetchLastDone(exercise.id, sessionId ?? undefined).catch(() => null);
+        if (elsewhere) lastSets = elsewhere.sets;
+    }
+    return { lastSets, elsewhere };
 }

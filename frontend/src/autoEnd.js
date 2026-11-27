@@ -6,7 +6,7 @@ import { syncCalendarOnFinish } from "./views/activeWorkout.js";
 import { setActiveTab } from "./components/bottomNav.js";
 import { updateLiveIndicator } from "./components/liveWorkout.js";
 import { showConfirmModal } from "./components/modals.js";
-import { renderHomePage } from "./views/home.js";
+import { renderHomePage, warmHome } from "./views/home.js";
 
 /* Idle auto-end: a workout with no set logged, edited or deleted for
    IDLE_LIMIT is finished exactly as the Finish button would (same calendar
@@ -47,7 +47,10 @@ export async function endIdleWorkout() {
     // Don't leave the user on a live workout that no longer exists.
     if (document.getElementById("exercise-cards") !== null) await setActiveTab("home");
     else if (document.getElementById("home-days") !== null) renderHomePage(); // stats changed
-    else updateLiveIndicator();
+    else {
+        updateLiveIndicator();
+        warmHome(); // ready for whenever Home is opened
+    }
 
     const workout = findWorkout(workoutId);
     const name = workout ? workout.name : "Your workout";

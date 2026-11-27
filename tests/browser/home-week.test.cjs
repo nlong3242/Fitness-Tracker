@@ -52,7 +52,9 @@ run({ prefix: "homeweek", workoutName: "Week Day", exercises: 1 }, "#/workouts",
         todayHere: document.getElementById("home-today-btn").classList.contains("here"),
         foot: document.getElementById("home-week-foot").textContent.replace(/\s+/g, " ").trim()
     }));
-    const weekResponse = start => page.waitForResponse(r => r.url().includes(`/sessions/week?weekStart=${start}`));
+    // A week on screen with its days in (the line under the strip shows once they are).
+    const weekShown = start => page.waitForFunction(m => document.querySelector(".home-day").dataset.date === m
+        && document.getElementById("home-week-foot").textContent.trim() !== "", {}, start);
 
     // 1. Opens on this week, today selected
     let s = await strip();
@@ -105,9 +107,11 @@ run({ prefix: "homeweek", workoutName: "Week Day", exercises: 1 }, "#/workouts",
     // 3. ‹ goes to last week, same weekday
     const weekday = (Date.UTC(...plannedDay.split("-").map((n, i) => i === 1 ? n - 1 : +n))
         - Date.UTC(...thisMon.split("-").map((n, i) => i === 1 ? n - 1 : +n))) / 86400000;
-    let fetched = weekResponse(lastMon);
+    await t.settle(); // last week was asked for ahead, with the overview
     await page.click("#home-week-prev");
-    await fetched;
+    s = await strip(); // straight after the tap, before any answer could come
+    check("‹: last week is filled the moment it shows", s.days[0].date === lastMon && s.days[0].cls.split(" ").includes("done") && s.foot !== "", JSON.stringify(s.days[0]) + " " + s.foot);
+    await weekShown(lastMon);
     await t.settle();
     s = await strip();
     check("‹ shows last week", s.days[0].date === lastMon, s.days[0].date);
@@ -134,10 +138,8 @@ run({ prefix: "homeweek", workoutName: "Week Day", exercises: 1 }, "#/workouts",
     s = await strip();
     check("swipe left: this week again (no fetch needed)", s.days[0].date === thisMon, s.days[0].date);
     const nextMon = addDays(thisMon, 7);
-    fetched = weekResponse(nextMon);
     await swipe(-120);
-    await fetched;
-    // (drawn just after the answer arrives; a busy machine can take longer)
+    await weekShown(nextMon);
     await page.waitForSelector(`.home-day[data-date="${addDays(nextMon, 2)}"].planned`, { timeout: 5000 }).catch(() => {});
     await t.settle();
     s = await strip();

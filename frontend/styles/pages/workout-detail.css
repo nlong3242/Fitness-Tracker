@@ -31,3 +31,15 @@
 .wd-repeat-dates {
     color: var(--text-muted);
 }
+
+/* A blank exercise row while the list loads (workoutDetail.js): the size of
+   a real one, faded, its ⋮ kept only for the height. */
+.exercise-row.row-placeholder {
+    opacity: 0.45;
+    pointer-events: none;
+    box-shadow: none;
+}
+
+.exercise-row.row-placeholder .more-btn {
+    visibility: hidden;
+}

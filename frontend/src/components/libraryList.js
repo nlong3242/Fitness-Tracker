@@ -32,6 +32,7 @@ export function emptyListMessage(category, query, customOnly) {
 function buildLibraryRow(exercise, onRowClick) {
     const li = document.createElement("li");
     li.className = "library-row";
+    li.dataset.id = exercise.id;
     li.style.cursor = "pointer";
     li.innerHTML = exerciseNameHtml(exercise);
     li.onclick = function() { onRowClick(exercise); };

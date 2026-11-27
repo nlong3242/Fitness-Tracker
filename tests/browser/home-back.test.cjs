@@ -30,9 +30,10 @@ run({ prefix: "homeback", workoutName: "Back Day", exercises: 1 }, "#/home", asy
         }));
     }
     async function pickLastMonday() {
-        const fetched = t.response("GET", new RegExp(`/sessions/week\\?weekStart=${lastMon}`));
+        // (fetched ahead of the tap: wait for it on screen, not for a request)
         await t.tap("#home-week-prev");
-        await fetched;
+        await page.waitForFunction(m => document.querySelector(".home-day").dataset.date === m
+            && document.getElementById("home-week-foot").textContent.trim() !== "", {}, lastMon);
         await t.settle();
         await t.tap(`.home-day[data-date="${lastMon}"]`);
         await page.waitForSelector(`.home-day.selected[data-date="${lastMon}"]`);

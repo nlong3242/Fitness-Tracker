@@ -1,5 +1,6 @@
 import { setActiveTab, clearNavGuard, highlightTab } from "../components/bottomNav.js";
-import { fetchOverview, fetchWeek, fetchBodyWeightSummary, logBodyWeight, fetchSessionSets, fetchExercise } from "../api.js";
+import { fetchOverview, fetchWeek, fetchBodyWeightSummary, keptOverview, keptWeek, keptBodyWeightSummary,
+    logBodyWeight, fetchSessionSets, fetchExercise } from "../api.js";
 import { state, findWorkout } from "../state.js";
 import { startWorkout } from "./activeWorkout.js";
 import { liveWorkout } from "../components/liveWorkout.js";
@@ -237,6 +238,14 @@ export function renderHomePage(opts) {
     // A kept day in another week: fetch that week's days.
     if (week.start !== thisMonday()) goToWeek(week.start, selected);
     wireWeightLogging();
+    /* Filled at once with what was last loaded this session, if nothing has
+       changed since (api.js keeps answers until a change is sent), then
+       refreshed: no "–" on every card each time Home is opened. */
+    const today = localIso(new Date());
+    const knownStats = keptOverview(thisMonday(), today);
+    if (knownStats) showStats(knownStats);
+    const knownWeight = keptBodyWeightSummary(today);
+    if (knownWeight) showBodyWeight(knownWeight);
     loadStats();
     loadBodyWeight();
 }
@@ -302,6 +311,15 @@ function refreshHome() {
             renderWeek();
         }).catch(function() { /* keep what's shown */ });
     }
+}
+
+/* Loads Home's data ahead, for after a change (which empties what api.js
+   keeps): Home then opens filled rather than with a "–" on every card.
+   Called after Finish, while the summary is on screen, and after a weigh-in. */
+export function warmHome() {
+    const today = localIso(new Date());
+    fetchOverview(thisMonday(), today).catch(function() { /* Home loads it */ });
+    fetchBodyWeightSummary(today).catch(function() { /* Home loads it */ });
 }
 
 // Back to Home from a page opened on it: the same day selected.
@@ -379,10 +397,14 @@ function stepWeek(by) {
 }
 
 async function goToWeek(start, day) {
-    week = { start, days: start === thisMonday() ? thisWeekDays : null };
+    // Already here if it was shown or fetched ahead (loadAround) this session.
+    week = { start, days: start === thisMonday() ? thisWeekDays : keptWeek(start) || null };
     selected = day;
     renderWeek();
-    if (week.days) return;
+    if (week.days) {
+        loadAround(start);
+        return;
+    }
     const request = ++weekRequest;
     let days;
     try {
@@ -394,6 +416,20 @@ async function goToWeek(start, day) {
     if (start === thisMonday()) thisWeekDays = days;
     week.days = days;
     renderWeek();
+    loadAround(start);
+}
+
+/* The weeks either side of the one shown, fetched ahead (api.js keeps
+   them), so a swipe or an arrow lands on a filled week straight away.
+   This week's days come with the overview. */
+const loadingWeeks = new Set();
+function loadAround(start) {
+    for (const other of [addDays(start, -7), addDays(start, 7)]) {
+        if (other === thisMonday() || loadingWeeks.has(other) || keptWeek(other)) continue;
+        loadingWeeks.add(other);
+        fetchWeek(other).catch(function() { /* fetched when shown */ })
+            .finally(function() { loadingWeeks.delete(other); });
+    }
 }
 
 function renderWeek() {
@@ -496,6 +532,9 @@ function wireWeightLogging() {
         }
         pendingKg = null;
         loadBodyWeight();
+        // The change emptied what api.js keeps: load the rest again so
+        // Home opens filled next time too.
+        warmHome();
     }
 
     btn.onclick = function() {
@@ -546,6 +585,10 @@ async function loadBodyWeight() {
     } catch (e) {
         return;
     }
+    showBodyWeight(summary);
+}
+
+function showBodyWeight(summary) {
     const valueEl = document.getElementById("home-weight-value");
     if (!valueEl) return;
     weightSummary = summary;
@@ -604,6 +647,10 @@ async function loadStats() {
         }
         return;
     }
+    showStats(data);
+}
+
+function showStats(data) {
     if (!document.getElementById("home-days")) return;
     overviewFailed = false;
 
@@ -613,6 +660,7 @@ async function loadStats() {
     // This week on screen takes the fresh days (a refresh may bring new ones).
     if (week.start === thisMonday()) week.days = thisWeekDays;
     renderWeek();
+    loadAround(thisMonday());
 
     showLatestPr(overview.latestPr || null);
     showLastSession(overview.lastSession, overview.lastSessionSets || 0);

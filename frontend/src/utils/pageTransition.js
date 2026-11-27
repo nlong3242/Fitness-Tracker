@@ -22,6 +22,13 @@
    auto-end just appear. A page redrawing itself (Settings after a toggle, a
    refresh on a new day) keeps the same route and title, so it doesn't move.
 
+   Scroll: Back, or a tab, returns to where that page was scrolled when it
+   was left (the library half-way down, an exercise's History). A page
+   opened starts at the top. (Tapping the tab already showing redraws the
+   same page from the top: bottomNav.js scrolls up first.) A page still filling in after
+   Back (its list from the server) is scrolled again as it grows, for a
+   couple of seconds or until a finger touches the screen.
+
    Elements with position: fixed inside the page (the picker's Add bar, the
    review's Finish, the rest timer bar) would ride along with a transform
    (a transformed parent becomes their frame), so those page parts only fade. */
@@ -40,6 +47,11 @@ let tapped = null; // { kind: "forward" | "back" | "tab", at }
 let lastScreen = null;
 let lastScroll = 0;
 let ghost = null;
+
+const RESTORE_FOR_MS = 2000;
+const places = new Map();   // a page (route + title) → where it was scrolled when left
+let lastPlace = null;
+let restoring = null;       // { target, until }: Back's scroll, while the page grows
 
 export function initPageTransitions() {
     const content = document.getElementById("app-content");
@@ -63,12 +75,24 @@ export function initPageTransitions() {
        still holds where the old page was. */
     lastScroll = scroller.scrollTop;
     scroller.addEventListener("scroll", function() { lastScroll = scroller.scrollTop; }, { passive: true });
+    // A finger or wheel on the page: its own scrolling wins over a restore.
+    for (const type of ["touchstart", "wheel", "pointerdown"]) {
+        scroller.addEventListener(type, function() { restoring = null; }, { passive: true });
+    }
+    new ResizeObserver(function() {
+        if (!restoring) return;
+        if (performance.now() > restoring.until) { restoring = null; return; }
+        scroller.scrollTop = restoring.target;
+        if (scroller.scrollTop >= restoring.target - 1) restoring = null;
+    }).observe(content);
 
     // Ready before the first tap rather than built during it.
     setTimeout(appStyles, 1000);
 
     lastScreen = screenOf(content);
-    let swapping = false;
+    lastPlace = placeOf(content);
+    // Empty at startup: the first page drawn counts as a change too.
+    let swapping = content.children.length === 0;
     let removed = [];
     new MutationObserver(function(records) {
         // A new page removes the old one; a page adding to itself later
@@ -86,9 +110,17 @@ export function initPageTransitions() {
         const screen = screenOf(content);
         const same = screen === lastScreen;
         lastScreen = screen;
-        const tap = tapped;
-        if (same || !tap || performance.now() - tap.at > TAP_WINDOW_MS) return;
+        const place = placeOf(content);
+        const left = lastPlace;
+        lastPlace = place;
+        if (same) return; // a page redrawing itself keeps its scroll
+        const tap = tapped && performance.now() - tapped.at <= TAP_WINDOW_MS ? tapped : null;
         tapped = null;
+
+        places.set(left, lastScroll);
+        scrollTo(scroller, tap && tap.kind !== "forward" ? places.get(place) || 0 : 0);
+
+        if (!tap) return;
         const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
         if (!reduce) fadeOut(old, content, scroller, tap.kind);
         animateIn(content, tap.kind, reduce);
@@ -102,6 +134,22 @@ function screenOf(content) {
     const route = location.hash.split("?")[0].replace(/\d+/g, "#");
     const title = content.querySelector("h1, h2, .page-title");
     return `${route}|${title ? title.textContent.trim() : ""}`;
+}
+
+/* Which page exactly, for its scroll: the full route (ids and all: each
+   exercise's page is its own) plus the title, as for screenOf. */
+function placeOf(content) {
+    const title = content.querySelector("h1, h2, .page-title");
+    return `${location.hash}|${title ? title.textContent.trim() : ""}`;
+}
+
+// Scrolls the new page; if it isn't tall enough yet, again as it grows.
+function scrollTo(scroller, target) {
+    restoring = null;
+    scroller.scrollTop = target;
+    if (target > 0 && scroller.scrollTop < target - 1) {
+        restoring = { target, until: performance.now() + RESTORE_FOR_MS };
+    }
 }
 
 function animateIn(content, kind, reduce) {

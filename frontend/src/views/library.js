@@ -8,7 +8,18 @@ import { setRoute } from "../router.js";
 
 // initialQuery and initialCustomOnly: the search and the Custom only switch
 // to keep when coming back from an exercise.
+/* What the library last showed (category, search, Custom only), so coming
+   back from another tab returns to the same list, where it was scrolled
+   (pageTransition.js keeps the scroll). */
+let lastView = { category: "ALL", query: "", customOnly: false };
+
 export async function renderExerciseLibrary(initialCategory, initialQuery, initialCustomOnly) {
+    // From the tab (no arguments): as it was left.
+    if (arguments.length === 0) {
+        initialCategory = lastView.category;
+        initialQuery = lastView.query;
+        initialCustomOnly = lastView.customOnly;
+    }
     clearNavGuard();
     setRoute("#/exercises");
     const container = document.getElementById("app-content");
@@ -82,6 +93,7 @@ export async function renderExerciseLibrary(initialCategory, initialQuery, initi
     const search = document.getElementById("library-search");
     search.value = initialQuery || "";
     function renderList() {
+        lastView = { category: selectedCategory, query: search.value, customOnly };
         renderLibraryList(groupsContainer, exercises, selectedCategory, onRowClick, search.value, customOnly);
     }
     function rerender() {

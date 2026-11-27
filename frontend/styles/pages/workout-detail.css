@@ -71,3 +71,217 @@
     transform: translateY(1px);
     box-shadow: none;
 }
+
+/* ---------- In the other pages' style ----------
+   ‹ Workouts and a plain ⋮; the name; the type as a pink tag (tap to
+   change) with the repeat beside it; Exercises, Last done and Took in one
+   card; a full-width Start; the exercises in one card of rows (number,
+   name, category · equipment, ⋮) and a dashed + Add Exercise. */
+.wd-top {
+    justify-content: space-between;
+}
+
+.wd-top .more-btn.plain {
+    margin-right: -8px;
+}
+
+.wd-title {
+    margin-bottom: 6px;
+}
+
+.wd-tags {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px 12px;
+    margin-bottom: 14px;
+    font-size: 0.9em;
+}
+
+.wd-tags .type-chip,
+.wd-tags .type-chip:active {
+    margin: 0;
+    padding: 5px 12px;
+    font-size: 1.05em;
+    color: var(--text-primary);
+    background-color: var(--accent-pink-light);
+    border: 2px solid var(--accent-pink-deep);
+}
+
+.wd-tags .type-chip.unset {
+    color: var(--text-muted);
+    background-color: transparent;
+    border-color: var(--frame-soft);
+}
+
+.wd-tags .wd-repeat {
+    margin: 0;
+    font-weight: normal;
+    color: var(--text-on-bg);
+}
+
+.wd-repeat[hidden] {
+    display: none;
+}
+
+.wd-stats {
+    display: grid;
+    grid-template-columns: 0.8fr 1.2fr 1fr;
+    margin-bottom: 12px;
+    background: var(--surface);
+    border: 2px solid var(--frame);
+    border-radius: 4px;
+    box-shadow: var(--panel-shadow);
+}
+
+.wd-stats > div {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+    padding: 10px 12px;
+}
+
+.wd-stats > div + div {
+    border-left: 2px dashed var(--frame-soft);
+}
+
+.wd-label {
+    font-size: 0.66em;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--text-muted);
+}
+
+.wd-big {
+    font-size: 1.6em;
+    line-height: 1.1;
+    color: var(--text-primary);
+}
+
+.wd-mid {
+    font-size: 1.05em;
+    line-height: 1.5;
+    white-space: nowrap;
+}
+
+.wd-start-btn {
+    display: block;
+    width: 100%;
+    min-height: 54px;
+    margin-bottom: 18px;
+    font-size: 1.2em;
+}
+
+.wd-hint {
+    margin-left: auto;
+    text-transform: none;
+    letter-spacing: 0;
+    font-size: 0.9em;
+    opacity: 0.8;
+}
+
+/* The exercises: one card, a row each, dashed lines between. */
+ul#exercise-list {
+    list-style: none;
+    margin: 0 0 10px;
+    padding: 2px 12px;
+    background: var(--surface);
+    border: 2px solid var(--frame);
+    border-radius: 4px;
+    box-shadow: var(--panel-shadow);
+}
+
+ul#exercise-list[hidden] {
+    display: none;
+}
+
+#exercise-list li.exercise-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 52px;
+    margin: 0;
+    padding: 8px 0;
+    background: var(--surface);
+    border: none;
+    border-bottom: 2px dashed var(--frame-soft);
+    border-radius: 0;
+    box-shadow: none;
+    font-weight: normal;
+}
+
+#exercise-list li.exercise-row:last-child {
+    border-bottom: none;
+}
+
+.wd-num {
+    width: 28px;
+    height: 28px;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    font-size: 0.9em;
+    border: 2px solid var(--frame);
+    border-radius: 3px;
+}
+
+.wd-row-text {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.wd-row-name {
+    overflow-wrap: anywhere;
+}
+
+.wd-sub {
+    font-size: 0.75em;
+    color: var(--text-muted);
+}
+
+#exercise-list .more-btn.plain {
+    flex-shrink: 0;
+    margin-right: -10px;
+}
+
+.wd-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    margin-bottom: 10px;
+    padding: 28px 12px;
+    text-align: center;
+    background: var(--surface);
+    border: 2px solid var(--frame);
+    border-radius: 4px;
+    box-shadow: var(--panel-shadow);
+}
+
+.wd-empty[hidden] {
+    display: none;
+}
+
+.wd-empty-title {
+    font-size: 1.1em;
+    color: var(--text-primary);
+}
+
+/* See-through rows, so the card's inner frame shows down its sides. */
+#exercise-list li.exercise-row {
+    background: transparent;
+}
+
+@media (hover: hover) {
+    #exercise-list li.exercise-row:hover {
+        background: transparent;
+        transform: none;
+        opacity: 0.8;
+    }
+}

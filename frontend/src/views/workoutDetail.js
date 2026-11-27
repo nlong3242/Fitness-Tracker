@@ -9,7 +9,8 @@ import {
     fetchRepeat,
     saveRepeat,
     stopRepeat,
-    updateWorkout
+    updateWorkout,
+    fetchSessionsPage
 } from "../api.js";
 import { pickWorkoutType, workoutTypeLabel, UNCATEGORISED } from "../components/workoutType.js";
 import { attachLongPressDrag } from "../utils/dragDrop.js";
@@ -26,7 +27,7 @@ import { viewPastSessions } from "./pastSessions.js";
 import { renderExercisePage } from "./exercisePage.js";
 import { editExercise } from "./exerciseEdit.js";
 import { navigateToCalendarDay } from "./calendar.js";
-import { escapeHtml } from "../utils/format.js";
+import { escapeHtml, formatCategoryLabel, formatDuration, formatShortDate } from "../utils/format.js";
 import { repeatLabel, repeatDates } from "../utils/repeat.js";
 import { setRoute } from "../router.js";
 
@@ -44,34 +45,41 @@ export async function viewWorkout(workoutId) {
 
     const container = document.getElementById("app-content");
     container.innerHTML = `
-        <div class="page-actions page-top">
-            <button type="button" class="back-link" id="workout-back-btn"><svg class="back-glyph" viewBox="0 0 10 16" aria-hidden="true"><path d="M8 2 2 8l6 6"/></svg> Back</button>
+        <div class="page-actions page-top wd-top">
+            <button type="button" class="back-link" id="workout-back-btn"><svg class="back-glyph" viewBox="0 0 10 16" aria-hidden="true"><path d="M8 2 2 8l6 6"/></svg> Workouts</button>
         </div>
-        <h2 class="page-title">${escapeHtml(workout.name)}</h2>
-        <button type="button" class="type-chip" id="workout-type-btn" aria-label="Workout type"></button>
-        <div class="wd-repeat" id="workout-repeat" hidden></div>
-        <div class="page-actions">
-            <button class="wd-start-btn" id="workout-start-btn">Start Workout</button>
+        <h2 class="page-title wd-title">${escapeHtml(workout.name)}</h2>
+        <div class="wd-tags">
+            <button type="button" class="type-chip" id="workout-type-btn" aria-label="Workout type"></button>
+            <div class="wd-repeat" id="workout-repeat" hidden></div>
         </div>
+        <div class="wd-stats" id="wd-stats">
+            <div><span class="wd-label">Exercises</span><span class="wd-big" id="wd-count">${workout.exerciseCount ?? "–"}</span></div>
+            <div><span class="wd-label">Last done</span><span class="wd-big wd-mid" id="wd-last">${workout.lastDone ? formatLastDone(workout.lastDone) : "Never"}</span></div>
+            <div><span class="wd-label">Took</span><span class="wd-big wd-mid" id="wd-took">–</span></div>
+        </div>
+        <button class="wd-start-btn" id="workout-start-btn">Start Workout &#8250;</button>
+        <div class="section-label wd-section" id="wd-exercises-label">Exercises</div>
         <ul id="exercise-list"></ul>
-        <div id="exercise-list-empty" class="empty-sessions" hidden></div>
-        <div class="page-actions">
-            <button class="btn-secondary wd-add-btn" id="workout-add-exercise-btn">+ Add Exercise</button>
-        </div>
+        <div id="exercise-list-empty" class="wd-empty" hidden></div>
+        <button type="button" class="dashed-add-btn" id="workout-add-exercise-btn">+ Add Exercise</button>
     `;
+    showTook(workout);
 
     document.getElementById("workout-add-exercise-btn").onclick = function() { addExercise(workoutId); };
     showTypeChip(workout);
     let repeatItems = [];
     showRepeatLine(workout, function(items) { repeatItems = items; });
     // The workout's other actions, the same ⋮ as on the workout list.
-    container.querySelector(".page-top").appendChild(createMoreButton(`Options for ${workout.name}`, function() {
+    const workoutMore = createMoreButton(`Options for ${workout.name}`, function() {
         return workoutMenu(workout, {
             pastSessions: function() { viewPastSessions(workoutId); },
             repeatItems: repeatItems,
             afterReset: function() { viewWorkout(workoutId); }
         });
-    }));
+    });
+    workoutMore.classList.add("plain");
+    container.querySelector(".page-top").appendChild(workoutMore);
     const startBtn = document.getElementById("workout-start-btn");
     startBtn.onclick = function() { startWorkout(workoutId, { button: startBtn }); };
     document.getElementById("workout-back-btn").onclick = renderWorkouts;
@@ -109,8 +117,15 @@ export async function viewWorkout(workoutId) {
 
     const emptyState = document.getElementById("exercise-list-empty");
 
+    const label = document.getElementById("wd-exercises-label");
     function rebuildExerciseList() {
         list.innerHTML = "";
+        const n = loaded ? workout.exercises.length : (workout.exerciseCount || 0);
+        label.innerHTML = n > 0
+            ? `Exercises <span class="section-count">${n}</span>${loaded && n > 1 ? `<span class="wd-hint">Hold to reorder</span>` : ""}`
+            : "";
+        list.hidden = n === 0;
+        if (loaded) document.getElementById("wd-count").textContent = String(n);
         if (!loaded) {
             // Start loads the exercises itself, so it can be pressed already.
             startBtn.disabled = !(workout.exerciseCount > 0);
@@ -119,7 +134,7 @@ export async function viewWorkout(workoutId) {
         }
         startBtn.disabled = workout.exercises.length === 0;
         if (workout.exercises.length === 0) {
-            emptyState.textContent = `No exercises for "${workout.name}" yet.`;
+            emptyState.innerHTML = `<span class="wd-empty-title">No exercises yet</span><span class="wd-sub">Add a few to start this workout.</span>`;
             emptyState.hidden = false;
             return;
         }
@@ -129,8 +144,18 @@ export async function viewWorkout(workoutId) {
             const item = document.createElement("li");
             item.className = "exercise-row draggable-row";
             item.style.cursor = "pointer";
-            item.appendChild(document.createTextNode(`${i + 1}. ${exercise.name}`));
-            item.appendChild(createMoreButton(`Options for ${exercise.name}`, function() { return rowMenu(exercise); }));
+            // Its place, its name with its category and equipment, and a ⋮.
+            const sub = [exercise.category ? formatCategoryLabel(exercise.category) : null,
+                exercise.equipment && exercise.equipment !== "None" ? exercise.equipment : null].filter(Boolean).join(" · ");
+            item.innerHTML = `
+                <span class="wd-num">${i + 1}</span>
+                <span class="wd-row-text">
+                    <span class="wd-row-name">${escapeHtml(exercise.name)}</span>
+                    ${sub ? `<span class="wd-sub">${escapeHtml(sub)}</span>` : ""}
+                </span>`;
+            const more = createMoreButton(`Options for ${exercise.name}`, function() { return rowMenu(exercise); });
+            more.classList.add("plain");
+            item.appendChild(more);
             item.onclick = function() { renderExercisePage(exercise, exerciseOpts); };
             list.appendChild(item);
             if (workout.exercises.length > 1) {
@@ -172,13 +197,42 @@ export async function viewWorkout(workoutId) {
     rebuildExerciseList();
 }
 
+// "Mon 24 Nov", or Today / Yesterday.
+function formatLastDone(iso) {
+    const [y, m, d] = iso.split("-").map(Number);
+    const day = new Date(y, m - 1, d);
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const daysAgo = Math.round((today - day) / 86400000);
+    if (daysAgo === 0) return "Today";
+    if (daysAgo === 1) return "Yesterday";
+    return `${day.toLocaleDateString("en-GB", { weekday: "short" })} ${formatShortDate(iso)}`;
+}
+
+/* How long the last session took (the stopwatch's Start to Finish), and
+   its day for Last done. "–" when there's none, or it wasn't timed. */
+async function showTook(workout) {
+    let last;
+    try {
+        const page = await fetchSessionsPage(workout.id, 0, 1);
+        last = (page.content || [])[0];
+    } catch (e) {
+        return;
+    }
+    const took = document.getElementById("wd-took");
+    if (!took || !last) return;
+    if (last.durationSeconds != null) took.textContent = formatDuration(last.durationSeconds);
+    if (last.date) document.getElementById("wd-last").textContent = formatLastDone(last.date);
+}
+
 // A blank exercise row, the height of a real one, while the list loads.
 function placeholderRow() {
     const item = document.createElement("li");
     item.className = "exercise-row row-placeholder";
     item.setAttribute("aria-hidden", "true");
-    item.innerHTML = "&nbsp;";
+    item.innerHTML = `<span class="wd-num"></span><span class="wd-row-text"><span class="wd-row-name">&nbsp;</span><span class="wd-sub">&nbsp;</span></span>`;
     const more = createMoreButton("", function() { return []; });
+    more.classList.add("plain");
     more.tabIndex = -1;
     item.appendChild(more);
     return item;

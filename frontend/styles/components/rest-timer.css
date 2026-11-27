@@ -332,13 +332,13 @@ body.rest-timer-open #bottom-nav::after {
    in green. */
 .rest-timer-btn,
 .rest-timer-btn:active {
-    height: 44px;
-    padding: 0 14px;
+    height: 50px;
+    padding: 0 16px;
     gap: 8px;
-    font-size: 1em;
+    font-size: 1.15em;
     background: var(--surface);
     border: 2px solid var(--frame);
-    border-radius: 22px;
+    border-radius: 25px;
     box-shadow: 0 2px 0 var(--shadow-hard);
 }
 
@@ -365,8 +365,8 @@ body.rest-timer-open #bottom-nav::after {
 }
 
 .rest-timer-btn .rest-ring-small svg {
-    width: 26px;
-    height: 26px;
+    width: 28px;
+    height: 28px;
 }
 
 .rest-timer-btn .rest-ring-small circle {

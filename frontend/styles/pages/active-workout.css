@@ -127,8 +127,8 @@
     box-shadow: none;
     color: var(--text-primary);
     font-weight: 700;
-    font-size: 0.95em;
-    padding: 8px 10px;
+    font-size: 1.2em;
+    padding: 10px 12px;
     cursor: pointer;
     display: inline-flex;
     align-items: center;
@@ -154,7 +154,7 @@
 .exercise-nav-next { justify-self: end; }
 
 .exercise-nav-glyph {
-    font-size: 1.4em;
+    font-size: 1.5em;
     line-height: 1;
 }
 

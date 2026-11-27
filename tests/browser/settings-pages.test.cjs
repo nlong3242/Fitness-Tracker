@@ -40,6 +40,21 @@ run({ prefix: "setpages", workoutName: "Set Day", exercises: 1 }, "#/home", asyn
     check("fits at 390px", s.fits);
     await t.shot("settings");
 
+    // Log out asks first; Cancel stays logged in
+    await t.tap("#settings-logout-btn");
+    await page.waitForSelector(".modal-confirm");
+    await t.settle();
+    const ask = await page.evaluate(() => ({
+        message: document.querySelector(".modal-message").textContent,
+        confirm: document.querySelector(".modal-confirm").textContent
+    }));
+    check("Log out asks first", ask.message === "Log out on this device?" && ask.confirm === "Log out", JSON.stringify(ask));
+    await t.shot("settings-logout-ask");
+    await page.click(".modal-cancel");
+    await page.waitForFunction(() => !document.querySelector(".modal-overlay"));
+    check("Cancel stays logged in", await page.evaluate(() => location.hash === "#/settings"
+        && !document.getElementById("settings-logout-btn").disabled));
+
     // Bodyweight from Settings
     await t.tap("#settings-bodyweight-btn");
     await page.waitForSelector(".bw-row");
@@ -91,7 +106,7 @@ run({ prefix: "setpages", workoutName: "Set Day", exercises: 1 }, "#/home", asyn
         fits: document.documentElement.scrollWidth <= 390
     }));
     check("Timers: Back says Settings, two sections",
-        tm.back === "Settings" && tm.sections.join() === "During a workout,Rest between sets", JSON.stringify(tm));
+        tm.back === "Settings" && tm.sections.join() === "During a workout,Between sets", JSON.stringify(tm));
     check("Timers: fits at 390px", tm.fits);
     await t.shot("timers");
 });

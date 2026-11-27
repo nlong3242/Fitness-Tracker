@@ -63,6 +63,12 @@ function write(key, value) {
     } catch (e) { /* the timer still runs for this visit */ }
 }
 
+// Whether there is a rest timer (Settings; on until turned off): logging
+// a set starts a rest, and the workout's bar has the ⏱.
+export function restTimerOn() {
+    return !state.profile || state.profile.restTimerOn !== false;
+}
+
 // "My time": the account's rest time from Settings.
 export function getRestSeconds() {
     const fromProfile = state.profile && state.profile.restSeconds;
@@ -132,6 +138,13 @@ export function stopRest() {
     render();
 }
 
+// Rest timer turned off in Settings: any rest stops now, with no pop-up.
+export function turnRestTimerOff() {
+    clear();
+    hidePopup();
+    render();
+}
+
 function clear() {
     endsAt = null;
     totalMs = null;
@@ -149,6 +162,12 @@ function startTicking() {
 
 function tick() {
     if (endsAt === null) return;
+    // Off (here or on another device): it ends quietly.
+    if (!restTimerOn()) {
+        clear();
+        render();
+        return;
+    }
     const overFor = Date.now() - endsAt;
     if (overFor >= 0) {
         clear();
@@ -276,6 +295,9 @@ function renderBar() {
     const resting = isResting();
     const clock = formatClock(secondsLeft());
     const fraction = fractionLeft();
+    // Rest timer off in Settings: no ⏱.
+    ui.button.hidden = !restTimerOn();
+    if (ui.button.hidden && !ui.panel.hidden) ui.panel.hidden = true;
     ui.button.classList.toggle("resting", resting);
     ui.button.classList.toggle("open", !ui.panel.hidden);
     ui.button.setAttribute("aria-label", resting ? `Rest timer, ${clock} left` : "Rest timer");

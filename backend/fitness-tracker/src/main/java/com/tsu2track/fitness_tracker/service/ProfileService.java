@@ -79,6 +79,13 @@ public class ProfileService {
         return profileRepository.save(profile);
     }
 
+    public UserProfile saveRestTimerOn(boolean on) {
+        UserProfile profile = existing();
+        profile.setRestTimerOn(on);
+        profile.setUpdatedAt(LocalDateTime.now(clock));
+        return profileRepository.save(profile);
+    }
+
     // Settings need a profile first (the app asks for one before anything).
     private UserProfile existing() {
         return profileRepository.findById(CurrentUser.id())

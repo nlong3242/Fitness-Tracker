@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.tsu2track.fitness_tracker.dto.ProfileRequest;
 import com.tsu2track.fitness_tracker.dto.RestSecondsRequest;
+import com.tsu2track.fitness_tracker.dto.RestTimerRequest;
 import com.tsu2track.fitness_tracker.dto.WorkoutTimerRequest;
 import com.tsu2track.fitness_tracker.service.ProfileService;
 
@@ -53,5 +54,11 @@ public class ProfileController {
     @PutMapping("/workout-timer")
     public UserProfile saveShowWorkoutTimer(@Valid @RequestBody WorkoutTimerRequest body) {
         return profileService.saveShowWorkoutTimer(body.show());
+    }
+
+    // Start a rest after each set or not (Settings); on by default.
+    @PutMapping("/rest-timer")
+    public UserProfile saveRestTimerOn(@Valid @RequestBody RestTimerRequest body) {
+        return profileService.saveRestTimerOn(body.on());
     }
 }

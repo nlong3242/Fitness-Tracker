@@ -1,6 +1,6 @@
 import { state } from "../state.js";
 import { createSet, updateSet, deleteSet } from "../api.js";
-import { startRest } from "./restTimer.js";
+import { startRest, restTimerOn } from "./restTimer.js";
 import { ensureCurrentSession, maybeCleanupOrphanSession, touchActivity } from "../session.js";
 import { saveExerciseDrafts } from "../drafts.js";
 import { logColumns } from "../config.js";
@@ -372,8 +372,9 @@ export function createInputRow(workout, exercise, exerciseIndex, side, savedSet)
                 row.classList.add("saved");
                 // A set just logged: rest starts with my time, in the bar's
                 // small ring (the big one only opens when it's tapped).
-                // Editing a saved set doesn't restart it.
-                if (!isPast) startRest();
+                // Editing a saved set doesn't restart it; nor does a set
+                // when the rest timer is off in Settings.
+                if (!isPast && restTimerOn()) startRest();
             }
             clearFailed();
             refreshKmBox();

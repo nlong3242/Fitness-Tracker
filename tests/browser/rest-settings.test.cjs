@@ -64,7 +64,8 @@ run({ prefix: "restset", workoutName: "Settings Rest" }, "#/settings", async t =
     check("+ twice shows 3:30", (await value()) === "3:30", await value());
     check("no quick time highlighted for 3:30", (await mine()) === "", await mine());
     await put;
-    check("shows Saved", await statusSays("Saved"), await status());
+    await t.settle();
+    check("says nothing once saved", (await status()) === "", await status());
     await t.settle(); // a second save would have gone by now
     check("saved once for two taps", saves === 1, `${saves} saves`);
     check("account has 3:30", (await accountRest()) === 210, await accountRest());

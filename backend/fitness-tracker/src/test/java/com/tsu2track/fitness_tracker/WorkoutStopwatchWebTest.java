@@ -207,6 +207,42 @@ class WorkoutStopwatchWebTest {
             .contentType(MediaType.APPLICATION_JSON).content(body));
     }
 
+    // ----- The rest timer switch (V22) -----
+
+    @Test
+    void theRestTimerIsOnUntilTurnedOff() throws Exception {
+        saveProfile();
+        mvc.perform(get("/profile").header("Authorization", bearer))
+            .andExpect(jsonPath("$.restTimerOn").value(true));
+
+        setRestTimer("{\"on\": false}").andExpect(status().isOk()).andExpect(jsonPath("$.restTimerOn").value(false));
+        mvc.perform(get("/profile").header("Authorization", bearer))
+            .andExpect(jsonPath("$.restTimerOn").value(false));
+
+        // Saving the profile form, the rest time or the stopwatch leaves it alone.
+        saveProfile().andExpect(jsonPath("$.restTimerOn").value(false));
+        mvc.perform(put("/profile/rest-seconds").header("Authorization", bearer)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"seconds\": 90}"))
+            .andExpect(jsonPath("$.restTimerOn").value(false));
+        setShown("{\"show\": false}").andExpect(jsonPath("$.restTimerOn").value(false));
+
+        setRestTimer("{\"on\": true}").andExpect(jsonPath("$.restTimerOn").value(true));
+    }
+
+    @Test
+    void turningTheRestTimerOffNeedsAChoiceAndAProfile() throws Exception {
+        setRestTimer("{\"on\": false}").andExpect(status().isNotFound());
+        saveProfile();
+        setRestTimer("{}")
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.errors[0].field").value("on"));
+    }
+
+    private ResultActions setRestTimer(String body) throws Exception {
+        return mvc.perform(put("/profile/rest-timer").header("Authorization", bearer)
+            .contentType(MediaType.APPLICATION_JSON).content(body));
+    }
+
     private ResultActions saveProfile() throws Exception {
         return mvc.perform(put("/profile").header("Authorization", bearer)
             .contentType(MediaType.APPLICATION_JSON).content("{\"name\": \"Long\"}"));

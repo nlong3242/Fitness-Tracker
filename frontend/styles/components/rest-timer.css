@@ -16,6 +16,10 @@
     line-height: 1;
 }
 
+.rest-timer-btn[hidden] {
+    display: none;
+}
+
 .rest-timer-btn {
     display: inline-flex;
     align-items: center;

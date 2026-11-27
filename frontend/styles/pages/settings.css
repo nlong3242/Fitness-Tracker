@@ -235,34 +235,84 @@
     .settings-switch-knob { transition: none; }
 }
 
-/* The Timers page's quick times: smaller than in the workout's timer, the
-   picked one pink like the app's other picked pills (the workout's own
-   timer keeps it green). */
+/* The rest card: its switch, then (while on) a dashed line, Length with
+   a small − time + on the right, and the 8 quick times as pills like the
+   app's others, the picked one pink. */
+.rest-length {
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 2px dashed var(--frame-soft);
+}
+
+.rest-length[hidden] {
+    display: none;
+}
+
+#rest-settings .rest-settings-row {
+    display: flex;
+    justify-content: space-between;
+    margin: 0 0 12px;
+}
+
+.rest-length-label {
+    font-size: 1.08em;
+    color: var(--text-primary);
+}
+
+.rest-stepper {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+
+#rest-settings .rest-settings-step,
+#rest-settings .rest-settings-step:active {
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    font-size: 1.3em;
+    line-height: 1;
+    color: var(--text-primary);
+    background: var(--surface);
+    border: 2px solid var(--frame);
+    border-radius: 3px;
+    box-shadow: 0 2px 0 var(--shadow-hard);
+}
+
+#rest-settings .rest-settings-step:active {
+    transform: translateY(2px);
+    box-shadow: none;
+}
+
+#rest-settings .rest-settings-step:disabled {
+    opacity: 0.4;
+    transform: none;
+    box-shadow: 0 2px 0 var(--shadow-hard);
+}
+
+#rest-settings .rest-settings-value {
+    min-width: 3.4ch;
+    font-size: 1.7em;
+}
+
 #rest-settings .rest-timer-chips {
     gap: 6px;
 }
 
 #rest-settings .rest-timer-chip {
-    min-height: 40px;
-    font-size: 1.05em;
+    min-height: 34px;
+    padding: 4px 0;
+    font-size: 0.95em;
+    color: var(--text-primary);
+    background-color: transparent;
+    border: 2px solid var(--frame);
+    border-radius: 3px;
+    box-shadow: 0 2px 0 var(--shadow-hard);
 }
 
 #rest-settings .rest-timer-chip.mine {
     background-color: var(--accent-pink);
-    box-shadow:
-        inset -2px -2px 0 var(--accent-pink-shade),
-        inset 2px 2px 0 var(--accent-pink-light),
-        0 2px 0 var(--frame);
-}
-
-#rest-settings .rest-settings-row {
-    margin: 0 0 12px;
-}
-
-#rest-settings .rest-settings-step {
-    width: 46px;
-    height: 44px;
-    font-size: 1.5em;
+    box-shadow: inset -2px -2px 0 var(--accent-pink-shade), inset 2px 2px 0 var(--accent-pink-light);
 }
 
 #rest-settings .rest-settings-status:empty,
@@ -270,6 +320,7 @@
     display: none;
 }
 
-#stopwatch-settings .settings-switch-row .settings-row-label {
+#stopwatch-settings .settings-switch-row .settings-row-label,
+#rest-settings .settings-switch-row .settings-row-label {
     font-size: 1.08em;
 }

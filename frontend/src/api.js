@@ -129,6 +129,11 @@ export function saveShowWorkoutTimer(show) {
     return requestJson("PUT", "/profile/workout-timer", { show });
 }
 
+// Start a rest after each set or not (Settings). Answers the whole profile.
+export function saveRestTimerOn(on) {
+    return requestJson("PUT", "/profile/rest-timer", { on });
+}
+
 // { id, email } of the logged-in account.
 export function fetchMe() {
     return requestJson("GET", "/auth/me");

@@ -1,9 +1,9 @@
 import { setActiveTab, clearNavGuard } from "../components/bottomNav.js";
 import { showConfirmModal } from "../components/modals.js";
 import { setRoute } from "../router.js";
-import { fetchMe, logout, logoutEverywhere, changePassword, saveRestSeconds, saveShowWorkoutTimer, fetchBodyWeightSummary, keptBodyWeightSummary } from "../api.js";
+import { fetchMe, logout, logoutEverywhere, changePassword, saveRestSeconds, saveShowWorkoutTimer, saveRestTimerOn, fetchBodyWeightSummary, keptBodyWeightSummary } from "../api.js";
 import {
-    getRestSeconds, formatRest, QUICK_TIMES, STEP_SECONDS, MIN_REST_SECONDS, MAX_REST_SECONDS
+    getRestSeconds, restTimerOn, turnRestTimerOff, formatRest, QUICK_TIMES, STEP_SECONDS, MIN_REST_SECONDS, MAX_REST_SECONDS
 } from "../components/restTimer.js";
 import { showWorkoutTimer } from "../components/workoutStopwatch.js";
 import { clearToken } from "../auth.js";
@@ -88,7 +88,8 @@ export async function renderSettingsPage(notice = "") {
 
 // "Rest 3:00 · stopwatch on", under Timers.
 function timersSummary() {
-    return `Rest ${formatRest(getRestSeconds())} · stopwatch ${showWorkoutTimer() ? "on" : "off"}`;
+    const rest = restTimerOn() ? `Rest ${formatRest(getRestSeconds())}` : "Rest off";
+    return `${rest} · stopwatch ${showWorkoutTimer() ? "on" : "off"}`;
 }
 
 /* "72.4 kg · 2 days ago" under Bodyweight: as last read this session at
@@ -113,8 +114,9 @@ function daysAgoText(iso, today) {
 /* Timers page (Settings → Timers), both saved with the account:
    - Workout stopwatch: on / off. A tap saves at once; if the save fails
      the switch goes back.
-   - Rest between sets. The 8 quick times pick one; − / + adjust it in 15 s
-     steps (0:15 to 10:00). Each change shows at once and saves shortly
+   - Rest timer: on / off (does logging a set start a rest), saved the same
+     way. When on, its length: − / + in 15 s steps (0:15 to 10:00) or one
+     of the 8 quick times. Each change shows at once and saves shortly
      after the last tap, so tapping + four times is one save.
    Needs the profile they're saved on; if that couldn't be loaded (offline
    start), it says so. The route stays #/settings/rest (the page's old
@@ -135,7 +137,7 @@ export function renderRestTimerPage() {
             <div class="settings-switch-row">
                 <span class="settings-row-text">
                     <span class="settings-row-label" id="stopwatch-switch-label">Workout stopwatch</span>
-                    <span class="settings-row-sub">How long it's taken, next to its name. Saved with each workout either way.</span>
+                    <span class="settings-row-sub">Show it during a workout</span>
                 </span>
                 <button type="button" class="settings-switch" id="stopwatch-switch" role="switch"
                         aria-checked="true" aria-labelledby="stopwatch-switch-label">
@@ -144,20 +146,33 @@ export function renderRestTimerPage() {
             </div>
             <span class="rest-settings-status" id="stopwatch-status" role="status"></span>
         </div>
-        <div class="section-label">Rest between sets</div>
+        <div class="section-label">Between sets</div>
         <div class="settings-card settings-panel rest-settings" id="rest-settings">
-            <div class="rest-settings-row">
-                <button type="button" class="btn-secondary rest-settings-step" id="rest-settings-minus"
-                        aria-label="15 seconds less">−</button>
-                <span class="rest-settings-value" id="rest-settings-value" aria-live="polite"></span>
-                <button type="button" class="btn-secondary rest-settings-step" id="rest-settings-plus"
-                        aria-label="15 seconds more">+</button>
+            <div class="settings-switch-row">
+                <span class="settings-row-text">
+                    <span class="settings-row-label" id="rest-switch-label">Rest timer</span>
+                    <span class="settings-row-sub">Start a rest after each set</span>
+                </span>
+                <button type="button" class="settings-switch" id="rest-switch" role="switch"
+                        aria-checked="true" aria-labelledby="rest-switch-label">
+                    <span class="settings-switch-knob"></span>
+                </button>
             </div>
-            <div class="rest-timer-chips" id="rest-settings-chips"></div>
+            <div class="rest-length" id="rest-length">
+                <div class="rest-settings-row">
+                    <span class="rest-length-label">Length</span>
+                    <span class="rest-stepper">
+                        <button type="button" class="rest-settings-step" id="rest-settings-minus"
+                                aria-label="15 seconds less">−</button>
+                        <span class="rest-settings-value" id="rest-settings-value" aria-live="polite"></span>
+                        <button type="button" class="rest-settings-step" id="rest-settings-plus"
+                                aria-label="15 seconds more">+</button>
+                    </span>
+                </div>
+                <div class="rest-timer-chips" id="rest-settings-chips"></div>
+            </div>
             <span class="rest-settings-status" id="rest-settings-status" role="status"></span>
         </div>
-        <p class="settings-hint">Logging a set starts a rest this long. A quick time in the
-            workout's timer changes just that rest.</p>
     `;
     document.getElementById("rest-back-btn").onclick = function() { renderSettingsPage(); };
     if (!state.profile) {
@@ -194,7 +209,6 @@ function setUpStopwatchSetting() {
         try {
             const profile = await saveShowWorkoutTimer(on);
             if (state.profile) state.profile.showWorkoutTimer = profile.showWorkoutTimer;
-            if (status.isConnected) setStatus("Saved");
         } catch (e) {
             draw(!on);
             if (status.isConnected) setStatus("Couldn't save. Check your connection and try again.", true);
@@ -206,6 +220,8 @@ function setUpStopwatchSetting() {
 }
 
 function setUpRestSettings() {
+    const toggle = document.getElementById("rest-switch");
+    const length = document.getElementById("rest-length");
     const value = document.getElementById("rest-settings-value");
     const minus = document.getElementById("rest-settings-minus");
     const plus = document.getElementById("rest-settings-plus");
@@ -249,7 +265,6 @@ function setUpRestSettings() {
             saved = profile.restSeconds;
             if (state.profile) state.profile.restSeconds = saved;
             getRestSeconds(); // keeps the offline copy in step
-            if (document.getElementById("rest-settings-status") === status && shown === seconds) setStatus("Saved");
         } catch (e) {
             // Back to what the account has, so the screen never shows a
             // time the timer won't use.
@@ -258,6 +273,33 @@ function setUpRestSettings() {
             setStatus("Couldn't save. Check your connection and try again.", true);
         }
     }
+
+    // On / off: saved at once; the length only shows while it's on.
+    let switching = false;
+    function drawSwitch(on) {
+        toggle.setAttribute("aria-checked", String(on));
+        length.hidden = !on;
+    }
+    toggle.onclick = async function() {
+        if (switching) return;
+        const on = toggle.getAttribute("aria-checked") !== "true";
+        drawSwitch(on);
+        if (state.profile) state.profile.restTimerOn = on;
+        if (!on) turnRestTimerOff();
+        setStatus("");
+        switching = true;
+        try {
+            const profile = await saveRestTimerOn(on);
+            if (state.profile) state.profile.restTimerOn = profile.restTimerOn;
+        } catch (e) {
+            drawSwitch(!on);
+            if (state.profile) state.profile.restTimerOn = !on;
+            if (status.isConnected) setStatus("Couldn't save. Check your connection and try again.", true);
+        } finally {
+            switching = false;
+        }
+    };
+    drawSwitch(restTimerOn());
 
     minus.onclick = function() { choose(shown - STEP_SECONDS); };
     plus.onclick = function() { choose(shown + STEP_SECONDS); };
@@ -276,6 +318,8 @@ function showNotice(message, isError = false) {
 }
 
 async function logOut() {
+    const confirmed = await showConfirmModal("Log out on this device?", "Log out");
+    if (!confirmed) return;
     document.getElementById("settings-logout-btn").disabled = true;
     // Logged out on this device even if the server can't be reached; the
     // token then just lapses unused.

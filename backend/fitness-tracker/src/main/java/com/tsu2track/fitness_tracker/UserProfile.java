@@ -34,6 +34,10 @@ public class UserProfile {
     // Null = on. Workout times are recorded either way.
     private Boolean showWorkoutTimer;
 
+    // Whether logging a set starts the rest timer (V22), set in Settings.
+    // Null = on.
+    private Boolean restTimerOn;
+
     @JsonIgnore
     @Column(nullable = false)
     private LocalDateTime updatedAt;
@@ -59,6 +63,9 @@ public class UserProfile {
     // Never null in the JSON: on unless turned off.
     public boolean getShowWorkoutTimer() { return showWorkoutTimer == null || showWorkoutTimer; }
     public void setShowWorkoutTimer(Boolean showWorkoutTimer) { this.showWorkoutTimer = showWorkoutTimer; }
+
+    public boolean getRestTimerOn() { return restTimerOn == null || restTimerOn; }
+    public void setRestTimerOn(Boolean restTimerOn) { this.restTimerOn = restTimerOn; }
     public LocalDateTime getUpdatedAt() { return updatedAt; }
     public void setUpdatedAt(LocalDateTime updatedAt) { this.updatedAt = updatedAt; }
 }

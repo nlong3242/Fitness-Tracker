@@ -60,7 +60,8 @@ run({ prefix: "swset", workoutName: "Switch Test" }, "#/settings", async t => {
     gaps = await knobGaps();
     check("off: knob on the left, evenly inset", gaps.l < gaps.r && gaps.t === gaps.b && gaps.l === gaps.t, JSON.stringify(gaps));
     await saved;
-    check("shows Saved", await statusSays("Saved"), await status());
+    await t.settle();
+    check("says nothing once saved", (await status()) === "", await status());
     check("account says off", (await accountShows()) === false);
     await t.shot("timers-02-off");
 

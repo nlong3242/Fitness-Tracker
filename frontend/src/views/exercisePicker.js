@@ -27,7 +27,7 @@ export async function renderMultiSelectExercisePicker(opts, kept) {
         <h2>${escapeHtml(opts.title)}</h2>
         <div class="page-actions task-flow">
             <button id="picker-create-btn">Create Exercise</button>
-            <button class="btn-secondary" id="picker-cancel-btn">Cancel</button>
+            <button class="btn-secondary" id="picker-cancel-btn" data-nav="back">Cancel</button>
             <button type="button" class="btn-secondary eye-btn" id="picker-eye-btn" aria-label="Hide built-in exercises"></button>
         </div>
         <input type="search" id="picker-search" class="library-search" placeholder="Search exercises"

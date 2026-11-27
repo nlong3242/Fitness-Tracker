@@ -11,6 +11,7 @@ import { initLiveWorkout } from "./components/liveWorkout.js";
 import { initRestTimer } from "./components/restTimer.js";
 import { startIdleWatch } from "./autoEnd.js";
 import { keepCaretAtEnd } from "./utils/caretAtEnd.js";
+import { initPageTransitions } from "./utils/pageTransition.js";
 
 // Pick up a workout left in progress (page reloaded, iOS closed the app...)
 // so the home page can offer to resume it. Best-effort: skipped if this fails.
@@ -64,6 +65,11 @@ function checkLoginWhenShown() {
 async function bootstrap() {
     trackVisualViewport();
     keepCaretAtEnd();
+    initPageTransitions();
+    // iOS only shows a button or row as pressed (:active) while a finger is
+    // on it if the page listens for touches; without this a tap gives no
+    // feedback until the next page appears.
+    document.addEventListener("touchstart", function() {}, { passive: true });
     // No login, or the server turned the token down: the login page, which
     // reloads the app once someone logs in.
     setUnauthorizedHandler(renderLoginPage);

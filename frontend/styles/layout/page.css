@@ -70,3 +70,16 @@
     margin-top: 0;
     overflow-wrap: anywhere;
 }
+
+/* The page just left, fading out over the new one while it comes in
+   (utils/pageTransition.js). Under the tab bar and the new page's own
+   floating bars (z-index 100); never takes a tap. Its content is in a
+   shadow root, which brings its own styles. */
+.page-ghost {
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    overflow: hidden;
+    pointer-events: none;
+}
+

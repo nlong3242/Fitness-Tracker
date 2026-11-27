@@ -100,7 +100,7 @@ async function renderMonth() {
             <div class="calendar-error-banner" id="cal-error" hidden></div>
 
             <div class="calendar-header">
-                <button class="calendar-nav-btn" id="cal-prev" aria-label="Previous month">‹</button>
+                <button class="calendar-nav-btn" id="cal-prev" data-nav="back" aria-label="Previous month">‹</button>
                 <h2 class="calendar-month-label">${escapeHtml(monthLabel)}</h2>
                 <button class="calendar-nav-btn" id="cal-next" aria-label="Next month">›</button>
             </div>

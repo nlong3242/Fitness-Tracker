@@ -141,3 +141,18 @@ button:disabled {
 .page-top .back-link {
     margin: 0;
 }
+
+/* Rows and cells that open something sink while pressed, like the buttons
+   (and the Bodyweight rows), so a tap shows at once that it landed. Not
+   while it's a button inside the row (Start, ⋮) being pressed: that button
+   has its own press. */
+.workout-row:active:not(:has(button:active)),
+.exercise-row:active:not(:has(button:active)),
+.library-row:active:not(:has(button:active)),
+.session-row:active:not(:has(button:active)),
+.exh-session-open:active,
+.schedule-row.clickable:active:not(:has(button:active)),
+.summary-exercise-card.clickable:active:not(:has(button:active, textarea:focus)),
+.calendar-cell:active {
+    transform: translateY(2px);
+}

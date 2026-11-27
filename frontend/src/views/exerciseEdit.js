@@ -135,7 +135,7 @@ function renderExerciseForm(cfg) {
     const container = document.getElementById("app-content");
     container.innerHTML = `
         <div class="page-actions page-top exp-actions task-flow">
-            <button class="btn-secondary" id="exe-cancel-btn">Cancel</button>
+            <button class="btn-secondary" id="exe-cancel-btn" data-nav="back">Cancel</button>
             <button id="exe-save-btn" disabled>${escapeHtml(cfg.saveLabel)}</button>
         </div>
         <h2 class="exh-page-title">${escapeHtml(cfg.title)}</h2>

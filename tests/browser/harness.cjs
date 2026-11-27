@@ -186,6 +186,11 @@ function run(seed, hash, body) {
         await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 1 });
         // SLOW=4 makes the page's CPU 4× slower: a fast PC acting like CI.
         if (Number(process.env.SLOW) > 1) await page.emulateCPUThrottling(Number(process.env.SLOW));
+        /* Pages slide in when opened (utils/pageTransition.js); a tap on a
+           page still sliding can land a few px off. Tests run as with iOS
+           Reduce Motion (a fade, nothing moves) unless they're about the
+           motion itself (seed.motion). */
+        if (!seed.motion) await page.emulateMediaFeatures([{ name: "prefers-reduced-motion", value: "reduce" }]);
         await page.setRequestInterception(true);
         /* Calls not answered yet, for t.settle(), counted in the page by
            wrapping fetch (all the app's API calls go through it). Not from

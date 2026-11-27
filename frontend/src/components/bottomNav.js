@@ -2,6 +2,7 @@ import { renderHomePage } from "../views/home.js";
 import { renderWorkouts } from "../views/workouts.js";
 import { renderCalendarPage } from "../views/calendar.js";
 import { renderExerciseLibrary } from "../views/library.js";
+import { tapHaptic } from "../utils/haptics.js";
 
 /* The tab bar's look, one word: "glass" (a floating frosted pill, icons
    only) or "pixel" (a floating pixel-framed bar with labels). Both are in
@@ -107,6 +108,8 @@ export function renderBottomNav() {
     `).join("")}</div>`;
     for (const tab of TABS) {
         nav.querySelector(`[data-tab="${tab.name}"]`).onclick = function() {
+            // A light tap on switching, as native tab bars do.
+            if (!this.classList.contains("active")) tapHaptic();
             setActiveTab(tab.name);
         };
     }

@@ -6,16 +6,18 @@
 
    - The ⏱ button lives in the live workout's Prev/Next bar (mountRestTimer).
      While resting it turns into a small ring with the time left inside.
-     It opens a panel above the bar: quick times when idle; while running,
-     a big ring countdown with − / + (15 s) either side and Stop under it.
-     Starting a rest closes the panel; the big ring only shows when the
+     It opens a small card above the bar. Idle: the time to rest, from my
+     time, with − / + (15 s) and the quick times to set it, and Start rest.
+     While running: a ring countdown, with how long the rest is and
+     − / + and Skip beside it.
+     Starting a rest closes the card; the big ring only shows when the
      small one is tapped.
    - The rings empty as the rest runs down. Their full length is the rest's
      length, − / + included.
    - "My time" is the rest time set in Settings, saved with the account
      (profile.restSeconds; 3:00 until set). Logging a set starts rest with
-     it (startRest() with no argument). A quick time starts this one rest
-     only; it doesn't change my time.
+     it (startRest() with no argument). A time chosen in the card is for this
+     one rest only; it doesn't change my time.
    - When rest is over, a pop-up on the right, just above the bottom bars
      (and the panel when open, moving as it opens or closes), says so on
      whatever page is showing. It goes after 10 s, or at once when tapped. */
@@ -46,6 +48,8 @@ let popupTimer = null;
 let popupFollow = null;
 // The mounted bar button and panel, while the live workout page shows them.
 let ui = null;
+// The time chosen in the idle card (seconds); my time each time it opens.
+let chosenSeconds = null;
 
 function readNumber(key) {
     try {
@@ -270,6 +274,10 @@ export function mountRestTimer(navRow, slot) {
     ui = { button, panel, backdrop, navRow, shownState: null };
     button.onclick = function() {
         panel.hidden = !panel.hidden;
+        if (!panel.hidden) {
+            chosenSeconds = null;
+            ui.shownState = null; // a fresh card, from my time
+        }
         render();
     };
     render();
@@ -317,21 +325,33 @@ function renderBar() {
         ui.shownState = state;
         buildPanel(resting);
     }
-    if (resting) setRing(ui.panel.querySelector(".rest-ring"), fraction, clock);
+    if (resting) {
+        setRing(ui.panel.querySelector(".rest-ring"), fraction, clock);
+        const length = `Resting · ${formatRest(Math.round(totalMs / 1000))}`;
+        const shown = ui.panel.querySelector("#rest-timer-length");
+        if (shown.textContent !== length) shown.textContent = length;
+    }
 }
 
 function buildPanel(resting) {
     const panel = ui.panel;
     if (resting) {
+        // The ring with the time left; beside it how long the rest is, and
+        // −15s / +15s / Skip.
         panel.innerHTML = `
             <div class="rest-timer-running">
-                <button type="button" class="btn-secondary rest-timer-step"
-                        data-step="-${STEP_SECONDS}" aria-label="15 seconds less">−</button>
-                ${ringHtml("rest-ring-big", 45)}
-                <button type="button" class="btn-secondary rest-timer-step"
-                        data-step="${STEP_SECONDS}" aria-label="15 seconds more">+</button>
-            </div>
-            <button type="button" class="btn-danger rest-timer-stop">Stop</button>`;
+                ${ringHtml("rest-ring-big", 44)}
+                <div class="rest-timer-side">
+                    <span class="rest-timer-length" id="rest-timer-length"></span>
+                    <div class="rest-timer-run-btns">
+                        <button type="button" class="rest-timer-step"
+                                data-step="-${STEP_SECONDS}" aria-label="15 seconds less">−${STEP_SECONDS}s</button>
+                        <button type="button" class="rest-timer-step"
+                                data-step="${STEP_SECONDS}" aria-label="15 seconds more">+${STEP_SECONDS}s</button>
+                        <button type="button" class="rest-timer-stop">Skip</button>
+                    </div>
+                </div>
+            </div>`;
         panel.querySelectorAll(".rest-timer-step").forEach(step => {
             step.onclick = function() { adjustRest(Number(step.dataset.step)); };
         });
@@ -339,20 +359,47 @@ function buildPanel(resting) {
         return;
     }
     const mine = getRestSeconds();
+    if (chosenSeconds === null) chosenSeconds = mine;
     const chips = QUICK_TIMES.map(s => `
-        <button type="button" class="rest-timer-chip${s === mine ? " mine" : ""}"
-                data-seconds="${s}">${formatRest(s)}</button>`).join("");
+        <button type="button" class="rest-timer-chip" data-seconds="${s}">${formatRest(s)}</button>`).join("");
     panel.innerHTML = `
-        <div class="rest-timer-label">Rest for</div>
-        <div class="rest-timer-chips">${chips}</div>`;
+        <div class="rest-timer-head">
+            <span class="rest-timer-label">Rest for</span>
+        </div>
+        <div class="rest-timer-adjust">
+            <button type="button" class="rest-timer-step" id="rest-choose-minus"
+                    aria-label="15 seconds less">−${STEP_SECONDS}s</button>
+            <span class="rest-timer-value" id="rest-choose-value"></span>
+            <button type="button" class="rest-timer-step" id="rest-choose-plus"
+                    aria-label="15 seconds more">+${STEP_SECONDS}s</button>
+        </div>
+        <div class="rest-timer-chips">${chips}</div>
+        <button type="button" class="rest-timer-start" id="rest-timer-start">Start rest &#8250;</button>`;
+    // − / + and the quick times set the time; Start rest starts it.
+    function showChosen() {
+        panel.querySelector("#rest-choose-value").textContent = formatRest(chosenSeconds);
+        panel.querySelectorAll(".rest-timer-chip").forEach(chip => {
+            chip.classList.toggle("mine", Number(chip.dataset.seconds) === chosenSeconds);
+        });
+        panel.querySelector("#rest-choose-minus").disabled = chosenSeconds <= MIN_REST_SECONDS;
+        panel.querySelector("#rest-choose-plus").disabled = chosenSeconds >= MAX_REST_SECONDS;
+    }
+    function choose(seconds) {
+        chosenSeconds = Math.min(MAX_REST_SECONDS, Math.max(MIN_REST_SECONDS, seconds));
+        showChosen();
+    }
+    panel.querySelector("#rest-choose-minus").onclick = function() { choose(chosenSeconds - STEP_SECONDS); };
+    panel.querySelector("#rest-choose-plus").onclick = function() { choose(chosenSeconds + STEP_SECONDS); };
     panel.querySelectorAll(".rest-timer-chip").forEach(chip => {
-        // The panel closes: the small ring in the bar shows the rest, and
-        // tapping it opens the big one.
-        chip.onclick = function() {
-            panel.hidden = true;
-            startRest(Number(chip.dataset.seconds));
-        };
+        chip.onclick = function() { choose(Number(chip.dataset.seconds)); };
     });
+    // The card closes: the small ring in the bar shows the rest, and
+    // tapping it opens the big one.
+    panel.querySelector("#rest-timer-start").onclick = function() {
+        panel.hidden = true;
+        startRest(chosenSeconds);
+    };
+    showChosen();
 }
 
 /* ---------- "Rest over" pop-up ---------- */

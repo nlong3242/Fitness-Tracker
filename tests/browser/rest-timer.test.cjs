@@ -24,6 +24,7 @@ run({ prefix: "timer", workoutName: "Timer Test", exercises: 2 }, "#/workouts", 
     const clickChip = async s => {
         await openPanel();
         await page.click(`.rest-timer-chip[data-seconds="${s}"]`);
+        await page.click("#rest-timer-start");
     };
     const restart = async sec => {
         await openPanel();
@@ -66,6 +67,24 @@ run({ prefix: "timer", workoutName: "Timer Test", exercises: 2 }, "#/workouts", 
         await page.evaluate(() => document.documentElement.scrollWidth <= 390));
     await t.shot("timer-02-panel-idle");
 
+    // 1b. Choosing the time: from my time, − / + and the quick times set it;
+    //     only Start rest starts it
+    const chosen = () => page.$eval("#rest-choose-value", e => e.textContent);
+    check("starts at my time", (await chosen()) === "3:00", await chosen());
+    await page.click("#rest-choose-minus");
+    await page.click("#rest-choose-minus");
+    check("−15s twice: 2:45, 2:30", (await chosen()) === "2:30", await chosen());
+    check("no quick time matches 2:30", (await page.$$(".rest-timer-panel .rest-timer-chip.mine")).length === 0);
+    await page.click('.rest-timer-chip[data-seconds="60"]');
+    check("a quick time sets it", (await chosen()) === "1:00" && await page.$eval(".rest-timer-chip.mine", e => e.textContent.trim()) === "1:00");
+    check("…without starting a rest", (await panelShown()) && (await btnTime()) === "");
+    await page.click("#rest-choose-plus");
+    check("+15s: 1:15", (await chosen()) === "1:15", await chosen());
+    await t.shot("timer-02b-panel-chosen");
+    await page.click("#rest-timer-btn");
+    await page.click("#rest-timer-btn");
+    check("reopened: back to my time", (await chosen()) === "3:00", await chosen());
+
     // 2. Dimmed page while the panel is open: only the bar can be used
     const tapTarget = sel => page.evaluate(s => {
         const r = document.querySelector(s).getBoundingClientRect();
@@ -97,7 +116,7 @@ run({ prefix: "timer", workoutName: "Timer Test", exercises: 2 }, "#/workouts", 
     check("tap on the dimmed ‹ Home closes the panel", await panelHidden());
     check("â€¦and stays on the workout", (await page.$("#rest-timer-btn")) !== null);
 
-    // 3. A quick time starts rest at once, in the small ring only
+    // 3. Start rest starts it, in the small ring only
     await clickChip(60);
     check("1:00 starts rest, shown on the bar", await barReads("01:00"), await btnTime());
     check("a quick time doesn't change the account's rest time", (await api("GET", "/profile")).restSeconds === 180);
@@ -115,6 +134,9 @@ run({ prefix: "timer", workoutName: "Timer Test", exercises: 2 }, "#/workouts", 
     // 4. âˆ’ / + in 15 s steps
     await step(15);
     check("+ adds 15 s", await barReads("01:15"), await btnTime());
+    const card = await page.$eval("#rest-timer-panel", p => ({ length: p.querySelector("#rest-timer-length").textContent,
+        buttons: [...p.querySelectorAll(".rest-timer-run-btns button")].map(b => b.textContent.trim()).join() }));
+    check("card: Resting · 1:15, then −15s, +15s, Skip", card.length === "Resting · 1:15" && card.buttons === "−15s,+15s,Skip", JSON.stringify(card));
     await step(-15);
     check("âˆ’ takes 15 s off", await barReads("01:00"), await btnTime());
     check("time reads like a clock", /^\d\d:\d\d$/.test(await btnTime()), await btnTime());

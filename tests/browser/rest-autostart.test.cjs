@@ -69,6 +69,7 @@ run({ prefix: "autorest", workoutName: "Auto Rest", restSeconds: 45 }, "#/workou
     //    rest, the edit leaves it at 0:42
     await page.click("#rest-timer-btn");
     await page.click('.rest-timer-chip[data-seconds="45"]');
+    await page.click("#rest-timer-start");
     await clock.tick(3000);
     await barReads("00:42");
     const updated2 = setPut();

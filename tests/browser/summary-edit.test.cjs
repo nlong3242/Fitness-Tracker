@@ -105,13 +105,13 @@ run({ prefix: "sumedit", workoutName: "Summary Edit", exercises: 1 }, "#/workout
     check("from the calendar: showing the change", (await firstWeight()) === "95", await firstWeight());
     await t.shot("summary-edit-02-calendar");
 
-    // 5. The live review keeps its own box tap (back to that exercise)
+    // 5. The live review keeps its own row tap (back to that exercise)
     await t.startWorkout();
     await t.settle();
     await page.click("#exercise-nav-next");
     await page.waitForSelector("#summary-finish-btn");
     await t.settle();
-    await page.click("#preview-summary .summary-exercise-card");
+    await page.click("#preview-summary .finish-row");
     await t.settle();
     check("review: the box goes back to the live exercise", !(await onEditPage()) && (await page.$(".exercise-card.active")) !== null);
 });

@@ -95,15 +95,12 @@ run({ prefix: "lastdone", workoutName: "Upper A", exercises: 1 }, "#/workouts", 
         note: c.querySelector(".last-done-note") ? c.querySelector(".last-done-note").textContent : null,
         arrows: Array.from(c.querySelectorAll(".delta")).map(d => d.textContent)
     })));
+    // The review lists them (no comparisons there); the summary does.
+    await page.waitForSelector("#finish-rows .finish-row");
     // Both exercises' cards, drawn with their comparisons.
     const bothCards = () => page.waitForFunction(() =>
         document.querySelectorAll(".summary-exercise-card .summary-set-header").length === 2, { timeout: 15000 });
-    await bothCards();
-    await t.settle();
-    let cards = await summaryCards();
-    let benchCard = cards.find(c => c.name === bench.name);
-    check("review: says it compares with Push Day", benchCard && benchCard.note === `Compared with Push Day, ${day}`, JSON.stringify(benchCard));
-    check("review: the arrow compares with Push Day (55 vs 50)", benchCard && benchCard.arrows.includes("(+5)"), JSON.stringify(benchCard));
+    let cards, benchCard;
 
     const finished = page.waitForResponse(r =>
         r.request().method() === "POST" && /\/sessions\/\d+\/finish$/.test(r.url()), { timeout: 15000 });

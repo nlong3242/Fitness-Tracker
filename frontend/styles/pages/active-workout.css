@@ -469,3 +469,88 @@
 .exercise-card .notes-box {
     margin-top: 6px;
 }
+
+/* ---------- The review before Finish (views/finishReview.js) ---------- */
+#preview-summary {
+    margin-top: 14px;
+}
+
+.finish-stats {
+    margin-bottom: 14px;
+}
+
+.finish-rows {
+    margin-bottom: 14px;
+    padding: 2px 12px;
+    background-color: var(--surface);
+    border: 2px solid var(--frame);
+    border-radius: 4px;
+    box-shadow: var(--panel-shadow);
+}
+
+.finish-row,
+.finish-row:active {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    min-height: 52px;
+    padding: 8px 0;
+    margin: 0;
+    text-align: left;
+    font-size: 1em;
+    font-weight: normal;
+    color: var(--text-primary);
+    background: none;
+    border: none;
+    border-bottom: 2px dashed var(--frame-soft);
+    border-radius: 0;
+    box-shadow: none;
+}
+
+.finish-row:last-child {
+    border-bottom: none;
+}
+
+@media (hover: hover) {
+    .finish-row:hover {
+        background: none;
+        opacity: 0.75;
+    }
+}
+
+.finish-row-text {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.finish-row-name {
+    overflow-wrap: anywhere;
+}
+
+.finish-row-sub {
+    font-size: 0.75em;
+    color: var(--text-muted);
+}
+
+.finish-row-count {
+    flex-shrink: 0;
+    font-size: 0.8em;
+    color: var(--text-muted);
+}
+
+.finish-row.none {
+    opacity: 0.55;
+}
+
+#summary-top-back-btn[hidden],
+#workout-home-btn[hidden] {
+    display: none;
+}
+
+.finish-stats .stat-unit {
+    margin-left: 6px;
+}

@@ -34,6 +34,7 @@ import {
 import { renderMultiSelectExercisePicker } from "./exercisePicker.js";
 import { renderWorkouts } from "./workouts.js";
 import { renderWorkoutSummary, sessionSummaryRoute, viewSessionSummary } from "./summary.js";
+import { renderFinishReview } from "./finishReview.js";
 import { warmHome } from "./home.js";
 import { setRoute } from "../router.js";
 import { resetExercise } from "../components/resetExercise.js";
@@ -296,6 +297,7 @@ export async function startWorkout(workoutId, options) {
     pageContainer.innerHTML = `
         <div class="page-actions page-top workout-top">
             <button type="button" class="back-link" id="workout-home-btn"><svg class="back-glyph" viewBox="0 0 10 16" aria-hidden="true"><path d="M8 2 2 8l6 6"/></svg> Home</button>
+            <button type="button" class="back-link" id="summary-top-back-btn" hidden></button>
         </div>
         <div class="workout-title-row">
             <h2 class="page-title">${escapeHtml(workout.name)}</h2>
@@ -341,6 +343,9 @@ export async function startWorkout(workoutId, options) {
     const prevBtn = document.getElementById("exercise-nav-prev");
     const nextBtn = document.getElementById("exercise-nav-next");
     mountRestTimer(navRow, document.getElementById("exercise-nav-middle"));
+    const title = pageContainer.querySelector(".workout-title-row h2");
+    const topBack = document.getElementById("summary-top-back-btn");
+    topBack.onclick = function() { setActive(workout.exercises.length - 1); };
     mountWorkoutStopwatch(document.getElementById("workout-stopwatch"), workout.id);
 
     /* currentIndex semantics:
@@ -367,14 +372,14 @@ export async function startWorkout(workoutId, options) {
             previewArea.style.display = "block";
             pillsRow.style.display = "none";
             navRow.style.display = "none";
-            // The review has its own ‹ Back (to the last exercise).
-            homeBtn.parentElement.style.display = "none";
+            // The review: ‹ the last exercise instead of ‹ Home, and
+            // "Finish Push Day?" for the name.
+            homeBtn.hidden = true;
+            topBack.hidden = false;
+            topBack.innerHTML = `<svg class="back-glyph" viewBox="0 0 10 16" aria-hidden="true"><path d="M8 2 2 8l6 6"/></svg> ${escapeHtml(workout.exercises[total - 1].name)}`;
+            title.textContent = `Finish ${workout.name}?`;
             navCounter.hidden = true;
-            await renderWorkoutSummary(workout, state.currentSessionId, state.currentSessionDate, {
-                target: previewArea,
-                mode: "preview",
-                headingPrefix: "Preview -",
-                onBack: function() { setActive(total - 1); },
+            renderFinishReview(previewArea, workout, {
                 onFinish: function() { commitFinish(); },
                 onExerciseClick: function(exercise) {
                     const idx = workout.exercises.indexOf(exercise);
@@ -385,7 +390,9 @@ export async function startWorkout(workoutId, options) {
             previewArea.style.display = "none";
             pillsRow.style.display = "";
             navRow.style.display = "";
-            homeBtn.parentElement.style.display = "";
+            homeBtn.hidden = false;
+            topBack.hidden = true;
+            title.textContent = workout.name;
             navCounter.hidden = false;
             setRoute(`#/live?exercise=${workout.exercises[currentIndex].id}`);
             for (let i = 0; i < cards.children.length; i++) {

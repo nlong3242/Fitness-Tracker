@@ -1,0 +1,76 @@
+import { escapeHtml, formatDecimal, formatDuration } from "../utils/format.js";
+import { logColumns } from "../config.js";
+import { alignPageStrips } from "../utils/pageStrip.js";
+
+/* The live workout's last page, after Next on the last exercise: the
+   totals so far in one card (Sets, Reps, Volume, Exercises with sets),
+   then a row per exercise with its sets and its best one; one with no
+   sets is faded and says it's left out. A row goes back to its exercise;
+   Finish Workout is fixed at the bottom. The page above it (activeWorkout)
+   keeps the title, the stopwatch and the menu. */
+export function renderFinishReview(target, workout, { onExerciseClick, onFinish }) {
+    const exercises = workout.exercises;
+    let sets = 0, reps = 0, volume = 0, withSets = 0;
+    for (const exercise of exercises) {
+        if (exercise.sets.length > 0) withSets++;
+        for (const set of exercise.sets) {
+            sets++;
+            reps += set.reps || 0;
+            volume += (set.weight || 0) * (set.reps || 0);
+        }
+    }
+    const stat = (label, value) => `
+        <div class="stat-box">
+            <div class="stat-label">${label}</div>
+            <div class="stat-value">${value}</div>
+        </div>`;
+
+    target.innerHTML = `
+        <div class="summary-stats finish-stats">
+            ${stat("Sets", sets)}
+            ${stat("Reps", reps)}
+            ${stat("Volume", `${Number(formatDecimal(volume)).toLocaleString("en-GB")}<span class="stat-unit">kg</span>`)}
+            ${stat("Exercises", `${withSets}<span class="stat-unit">of ${exercises.length}</span>`)}
+        </div>
+        <div class="section-label">Exercises</div>
+        <div class="finish-rows" id="finish-rows">
+            ${exercises.map((exercise, i) => {
+                const n = exercise.sets.length;
+                return `
+                <button type="button" class="finish-row${n === 0 ? " none" : ""}" data-index="${i}">
+                    <span class="finish-row-text">
+                        <span class="finish-row-name">${escapeHtml(exercise.name)}</span>
+                        <span class="finish-row-sub">${n === 0 ? "No sets, left out" : `Best ${escapeHtml(bestOf(exercise))}`}</span>
+                    </span>
+                    <span class="finish-row-count">${n === 0 ? "" : `${n} ${n === 1 ? "set" : "sets"}`}</span>
+                </button>`;
+            }).join("")}
+        </div>
+        <div class="summary-finish-footer page-strip">
+            <div class="summary-finish-bar">
+                <button id="summary-finish-btn">Finish Workout</button>
+            </div>
+        </div>
+    `;
+    alignPageStrips();
+    target.querySelector("#summary-finish-btn").onclick = onFinish;
+    for (const row of target.querySelectorAll(".finish-row")) {
+        row.onclick = function() { onExerciseClick(exercises[Number(row.dataset.index)]); };
+    }
+}
+
+/* Its best set, by what it logs: the heaviest (then most reps) as
+   "85 × 6", "12 reps" with no weight, the longest time or distance. */
+function bestOf(exercise) {
+    const columns = logColumns(exercise.logType);
+    const s = exercise.sets;
+    if (columns.includes("km") && s.some(x => x.distanceKm != null)) {
+        const best = Math.max(...s.map(x => x.distanceKm || 0));
+        return `${formatDecimal(best)} km`;
+    }
+    if (columns.includes("time")) {
+        return formatDuration(Math.max(...s.map(x => x.durationSeconds || 0)));
+    }
+    const best = s.reduce((a, b) => (b.weight > a.weight || (b.weight === a.weight && b.reps > a.reps)) ? b : a);
+    return best.weight > 0 ? `${formatDecimal(best.weight)} × ${best.reps}` : `${best.reps} reps`;
+}

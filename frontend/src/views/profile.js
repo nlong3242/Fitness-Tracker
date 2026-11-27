@@ -13,43 +13,62 @@ import { renderSettingsPage } from "./settings.js";
 
 const MAX_GOAL = 14;   // twice a day; the server checks the same
 
-function formHtml(heading, intro, submitLabel) {
+/* Two cards like Settings: You (name, date of birth, height) and Goal (workouts a
+   week, − n +), then a full-width button. Date of Birth shows the date and the age;
+   the phone's own date picker lies invisibly over it. */
+function formHtml(saveLabel) {
     return `
-        <form class="auth-panel" id="profile-form" novalidate>
-            ${heading ? `<h2 class="profile-heading">${heading}</h2>` : ""}
-            ${intro ? `<p class="profile-intro">${intro}</p>` : ""}
-            <label class="auth-field">
-                <span class="auth-label">Name</span>
-                <input id="profile-name" type="text" maxlength="40" autocomplete="nickname"
-                       autocapitalize="words" spellcheck="false">
-                <span class="auth-hint">What the app calls you.</span>
-            </label>
-            <label class="auth-field">
-                <span class="auth-label">Date of birth <span class="profile-optional">(optional)</span></span>
-                <input id="profile-birth" type="date">
-            </label>
-            <label class="auth-field">
-                <span class="auth-label">Height <span class="profile-optional">(optional)</span></span>
-                <span class="profile-unit-row">
-                    <input id="profile-height" type="text" inputmode="numeric" autocomplete="off" maxlength="3">
-                    <span class="profile-unit">cm</span>
-                </span>
-            </label>
-            <div class="auth-field">
-                <span class="auth-label" id="profile-goal-label">Weekly goal <span class="profile-optional">(optional)</span></span>
-                <div class="profile-goal-row">
-                    <button type="button" class="btn-secondary profile-goal-step" id="profile-goal-minus" aria-label="One fewer">−</button>
-                    <input id="profile-goal" type="text" inputmode="numeric" autocomplete="off" maxlength="2"
-                           placeholder="–" aria-labelledby="profile-goal-label">
-                    <button type="button" class="btn-secondary profile-goal-step" id="profile-goal-plus" aria-label="One more">+</button>
-                    <span class="profile-unit">a week</span>
+        <form id="profile-form" novalidate>
+            <div class="section-label">You</div>
+            <div class="profile-card">
+                <label class="profile-row">
+                    <span class="profile-label">Name</span>
+                    <input id="profile-name" class="profile-input" type="text" maxlength="40" autocomplete="nickname"
+                           autocapitalize="words" spellcheck="false" placeholder="Your name">
+                </label>
+                <label class="profile-row">
+                    <span class="profile-label">Date of Birth<span class="profile-optional">Optional</span></span>
+                    <span class="profile-input profile-date">
+                        <span id="profile-birth-text"></span>
+                        <input id="profile-birth" type="date" aria-label="Date of birth">
+                    </span>
+                </label>
+                <label class="profile-row">
+                    <span class="profile-label">Height<span class="profile-optional">Optional</span></span>
+                    <span class="profile-unit-row">
+                        <input id="profile-height" class="profile-input profile-short" type="text" inputmode="numeric"
+                               autocomplete="off" maxlength="3" placeholder="–">
+                        <span class="profile-unit">cm</span>
+                    </span>
+                </label>
+            </div>
+            <div class="section-label">Goal</div>
+            <div class="profile-card">
+                <div class="profile-row">
+                    <span class="profile-label" id="profile-goal-label">Workouts a week<span class="profile-optional">Empty for no goal</span></span>
+                    <span class="profile-stepper">
+                        <button type="button" class="profile-goal-step" id="profile-goal-minus" aria-label="One fewer">−</button>
+                        <input id="profile-goal" type="text" inputmode="numeric" autocomplete="off" maxlength="2"
+                               placeholder="–" aria-labelledby="profile-goal-label">
+                        <button type="button" class="profile-goal-step" id="profile-goal-plus" aria-label="One more">+</button>
+                    </span>
                 </div>
-                <span class="auth-hint">Workouts per week, up to ${MAX_GOAL}. Leave empty for no goal.</span>
             </div>
             <p class="auth-error" id="profile-error" role="alert" hidden></p>
-            <button type="submit" class="auth-submit" id="profile-submit">${submitLabel}</button>
+            <button type="submit" class="auth-submit profile-save" id="profile-submit">${saveLabel}</button>
         </form>
     `;
+}
+
+// "12 Mar 1998 · 28", or "Pick a date".
+function birthText(iso) {
+    if (!iso) return `<span class="profile-placeholder">Pick a date</span>`;
+    const [y, m, d] = iso.split("-").map(Number);
+    const now = new Date();
+    let age = now.getFullYear() - y;
+    if (now.getMonth() + 1 < m || (now.getMonth() + 1 === m && now.getDate() < d)) age--;
+    const date = new Date(y, m - 1, d).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+    return age >= 0 ? `${date} · ${age}` : date;
 }
 
 function localIso(date) {
@@ -68,6 +87,7 @@ function wireForm(profile, onSaved) {
     const form = document.getElementById("profile-form");
     const name = document.getElementById("profile-name");
     const birth = document.getElementById("profile-birth");
+    const birthShown = document.getElementById("profile-birth-text");
     const height = document.getElementById("profile-height");
     const error = document.getElementById("profile-error");
     const submit = document.getElementById("profile-submit");
@@ -105,6 +125,9 @@ function wireForm(profile, onSaved) {
         setGoal(n === null || n < 1 ? 1 : Math.min(n + 1, MAX_GOAL));
     };
     goal.oninput = updateSteps;
+    function showBirth() { birthShown.innerHTML = birthText(birth.value); }
+    birth.oninput = showBirth;
+    birth.onchange = showBirth;
 
     if (profile) {
         name.value = profile.name || "";
@@ -112,6 +135,7 @@ function wireForm(profile, onSaved) {
         height.value = profile.heightCm != null ? String(profile.heightCm) : "";
     }
     setGoal(profile && profile.weeklyGoal != null ? profile.weeklyGoal : null);
+    showBirth();
 
     function showError(message) {
         error.textContent = message;
@@ -173,11 +197,10 @@ export function showProfileSetup(onDone) {
     screen.className = "auth-screen profile-setup";
     screen.id = "profile-setup";
     screen.innerHTML = `
-        <div class="auth-page">
-            <div class="home-hero"><h1 class="home-title">Tsu2Track</h1></div>
-            ${formHtml("Tell us about you!",
-                "What should we call you? The rest is optional, and you can change it any time in Settings.",
-                "Save")}
+        <div class="auth-page profile-setup-page">
+            <h2 class="page-title profile-heading">Welcome!</h2>
+            <p class="profile-intro">Tell the app a little about you. Only your name is needed; the rest can wait, and you can change it any time in Settings.</p>
+            ${formHtml("Let's go")}
         </div>
     `;
     document.body.appendChild(screen);
@@ -196,7 +219,7 @@ export async function renderProfilePage() {
             <button type="button" class="back-link" id="profile-back-btn"><svg class="back-glyph" viewBox="0 0 10 16" aria-hidden="true"><path d="M8 2 2 8l6 6"/></svg> Settings</button>
         </div>
         <h2 class="page-title">Profile</h2>
-        ${formHtml("", "", "Save")}
+        ${formHtml("Save")}
     `;
     document.getElementById("profile-back-btn").onclick = function() { renderSettingsPage(); };
 

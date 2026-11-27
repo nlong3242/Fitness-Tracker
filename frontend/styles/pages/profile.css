@@ -1,5 +1,7 @@
-/* Profile — views/profile.js. Built from the login page's panel and
-   fields (auth.css); the set-up layer is the login layer, one step lower. */
+/* Profile — views/profile.js. Two cards like Settings (You, Goal), a row
+   each with the label on the left and its field on the right, then a
+   full-width button. The first-time set-up is the same form in the login
+   layer, one step lower. */
 
 /* Under the login page (2000), so a lapsed login still shows on top. */
 .profile-setup {
@@ -7,65 +9,180 @@
 }
 
 .profile-heading {
-    margin: 0 0 6px 0;
+    margin-top: 24px;
 }
 
 .profile-intro {
-    color: var(--text-muted);
-    margin: 0 0 18px 0;
+    margin: -4px 2px 18px;
+    font-size: 0.9em;
+    color: var(--text-on-bg-muted);
+}
+
+.profile-card {
+    margin-bottom: 14px;
+    padding: 2px 12px;
+    background-color: var(--surface);
+    border: 2px solid var(--frame);
+    border-radius: 4px;
+    box-shadow: var(--panel-shadow);
+}
+
+.profile-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 58px;
+    padding: 8px 0;
+    border-bottom: 2px dashed var(--frame-soft);
+}
+
+.profile-card > :last-child {
+    border-bottom: none;
+}
+
+.profile-label {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    font-size: 1.05em;
+    color: var(--text-primary);
 }
 
 .profile-optional {
+    font-size: 0.68em;
     color: var(--text-muted);
-    font-size: 0.9em;
+}
+
+/* The boxes on the right. 16px text, or iOS zooms in on them. */
+.profile-input,
+input.profile-input {
+    position: relative;
+    width: 170px;
+    height: 42px;
+    flex-shrink: 0;
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    margin: 0;
+    padding: 0 10px;
+    font-family: inherit;
+    font-size: max(16px, 1em);
+    color: var(--text-primary);
+    background-color: var(--input-bg);
+    border: 2px solid var(--frame);
+    border-radius: 3px;
+}
+
+input.profile-input:focus,
+.profile-date:focus-within {
+    outline: none;
+    border-color: var(--accent-pink-deep);
+}
+
+input.profile-input::placeholder,
+.profile-placeholder {
+    color: var(--text-muted);
+}
+
+.profile-short,
+input.profile-short {
+    width: 80px;
+    text-align: center;
 }
 
 .profile-unit-row {
     display: flex;
     align-items: center;
-    gap: 10px;
-}
-
-.auth-field .profile-unit-row input {
-    width: 110px;
-}
-
-/* Weekly goal: − [n] + a week. */
-.profile-goal-row {
-    display: flex;
-    align-items: center;
     gap: 8px;
 }
 
-.profile-goal-step {
-    width: 44px;
-    height: 44px;
+.profile-unit {
+    width: 24px;
+    color: var(--text-muted);
+}
+
+/* Date of Birth: the date and age, with the phone's date picker invisibly on top. */
+.profile-date {
+    justify-content: space-between;
+    white-space: nowrap;
+}
+
+.profile-date::after {
+    content: "\25BE";
+    font-size: 0.75em;
+    color: var(--text-muted);
+}
+
+.profile-date input[type="date"] {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    min-width: 0;
+    margin: 0;
     padding: 0;
-    font-size: 1.3em;
-    line-height: 1;
-    flex: none;
-}
-
-.auth-field .profile-goal-row input {
-    width: 64px;
-    text-align: center;
-}
-
-/* Date of birth. iOS Safari draws date inputs its own way: a minimum
-   width wider than the panel, centred text and a taller inner box. Drop
-   its styling so the field has the other boxes' height and fits inside
-   the panel; a date only needs a short box. */
-.auth-field input[type="date"] {
+    opacity: 0;
+    font-size: max(16px, 1em);
+    border: none;
+    cursor: pointer;
     -webkit-appearance: none;
     appearance: none;
-    min-width: 0;
-    width: 100%;
-    max-width: 200px;
-    text-align: left;
 }
 
-.auth-field input[type="date"]::-webkit-date-and-time-value {
-    text-align: left;
-    margin: 0;
-    min-height: 1.2em;
+/* Workouts a week: − n +. */
+.profile-stepper {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.profile-goal-step,
+.profile-goal-step:active {
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    flex: none;
+    font-size: 1.3em;
+    line-height: 1;
+    color: var(--text-primary);
+    background: var(--surface);
+    border: 2px solid var(--frame);
+    border-radius: 3px;
+    box-shadow: 0 2px 0 var(--shadow-hard);
+}
+
+.profile-goal-step:disabled {
+    opacity: 0.4;
+}
+
+#profile-goal {
+    width: 2.4ch;
+    min-width: 40px;
+    padding: 0;
+    font-family: inherit;
+    font-size: 1.7em;
+    text-align: center;
+    color: var(--text-primary);
+    background: none;
+    border: none;
+    border-bottom: 2px solid transparent;
+    border-radius: 0;
+}
+
+#profile-goal:focus {
+    outline: none;
+    border-bottom-color: var(--accent-pink-deep);
+}
+
+#profile-goal::placeholder {
+    color: var(--text-primary);
+}
+
+.profile-save {
+    display: block;
+    width: 100%;
+    min-height: 54px;
+    margin-top: 4px;
+    font-size: 1.2em;
 }

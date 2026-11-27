@@ -259,3 +259,93 @@
     color: var(--text-primary);
     font-weight: bold;
 }
+
+/* ---------- In the other pages' style ----------
+   The set's number in a small box (faint until logged), Kg and Reps boxes
+   that share the row, a plain ×, and small headings over them. */
+.set-input-row {
+    padding: 4px 0;
+}
+
+.set-input-num {
+    flex: 0 0 40px;
+    min-width: 0;
+    height: 48px;
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.05em;
+    font-weight: normal;
+    color: var(--text-muted);
+    border: 2px solid var(--frame-soft);
+    border-radius: 3px;
+}
+
+.set-input-row.saved .set-input-num {
+    color: var(--text-primary);
+    border-color: var(--frame);
+}
+
+/* Tap to log last time's numbers: green, no underline in a box. */
+.set-input-num.has-hint:not(.complete) {
+    text-decoration: none;
+    color: var(--action-text);
+    border-color: var(--action);
+    border-style: dashed;
+}
+
+.set-input-cell {
+    max-width: none;
+}
+
+.set-input {
+    border-color: var(--frame);
+}
+
+.set-header-row {
+    padding: 0 0 2px;
+    font-weight: normal;
+}
+
+.set-header-row .set-input-num {
+    height: auto;
+    border: none;
+}
+
+.set-header-row .set-input-num,
+.set-header-cell,
+.set-time-head {
+    font-size: 0.66em;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--text-muted);
+}
+
+.set-header-cell {
+    max-width: none;
+    text-align: left;
+    padding-left: 4px;
+}
+
+.set-header-row::after {
+    flex-basis: 30px;
+}
+
+.set-input-cancel,
+.set-input-cancel:active {
+    flex: 0 0 30px;
+    height: 30px;
+    font-size: 1em;
+    color: var(--text-muted);
+    background: none;
+    border: none;
+    box-shadow: none;
+}
+
+@media (hover: hover) {
+    .set-input-cancel:hover {
+        background: none;
+        color: var(--danger);
+    }
+}

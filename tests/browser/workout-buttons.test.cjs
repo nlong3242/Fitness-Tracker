@@ -1,4 +1,4 @@
-/* The live workout's Add Set and Add Notes: full-width, big tap targets
+/* The live workout's + Add Set and Notes row: full-width tap targets
    under the sets, and still doing their jobs. */
 const { run } = require("./harness.cjs");
 
@@ -19,7 +19,7 @@ run({ prefix: "wbuttons", workoutName: "Buttons Test" }, "#/workouts", async t =
     const b = await box();
     check("Add Set spans the card", Math.abs(b.set.w - b.contentW) <= 1, JSON.stringify(b));
     check("Add Notes spans the card", Math.abs(b.notes.w - b.contentW) <= 1, JSON.stringify(b));
-    check("Add Set is at least 52 px tall", b.set.h >= 52, b.set.h);
+    check("Add Set is at least 44 px tall", b.set.h >= 44, b.set.h);
     check("Add Notes is at least 40 px tall", b.notes.h >= 40, b.notes.h);
     check("Add Notes is shorter than Add Set", b.notes.h < b.set.h, `${b.notes.h} < ${b.set.h}`);
     await t.shot("workout-buttons-01");

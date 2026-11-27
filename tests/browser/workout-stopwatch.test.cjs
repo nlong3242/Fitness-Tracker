@@ -26,17 +26,15 @@ run({ prefix: "stopwatch", workoutName: "Stopwatch Test" }, "#/workouts", async 
     };
     const MIN = 60;
 
-    // 1. Shows from Start, on the title line, at the right
+    // 1. Shows from Start, under the name
     check("stopwatch shows", (await watch()) !== null);
     check("starts at 0:00", await watchReads(0), await watchSec());
     const place = await page.evaluate(() => {
         const h = document.querySelector(".workout-title-row h2").getBoundingClientRect();
         const w = document.getElementById("workout-stopwatch").getBoundingClientRect();
-        // Only the workout's ⋮ sits to its right.
-        const more = document.querySelector(".workout-title-row .more-btn").getBoundingClientRect();
-        return { sameLine: w.top < h.bottom && w.bottom > h.top, right: Math.round(more.left - w.right), left: Math.round(w.left - h.right) };
+        return { below: w.top >= h.bottom - 1, left: Math.round(w.left - h.left) };
     });
-    check("on the same line as the name, at the right (before the ⋮)", place.sameLine && place.left >= 0 && place.right >= 0 && place.right <= 24, JSON.stringify(place));
+    check("under the name, at its left", place.below && Math.abs(place.left) <= 2, JSON.stringify(place));
     await clock.tick(2000);
     check("it counts", await watchReads(2), `0s → ${await watchSec()}s`);
     await t.shot("stopwatch-01-live");
@@ -89,7 +87,7 @@ run({ prefix: "stopwatch", workoutName: "Stopwatch Test" }, "#/workouts", async 
     await t.api("PUT", "/profile/workout-timer", { show: false });
     await reopen();
     check("turned off: hidden", await t.waitFor(() => document.getElementById("workout-stopwatch").hidden));
-    check("the name is still there", (await page.$eval(".workout-title-row h2", h => h.textContent)).includes("Stopwatch Test - Workout"));
+    check("the name is still there", (await page.$eval(".workout-title-row h2", h => h.textContent)) === "Stopwatch Test");
     await t.api("PUT", "/profile/workout-timer", { show: true });
     await reopen();
     check("turned back on: shows", await watchReads(START));

@@ -72,7 +72,7 @@ run({ prefix: "setlog", workoutName: "Set Logging", exercises: 1 }, "#/workouts"
     await t.settle();
     let r = await readRows();
     check("one row per set last time", r.length === 2, r.length);
-    check("labelled Set 01, Set 02", r.map(x => x.label).join(",") === "Set 01,Set 02", r.map(x => x.label).join(","));
+    check("numbered 1, 2", r.map(x => x.label).join(",") === "1,2", r.map(x => x.label).join(","));
     check("hints are last time's numbers", r.map(x => x.hint).join(",") === "80x5,85x4", r.map(x => x.hint).join(","));
     check("labels are tappable (has a hint)", r.every(x => x.hasHint));
     await t.shot("set-logging-01-hints");
@@ -135,7 +135,7 @@ run({ prefix: "setlog", workoutName: "Set Logging", exercises: 1 }, "#/workouts"
     await page.click(".exercise-card.active .add-set-btn");
     await t.settle();
     r = await readRows();
-    check("Add Set adds Set 03", r.length === 3 && r[2].label === "Set 03", r.map(x => x.label).join(","));
+    check("Add Set adds set 3", r.length === 3 && r[2].label === "3", r.map(x => x.label).join(","));
     check("no last time for Set 03: no hint", !r[2].hasHint && r[2].hint === "x", r[2].hint);
     await typeInto(2, ".weight-input", "72,5");
     r = await readRows();
@@ -166,7 +166,7 @@ run({ prefix: "setlog", workoutName: "Set Logging", exercises: 1 }, "#/workouts"
     check("✕ deletes the set", (await deleted).ok());
     await t.settle();
     r = await readRows();
-    check("the row goes; the rest renumber", r.length === 2 && r.map(x => x.label).join(",") === "Set 01,Set 02",
+    check("the row goes; the rest renumber", r.length === 2 && r.map(x => x.label).join(",") === "1,2",
         r.map(x => `${x.label} ${x.w}x${x.r}`).join(", "));
     check("renumbered rows compare with their new place", r[0].dw === "+5(green)" && r[0].dr === "+1(green)", `${r[0].dw}|${r[0].dr}`);
     check("server has 85x6, 72.5x8", JSON.stringify(await serverSets()) === JSON.stringify(["85x6", "72.5x8"]), (await serverSets()).join(","));

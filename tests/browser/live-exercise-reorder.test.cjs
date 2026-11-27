@@ -22,6 +22,7 @@ run({ prefix: "livereorder", workoutName: "Live Reorder", exercises: 3 }, "#/wor
             return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
         });
         let a, b;
+        const toName = await page.$eval(`#exercise-pills .exercise-pill:nth-child(${to}) .exercise-pill-name`, e => e.textContent);
         /* Hold, then start the drag the way a finger does: utils/dragDrop.js
            arms it 180 ms into the press, and then a move of more than 5 px
            over the pill starts it (the app listens on the pill itself; a
@@ -41,6 +42,10 @@ run({ prefix: "livereorder", workoutName: "Live Reorder", exercises: 3 }, "#/wor
                 await page.mouse.up();
             }
             await t.settle();
+            // Pills are as wide as their names, so the one pressed may be
+            // off screen: scrolled to first, as a finger would.
+            await page.$eval(`#exercise-pills .exercise-pill:nth-child(${from})`, el => el.scrollIntoView({ inline: "nearest" }));
+            await t.settle();
             a = await box(from);
             b = await box(to);
             await page.mouse.move(a.x, a.y);
@@ -52,6 +57,26 @@ run({ prefix: "livereorder", workoutName: "Live Reorder", exercises: 3 }, "#/wor
         }
         if (!started) throw new Error("the drag didn't start");
         const dir = b.x > a.x ? 1 : -1;
+        /* A target off screen: hold at that edge, where the strip scrolls
+           (utils/dragDrop.js), until it has gone as far as it goes; then
+           it's found again by its name, the drag having moved things. */
+        if (b.x < 20 || b.x > 370) {
+            const edge = dir < 0 ? 15 : 375;
+            for (let i = 1; i <= 6; i++) await page.mouse.move(a.x + (edge - a.x) * i / 6, a.y);
+            await t.waitFor(d => {
+                const strip = document.getElementById("exercise-pills");
+                return d < 0 ? strip.scrollLeft === 0 : strip.scrollLeft >= strip.scrollWidth - strip.clientWidth - 1;
+            }, dir);
+            await t.settle();
+            const target = await page.evaluate(name => {
+                const pill = [...document.querySelectorAll("#exercise-pills .exercise-pill:not(.dragging)")]
+                    .find(p => p.querySelector(".exercise-pill-name").textContent === name);
+                const r = pill.getBoundingClientRect();
+                return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+            }, toName);
+            a = { x: edge - 6 * dir, y: a.y };
+            b = target;
+        }
         const steps = 12;
         for (let i = 1; i <= steps; i++) {
             await page.mouse.move(a.x + 6 * dir + (b.x - a.x - 6 * dir + 10 * dir) * i / steps, a.y);

@@ -62,9 +62,15 @@ export async function editPastSession(workoutId, sessionId, sessionDate, options
     clearNavGuard();
     const page = document.getElementById("app-content");
     page.innerHTML = `
-        <button type="button" class="back-link" id="edit-session-back-btn"><svg class="back-glyph" viewBox="0 0 10 16" aria-hidden="true"><path d="M8 2 2 8l6 6"/></svg> Back</button>
+        <div class="page-actions page-top workout-top">
+            <button type="button" class="back-link" id="edit-session-back-btn"><svg class="back-glyph" viewBox="0 0 10 16" aria-hidden="true"><path d="M8 2 2 8l6 6"/></svg> Back</button>
+        </div>
         <div class="workout-title-row">
-            <h2>${escapeHtml(workout.name)} - ${formatShortDate(sessionDate)}</h2>
+            <h2 class="page-title">${escapeHtml(workout.name)}</h2>
+        </div>
+        <div class="workout-meta">
+            <span class="workout-meta-date">${formatShortDate(sessionDate)}</span>
+            <span id="exercise-nav-counter"></span>
         </div>
         <div id="exercise-pills"></div>
         <div id="exercise-nav-row" class="edit-session-nav">
@@ -72,7 +78,7 @@ export async function editPastSession(workoutId, sessionId, sessionDate, options
                 <span class="exercise-nav-glyph">&#8249;</span>
                 <span>Prev</span>
             </button>
-            <div id="exercise-nav-counter"></div>
+            <div></div>
             <button class="exercise-nav-btn exercise-nav-next" id="exercise-nav-next">
                 <span>Next</span>
                 <span class="exercise-nav-glyph">&#8250;</span>
@@ -196,9 +202,11 @@ export async function editPastSession(workoutId, sessionId, sessionDate, options
         return items;
     }
 
-    page.querySelector(".workout-title-row").appendChild(createMoreButton("Workout options", function() {
+    const workoutMore = createMoreButton("Workout options", function() {
         return [{ label: "Add exercise", onSelect: addExercises }];
-    }));
+    });
+    workoutMore.classList.add("plain");
+    page.querySelector(".workout-title-row").appendChild(workoutMore);
 
     const pillsRow = document.getElementById("exercise-pills");
     const cards = document.getElementById("exercise-cards");
@@ -212,7 +220,7 @@ export async function editPastSession(workoutId, sessionId, sessionDate, options
 
         const pill = document.createElement("button");
         pill.className = "exercise-pill";
-        pill.textContent = String(i + 1);
+        pill.innerHTML = `<span class="exercise-pill-name">${escapeHtml(exercise.name)}</span>`;
         pill.onclick = function() { setActive(i); };
         pillsRow.appendChild(pill);
 
@@ -229,7 +237,7 @@ export async function editPastSession(workoutId, sessionId, sessionDate, options
             pillsRow.children[i].classList.toggle("active", i === index);
             cards.children[i].classList.toggle("active", i === index);
         }
-        counter.textContent = `${index + 1} / ${total}`;
+        counter.textContent = `Exercise ${index + 1} of ${total}`;
         prevBtn.disabled = index === 0;
         setRoute(editSessionRoute(workoutId, sessionId, sessionDate, workout.exercises[index].id, opts.backRoute));
         const pill = pillsRow.children[index];

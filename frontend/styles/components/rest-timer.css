@@ -326,3 +326,69 @@ body.rest-timer-open #bottom-nav::after {
 @media (prefers-reduced-motion: reduce) {
     .rest-timer-popup { animation: none; transition: none; }
 }
+
+/* ---------- The bar's rest timer as a pill ----------
+   Idle: ⏱ Rest 3:00. Resting: a small ring with the time left beside it,
+   in green. */
+.rest-timer-btn,
+.rest-timer-btn:active {
+    height: 44px;
+    padding: 0 14px;
+    gap: 8px;
+    font-size: 1em;
+    background: var(--surface);
+    border: 2px solid var(--frame);
+    border-radius: 22px;
+    box-shadow: 0 2px 0 var(--shadow-hard);
+}
+
+.rest-timer-btn svg {
+    width: 20px;
+    height: 20px;
+}
+
+.rest-timer-btn.resting {
+    padding: 0 14px 0 10px;
+    border-color: var(--action);
+}
+
+.rest-timer-btn.resting .rest-timer-idle {
+    display: none;
+}
+
+.rest-timer-btn.resting .rest-ring-small {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: auto;
+    height: auto;
+}
+
+.rest-timer-btn .rest-ring-small svg {
+    width: 26px;
+    height: 26px;
+}
+
+.rest-timer-btn .rest-ring-small circle {
+    stroke-width: 12;
+}
+
+.rest-timer-btn .rest-ring-small .rest-ring-time {
+    font-size: 1.15em;
+}
+
+@media (hover: hover) {
+    .rest-timer-btn:hover {
+        background: var(--surface);
+    }
+}
+
+.rest-timer-btn.open {
+    background-color: var(--accent-pink-light);
+}
+
+@media (hover: hover) {
+    .rest-timer-btn:hover {
+        color: var(--text-primary);
+    }
+}

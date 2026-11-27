@@ -2,7 +2,7 @@ import { createInputRow, updateHeaderVisibility, renumberSetRows } from "./setIn
 import { showExerciseReadOnlyModal } from "./modals.js";
 import { createNotesPanel } from "./notesPanel.js";
 import { createMoreButton } from "./actionMenu.js";
-import { escapeHtml, formatShortDate } from "../utils/format.js";
+import { escapeHtml, formatShortDate, formatCategoryLabel } from "../utils/format.js";
 
 /* An exercise's card on the set-logging page, shared by the live workout
    (views/activeWorkout.js) and editing a finished one (views/editSession.js). */
@@ -37,9 +37,15 @@ export function appendExerciseCard(cards, workout, exercise, i, { saved, elsewhe
 
     const card = document.createElement("div");
     card.className = "exercise-card";
+    // Under the name: its category and equipment ("Chest · Barbell").
+    const sub = [exercise.category ? formatCategoryLabel(exercise.category) : null,
+        exercise.equipment && exercise.equipment !== "None" ? exercise.equipment : null].filter(Boolean).join(" · ");
     card.innerHTML = `
         <div class="exercise-card-head">
-            <h3 class="exercise-card-title">${escapeHtml(exercise.name)}</h3>
+            <div class="exercise-card-name">
+                <h3 class="exercise-card-title">${escapeHtml(exercise.name)}</h3>
+                ${sub ? `<span class="exercise-card-sub">${escapeHtml(sub)}</span>` : ""}
+            </div>
         </div>
         <div id="sets-${i}"></div>
     `;
@@ -47,8 +53,9 @@ export function appendExerciseCard(cards, workout, exercise, i, { saved, elsewhe
         showExerciseReadOnlyModal(exercise);
     };
     if (menu) {
-        card.querySelector(".exercise-card-head").appendChild(
-            createMoreButton(`Options for ${exercise.name}`, menu));
+        const more = createMoreButton(`Options for ${exercise.name}`, menu);
+        more.classList.add("plain");
+        card.querySelector(".exercise-card-head").appendChild(more);
     }
     if (elsewhere) {
         const note = document.createElement("p");
@@ -59,7 +66,7 @@ export function appendExerciseCard(cards, workout, exercise, i, { saved, elsewhe
 
     const addSetBtn = document.createElement("button");
     addSetBtn.className = "add-set-btn";
-    addSetBtn.textContent = "Add Set";
+    addSetBtn.textContent = "+ Add Set";
     addSetBtn.onclick = function() {
         const setsContainer = document.getElementById("sets-" + i);
         if (isUnilateral) {
@@ -73,7 +80,11 @@ export function appendExerciseCard(cards, workout, exercise, i, { saved, elsewhe
     };
 
     card.appendChild(addSetBtn);
-    card.appendChild(createNotesPanel(exercise));
+    // Notes as the card's last row: "Notes  Add a note  ›".
+    const notes = createNotesPanel(exercise);
+    notes.querySelector(".notes-toggle-btn").innerHTML =
+        `<span class="notes-row-label">Notes</span><span class="notes-row-sub">Add a note</span><span class="notes-row-chevron" aria-hidden="true">&#8250;</span>`;
+    card.appendChild(notes);
     cards.appendChild(card);
 
     const setsContainer = document.getElementById("sets-" + i);

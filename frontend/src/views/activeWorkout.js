@@ -294,10 +294,15 @@ export async function startWorkout(workoutId, options) {
 
     const pageContainer = document.getElementById("app-content");
     pageContainer.innerHTML = `
-        <button type="button" class="back-link" id="workout-home-btn"><svg class="back-glyph" viewBox="0 0 10 16" aria-hidden="true"><path d="M8 2 2 8l6 6"/></svg> Home</button>
+        <div class="page-actions page-top workout-top">
+            <button type="button" class="back-link" id="workout-home-btn"><svg class="back-glyph" viewBox="0 0 10 16" aria-hidden="true"><path d="M8 2 2 8l6 6"/></svg> Home</button>
+        </div>
         <div class="workout-title-row">
-            <h2>${escapeHtml(workout.name)} - Workout</h2>
+            <h2 class="page-title">${escapeHtml(workout.name)}</h2>
+        </div>
+        <div class="workout-meta">
             <span class="workout-stopwatch" id="workout-stopwatch" role="timer" hidden></span>
+            <span id="exercise-nav-counter"></span>
         </div>
         <div id="exercise-pills"></div>
         <div id="exercise-nav-row">
@@ -305,7 +310,7 @@ export async function startWorkout(workoutId, options) {
                 <span class="exercise-nav-glyph">&#8249;</span>
                 <span>Prev</span>
             </button>
-            <div id="exercise-nav-counter"></div>
+            <div id="exercise-nav-middle"></div>
             <button class="exercise-nav-btn exercise-nav-next" id="exercise-nav-next">
                 <span>Next</span>
                 <span class="exercise-nav-glyph">&#8250;</span>
@@ -335,7 +340,7 @@ export async function startWorkout(workoutId, options) {
     const navCounter = document.getElementById("exercise-nav-counter");
     const prevBtn = document.getElementById("exercise-nav-prev");
     const nextBtn = document.getElementById("exercise-nav-next");
-    mountRestTimer(navRow, navCounter);
+    mountRestTimer(navRow, document.getElementById("exercise-nav-middle"));
     mountWorkoutStopwatch(document.getElementById("workout-stopwatch"), workout.id);
 
     /* currentIndex semantics:
@@ -363,7 +368,8 @@ export async function startWorkout(workoutId, options) {
             pillsRow.style.display = "none";
             navRow.style.display = "none";
             // The review has its own ‹ Back (to the last exercise).
-            homeBtn.style.display = "none";
+            homeBtn.parentElement.style.display = "none";
+            navCounter.hidden = true;
             await renderWorkoutSummary(workout, state.currentSessionId, state.currentSessionDate, {
                 target: previewArea,
                 mode: "preview",
@@ -379,19 +385,42 @@ export async function startWorkout(workoutId, options) {
             previewArea.style.display = "none";
             pillsRow.style.display = "";
             navRow.style.display = "";
-            homeBtn.style.display = "";
+            homeBtn.parentElement.style.display = "";
+            navCounter.hidden = false;
             setRoute(`#/live?exercise=${workout.exercises[currentIndex].id}`);
             for (let i = 0; i < cards.children.length; i++) {
                 cards.children[i].classList.toggle("active", i === currentIndex);
             }
-            navCounter.textContent = `${currentIndex + 1} / ${total}`;
+            navCounter.textContent = `Exercise ${currentIndex + 1} of ${total}`;
             prevBtn.disabled = currentIndex === 0;
             nextBtn.disabled = false;
             // Scroll active pill into view if it's off-screen horizontally
             const activePill = pillsRow.children[currentIndex];
             if (activePill) activePill.scrollIntoView({ block: "nearest", inline: "nearest" });
         }
+        updatePills();
     }
+
+    /* The showing exercise's pill says how many of its sets are logged
+       (2/3); one with every set logged is green. Kept up to date as sets
+       are added, logged and deleted (the cards change under it). Pills and
+       cards are in the same order, reorders included. */
+    function updatePills() {
+        for (let i = 0; i < pillsRow.children.length; i++) {
+            const card = cards.children[i];
+            if (!card) continue;
+            const rows = card.querySelectorAll(".set-input-row").length;
+            const logged = card.querySelectorAll(".set-input-row.saved").length;
+            const pill = pillsRow.children[i];
+            const count = pill.querySelector(".exercise-pill-count");
+            const text = i === currentIndex && rows > 0 ? `${logged}/${rows}` : "";
+            if (count.textContent !== text) count.textContent = text;
+            pill.classList.toggle("done", i !== currentIndex && rows > 0 && logged === rows);
+        }
+    }
+    new MutationObserver(updatePills).observe(cards, {
+        subtree: true, childList: true, attributes: true, attributeFilter: ["class"]
+    });
 
     prevBtn.onclick = function() {
         if (currentIndex > 0) setActive(currentIndex - 1);
@@ -402,14 +431,15 @@ export async function startWorkout(workoutId, options) {
 
     // Review is reached with Next on the last exercise; Add, Reset and
     // Discard live in the ⋮ on the title line.
-    pageContainer.querySelector(".workout-title-row").appendChild(
-        createMoreButton("Workout options", function() {
-            return [
-                { label: "Add exercise", onSelect: addExercises },
-                { label: "Reset workout", danger: true, onSelect: resetThisWorkout },
-                { label: "Discard workout", danger: true, onSelect: discardWorkout }
-            ];
-        }));
+    const workoutMore = createMoreButton("Workout options", function() {
+        return [
+            { label: "Add exercise", onSelect: addExercises },
+            { label: "Reset workout", danger: true, onSelect: resetThisWorkout },
+            { label: "Discard workout", danger: true, onSelect: discardWorkout }
+        ];
+    });
+    workoutMore.classList.add("plain");
+    pageContainer.querySelector(".workout-title-row").appendChild(workoutMore);
 
     // Its finished sessions go; today's sets stay. Rebuilt on the exercise
     // showing so the "last time" hints are fetched again (an exercise done
@@ -481,9 +511,6 @@ export async function startWorkout(workoutId, options) {
         const refNode = cards.children[to] || null;
         cards.insertBefore(cardEl, refNode);
 
-        for (let i = 0; i < pillsRow.children.length; i++) {
-            pillsRow.children[i].textContent = String(i + 1);
-        }
         // Kept like any other change to today's list, so a reload or a
         // rebuild (add, replace, remove) doesn't undo it.
         saveTodaysList();
@@ -524,7 +551,7 @@ export async function startWorkout(workoutId, options) {
         // Pill — tap to jump, long-press + horizontal drag to reorder.
         const pill = document.createElement("button");
         pill.className = "exercise-pill";
-        pill.textContent = String(i + 1);
+        pill.innerHTML = `<span class="exercise-pill-name">${escapeHtml(exercise.name)}</span><span class="exercise-pill-count"></span>`;
         pill.onclick = function() {
             const idx = Array.from(pillsRow.children).indexOf(pill);
             if (idx >= 0) setActive(idx);

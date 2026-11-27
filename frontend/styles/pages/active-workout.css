@@ -272,3 +272,200 @@
     font-weight: 600;
     cursor: grab;
 }
+
+/* ---------- In the other pages' style (live workout and editing one) ----------
+   ‹ Home on top, the name as the page title with a plain ⋮, under it the
+   stopwatch (a chip with a green dot) and "Exercise 2 of 5"; the exercises
+   as named chips; the card with the name, its category and equipment, the
+   sets, a dashed + Add Set and Notes as its last row. */
+.workout-top {
+    margin-bottom: 0;
+}
+
+.workout-title-row {
+    align-items: center;
+    margin-bottom: 4px;
+}
+
+.workout-title-row h2.page-title {
+    margin: 0;
+}
+
+.workout-title-row .more-btn.plain {
+    margin-right: -8px;
+}
+
+.workout-meta {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px 12px;
+    font-size: 0.85em;
+    color: var(--text-on-bg-muted);
+}
+
+.workout-meta .workout-stopwatch {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 8px;
+    font-size: 1em;
+    color: var(--text-primary);
+    background: var(--surface);
+    border: 2px solid var(--frame);
+    border-radius: 3px;
+}
+
+.workout-meta .workout-stopwatch::before {
+    content: "";
+    width: 8px;
+    height: 8px;
+    background: var(--live);
+    border-radius: 50%;
+    box-shadow: 0 0 0 2px var(--live-glow);
+}
+
+.workout-meta .workout-stopwatch[hidden],
+#exercise-nav-counter[hidden] {
+    display: none;
+}
+
+.workout-meta-date {
+    color: var(--text-on-bg);
+}
+
+/* The exercises, by name. */
+#exercise-pills {
+    gap: 6px;
+    margin: 10px -16px 2px;
+    padding: 4px 16px 8px;
+}
+
+.exercise-pill {
+    width: auto;
+    max-width: 180px;
+    height: 36px;
+    gap: 6px;
+    padding: 0 10px;
+    font-weight: normal;
+    font-size: 0.85em;
+    box-shadow: 0 2px 0 var(--shadow-hard);
+    background-color: transparent;
+}
+
+.exercise-pill-name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.exercise-pill-count {
+    flex-shrink: 0;
+    color: var(--text-muted);
+}
+
+.exercise-pill-count:empty {
+    display: none;
+}
+
+.exercise-pill.active {
+    color: var(--text-primary);
+    background-color: var(--accent-pink);
+    box-shadow: inset -2px -2px 0 var(--accent-pink-shade), inset 2px 2px 0 var(--accent-pink-light);
+}
+
+/* Every set logged. */
+.exercise-pill.done {
+    color: var(--action-text);
+    border-color: var(--action);
+}
+
+/* The card */
+.exercise-card {
+    padding: 14px;
+}
+
+.exercise-card-head {
+    align-items: flex-start;
+    margin-bottom: 8px;
+}
+
+.exercise-card-name {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.exercise-card-head .exercise-card-title {
+    flex: none;
+    font-size: 1.2em;
+}
+
+.exercise-card-sub {
+    font-size: 0.75em;
+    color: var(--text-muted);
+}
+
+.exercise-card-head .more-btn.plain {
+    margin-top: -6px;
+}
+
+/* + Add Set, dashed like Create Workout's + Add Exercise. */
+.add-set-btn,
+.add-set-btn:active {
+    min-height: 46px;
+    margin-top: 6px;
+    font-size: 0.95em;
+    background: transparent;
+    color: var(--accent-pink-deep);
+    border: 2px dashed var(--accent-pink-deep);
+    border-radius: 4px;
+    box-shadow: none;
+}
+
+@media (hover: hover) {
+    .add-set-btn:hover {
+        background: var(--accent-pink-deep);
+        color: white;
+    }
+}
+
+/* Notes: the card's last row. */
+.exercise-card .notes-wrapper {
+    margin-top: 12px;
+    padding-top: 4px;
+    border-top: 2px dashed var(--frame-soft);
+}
+
+.exercise-card .notes-toggle-btn,
+.exercise-card .notes-toggle-btn:active {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 40px;
+    padding: 0;
+    font-size: 1em;
+    text-align: left;
+    background: none;
+    border: none;
+    box-shadow: none;
+    color: var(--text-primary);
+}
+
+.notes-row-sub {
+    flex: 1;
+    font-size: 0.75em;
+    color: var(--text-muted);
+}
+
+.notes-row-chevron {
+    font-size: 1.3em;
+    color: var(--text-muted);
+}
+
+.exercise-card .notes-box {
+    margin-top: 6px;
+}

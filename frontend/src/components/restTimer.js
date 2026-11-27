@@ -236,10 +236,10 @@ function setRing(ring, fraction, text) {
 
 /* Puts the ⏱ button into the bar's middle cell, under the counter (so Prev
    and Next stay symmetric around it), and the panel above the bar. Both go when the page is replaced. */
-export function mountRestTimer(navRow, counter) {
+export function mountRestTimer(navRow, slot) {
     const middle = document.createElement("div");
     middle.className = "rest-timer-middle";
-    counter.replaceWith(middle);
+    slot.replaceWith(middle);
 
     const button = document.createElement("button");
     button.type = "button";
@@ -247,8 +247,8 @@ export function mountRestTimer(navRow, counter) {
     button.id = "rest-timer-btn";
     button.innerHTML = `
         <span class="rest-timer-icon">${STOPWATCH_ICON}</span>
-        ${ringHtml("rest-ring-small", 44)}`;
-    middle.appendChild(counter);
+        <span class="rest-timer-idle"></span>
+        ${ringHtml("rest-ring-small", 40)}`;
     middle.appendChild(button);
 
     const panel = document.createElement("div");
@@ -299,6 +299,9 @@ function renderBar() {
     ui.button.hidden = !restTimerOn();
     if (ui.button.hidden && !ui.panel.hidden) ui.panel.hidden = true;
     ui.button.classList.toggle("resting", resting);
+    const idle = ui.button.querySelector(".rest-timer-idle");
+    const idleText = `Rest ${formatRest(getRestSeconds())}`;
+    if (idle.textContent !== idleText) idle.textContent = idleText;
     ui.button.classList.toggle("open", !ui.panel.hidden);
     ui.button.setAttribute("aria-label", resting ? `Rest timer, ${clock} left` : "Rest timer");
     setRing(ui.button.querySelector(".rest-ring"), fraction, resting ? clock : "");

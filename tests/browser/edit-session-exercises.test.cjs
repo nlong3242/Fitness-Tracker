@@ -65,6 +65,11 @@ run({ prefix: "edexer", workoutName: "Past Exercises", exercises: 2 }, "#/workou
         }, {}, name);
         await page.click("#picker-list .picker-select-row");
         await page.waitForSelector("#picker-add-btn:not([disabled])");
+        // Its bar slides in with the page; it takes taps once it's there.
+        await page.waitForFunction(() => {
+            const b = document.getElementById("picker-add-btn").getBoundingClientRect();
+            return document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2)?.closest("#picker-add-btn");
+        });
         await page.click("#picker-add-btn");
     };
     const logSet = async (weight, reps) => {

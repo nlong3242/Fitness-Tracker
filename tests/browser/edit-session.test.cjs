@@ -60,7 +60,8 @@ run({ prefix: "editses", workoutName: "Edit Past", exercises: 1 }, "#/workouts",
     check("hints from the workout before it", r[0].hint === "70x5", r[0].hint);
     check("arrows against it", r[0].dw === "+10", r[0].dw);
     const title = await page.$eval(".workout-title-row h2", e => e.textContent);
-    check("title is the workout and its day", title.startsWith(`${workout.name} - `), title);
+    const day = await page.$eval(".workout-meta-date", e => e.textContent);
+    check("title is the workout, its day under it", title === workout.name && day !== "", `${title} / ${day}`);
     check("two pills, on 1", (await page.$$eval("#exercise-pills .exercise-pill", ps => ps.map(p => p.classList.contains("active")))).join() === "true,false");
     const navShown = () => page.$eval("#bottom-nav", n => getComputedStyle(n).display !== "none" && !document.body.classList.contains("nav-hidden"));
     check("no tab bar, as in a live workout", !(await navShown()));
@@ -108,7 +109,7 @@ run({ prefix: "editses", workoutName: "Edit Past", exercises: 1 }, "#/workouts",
     }
     await page.click("#exercise-nav-next");
     await t.settle();
-    check("Next goes to the second exercise", (await page.$eval("#exercise-nav-counter", e => e.textContent)) === "2 / 2");
+    check("Next goes to the second exercise", (await page.$eval("#exercise-nav-counter", e => e.textContent)) === "Exercise 2 of 2");
     const del = page.waitForResponse(x => x.request().method() === "DELETE" && /\/sets\/\d+$/.test(x.url()));
     await page.click(".exercise-card.active .set-input-row .set-input-cancel");
     await del;

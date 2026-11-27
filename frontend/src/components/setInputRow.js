@@ -6,7 +6,7 @@ import { saveExerciseDrafts } from "../drafts.js";
 import { logColumns } from "../config.js";
 
 // A row's boxes are its exercise's logColumns; time's headings are min, sec.
-const HEADERS = { weight: "Weight", reps: "Reps", km: "km" };
+const HEADERS = { weight: "Kg", reps: "Reps", km: "km" };
 
 /* The raw box values ("" when empty) of a set's numbers, as a row shows
    them: w, r, km, and the time as m and s. */
@@ -509,7 +509,7 @@ function createHeaderRow(columns) {
     const row = document.createElement("div");
     row.className = "set-header-row";
     row.innerHTML = `
-        <div class="set-input-num"></div>
+        <div class="set-input-num">Set</div>
         ${columns.map(col => col === "time" ? `
         <div class="set-header-cell set-time-cell">
             <div class="set-time">
@@ -534,11 +534,11 @@ export function renumberSetRows(exerciseIndex, exercise) {
             let label, prev;
             if (side === "LEFT") {
                 leftCount++;
-                label = `Set L${leftCount}`;
+                label = `L${leftCount}`;
                 prev = exercise.previousLSets[leftCount - 1];
             } else {
                 rightCount++;
-                label = `Set R${rightCount}`;
+                label = `R${rightCount}`;
                 prev = exercise.previousRSets[rightCount - 1];
             }
             const numEl = child.querySelector(".set-num, .set-input-num");
@@ -552,7 +552,7 @@ export function renumberSetRows(exerciseIndex, exercise) {
         for (const child of container.children) {
             if (child.classList.contains("set-header-row")) continue;
             position++;
-            const label = `Set ${String(position).padStart(2, "0")}`;
+            const label = String(position);
             const prev = exercise.previousSets[position - 1];
             const numEl = child.querySelector(".set-num, .set-input-num");
             if (numEl) numEl.textContent = label;

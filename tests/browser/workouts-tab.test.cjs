@@ -1,0 +1,128 @@
+/* The Workouts tab (views/workouts.js): a card per workout with its type
+   tag, exercise count and when it was last done, and a full-width Start
+   (Resume for the one in progress, + Add exercises for an empty one).
+   No Back; Create is the + in the corner. A workout's type is picked on
+   its page (and on Create Workout) and shows on its card. */
+const { run } = require("./harness.cjs");
+
+run({ prefix: "wtab", workoutName: "Push Day", exercises: 2 }, "#/home", async t => {
+    const { page, check, workout } = t;
+
+    // Push Day finished once, Pull Day never done, Mobility empty.
+    const [first] = await t.api("GET", `/workouts/${workout.id}/exercises`);
+    const done = await t.api("POST", `/workouts/${workout.id}/sessions`, {});
+    await t.api("POST", `/sessions/${done.id}/sets?exerciseId=${first.id}`, first.logType === "REPS" ? { reps: 8 } : { weight: 50, reps: 8 });
+    await t.api("POST", `/sessions/${done.id}/finish`, {});
+    const pull = await t.api("POST", "/workouts", { name: "Pull Day", type: "PULL" });
+    await t.api("POST", `/workouts/${pull.id}/exercises/${first.id}/link`);
+    await t.api("POST", "/workouts", { name: "Mobility" });
+
+    const cardText = name => page.$$eval(".workout-card", (cards, n) => {
+        const card = cards.find(c => c.querySelector(".workout-row-name").textContent === n);
+        if (!card) return null;
+        const tag = card.querySelector(".type-tag");
+        const btn = card.querySelector(".workout-card > button");
+        return {
+            tag: tag ? tag.textContent : null,
+            chips: [...card.querySelectorAll(".chip")].map(c => c.textContent),
+            button: btn ? btn.textContent.replace(/›/g, "").trim() : null,
+            live: btn ? btn.classList.contains("live") : false
+        };
+    }, name);
+
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await t.appStarted();
+    await page.click('#bottom-nav [data-tab="workouts"]');
+    await page.waitForSelector(".workout-card");
+    await t.settle();
+
+    check("no Back on the tab", !(await page.$("#workouts-back-btn")) && !(await page.$(".back-link")));
+    check("a + in the corner", !!(await page.$(".tab-head #workouts-create-btn svg")));
+    const label = await page.$eval("#workouts-label", e => e.textContent.replace(/\s+/g, " ").trim());
+    check("labelled with how many", label === "My workouts 3", label);
+
+    const push = await cardText("Push Day");
+    check("done today: says so", push.chips.join("|") === "2 exercises|Done today", push.chips.join("|"));
+    check("no type: no tag", push.tag === null, push.tag);
+    check("a Start Workout across the card", push.button === "Start Workout" && !push.live, push.button);
+    const pullCard = await cardText("Pull Day");
+    check("never done: says so", pullCard.chips.join("|") === "1 exercise|Never done", pullCard.chips.join("|"));
+    check("a type given at create: its tag", pullCard.tag === "Pull", pullCard.tag);
+    const empty = await cardText("Mobility");
+    check("empty: no exercises, + Add exercises", empty.chips.join("|") === "No exercises" && empty.button === "+ Add exercises",
+        JSON.stringify(empty));
+
+    // The ⋮ is plain: no box drawn around it.
+    const box = await page.$eval(".workout-card .more-box", b => getComputedStyle(b).borderTopStyle);
+    check("a plain ⋮", box === "none", box);
+
+    // + Add exercises opens the picker for that workout, not the workout.
+    await page.evaluate(() => [...document.querySelectorAll(".workout-card")]
+        .find(c => c.textContent.includes("Mobility")).querySelector(".workout-card-add").click());
+    await page.waitForSelector("#picker-cancel-btn");
+    check("+ Add exercises: the picker", true);
+    await t.settle();
+    await page.click("#picker-cancel-btn");
+    await page.waitForSelector(".workout-card");
+
+    // Pick a type on the workout's page: saved, and on the card.
+    await t.tap(".workout-card .workout-row-text");
+    await page.waitForSelector("#workout-type-btn");
+    const before = await page.$eval("#workout-type-btn", b => b.textContent.trim());
+    check("the page shows Uncategorised until chosen", before.startsWith("Uncategorised"), before);
+    await page.click("#workout-type-btn");
+    await page.waitForSelector(".type-picker");
+    await t.shot("workouts-type-picker");
+    const pills = await page.$$eval(".type-picker .filter-pill", ps => ps.map(p => p.textContent));
+    check("16 choices", pills.length === 16 && pills[0] === "Full body" && pills[15] === "Uncategorised", pills.join(","));
+    check("the current one is marked", await page.$eval(".type-picker .filter-pill.selected", p => p.textContent) === "Uncategorised");
+    const saved = page.waitForResponse(r => r.request().method() === "PATCH" && /\/workouts\/\d+$/.test(r.url()));
+    await page.click('.type-picker .filter-pill[data-type="PUSH"]');
+    await saved;
+    check("the picker closes", !(await page.$(".type-picker")));
+    const after = await page.$eval("#workout-type-btn", b => b.textContent.trim());
+    check("the page shows it", after.startsWith("Push"), after);
+    await t.shot("workouts-type-chip");
+    const server = (await t.api("GET", "/workouts")).find(w => w.id === workout.id);
+    check("saved", server.type === "PUSH", server.type);
+    await page.click("#workout-back-btn");
+    await page.waitForSelector(".workout-card");
+    check("its card shows it", (await cardText("Push Day")).tag === "Push");
+
+    // Cancel changes nothing.
+    await t.tap(".workout-card .workout-row-text");
+    await page.waitForSelector("#workout-type-btn");
+    await page.click("#workout-type-btn");
+    await page.waitForSelector(".type-picker");
+    await page.click(".type-picker .modal-cancel");
+    check("Cancel keeps it", (await page.$eval("#workout-type-btn", b => b.textContent.trim())).startsWith("Push"));
+
+    // In progress: Resume, green.
+    await page.click("#workout-start-btn");
+    await page.waitForSelector(".exercise-card.active");
+    await t.settle();
+    await page.click(".back-link"); // Home (no tab bar during a workout)
+    await page.waitForSelector("#home-day-card");
+    await page.click('#bottom-nav [data-tab="workouts"]');
+    await page.waitForSelector(".workout-card");
+    await t.settle();
+    const live = await cardText("Push Day");
+    check("in progress: Resume Workout, green", live.button === "Resume Workout" && live.live, JSON.stringify(live));
+    await t.shot("workouts-tab");
+
+    // Create Workout: a type field, saved with the workout.
+    await page.click("#workouts-create-btn");
+    await page.waitForSelector("#new-workout-type");
+    await page.type("#new-workout-name", "Arm Day");
+    await page.click("#new-workout-type");
+    await page.waitForSelector(".type-picker");
+    await page.click('.type-picker .filter-pill[data-type="ARMS"]');
+    check("the field shows it", (await page.$eval("#new-workout-type", b => b.textContent.trim())).startsWith("Arms"));
+    await t.shot("workouts-create");
+    const created = page.waitForResponse(r => r.request().method() === "POST" && /\/workouts$/.test(r.url()));
+    await page.click("#save-workout-btn");
+    await created;
+    await page.waitForSelector("#workout-type-btn");
+    const made = (await t.api("GET", "/workouts")).find(w => w.name === "Arm Day");
+    check("created with its type", made && made.type === "ARMS", made && made.type);
+});

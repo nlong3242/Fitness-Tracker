@@ -29,12 +29,18 @@ export function emptyListMessage(category, query, customOnly) {
     return `No ${what} yet.`;
 }
 
+/* A row: the name, and under it a grey line with the equipment and a
+   Custom tag on the user's own (no line when there's neither); a ›.
+   The muscle group isn't repeated: it's the heading or the pill. */
 function buildLibraryRow(exercise, onRowClick) {
     const li = document.createElement("li");
     li.className = "library-row";
     li.dataset.id = exercise.id;
-    li.style.cursor = "pointer";
-    li.innerHTML = exerciseNameHtml(exercise);
+    const sub = (exercise.equipment ? escapeHtml(exercise.equipment) : "")
+        + (exercise.builtIn ? "" : `<span class="library-tag">Custom</span>`);
+    li.innerHTML = `<div class="library-row-text"><span class="library-name">${escapeHtml(exercise.name)}</span>`
+        + (sub ? `<span class="library-sub">${sub}</span>` : "")
+        + `</div><span class="library-chevron" aria-hidden="true">&#8250;</span>`;
     li.onclick = function() { onRowClick(exercise); };
     return li;
 }
@@ -55,8 +61,8 @@ export function renderLibraryList(container, exercises, selectedCategory, onRowC
             const groupDiv = document.createElement("div");
             groupDiv.className = "library-group";
             const heading = document.createElement("h3");
-            heading.className = "library-group-heading";
-            heading.textContent = formatCategoryLabel(category);
+            heading.className = "library-group-heading section-label";
+            heading.innerHTML = `${formatCategoryLabel(category)} <span class="section-count">${list.length}</span>`;
             groupDiv.appendChild(heading);
 
             const ul = document.createElement("ul");
@@ -67,6 +73,10 @@ export function renderLibraryList(container, exercises, selectedCategory, onRowC
             container.appendChild(groupDiv);
         }
     } else {
+        const heading = document.createElement("h3");
+        heading.className = "library-group-heading section-label";
+        heading.innerHTML = `${formatCategoryLabel(selectedCategory)} <span class="section-count">${shown.length}</span>`;
+        container.appendChild(heading);
         const ul = document.createElement("ul");
         for (const exercise of shown) {
             ul.appendChild(buildLibraryRow(exercise, onRowClick));

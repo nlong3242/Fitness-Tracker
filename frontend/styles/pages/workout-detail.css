@@ -43,3 +43,31 @@
 .exercise-row.row-placeholder .more-btn {
     visibility: hidden;
 }
+
+/* The workout's type under its name; tap to change it (workoutDetail.js). */
+.type-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin: -6px 0 12px;
+    padding: 3px 9px;
+    font-size: 0.8em;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    background-color: var(--surface-sunk);
+    color: var(--text-primary);
+    border: 2px solid var(--frame-soft);
+    border-radius: 3px;
+    box-shadow: none;
+    font-weight: 400;
+}
+
+.type-chip.unset {
+    color: var(--text-muted);
+    border-style: dashed;
+}
+
+.type-chip:active {
+    transform: translateY(1px);
+    box-shadow: none;
+}

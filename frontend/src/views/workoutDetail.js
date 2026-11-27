@@ -8,8 +8,10 @@ import {
     createSchedule,
     fetchRepeat,
     saveRepeat,
-    stopRepeat
+    stopRepeat,
+    updateWorkout
 } from "../api.js";
+import { pickWorkoutType, workoutTypeLabel, UNCATEGORISED } from "../components/workoutType.js";
 import { attachLongPressDrag } from "../utils/dragDrop.js";
 import {
     showConfirmModal,
@@ -46,6 +48,7 @@ export async function viewWorkout(workoutId) {
             <button type="button" class="back-link" id="workout-back-btn"><svg class="back-glyph" viewBox="0 0 10 16" aria-hidden="true"><path d="M8 2 2 8l6 6"/></svg> Back</button>
         </div>
         <h2 class="page-title">${escapeHtml(workout.name)}</h2>
+        <button type="button" class="type-chip" id="workout-type-btn" aria-label="Workout type"></button>
         <div class="wd-repeat" id="workout-repeat" hidden></div>
         <div class="page-actions">
             <button class="wd-start-btn" id="workout-start-btn">Start Workout</button>
@@ -58,6 +61,7 @@ export async function viewWorkout(workoutId) {
     `;
 
     document.getElementById("workout-add-exercise-btn").onclick = function() { addExercise(workoutId); };
+    showTypeChip(workout);
     let repeatItems = [];
     showRepeatLine(workout, function(items) { repeatItems = items; });
     // The workout's other actions, the same ⋮ as on the workout list.
@@ -178,6 +182,32 @@ function placeholderRow() {
     more.tabIndex = -1;
     item.appendChild(more);
     return item;
+}
+
+/* The workout's type under its name ("Uncategorised ▾" until chosen):
+   tapping it picks another, saved at once. The workouts list in state
+   gets the new type too, so the Workouts tab shows it straight away. */
+function showTypeChip(workout) {
+    const chip = document.getElementById("workout-type-btn");
+    function draw() {
+        const type = workout.type || UNCATEGORISED;
+        chip.innerHTML = `<span>${workoutTypeLabel(type)}</span><span class="type-chip-caret" aria-hidden="true">&#9662;</span>`;
+        chip.classList.toggle("unset", type === UNCATEGORISED);
+    }
+    draw();
+    chip.onclick = async function() {
+        const chosen = await pickWorkoutType(workout.type);
+        if (!chosen || chosen === (workout.type || UNCATEGORISED)) return;
+        const before = workout.type;
+        workout.type = chosen;
+        draw();
+        try {
+            await updateWorkout(workout.id, { type: chosen });
+        } catch (e) {
+            workout.type = before;
+            if (chip.isConnected) draw();
+        }
+    };
 }
 
 /* "↻ Repeats Mon, Thu" when the workout has a repeating plan, with Edit and Stop

@@ -52,3 +52,333 @@
     padding: 0 6px;
     font-size: 0.85em;
 }
+
+/* --- The library tab (views/library.js) --- */
+
+/* Search with a magnifier, the eye beside it. */
+.library-searchbar {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 10px;
+}
+
+.search-box {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 44px;
+    padding: 0 12px;
+    box-sizing: border-box;
+    background-color: var(--input-bg);
+    border: 2px solid var(--frame);
+    border-radius: 3px;
+    cursor: text;
+}
+
+.search-box:focus-within {
+    border-color: var(--accent-pink-deep);
+}
+
+.search-box-icon {
+    width: 15px;
+    height: auto;
+    flex-shrink: 0;
+}
+
+.search-box-input {
+    flex: 1;
+    min-width: 0;
+    padding: 0;
+    border: none;
+    background: none;
+    outline: none;
+    font: inherit;
+    font-size: 1em;
+    color: var(--text-primary);
+    -webkit-appearance: none;
+    appearance: none;
+}
+
+.library-searchbar .eye-btn {
+    margin: 0 -6px 0 0;
+}
+
+/* Rows straight on the page, split by dashed lines (Home's card lines),
+   no box each. Room at the bottom for the floating Create. */
+.library-open {
+    padding-bottom: 72px;
+}
+
+.library-open .library-group {
+    margin-bottom: 18px;
+}
+
+.library-open .library-group-heading {
+    font-size: 0.8em;
+    border: none;
+    padding: 0;
+    margin: 0 2px 2px;
+}
+
+.library-open ul {
+    margin: 0;
+}
+
+.library-open li.library-row {
+    margin: 0;
+    padding: 11px 2px;
+    background: none;
+    border: none;
+    border-bottom: 2px dashed var(--frame-soft);
+    border-radius: 0;
+    box-shadow: none;
+    gap: 10px;
+    cursor: pointer;
+}
+
+.library-open li.library-row:last-child {
+    border-bottom: none;
+}
+
+@media (hover: hover) {
+    .library-open li.library-row:hover {
+        background-color: rgba(255, 250, 242, 0.6);
+    }
+}
+
+.library-row-text {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.library-open .library-name {
+    font-size: 1.12em;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.library-sub {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.82em;
+    color: var(--text-muted);
+    white-space: nowrap;
+}
+
+.library-sub .library-tag {
+    margin: 0;
+    padding: 0 5px;
+    font-size: 0.85em;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    background-color: var(--action);
+    border: none;
+    border-radius: 2px;
+    color: #ffffff;
+}
+
+.library-chevron {
+    font-size: 1.3em;
+    line-height: 1;
+    color: var(--text-muted);
+}
+
+/* The sliders by the search: opens the Filters sheet; a dot while a
+   category is picked. */
+.filter-btn,
+.filter-btn:hover,
+.filter-btn:active {
+    background: none;
+    border: none;
+    box-shadow: none;
+}
+
+.filter-btn {
+    position: relative;
+    flex-shrink: 0;
+    width: 40px;
+    height: 44px;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.filter-btn:active {
+    transform: translateY(2px);
+}
+
+.filter-btn-icon {
+    width: 22px;
+    height: auto;
+}
+
+.filter-btn-dot {
+    position: absolute;
+    top: 8px;
+    right: 3px;
+    width: 8px;
+    height: 8px;
+    background-color: var(--accent-pink-deep);
+    border: 2px solid var(--bg);
+    border-radius: 2px;
+}
+
+.filter-btn-dot[hidden] {
+    display: none;
+}
+
+/* The picked category under the search; tapping it shows them all. */
+.active-filters {
+    display: flex;
+    gap: 6px;
+    margin: 0 0 12px;
+}
+
+.active-filters[hidden] {
+    display: none;
+}
+
+.filter-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 4px 10px;
+    font-size: 0.9em;
+    background-color: var(--accent-pink);
+    color: var(--text-primary);
+    border: 2px solid var(--frame);
+    border-radius: 3px;
+    box-shadow: inset -2px -2px 0 var(--accent-pink-shade), inset 2px 2px 0 var(--accent-pink-light);
+}
+
+.filter-chip span {
+    font-size: 0.8em;
+}
+
+/* The Filters sheet (views/library.js openFilterSheet): up from the
+   bottom over a dimmed page, above the tab bar. */
+.sheet-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 900;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    background-color: rgba(59, 39, 35, 0);
+    transition: background-color 0.2s;
+}
+
+.sheet-backdrop.open {
+    background-color: rgba(59, 39, 35, 0.45);
+}
+
+.sheet {
+    width: 100%;
+    max-width: 540px;
+    box-sizing: border-box;
+    padding: 6px 20px max(24px, env(safe-area-inset-bottom));
+    background-color: var(--surface);
+    border: 2px solid var(--frame);
+    border-bottom: none;
+    border-radius: 12px 12px 0 0;
+    box-shadow: 0 -6px 24px rgba(0, 0, 0, 0.2);
+    transform: translateY(100%);
+    transition: transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.sheet-backdrop.open .sheet {
+    transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .sheet-backdrop,
+    .sheet {
+        transition: none;
+    }
+}
+
+.sheet-handle,
+.sheet-handle:hover,
+.sheet-handle:active {
+    display: block;
+    width: 60px;
+    height: 20px;
+    margin: 0 auto 4px;
+    padding: 0;
+    background: none;
+    border: none;
+    box-shadow: none;
+}
+
+.sheet-handle::before {
+    content: "";
+    display: block;
+    width: 40px;
+    height: 5px;
+    margin: 0 auto;
+    background-color: var(--frame-soft);
+    border-radius: 3px;
+}
+
+.sheet-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-bottom: 10px;
+    margin-bottom: 14px;
+    border-bottom: 2px dashed var(--frame-soft);
+}
+
+.sheet-title {
+    margin: 0;
+    font-size: 1.6em;
+    color: var(--text-primary);
+}
+
+.sheet-clear,
+.sheet-clear:hover,
+.sheet-clear:active {
+    padding: 6px 2px;
+    background: none;
+    border: none;
+    box-shadow: none;
+    color: var(--accent-pink-deep);
+    font-size: 1em;
+}
+
+.sheet-clear:disabled {
+    background: none;
+    box-shadow: none;
+    color: var(--text-muted);
+    opacity: 0.5;
+}
+
+.sheet .section-label {
+    margin-top: 4px;
+}
+
+.sheet-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 8px;
+}
+
+.sheet-pills .filter-pill {
+    margin: 0;
+    padding: 8px 14px;
+}
+
+/* Dragged with the finger (openFilterSheet), not the page scrolled. */
+.sheet {
+    touch-action: none;
+}

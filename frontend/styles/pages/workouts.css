@@ -15,11 +15,6 @@
     overflow-wrap: anywhere;
 }
 
-.workout-row-count {
-    font-size: 0.85em;
-    color: var(--text-muted);
-}
-
 /* Start / Resume: pink like the app's main buttons (not the red that
    base/elements.css gives a button inside an <li>). */
 li .workout-row-start {
@@ -112,4 +107,160 @@ li .workout-row-start.live {
     border-color: var(--accent-pink-deep);
     border-width: 4px;
     padding: 8px 10px;
+}
+
+/* --- The Workouts tab: a card per workout (views/workouts.js) --- */
+
+ul.workout-cards {
+    margin: 0;
+}
+
+li.workout-card {
+    display: block;
+    margin: 0 0 12px;
+    padding: 12px 12px 12px 14px;
+    box-shadow: var(--panel-shadow);
+    cursor: pointer;
+}
+
+.workout-card-top {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.workout-card .workout-row-name {
+    display: block;
+    font-size: 1.5em;
+    line-height: 1.1;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* A plain ⋮ on the card, like Home's gear: no box around it. */
+.workout-card .more-btn {
+    width: 34px;
+    margin: -6px -8px -6px 0;
+}
+
+.workout-card .more-box,
+.workout-card .more-btn[aria-expanded="true"] .more-box {
+    background: none;
+    border: none;
+    box-shadow: none;
+}
+
+@media (hover: hover) {
+    .workout-card .more-btn:hover .more-box {
+        background: none;
+        opacity: 0.6;
+    }
+}
+
+.workout-card-chips {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    margin: 6px 0 12px;
+}
+
+/* Start / Resume across the card. */
+li.workout-card .workout-row-start,
+li.workout-card .workout-card-add {
+    width: 100%;
+    margin: 0;
+    justify-content: center;
+    min-height: 44px;
+    padding: 10px;
+    font-size: 1.05em;
+}
+
+li.workout-card .workout-card-add {
+    background-color: var(--surface-sunk);
+    color: var(--text-primary);
+    box-shadow:
+        inset -2px -2px 0 var(--border),
+        inset 2px 2px 0 var(--surface-hover),
+        0 2px 0 var(--frame);
+}
+
+.workout-card-arrow {
+    font-size: 1.25em;
+    line-height: 1;
+    margin-left: -1px;
+}
+
+li.workouts-empty {
+    display: block;
+    background: none;
+    border: none;
+    box-shadow: none;
+    padding: 24px 4px;
+    color: var(--text-on-bg-muted);
+    text-align: center;
+}
+
+/* Create Workout's Type: looks like the name field, opens the picker. */
+.create-workout-form label + .type-field {
+    margin-bottom: 0;
+}
+
+.create-workout-form input[type="text"] {
+    margin-bottom: 14px;
+}
+
+.type-field {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 12px;
+    background-color: var(--input-bg);
+    color: var(--text-primary);
+    border: 2px solid var(--frame);
+    border-radius: 3px;
+    box-shadow: none;
+    font-size: 1em;
+    font-weight: 400;
+    text-align: left;
+}
+
+.type-field.unset {
+    color: var(--text-muted);
+}
+
+.type-field-caret,
+.type-chip-caret {
+    font-size: 0.8em;
+    color: var(--text-muted);
+}
+
+/* The type picker (components/workoutType.js): every type as a pill. */
+.type-picker {
+    width: min(360px, 90vw);
+    min-width: 0;
+    box-sizing: border-box;
+}
+
+.type-picker-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    margin: 4px 0 18px;
+}
+
+.type-picker-grid .filter-pill {
+    padding: 8px 4px;
+    margin: 0;
+}
+
+.type-picker-grid .type-picker-none {
+    grid-column: 1 / -1;
+}
+
+.type-picker-grid .type-picker-none:not(.selected) {
+    grid-column: 1 / -1;
+    color: var(--text-muted);
 }

@@ -12,31 +12,32 @@ import { showConfirmModal } from "../components/modals.js";
 import { resetWorkout } from "../components/resetWorkout.js";
 import { createMoreButton } from "../components/actionMenu.js";
 import { liveWorkout } from "../components/liveWorkout.js";
-import { setActiveTab, setNavGuard, clearNavGuard } from "../components/bottomNav.js";
+import { setNavGuard, clearNavGuard } from "../components/bottomNav.js";
 import { viewWorkout, scheduleWorkout } from "./workoutDetail.js";
 import { renderMultiSelectExercisePicker, addExercise } from "./exercisePicker.js";
 import { viewPastSessions } from "./pastSessions.js";
 import { startWorkout } from "./activeWorkout.js";
-import { escapeHtml } from "../utils/format.js";
+import { escapeHtml, formatShortDate } from "../utils/format.js";
+import { pixelArt } from "../utils/pixelArt.js";
+import { workoutTypeTag, pickWorkoutType, workoutTypeLabel, UNCATEGORISED } from "../components/workoutType.js";
 import { setRoute } from "../router.js";
 
 export function renderWorkouts() {
     clearNavGuard();
     setRoute("#/workouts");
     const container = document.getElementById("app-content");
+    // A main tab: no Back (the tab bar is the way out), Create as a + in
+    // the corner (a floating button would sit over the cards' Start).
     container.innerHTML = `
-        <div class="page-actions page-top">
-            <button type="button" class="back-link" id="workouts-back-btn"><svg class="back-glyph" viewBox="0 0 10 16" aria-hidden="true"><path d="M8 2 2 8l6 6"/></svg> Back</button>
-        </div>
-        <h2 class="page-title">My Workouts</h2>
-        <div class="page-actions">
-            <button id="workouts-create-btn">Create Workout</button>
-        </div>
-        <ul id="workout-list"></ul>
+        <header class="tab-head">
+            <h1 class="tab-title">Workouts</h1>
+            <button type="button" class="tab-head-btn" id="workouts-create-btn" aria-label="Create workout">${PLUS_ICON}</button>
+        </header>
+        <div class="section-label" id="workouts-label"></div>
+        <ul id="workout-list" class="workout-cards"></ul>
     `;
 
     document.getElementById("workouts-create-btn").onclick = function() { renderCreateWorkoutPage(); };
-    document.getElementById("workouts-back-btn").onclick = function() { setActiveTab("home"); };
 
     const list = document.getElementById("workout-list");
     drawWorkoutRows(list);
@@ -48,51 +49,94 @@ export function renderWorkouts() {
     }).catch(function() { /* keep the cached list */ });
 }
 
-/* Each row: name and exercise count; Start (Resume for the workout that's
-   open) right there, so a known workout starts in one tap; a ⋮ with the
-   workout page's other actions and Delete. Tapping the row opens the
-   workout. An empty workout can't be
-   started. */
+const PLUS_ICON = pixelArt([
+    "...oo...",
+    "...oo...",
+    "...oo...",
+    "oooooooo",
+    "oooooooo",
+    "...oo...",
+    "...oo...",
+    "...oo...",
+], { o: "#3B2723" }, "tab-head-icon");
+
+/* A card per workout: its name, type tag and ⋮ (the workout page's other
+   actions and Delete); how many exercises and when it was last done; and
+   a full-width Start (Resume for the one in progress), so a known workout
+   starts in one tap. An empty workout gets + Add exercises instead.
+   Tapping the card opens the workout. */
 function drawWorkoutRows(list) {
     list.innerHTML = "";
+    const label = document.getElementById("workouts-label");
+    if (label) {
+        label.innerHTML = state.workouts.length
+            ? `My workouts <span class="section-count">${state.workouts.length}</span>` : "";
+    }
+    if (state.workouts.length === 0) {
+        list.innerHTML = `<li class="workouts-empty">No workouts yet. Tap + to make your first one.</li>`;
+        return;
+    }
     const live = liveWorkout();
     for (const workout of state.workouts) {
         const item = document.createElement("li");
-        item.className = "workout-row";
-        item.style.cursor = "pointer";
+        item.className = "workout-row workout-card";
         item.onclick = function() { viewWorkout(workout.id); };
 
         const count = workout.exerciseCount || 0;
-        const text = document.createElement("div");
-        text.className = "workout-row-text";
-        text.innerHTML = `<span class="workout-row-name">${escapeHtml(workout.name)}</span>`
-            + `<span class="workout-row-count">${count === 0 ? "No exercises" : count === 1 ? "1 exercise" : `${count} exercises`}</span>`;
-        item.appendChild(text);
-
         const isLive = live !== null && live.id === workout.id;
-        if (count > 0 || isLive) {
-            const startBtn = document.createElement("button");
-            startBtn.type = "button";
-            startBtn.className = "workout-row-start" + (isLive ? " live" : "");
-            startBtn.innerHTML = isLive ? "Resume"
-                : `<svg viewBox="0 0 4 7" aria-hidden="true" fill="currentColor"><path d="M0 0h1v1h1v1h1v1h1v1h-1v1h-1v1h-1v1h-1z"/></svg>Start`;
-            startBtn.setAttribute("aria-label", `${isLive ? "Resume" : "Start"} ${workout.name}`);
-            startBtn.onclick = function(e) {
-                e.stopPropagation();
-                startWorkout(workout.id, { button: startBtn });
-            };
-            item.appendChild(startBtn);
-        }
-
-        item.appendChild(createMoreButton(`Options for ${workout.name}`, function() {
+        const top = document.createElement("div");
+        top.className = "workout-card-top";
+        top.innerHTML = `<div class="workout-row-text"><span class="workout-row-name">${escapeHtml(workout.name)}</span></div>`
+            + workoutTypeTag(workout.type);
+        top.appendChild(createMoreButton(`Options for ${workout.name}`, function() {
             return workoutMenu(workout, {
                 addExercise: function() { addExercise(workout.id, renderWorkouts); },
                 pastSessions: function() { viewPastSessions(workout.id, renderWorkouts); },
                 afterReset: renderWorkouts
             });
         }));
+        item.appendChild(top);
+
+        const chips = document.createElement("div");
+        chips.className = "workout-card-chips";
+        chips.innerHTML = `<span class="chip">${count === 0 ? "No exercises" : count === 1 ? "1 exercise" : `${count} exercises`}</span>`
+            + (count > 0 ? `<span class="chip-dot" aria-hidden="true">·</span><span class="chip">${lastDoneText(workout.lastDone)}</span>` : "");
+        item.appendChild(chips);
+
+        const button = document.createElement("button");
+        button.type = "button";
+        if (count > 0 || isLive) {
+            button.className = "workout-row-start" + (isLive ? " live" : "");
+            button.innerHTML = `${isLive ? "Resume Workout" : "Start Workout"}<span class="workout-card-arrow" aria-hidden="true">&#8250;</span>`;
+            button.setAttribute("aria-label", `${isLive ? "Resume" : "Start"} ${workout.name}`);
+            button.onclick = function(e) {
+                e.stopPropagation();
+                startWorkout(workout.id, { button: button });
+            };
+        } else {
+            button.className = "btn-secondary workout-card-add";
+            button.textContent = "+ Add exercises";
+            button.onclick = function(e) {
+                e.stopPropagation();
+                addExercise(workout.id, renderWorkouts);
+            };
+        }
+        item.appendChild(button);
         list.appendChild(item);
     }
+}
+
+// "Done today", "Done yesterday", "Last Mon 24 Nov", or "Never done".
+function lastDoneText(iso) {
+    if (!iso) return "Never done";
+    const [y, m, d] = iso.split("-").map(Number);
+    const day = new Date(y, m - 1, d);
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const daysAgo = Math.round((today - day) / 86400000);
+    if (daysAgo === 0) return "Done today";
+    if (daysAgo === 1) return "Done yesterday";
+    return `Last ${day.toLocaleDateString("en-GB", { weekday: "short" })} ${formatShortDate(iso)}`;
 }
 
 /* A workout's ⋮ (on the list and on its own page). Add exercise and Past
@@ -137,7 +181,7 @@ async function removeWorkout(workout) {
    options is forwarded through the exercise-picker round-trip so the
    callbacks survive if the user opens Add Exercise mid-flow. */
 export function renderCreateWorkoutPage(initialState, options) {
-    const draft = initialState || { name: "", pendingExercises: [] };
+    const draft = initialState || { name: "", type: UNCATEGORISED, pendingExercises: [] };
     const container = document.getElementById("app-content");
     container.innerHTML = `
         <div class="page-actions page-top task-flow">
@@ -147,6 +191,8 @@ export function renderCreateWorkoutPage(initialState, options) {
         <div class="create-workout-form">
             <label for="new-workout-name">Workout Name</label>
             <input type="text" id="new-workout-name" placeholder="Enter workout name">
+            <label for="new-workout-type">Type</label>
+            <button type="button" class="type-field" id="new-workout-type"></button>
         </div>
         <h3>Exercises</h3>
         <ul id="pending-exercises-list"></ul>
@@ -166,10 +212,21 @@ export function renderCreateWorkoutPage(initialState, options) {
     const list = document.getElementById("pending-exercises-list");
 
     nameInput.value = draft.name;
+    const typeBtn = document.getElementById("new-workout-type");
+    function showType() {
+        typeBtn.innerHTML = `<span>${workoutTypeLabel(draft.type)}</span><span class="type-field-caret" aria-hidden="true">&#9662;</span>`;
+        typeBtn.classList.toggle("unset", (draft.type || UNCATEGORISED) === UNCATEGORISED);
+    }
+    showType();
+    typeBtn.onclick = async function() {
+        const chosen = await pickWorkoutType(draft.type);
+        if (chosen) { draft.type = chosen; showType(); }
+    };
     saveBtn.disabled = draft.name.trim() === "";
 
     function hasUnsavedChanges() {
-        return draft.name.trim() !== "" || draft.pendingExercises.length > 0;
+        return draft.name.trim() !== "" || draft.pendingExercises.length > 0
+            || (draft.type || UNCATEGORISED) !== UNCATEGORISED;
     }
 
     setNavGuard(async function() {
@@ -232,7 +289,7 @@ export function renderCreateWorkoutPage(initialState, options) {
         const name = nameInput.value.trim();
         if (!name) return;
         saveBtn.disabled = true;
-        const newWorkout = await createWorkout({ name: name });
+        const newWorkout = await createWorkout({ name: name, type: draft.type || UNCATEGORISED });
         for (const exercise of draft.pendingExercises) {
             await linkExerciseToWorkout(newWorkout.id, exercise.id);
         }

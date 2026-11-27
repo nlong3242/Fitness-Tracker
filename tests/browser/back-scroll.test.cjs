@@ -60,8 +60,10 @@ run({ prefix: "backscroll", workoutName: "Long Day", exercises: 3 }, "#/exercise
     check("its tab tapped again: the top", await scrollTop() === 0, await scrollTop());
 
     // …with the category it was left on, too
+    await page.click("#library-filter-btn");
+    await page.waitForSelector("#library-pill-row .filter-pill");
     await page.evaluate(() => [...document.querySelectorAll("#library-pill-row .filter-pill")].find(b => b.textContent === "Legs").click());
-    await page.waitForFunction(() => document.querySelector("#library-pill-row .filter-pill.selected").textContent === "Legs");
+    await page.waitForFunction(() => { const c = document.querySelector("#library-active-filters .filter-chip"); return c && c.textContent.startsWith("Legs"); });
     await t.settle();
     await scrollTo(800);
     await page.click('#bottom-nav [data-tab="calendar"]');
@@ -70,7 +72,7 @@ run({ prefix: "backscroll", workoutName: "Long Day", exercises: 3 }, "#/exercise
     await page.click('#bottom-nav [data-tab="exercises"]');
     await page.waitForSelector(".library-row");
     await t.settle();
-    const pill = await page.$eval("#library-pill-row .filter-pill.selected", b => b.textContent);
+    const pill = await page.$eval("#library-active-filters .filter-chip", b => b.textContent.replace("\u2715", ""));
     check("…Legs still picked, at the same place", pill === "Legs" && await scrollTop() === 800, `${pill} at ${await scrollTop()}`);
 
     // 3. Summary still loading after Back: scrolled again as its cards come

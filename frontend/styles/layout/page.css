@@ -83,3 +83,111 @@
     pointer-events: none;
 }
 
+
+/* A main tab's header (Workouts, Exercises): the title big on the left,
+   plain icon buttons on the right like Home's gear, no Back (the tab bar
+   is the way out). */
+.tab-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin: 6px 0 12px;
+}
+
+.tab-title {
+    margin: 0;
+    font-size: 2em;
+    line-height: 1;
+    color: var(--text-on-bg);
+}
+
+.tab-head-btn {
+    width: 42px;
+    height: 42px;
+    padding: 0;
+    margin-right: -9px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: none;
+    border: none;
+    box-shadow: none;
+}
+
+.tab-head-btn:active {
+    transform: translateY(2px);
+    box-shadow: none;
+}
+
+@media (hover: hover) {
+    .tab-head-btn:hover {
+        background: none;
+        opacity: 0.7;
+    }
+}
+
+.tab-head-icon {
+    width: 18px;
+    height: auto;
+}
+
+/* A small-caps label over a group ("MY WORKOUTS 5", "CHEST 84"). */
+.section-label {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    margin: 0 2px 8px;
+    font-size: 0.8em;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--text-on-bg-muted);
+}
+
+.section-label:empty {
+    display: none;
+}
+
+.section-count {
+    opacity: 0.75;
+}
+
+/* A small grey fact on a card ("6 exercises", "Last Mon 24 Nov"). */
+.chip {
+    font-size: 0.82em;
+    padding: 2px 8px;
+    background-color: var(--surface-sunk);
+    border-radius: 3px;
+    color: var(--text-muted);
+    white-space: nowrap;
+}
+
+.chip-dot {
+    color: var(--text-muted);
+}
+
+/* A workout's type, like Home's small badges. */
+.type-tag {
+    flex-shrink: 0;
+    font-size: 0.66em;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    padding: 1px 6px;
+    border: 2px solid var(--frame-soft);
+    border-radius: 2px;
+    background-color: var(--surface-sunk);
+    color: var(--text-primary);
+    white-space: nowrap;
+}
+
+/* A page's main action floating just above the tab bar (the library's
+   Create Exercise). The page leaves room under its list for it. */
+.floating-btn {
+    position: fixed;
+    left: max(20px, calc(50% - 250px));
+    right: max(20px, calc(50% - 250px));
+    bottom: calc(var(--nav-height) + 6px);
+    z-index: 90;
+    padding: 13px;
+    font-size: 1.15em;
+}

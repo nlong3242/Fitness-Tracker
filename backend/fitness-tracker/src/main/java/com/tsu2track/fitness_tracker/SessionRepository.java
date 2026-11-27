@@ -29,6 +29,18 @@ public interface SessionRepository extends JpaRepository<Session, Long> {
         """)
     List<LocalDate> findFinishedSessionDatesUpTo(@Param("userId") Long userId, @Param("until") LocalDate until);
 
+    // The Workouts tab: each workout's last finished date, [workoutId, date].
+    @Query("""
+        SELECT s.workout.id, MAX(s.date) FROM Session s
+        WHERE s.userId = :userId AND s.finished = true
+        GROUP BY s.workout.id
+        """)
+    List<Object[]> findLastFinishedDates(@Param("userId") Long userId);
+
+    // The Workouts tab: the workouts with one in progress.
+    @Query("SELECT DISTINCT s.workout.id FROM Session s WHERE s.userId = :userId AND s.finished = false")
+    List<Long> findWorkoutIdsInProgress(@Param("userId") Long userId);
+
     // Finished sessions in [from, to] (Home's week strip).
     List<Session> findByUserIdAndFinishedTrueAndDateBetweenOrderByDateAscIdAsc(Long userId, LocalDate from, LocalDate to);
 

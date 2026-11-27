@@ -178,6 +178,11 @@ export function createWorkout(data) {
     return requestJson("POST", "/workouts", data);
 }
 
+// { type }: the workout's type (WORKOUT_TYPES). Answers the updated summary.
+export function updateWorkout(workoutId, data) {
+    return requestJson("PATCH", `/workouts/${workoutId}`, data);
+}
+
 export function deleteWorkout(workoutId) {
     return request("DELETE", `/workouts/${workoutId}`);
 }

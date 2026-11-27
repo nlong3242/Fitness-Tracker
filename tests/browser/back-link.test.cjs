@@ -6,10 +6,10 @@ run({ prefix: "backlink", workoutName: "Link Day", exercises: 1 }, "#/home", asy
     const { page, check, workout } = t;
     const base = page.url().split("#")[0];
     const pages = [
-        ["#/workouts", "#workouts-back-btn"], [`#/workouts/${workout.id}`, "#workout-back-btn"],
+        [`#/workouts/${workout.id}`, "#workout-back-btn"],
         [`#/workouts/${workout.id}/sessions`, "#past-sessions-back-btn"], ["#/bodyweight", "#bw-back-btn"],
         ["#/settings", "#settings-back-btn"], ["#/settings/rest", "#rest-back-btn"],
-        ["#/settings/password", "#password-back-btn"], ["#/exercises", "#library-back-btn"],
+        ["#/settings/password", "#password-back-btn"],
         [`#/calendar/${new Date().toLocaleDateString("en-CA")}`, "#day-back"]
     ];
     /* Where the pixels actually are: a screenshot of the link, read back

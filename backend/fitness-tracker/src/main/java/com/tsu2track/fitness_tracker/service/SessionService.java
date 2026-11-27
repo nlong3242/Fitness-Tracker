@@ -421,15 +421,11 @@ public class SessionService {
 
     @Transactional
     public void deleteSession(Long sessionId) {
-        Session session = ownedSession(sessionId);
-        // scheduled_workout.session_id has a plain FK to session; deleting a
-        // linked session without unlinking first is a constraint violation.
-        // The calendar entry itself (and its status) is left untouched.
-        scheduledWorkoutRepository.findBySession_Id(sessionId).ifPresent(sw -> {
-            sw.setSession(null);
-            scheduledWorkoutRepository.save(sw);
-        });
-        sessionRepository.delete(session);
+        ownedSession(sessionId);
+        // Its calendar entry is undone too (a repeating plan's day back to
+        // planned, any other entry gone), or the calendar would still show
+        // it Done.
+        removeEmptiedSession(sessionId);
         applyPendingLogTypes();
     }
 

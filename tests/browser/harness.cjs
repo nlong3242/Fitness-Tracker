@@ -295,13 +295,20 @@ function run(seed, hash, body) {
             },
             /* Types into the exercise picker's search and waits for the list
                to narrow: every row's name contains `text` (any case). */
+            // Types into the picker's search and waits for the list to narrow:
+            // every row one that matches by name or by another name it goes by.
             async searchPicker(text) {
+                const lower = text.toLowerCase();
+                const matching = (await request("GET", "/exercises", token))
+                    .filter(e => `${e.name} ${e.alsoCalled || ""}`.toLowerCase().includes(lower))
+                    .map(e => e.name);
                 await page.waitForSelector("#picker-list .picker-checkbox");
                 await page.type("#picker-search", text);
-                await page.waitForFunction(x => {
-                    const names = [...document.querySelectorAll("#picker-list .picker-select-name")];
-                    return names.length > 0 && names.every(n => n.textContent.toLowerCase().includes(x.toLowerCase()));
-                }, { timeout: 15000 }, text);
+                await page.waitForFunction(ok => {
+                    const names = [...document.querySelectorAll("#picker-list .picker-select-name")]
+                        .map(n => n.textContent.replace(/Custom$/, "").trim());
+                    return names.length > 0 && names.every(n => ok.includes(n));
+                }, { timeout: 15000 }, matching);
             },
             // Ticks a picker row, waits for Add to enable, and taps it.
             async pickAndAdd(row) {

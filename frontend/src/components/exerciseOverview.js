@@ -3,9 +3,8 @@ import { escapeHtml, formatCategoryLabel } from "../utils/format.js";
 
 /* An exercise's Overview, read-only: a row of tags (group, type,
    equipment, level, Built-in or Custom), the cues as a list (one line of
-   the cues per point; built-in exercises have their step-by-step
-   instructions there), the muscles, whether it's logged a side at a time,
-   and the user's note. Used on the exercise page (views/exercisePage.js)
+   the cues per point), the other names a built-in goes by, the muscles,
+   whether it's logged a side at a time, and the user's note. Used on the exercise page (views/exercisePage.js)
    and in the live workout's exercise popup (modals.js). */
 export function exerciseOverviewHtml(exercise) {
     const tags = [
@@ -30,6 +29,11 @@ export function exerciseOverviewHtml(exercise) {
             ${cuesHtml}
         </section>
         <section class="exo-section exo-facts">
+            ${exercise.alsoCalled ? `
+            <div class="exo-fact">
+                <span class="exo-fact-label">Also called</span>
+                <span class="exo-fact-value">${escapeHtml(exercise.alsoCalled)}</span>
+            </div>` : ""}
             <div class="exo-fact">
                 <span class="exo-fact-label">Muscles</span>
                 <span class="exo-fact-value">${exercise.primaryMuscleGroups ? escapeHtml(exercise.primaryMuscleGroups) : `<span class="exo-empty">None</span>`}</span>

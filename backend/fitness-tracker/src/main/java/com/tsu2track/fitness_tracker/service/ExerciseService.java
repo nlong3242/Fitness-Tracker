@@ -63,9 +63,12 @@ public class ExerciseService {
     // The rest (cues, notes, ...) comes with findById when one is opened,
     // so the list of hundreds stays small.
     // muscles: as stored ("Chest, Triceps"); unilateral: one side at a time
-    // (null, from before it was asked, counts as both).
+    // (null, from before it was asked, counts as both); alsoCalled: a
+    // built-in's other names, so search finds them (null on Custom ones);
+    // logType: how its sets are logged.
     public record ListItem(Long id, String name, ExerciseCategory category, String equipment,
-                           String muscles, boolean unilateral, boolean builtIn) {}
+                           String muscles, boolean unilateral, boolean builtIn, String alsoCalled,
+                           LogType logType) {}
 
     // The library: Custom and built-in together (less the hidden ones), A-Z.
     public List<ListItem> findAll() {
@@ -78,7 +81,7 @@ public class ExerciseService {
         all.sort(Comparator.comparing(Exercise::getName, String.CASE_INSENSITIVE_ORDER));
         return all.stream()
             .map(e -> new ListItem(e.getId(), e.getName(), e.getCategory(), e.getEquipment(),
-                e.getPrimaryMuscleGroups(), Boolean.TRUE.equals(e.getUnilateral()), e.isBuiltIn()))
+                e.getPrimaryMuscleGroups(), Boolean.TRUE.equals(e.getUnilateral()), e.isBuiltIn(), e.getAlsoCalled(), e.getLogType()))
             .toList();
     }
 

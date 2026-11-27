@@ -36,7 +36,7 @@ import com.tsu2track.fitness_tracker.service.BuiltInExercises;
 @Transactional
 class BuiltInExercisesTest {
 
-    private static final String BENCH = "Barbell Bench Press - Medium Grip";
+    private static final String BENCH = "Barbell Bench Press";
     private static final int IN_FILE = 11;
 
     @Autowired MockMvc mvc;
@@ -63,17 +63,51 @@ class BuiltInExercisesTest {
             .andExpect(jsonPath("$.name").value(BENCH))
             .andExpect(jsonPath("$.builtIn").value(true))
             .andExpect(jsonPath("$.category").value("CHEST"))
-            .andExpect(jsonPath("$.primaryMuscleGroups").value("Chest"))
+            .andExpect(jsonPath("$.primaryMuscleGroups").value("Chest, Triceps, Shoulders"))
             .andExpect(jsonPath("$.exerciseType").value("Compound"))
             .andExpect(jsonPath("$.equipment").value("Barbell"))
-            .andExpect(jsonPath("$.level").value("Beginner"))
+            .andExpect(jsonPath("$.level").value("Intermediate"))
             .andExpect(jsonPath("$.unilateral").value(false))
-            // The dataset's instructions, one step a line.
-            .andExpect(jsonPath("$.cues", containsString("This will be your starting position.\nFrom the starting position")));
+            .andExpect(jsonPath("$.alsoCalled").value("Bench Press, Flat Bench"))
+            // One cue a line.
+            .andExpect(jsonPath("$.cues", containsString("pulled back and down.\nGrip a little wider")));
         call(a, get("/exercises/" + builtInId(a, "One-Arm Dumbbell Row"))).andExpect(jsonPath("$.unilateral").value(true));
         call(a, get("/exercises/" + builtInId(a, "Plank"))).andExpect(jsonPath("$.category").value("CORE"));
-        // Moved: with the other deadlifts, not in Back (lower back).
-        call(a, get("/exercises/" + builtInId(a, "Barbell Deadlift"))).andExpect(jsonPath("$.category").value("LEGS"));
+        // The file says where each goes: the deadlift is Legs, though it works the back too.
+        call(a, get("/exercises/" + builtInId(a, "Deadlift"))).andExpect(jsonPath("$.category").value("LEGS"));
+    }
+
+    @Test
+    void theListCarriesTheOtherNamesForSearch() throws Exception {
+        call(a, get("/exercises"))
+            .andExpect(jsonPath("$[?(@.id == " + bench + ")].alsoCalled", contains("Bench Press, Flat Bench")))
+            .andExpect(jsonPath("$[?(@.name == 'Pull-Up')].alsoCalled", contains(nullValue())))
+            .andExpect(jsonPath("$[?(@.name == 'Pull-Up')].logType", contains("REPS")));
+        send(a, post("/exercises"), "{\"name\": \"Cable Fly\", \"category\": \"CHEST\"}");
+        call(a, get("/exercises")).andExpect(jsonPath("$[?(@.name == 'Cable Fly')].alsoCalled", contains(nullValue())));
+    }
+
+    /* One taken out of the file is hidden from everyone's list but kept
+       (history logged against it stays); back in the file, it's back. */
+    @Test
+    void takenOutOfTheFileItIsHiddenNotLost() throws Exception {
+        logOnce(a, 100, null);
+        List<BuiltInExercises.Entry> withoutBench = List.of(new BuiltInExercises.Entry("plank", "Plank", "CORE",
+            List.of("Abdominals"), "Body only", "Isolation", "Beginner", "TIME", false, List.of(), List.of("Hold.")));
+        builtInExercises.load(withoutBench);
+        exerciseRepository.flush();
+        call(a, get("/exercises")).andExpect(jsonPath("$[?(@.builtIn == true)]", hasSize(1)));
+        call(a, get("/exercises/" + bench + "/history")).andExpect(jsonPath("$.sessions", hasSize(1)));
+
+        builtInExercises.loadFile();
+        call(a, get("/exercises")).andExpect(jsonPath("$[?(@.builtIn == true)]", hasSize(IN_FILE)));
+    }
+
+    @Test
+    void aBrokenFileStopsTheLoad() {
+        List<BuiltInExercises.Entry> unknown = List.of(new BuiltInExercises.Entry("x", "X", "ARMZ",
+            List.of(), null, null, null, "REPS", false, null, null));
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> builtInExercises.load(unknown));
     }
 
     @Test
@@ -82,7 +116,7 @@ class BuiltInExercisesTest {
         String json = call(a, get("/workouts/" + workout + "/sessions")).andReturn().getResponse().getContentAsString();
         long session = ((Number) JsonPath.read(json, "$.content[0].id")).longValue();
         call(a, get("/sessions/" + session + "/exercises"))
-            .andExpect(jsonPath("$[0].cues", containsString("place the bar back in the rack")));
+            .andExpect(jsonPath("$[0].cues", containsString("keeping your back tight on the bench")));
     }
 
     @Test
@@ -119,10 +153,10 @@ class BuiltInExercisesTest {
     void eachIsLoggedItsOwnWay() throws Exception {
         call(a, get("/exercises/" + bench)).andExpect(jsonPath("$.logType").value("WEIGHT_REPS"));
         // Bodyweight: Reps. Held: Time.
-        call(a, get("/exercises/" + builtInId(a, "Pullups"))).andExpect(jsonPath("$.logType").value("REPS"));
+        call(a, get("/exercises/" + builtInId(a, "Pull-Up"))).andExpect(jsonPath("$.logType").value("REPS"));
         call(a, get("/exercises/" + builtInId(a, "Plank"))).andExpect(jsonPath("$.logType").value("TIME"));
         // Cardio: its own category (not Legs, its muscle), Distance & time.
-        call(a, get("/exercises/" + builtInId(a, "Running, Treadmill")))
+        call(a, get("/exercises/" + builtInId(a, "Treadmill Run")))
             .andExpect(jsonPath("$.category").value("CARDIO"))
             .andExpect(jsonPath("$.logType").value("DISTANCE_TIME"));
     }
@@ -261,7 +295,7 @@ class BuiltInExercisesTest {
             .andExpect(jsonPath("$.sessions[0].sets[0].weight").value(100));
         call(a, get("/exercises/" + bench + "/history")).andExpect(jsonPath("$.sessions", hasSize(0)));
         call(a, get("/exercises/" + bench)).andExpect(jsonPath("$.notes").value(nullValue()));
-        call(a, get("/exercises/" + copy)).andExpect(jsonPath("$.cues", containsString("flat bench")));
+        call(a, get("/exercises/" + copy)).andExpect(jsonPath("$.cues", containsString("tight on the bench")));
         // Both in a's list.
         call(a, get("/exercises")).andExpect(jsonPath("$[?(@.name == '" + BENCH + "')].builtIn", contains(false, true)));
         // The copy is a's to change, long cues and all.

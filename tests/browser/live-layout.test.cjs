@@ -42,7 +42,7 @@ run({ prefix: "livelayout", workoutName: "Layout Day", exercises: 3 }, "#/home",
         };
     });
     check("tabs numbered 1, 2, 3", v.pills.join() === "1,2,3", v.pills.join());
-    check("tabs show initials, the full name as their label", v.initials[0] === "BB=Barbell Bench Press - Medium Grip" && v.initials[1] === "3S=3/4 Sit-Up", v.initials.join(" | "));
+    check("tabs show initials, the full name as their label", v.initials[0] === "BB=Barbell Bench Press" && v.initials[1] === "AP=Arnold Press", v.initials.join(" | "));
     check("the showing tab has its count", v.activeCount === "0/3", v.activeCount);
     check("the exercise's number before its name", v.num === "1" && v.numBeforeName, JSON.stringify(v));
     check("no card around the exercise", v.noCard);

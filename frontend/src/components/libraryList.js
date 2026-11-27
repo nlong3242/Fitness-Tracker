@@ -3,8 +3,9 @@ import { groupExercisesByCategory } from "./categoryPills.js";
 import { parseMuscles } from "../config.js";
 
 /* The exercises a list shows: those in the chosen pill (a muscle group or
-   "ALL"), only the user's own with Custom only on, whose name has every
-   word typed in the search box, in any order. Used by the library and the
+   "ALL"), only the user's own with Custom only on, whose name (or other
+   names, for a built-in) has every word typed in the search box, in any
+   order. Used by the library and the
    picker. more (the library's other filters, optional): { muscle, side
    ("ONE" | "BOTH"), bodyweight }, each null/false for any. */
 export function filterExercises(exercises, category, query, customOnly, more) {
@@ -16,7 +17,8 @@ export function filterExercises(exercises, category, query, customOnly, more) {
         if (muscle !== null && !parseMuscles(e.muscles).includes(muscle)) return false;
         if (side !== null && (side === "ONE") !== (e.unilateral === true)) return false;
         if (bodyweight && (e.equipment || "").toLowerCase() !== "body only") return false;
-        const name = (e.name || "").toLowerCase();
+        // A built-in's other names count too: "ohp" finds Overhead Press.
+        const name = `${e.name || ""} ${e.alsoCalled || ""}`.toLowerCase();
         return words.every(w => name.includes(w));
     });
 }

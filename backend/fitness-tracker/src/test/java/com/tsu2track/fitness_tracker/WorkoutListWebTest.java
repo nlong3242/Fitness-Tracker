@@ -119,7 +119,7 @@ class WorkoutListWebTest {
         assertThat(JsonPath.<List<Boolean>>read(all, "$[?(@.name == 'Aaa Plain Row')].unilateral")).containsExactly(false);
         // A built-in one-arm exercise is one side; its muscles come with it.
         assertThat(JsonPath.<List<Boolean>>read(all, "$[?(@.name == 'One-Arm Dumbbell Row')].unilateral")).containsExactly(true);
-        assertThat(JsonPath.<List<String>>read(all, "$[?(@.name == 'One-Arm Dumbbell Row')].muscles")).containsExactly("Lats");
+        assertThat(JsonPath.<List<String>>read(all, "$[?(@.name == 'One-Arm Dumbbell Row')].muscles")).containsExactly("Lats, Traps, Biceps");
         assertThat(JsonPath.<List<String>>read(all, "$[?(@.muscles =~ /.*(Middle|Lower) back.*/)].name")).isEmpty();
     }
 

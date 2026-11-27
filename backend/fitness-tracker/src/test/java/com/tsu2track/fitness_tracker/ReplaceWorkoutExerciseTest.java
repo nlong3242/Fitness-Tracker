@@ -31,7 +31,7 @@ import com.jayway.jsonpath.JsonPath;
 @Transactional
 class ReplaceWorkoutExerciseTest {
 
-    private static final String BENCH = "Barbell Bench Press - Medium Grip";
+    private static final String BENCH = "Barbell Bench Press";
 
     @Autowired MockMvc mvc;
 

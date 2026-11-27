@@ -57,8 +57,9 @@ export const EXERCISE_TYPES = ["Compound", "Isolation"];
 // Equipment choices, spelled as the built-in exercises have them
 // (BuiltInExercises, which also renames "e-z curl bar"), most used first.
 export const EQUIPMENT = [
-    "Barbell", "Dumbbell", "Cable", "Machine", "Kettlebells", "Body only",
-    "Bands", "EZ Bar", "Exercise ball", "Medicine ball", "Other"
+    "Barbell", "Dumbbell", "Cable", "Machine", "Smith machine", "Kettlebells",
+    "Body only", "Bands", "EZ Bar", "Trap bar", "Landmine", "Plate",
+    "Medicine ball", "Other"
 ];
 
 /* Muscles an exercise works, spelled as the built-in exercises store

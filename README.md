@@ -12,7 +12,7 @@ A mobile-first workout tracker: plan workouts, log every set at the gym, and see
 
 ## Testing
 
-401 backend tests and 53 browser test scripts. Both run on GitHub Actions for every push and pull request.
+403 backend tests and 53 browser test scripts. Both run on GitHub Actions for every push and pull request.
 
 - **Service and repository tests** (`@DataJpaTest`) run the business logic and queries against an in-memory database, such as auth, bodyweight, exercise history and finishing a workout.
 - **MockMvc tests** call the REST endpoints the way the app does, checking status codes, JSON and validation. [`DataIsolationTest`](backend/fitness-tracker/src/test/java/com/tsu2track/fitness_tracker/DataIsolationTest.java) has account B try every endpoint with account A's ids, and expects "not found" each time.
@@ -51,7 +51,7 @@ How to run them is under [Running the tests](#running-the-tests).
   - **An emptied workout is tidied away**: a past workout left with no sets at all is deleted when you leave its page (its calendar day goes back to planned), or at the next app start if the app was closed on it.
 
 ### Exercise library
-- **584 built-in exercises** (from the public-domain [free-exercise-db](https://github.com/yuhonas/free-exercise-db)) plus your own **Custom** ones. Search, a Filters sheet (category, muscle, one or both sides, bodyweight only) that says how many match, and an eye icon to show only Custom exercises.
+- **309 built-in exercises**, a curated modern list (machines and cables, Smith machine, landmine and trap bar work, carries, sleds and HYROX-style conditioning), each with 3–4 short cues, its main muscles, how it is logged and the other names it goes by, plus your own **Custom** ones. Search (by name or another name: "OHP" finds Overhead Press), a Filters sheet (category, muscle, one or both sides, bodyweight only) that says how many match, and an eye icon to show only Custom exercises.
 - **Exercise page**: an Overview tab (cues and details) and a History tab (every session, records, and a trend chart of each day's best over 1M / 3M / 1Y / All).
 - **Create and edit** your own exercises (category, type, equipment, compound/isolation, one-sided). Built-ins are read-only, and Edit offers a Custom copy.
 - **Reset exercise**: deletes an exercise's finished history in every workout and keeps the exercise.
@@ -78,7 +78,7 @@ How to run them is under [Running the tests](#running-the-tests).
 
 ## Tech stack
 
-- **Backend**: Java 25, Spring Boot 4 (Web MVC, Data JPA, Security, Validation), H2 file database, Flyway migrations (`V1`–`V23`), Maven wrapper
+- **Backend**: Java 25, Spring Boot 4 (Web MVC, Data JPA, Security, Validation), H2 file database, Flyway migrations (`V1`–`V24`), Maven wrapper
 - **Frontend**: plain HTML, CSS and JavaScript modules, no framework or build step, with a hash router
 - **iOS**: [Capacitor](https://capacitorjs.com/) wrapping `frontend/` (`mobile/`), with unsigned builds on Codemagic (`codemagic.yaml`)
 - **Tests**: JUnit 5, MockMvc and `@DataJpaTest` for the backend, Puppeteer browser tests (`tests/browser`), and GitHub Actions CI

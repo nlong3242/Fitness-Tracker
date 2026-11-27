@@ -235,6 +235,13 @@ run({ prefix: "libtab", workoutName: "Lib Day", exercises: 1 }, "#/home", async 
     check("the last row clears it", clear >= 0, String(clear));
     await page.evaluate(() => { document.getElementById("app-scroll").scrollTop = 0; });
 
+    // Search finds a built-in by another name it goes by.
+    await page.type("#library-search", "ohp");
+    check("search by another name: OHP finds Overhead Press",
+        await t.waitFor(() => [...document.querySelectorAll(".library-row .library-name")].map(n => n.textContent).join() === "Overhead Press"),
+        await page.$$eval(".library-row .library-name", els => els.map(e => e.textContent).join(", ")));
+    await page.$eval("#library-search", e => { e.value = ""; e.dispatchEvent(new Event("input")); });
+
     // Search still works; opening a row still works.
     await page.type("#library-search", "aaa custom");
     await page.waitForFunction(() => document.querySelectorAll(".library-row").length === 1);

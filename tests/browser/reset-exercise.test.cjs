@@ -11,9 +11,9 @@ run({ prefix: "resetex", workoutName: "Reset Test", exercises: 2 }, "#/workouts"
     // Two finished workouts with the bench (3 sets), one also with the other exercise.
     const done = async sets => {
         const s = await t.api("POST", `/workouts/${workout.id}/sessions`, {});
-        // (the other exercise is a reps-only one: no weight)
+        // (the bench: w kg × 5; the other: w reps, with a weight if it takes one)
         for (const [ex, w] of sets) await t.api("POST", `/sessions/${s.id}/sets?exerciseId=${ex.id}`,
-            ex === bench ? { weight: w, reps: 5 } : { reps: w });
+            ex === bench ? { weight: w, reps: 5 } : ex.logType === "REPS" ? { reps: w } : { weight: 10, reps: w });
         await t.api("POST", `/sessions/${s.id}/finish`, {});
         return s;
     };

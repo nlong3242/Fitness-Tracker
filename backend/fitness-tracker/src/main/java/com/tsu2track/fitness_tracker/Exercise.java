@@ -52,6 +52,9 @@ public class Exercise extends Owned {
     private String equipment;
     private String level;
 
+    // Other names a built-in goes by, comma-separated (V24); found by search.
+    private String alsoCalled;
+
     // Plain text in the table (V13), so a new type needs no migration.
     @Enumerated(EnumType.STRING)
     @JdbcTypeCode(SqlTypes.VARCHAR)
@@ -164,6 +167,8 @@ public class Exercise extends Owned {
     public void setEquipment(String equipment) { this.equipment = equipment; }
     public String getLevel() { return level; }
     public void setLevel(String level) { this.level = level; }
+    public String getAlsoCalled() { return alsoCalled; }
+    public void setAlsoCalled(String alsoCalled) { this.alsoCalled = alsoCalled; }
     public LogType getLogType() { return logType; }
     public void setLogType(LogType logType) { this.logType = logType; }
     public LogType getPendingLogType() { return pendingLogType; }

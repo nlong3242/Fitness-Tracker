@@ -103,13 +103,7 @@ run({ prefix: "livereorder", workoutName: "Live Reorder", exercises: 3 }, "#/wor
     await page.click(".workout-title-row .more-btn");
     await page.waitForSelector(".action-menu-item");
     await page.click(".action-menu-item:not(.danger)");
-    await page.waitForSelector("#picker-list .picker-checkbox");
-    await page.type("#picker-search", "dumbbell");
-    // The list has narrowed to dumbbell exercises.
-    await page.waitForFunction(() => {
-        const rows = [...document.querySelectorAll("#picker-list .picker-select-row")];
-        return rows.length > 0 && rows.every(r => /dumbbell/i.test(r.textContent));
-    });
+    await t.searchPicker("dumbbell");
     const pick = await page.$("#picker-list .picker-select-row");
     const D = await pick.$eval(".picker-select-name", e => e.textContent.replace(/Custom$/, "").trim());
     await pick.click();

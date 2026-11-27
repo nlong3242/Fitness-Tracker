@@ -70,16 +70,18 @@ run({ prefix: "wtab", workoutName: "Push Day", exercises: 2 }, "#/home", async t
     await page.waitForSelector("#workout-type-btn");
     const before = await page.$eval("#workout-type-btn", b => b.textContent.trim());
     check("the page shows Uncategorised until chosen", before.startsWith("Uncategorised"), before);
-    await page.click("#workout-type-btn");
-    await page.waitForSelector(".type-picker");
-    await t.shot("workouts-type-picker");
-    const pills = await page.$$eval(".type-picker .filter-pill", ps => ps.map(p => p.textContent));
-    check("16 choices", pills.length === 16 && pills[0] === "Full body" && pills[15] === "Uncategorised", pills.join(","));
-    check("the current one is marked", await page.$eval(".type-picker .filter-pill.selected", p => p.textContent) === "Uncategorised");
+    // A drop-down list laid over the tag: a tap on the tag lands on it.
+    const covers = await page.evaluate(() => {
+        const r = document.getElementById("workout-type-btn").getBoundingClientRect();
+        return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2).id;
+    });
+    check("a tap on the tag opens the list", covers === "workout-type-btn-select", covers);
+    const options = await page.$$eval("#workout-type-btn-select option", os => os.map(o => o.textContent));
+    check("16 choices", options.length === 16 && options[0] === "Full body" && options[15] === "Uncategorised", options.join(","));
+    check("the current one is chosen", await page.$eval("#workout-type-btn-select", s => s.value) === "UNCATEGORISED");
     const saved = page.waitForResponse(r => r.request().method() === "PATCH" && /\/workouts\/\d+$/.test(r.url()));
-    await page.click('.type-picker .filter-pill[data-type="PUSH"]');
+    await page.select("#workout-type-btn-select", "PUSH");
     await saved;
-    check("the picker closes", !(await page.$(".type-picker")));
     const after = await page.$eval("#workout-type-btn", b => b.textContent.trim());
     check("the page shows it", after.startsWith("Push"), after);
     await t.shot("workouts-type-chip");
@@ -89,13 +91,11 @@ run({ prefix: "wtab", workoutName: "Push Day", exercises: 2 }, "#/home", async t
     await page.waitForSelector(".workout-card");
     check("its card shows it", (await cardText("Push Day")).tag === "Push");
 
-    // Cancel changes nothing.
+    // Opening it again shows the saved one.
     await t.tap(".workout-card .workout-row-text");
     await page.waitForSelector("#workout-type-btn");
-    await page.click("#workout-type-btn");
-    await page.waitForSelector(".type-picker");
-    await page.click(".type-picker .modal-cancel");
-    check("Cancel keeps it", (await page.$eval("#workout-type-btn", b => b.textContent.trim())).startsWith("Push"));
+    check("reopened: Push chosen", (await page.$eval("#workout-type-btn-select", s => s.value)) === "PUSH"
+        && (await page.$eval("#workout-type-btn", b => b.textContent.trim())).startsWith("Push"));
 
     // In progress: Resume, green.
     await page.click("#workout-start-btn");
@@ -114,9 +114,7 @@ run({ prefix: "wtab", workoutName: "Push Day", exercises: 2 }, "#/home", async t
     await page.click("#workouts-create-btn");
     await page.waitForSelector("#new-workout-type");
     await page.type("#new-workout-name", "Arm Day");
-    await page.click("#new-workout-type");
-    await page.waitForSelector(".type-picker");
-    await page.click('.type-picker .filter-pill[data-type="ARMS"]');
+    await page.select("#new-workout-type-select", "ARMS");
     check("the field shows it", (await page.$eval("#new-workout-type", b => b.textContent.trim())).startsWith("Arms"));
     await t.shot("workouts-create");
     const created = page.waitForResponse(r => r.request().method() === "POST" && /\/workouts$/.test(r.url()));

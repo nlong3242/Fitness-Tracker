@@ -21,7 +21,7 @@ import { viewPastSessions } from "./pastSessions.js";
 import { startWorkout } from "./activeWorkout.js";
 import { escapeHtml, formatShortDate } from "../utils/format.js";
 import { pixelArt } from "../utils/pixelArt.js";
-import { workoutTypeTag, pickWorkoutType, workoutTypeLabel, UNCATEGORISED } from "../components/workoutType.js";
+import { workoutTypeTag, attachTypeSelect, workoutTypeLabel, UNCATEGORISED } from "../components/workoutType.js";
 import { setRoute } from "../router.js";
 
 export function renderWorkouts() {
@@ -229,10 +229,7 @@ export function renderCreateWorkoutPage(initialState, options) {
         typeBtn.classList.toggle("unset", (draft.type || UNCATEGORISED) === UNCATEGORISED);
     }
     showType();
-    typeBtn.onclick = async function() {
-        const chosen = await pickWorkoutType(draft.type);
-        if (chosen) { draft.type = chosen; showType(); }
-    };
+    attachTypeSelect(typeBtn, draft.type, function(chosen) { draft.type = chosen; showType(); });
     saveBtn.disabled = draft.name.trim() === "";
 
     function hasUnsavedChanges() {

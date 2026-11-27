@@ -22,43 +22,27 @@ export function workoutTypeTag(type) {
     return `<span class="type-tag">${workoutTypeLabel(type)}</span>`;
 }
 
-/* Every type as a pill, the current one picked, plus "Uncategorised" to
-   clear it. Resolves the chosen type, or null when closed without one
-   (Cancel, a tap outside, Esc). */
-export function pickWorkoutType(current) {
-    return new Promise(function(resolve) {
-        const overlay = document.createElement("div");
-        overlay.className = "modal-overlay";
-        overlay.innerHTML = `
-            <div class="modal-box type-picker" role="dialog" aria-label="Workout type">
-                <div class="modal-message">Workout type</div>
-                <div class="type-picker-grid"></div>
-                <div class="modal-actions">
-                    <button type="button" class="modal-cancel">Cancel</button>
-                </div>
-            </div>
-        `;
-        const grid = overlay.querySelector(".type-picker-grid");
-        for (const [value, label] of [...WORKOUT_TYPES, [UNCATEGORISED, "Uncategorised"]]) {
-            const pill = document.createElement("button");
-            pill.type = "button";
-            pill.className = "filter-pill" + (value === (current || UNCATEGORISED) ? " selected" : "")
-                + (value === UNCATEGORISED ? " type-picker-none" : "");
-            pill.dataset.type = value;
-            pill.textContent = label;
-            pill.onclick = function() { close(value); };
-            grid.appendChild(pill);
-        }
-        document.body.appendChild(overlay);
-
-        function onKey(e) { if (e.key === "Escape") close(null); }
-        function close(result) {
-            document.removeEventListener("keydown", onKey);
-            overlay.remove();
-            resolve(result);
-        }
-        document.addEventListener("keydown", onKey);
-        overlay.querySelector(".modal-cancel").onclick = function() { close(null); };
-        overlay.onclick = function(e) { if (e.target === overlay) close(null); };
-    });
+/* A drop-down list of every type, plus "Uncategorised" to clear it, laid
+   invisibly over display (the tag or field that shows the type), so a tap
+   on it opens the phone's own list. onChange(type) gets a new choice;
+   returns set(type) to show another (e.g. after a failed save). */
+export function attachTypeSelect(display, current, onChange) {
+    const wrap = document.createElement("span");
+    wrap.className = "type-select-wrap";
+    display.replaceWith(wrap);
+    wrap.appendChild(display);
+    const select = document.createElement("select");
+    select.className = "type-select";
+    select.id = display.id + "-select";
+    select.setAttribute("aria-label", "Workout type");
+    select.innerHTML = [...WORKOUT_TYPES, [UNCATEGORISED, "Uncategorised"]]
+        .map(([value, label]) => `<option value="${value}">${label}</option>`).join("");
+    wrap.appendChild(select);
+    // The display is just looked at; the list takes the taps.
+    display.tabIndex = -1;
+    display.setAttribute("aria-hidden", "true");
+    function set(type) { select.value = type || UNCATEGORISED; }
+    set(current);
+    select.onchange = function() { onChange(select.value); };
+    return set;
 }

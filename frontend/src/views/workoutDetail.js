@@ -12,7 +12,7 @@ import {
     updateWorkout,
     fetchSessionsPage
 } from "../api.js";
-import { pickWorkoutType, workoutTypeLabel, UNCATEGORISED } from "../components/workoutType.js";
+import { attachTypeSelect, workoutTypeLabel, UNCATEGORISED } from "../components/workoutType.js";
 import { attachLongPressDrag } from "../utils/dragDrop.js";
 import {
     showConfirmModal,
@@ -239,7 +239,7 @@ function placeholderRow() {
 }
 
 /* The workout's type under its name ("Uncategorised ▾" until chosen):
-   tapping it picks another, saved at once. The workouts list in state
+   tapping it opens a drop-down list; a new one is saved at once. The workouts list in state
    gets the new type too, so the Workouts tab shows it straight away. */
 function showTypeChip(workout) {
     const chip = document.getElementById("workout-type-btn");
@@ -249,9 +249,8 @@ function showTypeChip(workout) {
         chip.classList.toggle("unset", type === UNCATEGORISED);
     }
     draw();
-    chip.onclick = async function() {
-        const chosen = await pickWorkoutType(workout.type);
-        if (!chosen || chosen === (workout.type || UNCATEGORISED)) return;
+    const show = attachTypeSelect(chip, workout.type, async function(chosen) {
+        if (chosen === (workout.type || UNCATEGORISED)) return;
         const before = workout.type;
         workout.type = chosen;
         draw();
@@ -259,9 +258,9 @@ function showTypeChip(workout) {
             await updateWorkout(workout.id, { type: chosen });
         } catch (e) {
             workout.type = before;
-            if (chip.isConnected) draw();
+            if (chip.isConnected) { draw(); show(before); }
         }
-    };
+    });
 }
 
 /* "↻ Repeats Mon, Thu" when the workout has a repeating plan, with Edit and Stop

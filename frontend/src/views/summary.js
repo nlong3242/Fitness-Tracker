@@ -1,16 +1,18 @@
-import { findWorkout } from "../state.js";
+import { findWorkout, state, clearCurrentSession } from "../state.js";
 import {
     fetchSessionExercises,
     fetchSessionSets,
     fetchLastSets,
     fetchLastDone,
     fetchPreviousTotals,
-    fetchSession
+    fetchSession,
+    deleteSession
 } from "../api.js";
 import { deltaSpan, formatDecimal, formatDuration, formatSessionDate, formatShortDate, escapeHtml } from "../utils/format.js";
 import { STOPWATCH_ICON } from "../components/restTimer.js";
 import { logColumns } from "../config.js";
-import { showExerciseReadOnlyModal } from "../components/modals.js";
+import { showExerciseReadOnlyModal, showConfirmModal } from "../components/modals.js";
+import { createMoreButton } from "../components/actionMenu.js";
 import { createNotesPanel } from "../components/notesPanel.js";
 import { clearNavGuard } from "../components/bottomNav.js";
 import { viewWorkout } from "./workoutDetail.js";
@@ -176,7 +178,9 @@ export async function renderWorkoutSummary(workout, sessionId, sessionDate, opti
 
     target.innerHTML = `
         ${topBackHtml}
-        <h2 class="page-title summary-title">${headingPrefix}${escapeHtml(workout.name)}</h2>
+        <div class="summary-title-row">
+            <h2 class="page-title summary-title">${headingPrefix}${escapeHtml(workout.name)}</h2>
+        </div>
         ${formattedDate ? `
             <div class="summary-date-row">
                 <div class="summary-date">${formattedDate}</div>
@@ -200,6 +204,29 @@ export async function renderWorkoutSummary(workout, sessionId, sessionDate, opti
         if (topBack) topBack.onclick = onBack;
     } else {
         target.querySelector("#summary-back-btn").onclick = onBack;
+        // A finished session: a ⋮ by the name with Delete (asks first, then
+        // goes where Back goes).
+        if (sessionId !== null) {
+            const more = createMoreButton("Session options", function() {
+                return [{ label: "Delete session", danger: true, onSelect: async function() {
+                    const when = sessionDate ? ` from ${formatSessionDate(sessionDate)}` : "";
+                    const confirmed = await showConfirmModal(
+                        `Delete the session${when}? Its sets are removed permanently.`, "Delete");
+                    if (!confirmed) return;
+                    try {
+                        await deleteSession(sessionId);
+                    } catch (e) {
+                        await showConfirmModal("Couldn't delete it. Check your connection and try again.", "OK");
+                        return;
+                    }
+                    if (state.currentSessionId === sessionId) clearCurrentSession();
+                    onBack();
+                } }];
+            });
+            more.classList.add("plain");
+            more.id = "summary-more-btn";
+            target.querySelector(".summary-title-row").appendChild(more);
+        }
     }
 
     const exercisesContainer = target.querySelector("#summary-exercises");

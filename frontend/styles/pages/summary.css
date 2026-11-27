@@ -313,3 +313,20 @@
 .delta.neg {
     color: var(--danger);
 }
+
+/* The name with the session's ⋮ (Delete) at the right. */
+.summary-title-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.summary-title-row .summary-title {
+    flex: 1;
+    min-width: 0;
+}
+
+.summary-title-row .more-btn.plain {
+    flex-shrink: 0;
+    margin-right: -8px;
+}

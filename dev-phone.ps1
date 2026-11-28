@@ -13,10 +13,20 @@ if (-not $ip) { throw "Tailscale has no IP - is it logged in and connected?" }
 $origins = "http://127.0.0.1:5500,http://localhost:5500,http://${ip}:5500,capacitor://localhost"
 Write-Host "Phone URL: http://${ip}:5500" -ForegroundColor Green
 
-# Code needed to create an account. Only reachable over Tailscale here, so a
-# fixed default is fine; set APP_INVITE_CODE first to use another. A real
-# server must set its own.
-$inviteCode = if ($env:APP_INVITE_CODE) { $env:APP_INVITE_CODE } else { "tsu2track" }
+# Code needed to create an account. Set APP_INVITE_CODE first to use your
+# own; otherwise a random one is made once and kept in .dev-invite-code
+# (never committed). A real server must set its own.
+$codeFile = Join-Path $PSScriptRoot ".dev-invite-code"
+if ($env:APP_INVITE_CODE) {
+    $inviteCode = $env:APP_INVITE_CODE
+} elseif (Test-Path $codeFile) {
+    $inviteCode = (Get-Content $codeFile -Raw).Trim()
+} else {
+    $bytes = New-Object byte[] 18
+    [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
+    $inviteCode = [Convert]::ToBase64String($bytes).Replace('+', '-').Replace('/', '_')
+    Set-Content -Path $codeFile -Value $inviteCode -Encoding ascii -NoNewline
+}
 Write-Host "Invite code: $inviteCode" -ForegroundColor Green
 
 $backendDir = Join-Path $PSScriptRoot "backend\fitness-tracker"
@@ -54,10 +64,13 @@ if ($backendUp) {
     Backup-Database $db $backupDirs
 }
 
-# Backend in its own window so its log stays readable.
+# Backend in its own window so its log stays readable. The settings go in
+# as environment variables (the new window inherits them), so the invite
+# code isn't on a command line other programs can list.
+$env:APP_CORS_ORIGINS = $origins
+$env:APP_INVITE_CODE = $inviteCode
 Start-Process powershell -WorkingDirectory $backendDir -ArgumentList @(
-    "-NoExit", "-Command",
-    "`$env:APP_CORS_ORIGINS='$origins'; `$env:APP_INVITE_CODE='$inviteCode'; .\mvnw.cmd spring-boot:run"
+    "-NoExit", "-Command", ".\mvnw.cmd spring-boot:run"
 )
 
 # Frontend on all interfaces (VS Code Live Server only listens on 127.0.0.1).

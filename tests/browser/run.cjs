@@ -115,7 +115,12 @@ async function startBackend(dbDir) {
             PORT: String(API_PORT),
             APP_DB_PATH: path.join(dbDir, "fitness"),
             APP_INVITE_CODE: "test",
-            APP_CORS_ORIGINS: `http://127.0.0.1:${APP_PORT}`
+            APP_CORS_ORIGINS: `http://127.0.0.1:${APP_PORT}`,
+            // The tests sign up and log in many accounts from one address;
+            // the per-IP limits (5 sign-ups an hour, 10 logins a minute)
+            // would stop them. Per-account limits stay as in production.
+            APP_RATE_LIMIT_SIGNUP_PER_HOUR: "100000",
+            APP_RATE_LIMIT_LOGIN_PER_MINUTE: "100000"
         },
         stdio: ["ignore", log, log]
     });

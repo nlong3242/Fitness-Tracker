@@ -79,6 +79,8 @@ run({ prefix: "stopwatch", workoutName: "Stopwatch Test" }, "#/workouts", async 
     check("the new session gets the Start time", sent.startedAt
         && Math.abs(Date.parse(session.startedAt) - Date.parse(sent.startedAt)) < 1000
         && Math.abs((await clock.now()) - Date.parse(session.startedAt) - START * 1000) < 1000, `${sent.startedAt} → ${session.startedAt}`);
+    const phoneDate = await page.evaluate(() => new Date().toLocaleDateString("en-CA"));
+    check("…and the phone's own date (the server's timezone may differ)", sent.date === phoneDate, `${sent.date} vs ${phoneDate}`);
     check("logging a set doesn't restart it", await watchReads(START), await watchSec());
 
     // 5. With a session: the time comes from the server after a reload

@@ -314,14 +314,14 @@ function loginHtml() {
 
 // Sign-up steps: ‹ Back, "Step n of 5" and a progress bar, a question,
 // a short line, the field(s), the button at the bottom.
-const STEPS = 5;
+const STEPS = 5;   // onboarding.css sizes the bar for each of them
 
 export function stepHtml(n, title, text, fields, button, after = "") {
     return `
         <form class="onb-page onb-step" id="auth-form" data-step="${n}" novalidate>
             ${backRow(`<span class="onb-step-count">Step ${n} of ${STEPS}</span>`)}
             <div class="onb-progress" role="progressbar" aria-label="Sign-up" aria-valuemin="1"
-                 aria-valuemax="${STEPS}" aria-valuenow="${n}"><span style="width: ${(n / STEPS) * 100}%"></span></div>
+                 aria-valuemax="${STEPS}" aria-valuenow="${n}"><span></span></div>
             <div class="onb-step-body">
                 <h1 class="onb-step-title">${title}</h1>
                 <p class="onb-step-text">${text}</p>
@@ -351,5 +351,6 @@ function accountStepHtml() {
         <div class="auth-field">
             <label class="onb-label" for="auth-confirm">Confirm password</label>
             <input id="auth-confirm" type="password" name="confirm-password" autocomplete="new-password">
-        </div>`, "Create account");
+        </div>`, "Create account",
+        `<p class="onb-switch">How your data is kept: <a class="onb-link" id="onb-privacy-link" href="privacy.html" target="_blank" rel="noopener">Privacy policy</a></p>`);
 }

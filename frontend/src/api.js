@@ -1,5 +1,5 @@
 import { API_BASE } from "./config.js";
-import { getToken, clearToken } from "./auth.js";
+import { getToken, clearAccountStorage, clearAccountAndReload } from "./auth.js";
 
 // Called when the server says the login is missing, revoked or expired
 // (main.js shows the login page). The request still fails with ApiError.
@@ -58,8 +58,13 @@ async function send(method, path, body) {
     const response = await fetch(`${API_BASE}${path}`, opts);
 
     if (response.status === 401) {
-        clearToken();
-        if (onUnauthorized) onUnauthorized();
+        // The login is over: nothing of this account stays on the device
+        // (as Log out), and a fresh start opens on Log in. Only if the
+        // token couldn't be removed (storage refused) is the login page
+        // shown in place instead, so it can't reload forever.
+        clearAccountStorage();
+        if (!getToken()) clearAccountAndReload();
+        else if (onUnauthorized) onUnauthorized();
     }
     return response;
 }
@@ -290,11 +295,14 @@ export function fetchSessionsPage(workoutId, page, size) {
 // planId: the calendar plan it was started from, kept on the session.
 // Only one workout can be in progress: with one already open (another
 // device), it throws an ApiError 409 whose inProgress is that session.
+/* date: the phone's own date (YYYY-MM-DD), so a workout lands on the day
+   it's done here, whatever the server's timezone; the server uses its own
+   date if this one is more than a day out. */
 export async function createSession(workoutId, startedAt, planId) {
-    const body = {};
+    const body = { date: new Date().toLocaleDateString("en-CA") };
     if (startedAt) body.startedAt = new Date(startedAt).toISOString();
     if (planId != null) body.scheduledWorkoutId = planId;
-    const response = await request("POST", `/workouts/${workoutId}/sessions`, Object.keys(body).length ? body : undefined);
+    const response = await request("POST", `/workouts/${workoutId}/sessions`, body);
     if (response.status === 409) {
         const error = new ApiError(response);
         try { error.inProgress = await response.json(); } catch (e) { error.inProgress = null; }
@@ -500,8 +508,12 @@ export function updateSet(setId, body) {
     return requestJson("PUT", `/sets/${setId}`, body);
 }
 
-export function deleteSet(setId) {
-    return requestOk("DELETE", `/sets/${setId}`);
+// A set that's already gone (404: deleted on another device, or with its
+// workout) counts as deleted: that's what was wanted.
+export async function deleteSet(setId) {
+    const response = await request("DELETE", `/sets/${setId}`);
+    if (!response.ok && response.status !== 404) throw new ApiError(response);
+    return response;
 }
 
 // --- Exercises ---

@@ -1,7 +1,7 @@
-import { state } from "../state.js";
-import { createSet, updateSet, deleteSet } from "../api.js";
+import { state, clearCurrentSession } from "../state.js";
+import { createSet, updateSet, deleteSet, ApiError } from "../api.js";
 import { startRest, restTimerOn } from "./restTimer.js";
-import { ensureCurrentSession, maybeCleanupOrphanSession, touchActivity } from "../session.js";
+import { ensureCurrentSession, maybeCleanupOrphanSession, touchActivity, markWorkoutStarted } from "../session.js";
 import { saveExerciseDrafts } from "../drafts.js";
 import { logColumns, optionalColumns } from "../config.js";
 import { formatMetres } from "../utils/format.js";
@@ -381,6 +381,7 @@ export function createInputRow(workout, exercise, exerciseIndex, side, savedSet)
         }
         if (row._savedSet && matchesSaved(n)) return;
         persisting = true;
+        let again = false;
         try {
             if (row._savedSet) {
                 const updated = await updateSet(row._savedSet.id, n);
@@ -409,12 +410,42 @@ export function createInputRow(workout, exercise, exerciseIndex, side, savedSet)
             refreshTimeBoxes();
             saveDraft();
             if (!isPast) touchActivity();
+            goneRetried = false;
         } catch (e) {
-            row.classList.remove("saved");
-            setFailed("Not saved", persist);
+            if (e instanceof ApiError && e.status === 404 && !goneRetried) {
+                // Gone on the server (another device deleted it, or
+                // discarded the workout): save the row afresh, once.
+                goneRetried = true;
+                again = forgetGone();
+            }
+            if (!again) {
+                row.classList.remove("saved");
+                setFailed("Not saved", persist);
+            }
         } finally {
             persisting = false;
         }
+        if (again) return persistNow();
+    }
+
+    /* After a 404: a saved set that's gone becomes an unsaved row, so the
+       retry creates it again; a live workout whose session is gone starts
+       a new one with the first set (same Start time and plan). True if
+       there's something to retry; a finished workout that's gone has none. */
+    let goneRetried = false;
+    function forgetGone() {
+        if (row._savedSet) {
+            const idx = exercise.sets.indexOf(row._savedSet);
+            if (idx >= 0) exercise.sets.splice(idx, 1);
+            row._savedSet = null;
+            return true;
+        }
+        if (isPast || state.currentSessionId === null) return false;
+        const startedAt = state.currentStartedAt;
+        const planId = state.currentPlanId;
+        clearCurrentSession();
+        markWorkoutStarted(workout.id, startedAt, planId);
+        return true;
     }
 
     /* Saves when focus leaves the row, so min then sec (or km then time)

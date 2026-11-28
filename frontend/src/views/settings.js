@@ -6,7 +6,7 @@ import {
     getRestSeconds, restTimerOn, turnRestTimerOff, formatRest, QUICK_TIMES, STEP_SECONDS, MIN_REST_SECONDS, MAX_REST_SECONDS
 } from "../components/restTimer.js";
 import { showWorkoutTimer } from "../components/workoutStopwatch.js";
-import { clearToken } from "../auth.js";
+import { clearAccountAndReload } from "../auth.js";
 import { state } from "../state.js";
 import { renderProfilePage } from "./profile.js";
 import { renderBodyWeightPage } from "./bodyweight.js";
@@ -15,11 +15,7 @@ import { escapeHtml } from "../utils/format.js";
 /* Settings — opened from the gear on Home: a card with who's logged in,
    then rows in sections, each with a line saying what's set:
    You (Profile, Bodyweight), Workouts (Timers), Account (Change password,
-   Log out, Log out everywhere, Delete account). */
-
-// Kept on this device for whoever is logged in; the next account mustn't
-// inherit them (see router.js, drafts.js, session.js).
-const ACCOUNT_KEYS = ["fitness.lastRoute", "fitness.setDrafts", "fitness.startedWorkout"];
+   Privacy policy, Log out, Log out everywhere, Delete account). */
 
 // notice: a line to show once, e.g. after changing the password.
 export async function renderSettingsPage(notice = "") {
@@ -60,6 +56,10 @@ export async function renderSettingsPage(notice = "") {
         <div class="section-label">Account</div>
         <div class="settings-card settings-actions">
             ${row("settings-password-btn", "Change password", null)}
+            <a class="settings-row" id="settings-privacy-link" href="privacy.html" target="_blank" rel="noopener">
+                <span class="settings-row-text"><span class="settings-row-label">Privacy policy</span></span>
+                <span class="home-chevron" aria-hidden="true">&#8250;</span>
+            </a>
             ${row("settings-logout-btn", "Log out", null, " danger")}
             ${row("settings-logout-all-btn", "Log out everywhere", null, " danger")}
             ${row("settings-delete-btn", "Delete account", null, " danger")}
@@ -348,14 +348,10 @@ async function logOutEverywhere() {
 }
 
 function endLoginOnThisDevice() {
-    clearToken();
-    for (const key of ACCOUNT_KEYS) {
-        try { localStorage.removeItem(key); } catch (e) { /* ignore */ }
-    }
-    // A fresh start with no token opens the login page, with nothing of
-    // this account left in memory.
-    history.replaceState(null, "", location.pathname);
-    location.reload();
+    // The next account mustn't inherit anything: drafts, the started
+    // workout, the last route, the rest timer, Home's day, ... A fresh
+    // start with no token then opens the login page.
+    clearAccountAndReload();
 }
 
 /* Delete account: what goes, then the password again and a red Delete

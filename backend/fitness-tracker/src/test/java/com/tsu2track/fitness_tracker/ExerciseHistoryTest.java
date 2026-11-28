@@ -316,6 +316,68 @@ class ExerciseHistoryTest {
         assertThat(service.latestPr()).isNull();
     }
 
+    /* Latest PR finds its ★ with a query (M11); History finds it walking
+       every set (bestSets). For each type, including Weight & distance's
+       time that only counts when both sets have one, they pick the same set. */
+    @Test
+    void latestPrStarsTheSameSetAsHistoryForEveryType() {
+        // Weight & distance: the first of the top group has no time, so it keeps the ★.
+        assertSameStar(LogType.WEIGHT_DISTANCE, new Double[][] {
+            { 50.0, 0.1, null }, { 50.0, 0.1, 30.0 }, { 50.0, 0.1, 20.0 }, { 40.0, 0.2, 10.0 } }, 0);
+        // ... with a time, the quickest (earliest of equals) wins; one without a time is passed over.
+        assertSameStar(LogType.WEIGHT_DISTANCE, new Double[][] {
+            { 50.0, 0.1, 40.0 }, { 50.0, 0.1, null }, { 50.0, 0.1, 30.0 }, { 50.0, 0.1, 30.0 } }, 2);
+        // Distance & time: the furthest, then the quicker; with no distance, the longest.
+        assertSameStar(LogType.DISTANCE_TIME, new Double[][] {
+            { 0.0, 5.0, 1500.0 }, { 0.0, 5.0, 1400.0 }, { 0.0, 5.0, 1400.0 }, { 0.0, 4.0, 900.0 } }, 1);
+        assertSameStar(LogType.DISTANCE_TIME, new Double[][] {
+            { 0.0, null, 600.0 }, { 0.0, null, 900.0 }, { 0.0, null, 900.0 } }, 1);
+        // Reps and time: the most, the earliest of equals.
+        assertSameStar(LogType.REPS, new Double[][] { { 0.0, null, null, 10.0 }, { 0.0, null, null, 12.0 },
+            { 0.0, null, null, 12.0 } }, 1);
+        assertSameStar(LogType.TIME, new Double[][] { { 0.0, null, 60.0 }, { 0.0, null, 45.0 } }, 0);
+        // Weight & reps: the best estimated max, not the heaviest; equal maxes, the earliest.
+        assertSameStar(LogType.WEIGHT_REPS, new Double[][] { { 100.0, null, null, 1.0 }, { 90.0, null, null, 6.0 },
+            { 60.0, null, null, 30.0 }, { 120.0, null, null, 0.0 } }, 2);
+    }
+
+    // Sets {weight, km, seconds[, reps]}, one session each, oldest first;
+    // `star` is the one expected to hold the ★.
+    private void assertSameStar(LogType type, Double[][] sets, int star) {
+        Exercise e = exercise(type + " " + sets.length + "-" + star, false);
+        e.setLogType(type);
+        em.persist(e);
+        List<Session> sessions = new java.util.ArrayList<>();
+        for (int i = 0; i < sets.length; i++) {
+            Session s = session(upper, DAY.plusDays(100 + i), true);
+            sessions.add(s);
+            Double[] v = sets[i];
+            ExerciseSet set = new ExerciseSet();
+            set.setSession(s);
+            set.setExercise(e);
+            set.setLogType(type);
+            set.setWeight(v[0]);
+            set.setReps(v.length > 3 ? (int) Math.round(v[3]) : 1);
+            set.setDistanceKm(v[1]);
+            set.setDurationSeconds(v[2] == null ? null : (int) Math.round(v[2]));
+            em.persist(set);
+        }
+        em.flush();
+
+        History h = service.history(e.getId(), 0, 50);
+        List<Long> starred = h.sessions().stream()
+            .filter(hs -> hs.sets().stream().anyMatch(HistorySet::pr))
+            .map(HistorySession::sessionId).toList();
+        assertThat(starred).containsExactly(sessions.get(star).getId());
+        assertThat(service.latestPr().sessionId()).isEqualTo(sessions.get(star).getId());
+
+        // Out of the way of the next type's check.
+        for (Session s : sessions) {
+            em.getEntityManager().createQuery("DELETE FROM ExerciseSet x WHERE x.session.id = :id")
+                .setParameter("id", s.getId()).executeUpdate();
+        }
+    }
+
     private Exercise exercise(String name, boolean unilateral) {
         Exercise e = new Exercise(name);
         e.setCategory(ExerciseCategory.CHEST);

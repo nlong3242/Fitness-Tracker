@@ -9,6 +9,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.time.Instant;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
@@ -19,6 +20,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
+import org.springframework.test.context.bean.override.convention.TestBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.transaction.annotation.Transactional;
@@ -36,6 +38,10 @@ class HomeOverviewWebTest {
     // Monday 2 to Sunday 8 March 2026.
     private static final LocalDate MON = LocalDate.of(2026, 3, 2);
     private static final int SATURDAYS = 0b0100000;
+
+    // The app's today must be the server's give or take a day (DateWindow).
+    @TestBean Clock clock;
+    static Clock clock() { return new TestClock(); }
 
     @Autowired MockMvc mvc;
     @Autowired WorkoutRepository workouts;
@@ -335,6 +341,7 @@ class HomeOverviewWebTest {
     }
 
     private void repeat(int weekdays) throws Exception {
+        TestClock.on(clock, MON);
         mvc.perform(put("/workouts/" + workout.getId() + "/repeat?today=" + MON).header("Authorization", bearer)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"weekdays\": " + weekdays + ", \"startDate\": \"" + MON + "\"}"))

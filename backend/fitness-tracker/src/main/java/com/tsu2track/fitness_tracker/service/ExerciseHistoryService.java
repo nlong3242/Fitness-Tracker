@@ -11,7 +11,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -23,9 +22,10 @@ import com.tsu2track.fitness_tracker.ExerciseSet;
 import com.tsu2track.fitness_tracker.ExerciseSetRepository;
 import com.tsu2track.fitness_tracker.LogType;
 import com.tsu2track.fitness_tracker.Session;
-import com.tsu2track.fitness_tracker.SessionRepository;
 import com.tsu2track.fitness_tracker.Side;
 import com.tsu2track.fitness_tracker.security.CurrentUser;
+
+import jakarta.persistence.EntityManager;
 
 /* An exercise's history across every workout that uses it: its PRs, and
    its finished sessions newest first, a page at a time. Unfinished
@@ -44,14 +44,14 @@ import com.tsu2track.fitness_tracker.security.CurrentUser;
 public class ExerciseHistoryService {
     private final ExerciseRepository exerciseRepository;
     private final ExerciseSetRepository exerciseSetRepository;
-    private final SessionRepository sessionRepository;
+    private final EntityManager entityManager;
 
     public ExerciseHistoryService(ExerciseRepository exerciseRepository,
                                   ExerciseSetRepository exerciseSetRepository,
-                                  SessionRepository sessionRepository) {
+                                  EntityManager entityManager) {
         this.exerciseRepository = exerciseRepository;
         this.exerciseSetRepository = exerciseSetRepository;
-        this.sessionRepository = sessionRepository;
+        this.entityManager = entityManager;
     }
 
     public record HistorySet(double weight, int reps, Integer durationSeconds, Double distanceKm,
@@ -126,8 +126,8 @@ public class ExerciseHistoryService {
 
         List<HistorySession> newestFirst = new ArrayList<>(sessions.values());
         Collections.reverse(newestFirst);
-        int from = Math.min(page * size, newestFirst.size());
-        int to = Math.min(from + size, newestFirst.size());
+        int from = (int) Math.min((long) page * size, newestFirst.size());
+        int to = (int) Math.min((long) from + size, newestFirst.size());
         Records records = new Records(type, heaviest, recordOf(best.get(null)), recordOf(best.get(Side.LEFT)),
             recordOf(best.get(Side.RIGHT)), fastestPace);
         return new History(records, newestFirst.subList(from, to), to < newestFirst.size(),
@@ -141,46 +141,122 @@ public class ExerciseHistoryService {
        or both (LEFT first) for a one-sided one. Several exercises with a ★
        in that session: the one logged last. Null with no ★ anywhere.
 
-       Walks back from the newest session and stops at the first hit, so
-       usually only the last few sessions' exercises are looked at; each
-       exercise's history is loaded at most once. */
+       Usually one query, however long the history (M11): the database
+       ranks each exercise's counted sets per side by the same measure as
+       Best set (oldest first breaking a tie) and returns the top one, the
+       ★. Weight & distance compares times only when both sets have one,
+       which isn't a plain order, so when there's any of it a second query
+       (on just those sets) adds the quickest of its top group. The few sets
+       that come back go through bestSets, so the ★ is decided exactly as
+       History decides it. */
     public record PrSide(Side side, double weight, int reps, Integer durationSeconds, Double distanceKm) {}
     public record LatestPr(Long exerciseId, String exerciseName, LogType logType, Long sessionId,
                            Long workoutId, LocalDate date, List<PrSide> sides) {}
 
+    // Kept for tests that log more sessions than the walk this replaced
+    // looked at in one go.
     public static final int SESSIONS_PER_PAGE = 20;
+
+    /* Each exercise's counted sets (as counts()) in the account's finished
+       sessions. measure: what Best set compares first (higher wins);
+       then_by: what breaks a tie in it (lower wins). %s: an extra condition. */
+    private static final String COUNTED_SETS = """
+        SELECT es.id, es.exercise_id, es.side, es.duration_seconds, e.log_type,
+          s.date, s.id AS session_id,
+          CASE e.log_type
+            WHEN 'WEIGHT_REPS' THEN es.weight * (1 + CAST(es.reps AS DOUBLE PRECISION) / 30)
+            WHEN 'REPS' THEN CAST(es.reps AS DOUBLE PRECISION)
+            WHEN 'TIME' THEN CAST(es.duration_seconds AS DOUBLE PRECISION)
+            WHEN 'DISTANCE_TIME' THEN CAST(COALESCE(es.distance_km, 0) AS DOUBLE PRECISION)
+            ELSE es.weight
+          END AS measure,
+          CASE e.log_type
+            WHEN 'DISTANCE_TIME' THEN CAST(CASE WHEN COALESCE(es.distance_km, 0) > 0
+              THEN es.duration_seconds ELSE -es.duration_seconds END AS DOUBLE PRECISION)
+            WHEN 'WEIGHT_DISTANCE' THEN CAST(-COALESCE(es.distance_km, 0) AS DOUBLE PRECISION)
+            ELSE CAST(0 AS DOUBLE PRECISION)
+          END AS then_by
+        FROM exercise_set es
+        JOIN session s ON s.id = es.session_id
+        JOIN exercise e ON e.id = es.exercise_id
+        WHERE s.user_id = :userId AND s.finished = TRUE
+          AND es.log_type = e.log_type
+          AND NOT (e.log_type IN ('WEIGHT_REPS', 'WEIGHT_DISTANCE') AND es.weight <= 0)
+          %s
+        """;
+
+    // The top set per exercise and side, with its type: [id, log_type].
+    private static final String TOP_SETS = """
+        SELECT r.id, r.log_type FROM (
+          SELECT c.id, c.log_type, ROW_NUMBER() OVER (PARTITION BY c.exercise_id, c.side
+            ORDER BY c.measure DESC, c.then_by, c.date, c.session_id, c.id) AS n
+          FROM (%s) c
+        ) r WHERE r.n = 1
+        """.formatted(COUNTED_SETS.formatted(""));
+
+    // Weight & distance only: the quickest set of each top group (one with
+    // a time first). [id]
+    private static final String QUICKEST_WEIGHT_DISTANCE = """
+        SELECT r.id FROM (
+          SELECT c.id, ROW_NUMBER() OVER (PARTITION BY c.exercise_id, c.side
+            ORDER BY c.measure DESC, c.then_by, c.duration_seconds ASC NULLS LAST,
+                     c.date, c.session_id, c.id) AS n
+          FROM (%s) c
+        ) r WHERE r.n = 1
+        """.formatted(COUNTED_SETS.formatted("AND e.log_type = 'WEIGHT_DISTANCE'"));
 
     @Transactional(readOnly = true)
     public LatestPr latestPr() {
         Long userId = CurrentUser.id();
-        Map<Long, Map<Side, ExerciseSet>> bestByExercise = new HashMap<>();
-        for (int page = 0; ; page++) {
-            List<Session> sessions = sessionRepository.findByUserIdAndFinishedTrueOrderByDateDescIdDesc(
-                userId, PageRequest.of(page, SESSIONS_PER_PAGE));
-            for (Session session : sessions) {
-                // This session's ★ sets, by exercise.
-                Map<Long, List<ExerciseSet>> starred = new HashMap<>();
-                for (ExerciseSet set : exerciseSetRepository.findBySession_Id(session.getId())) {
-                    Exercise exercise = set.getExercise();
-                    Map<Side, ExerciseSet> best = bestByExercise.computeIfAbsent(exercise.getId(), id ->
-                        bestSets(exercise.getLogType(), exerciseSetRepository.findFinishedSetsOldestFirst(id, userId)));
-                    if (best.get(set.getSide()) != null && best.get(set.getSide()).getId().equals(set.getId())) {
-                        starred.computeIfAbsent(exercise.getId(), id -> new ArrayList<>()).add(set);
-                    }
-                }
-                if (starred.isEmpty()) continue;
-                List<ExerciseSet> pr = starred.values().stream()
-                    .max(Comparator.comparing(sets -> sets.stream().mapToLong(ExerciseSet::getId).max().getAsLong()))
-                    .get();
-                pr.sort(Comparator.comparing(set -> set.getSide() == Side.RIGHT));
-                Exercise exercise = pr.get(0).getExercise();
-                return new LatestPr(exercise.getId(), exercise.getName(), exercise.getLogType(), session.getId(),
-                    session.getWorkoutId(), session.getDate(),
-                    pr.stream().map(set -> new PrSide(set.getSide(), set.getWeight(), set.getReps(),
-                        set.getDurationSeconds(), set.getDistanceKm())).toList());
-            }
-            if (sessions.size() < SESSIONS_PER_PAGE) return null;
+        List<Long> ids = new ArrayList<>();
+        boolean weightDistance = false;
+        for (Object row : entityManager.createNativeQuery(TOP_SETS).setParameter("userId", userId).getResultList()) {
+            Object[] cols = (Object[]) row;
+            ids.add(((Number) cols[0]).longValue());
+            weightDistance |= LogType.WEIGHT_DISTANCE.name().equals(String.valueOf(cols[1]));
         }
+        if (weightDistance) {
+            for (Object id : entityManager.createNativeQuery(QUICKEST_WEIGHT_DISTANCE)
+                    .setParameter("userId", userId).getResultList()) {
+                ids.add(((Number) id).longValue());
+            }
+        }
+        if (ids.isEmpty()) return null;
+        List<ExerciseSet> candidates = entityManager.createQuery("""
+                SELECT s FROM ExerciseSet s JOIN FETCH s.session ses JOIN FETCH s.exercise
+                WHERE s.id IN :ids ORDER BY ses.date, ses.id, s.id
+                """, ExerciseSet.class)
+            .setParameter("ids", ids)
+            .getResultList();
+
+        // The ★ sets: each exercise's Best set per side.
+        Map<Long, List<ExerciseSet>> byExercise = new LinkedHashMap<>();
+        for (ExerciseSet set : candidates) {
+            byExercise.computeIfAbsent(set.getExercise().getId(), id -> new ArrayList<>()).add(set);
+        }
+        List<ExerciseSet> stars = new ArrayList<>();
+        for (List<ExerciseSet> sets : byExercise.values()) {
+            stars.addAll(bestSets(sets.get(0).getExercise().getLogType(), sets).values());
+        }
+        if (stars.isEmpty()) return null;
+
+        Session session = stars.stream()
+            .map(ExerciseSet::getSession)
+            .max(Comparator.comparing(Session::getDate).thenComparing(Session::getId))
+            .get();
+        List<ExerciseSet> inSession = stars.stream()
+            .filter(set -> set.getSession().getId().equals(session.getId()))
+            .sorted(Comparator.comparing(ExerciseSet::getId))
+            .toList();
+        Exercise exercise = inSession.get(inSession.size() - 1).getExercise();   // logged last
+        List<ExerciseSet> pr = new ArrayList<>(inSession.stream()
+            .filter(set -> set.getExercise().getId().equals(exercise.getId()))
+            .toList());
+        pr.sort(Comparator.comparing(set -> set.getSide() == Side.RIGHT));
+        return new LatestPr(exercise.getId(), exercise.getName(), exercise.getLogType(), session.getId(),
+            session.getWorkoutId(), session.getDate(),
+            pr.stream().map(set -> new PrSide(set.getSide(), set.getWeight(), set.getReps(),
+                set.getDurationSeconds(), set.getDistanceKm())).toList());
     }
 
     private static Trend trend(LogType type, List<ExerciseSet> sets) {

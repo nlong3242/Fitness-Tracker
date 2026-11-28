@@ -9,12 +9,16 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import com.tsu2track.fitness_tracker.ApiFieldException;
 import com.tsu2track.fitness_tracker.BodyWeight;
 import com.tsu2track.fitness_tracker.BodyWeightRepository;
 import com.tsu2track.fitness_tracker.security.CurrentUser;
 
 @Service
 public class BodyWeightService {
+    static final double MIN_KG = 20;
+    static final double MAX_KG = 500;
+
     private final BodyWeightRepository bodyWeightRepository;
 
     public BodyWeightService(BodyWeightRepository bodyWeightRepository) {
@@ -27,12 +31,19 @@ public class BodyWeightService {
     public record Summary(BodyWeight latest, Double weekChange) {}
 
     // One weigh-in per day: logging a date again replaces its weight.
-    // Stored to one decimal place, like the scale shows it.
+    // Stored to one decimal place, like the scale shows it, and checked
+    // after that rounding (3-10): 20 to 500 kg, so 0.01 (stored as 0.0),
+    // NaN and Infinity are turned away too.
     @Transactional
     public BodyWeight log(LocalDate date, double weightKg) {
+        double kg = roundToTenth(weightKg);
+        if (!(kg >= MIN_KG && kg <= MAX_KG)) {
+            throw new ApiFieldException(HttpStatus.BAD_REQUEST, "weightKg",
+                "Body weight must be between " + (int) MIN_KG + " and " + (int) MAX_KG + " kg.");
+        }
         BodyWeight entry = bodyWeightRepository.findByUserIdAndDate(CurrentUser.id(), date)
             .orElseGet(() -> new BodyWeight(date, null));
-        entry.setWeightKg(roundToTenth(weightKg));
+        entry.setWeightKg(kg);
         return bodyWeightRepository.save(entry);
     }
 

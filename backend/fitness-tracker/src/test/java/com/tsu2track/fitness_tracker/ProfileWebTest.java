@@ -9,6 +9,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.time.DayOfWeek;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.util.List;
 
@@ -18,6 +19,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
+import org.springframework.test.context.bean.override.convention.TestBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.transaction.annotation.Transactional;
@@ -31,6 +33,10 @@ import com.jayway.jsonpath.JsonPath;
 @AutoConfigureMockMvc
 @Transactional
 class ProfileWebTest {
+
+    // The app's today must be the server's give or take a day (DateWindow).
+    @TestBean Clock clock;
+    static Clock clock() { return new TestClock(); }
 
     @Autowired MockMvc mvc;
     @Autowired WeeklyGoalChangeRepository goalChanges;
@@ -213,11 +219,13 @@ class ProfileWebTest {
     }
 
     private ResultActions save(String bearer, String body) throws Exception {
+        TestClock.real(clock);
         return mvc.perform(put("/profile").header("Authorization", bearer)
             .contentType(MediaType.APPLICATION_JSON).content(body));
     }
 
     private ResultActions save(String bearer, String body, LocalDate weekStart) throws Exception {
+        TestClock.on(clock, weekStart);
         return mvc.perform(put("/profile").param("weekStart", weekStart.toString()).header("Authorization", bearer)
             .contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isOk());
     }

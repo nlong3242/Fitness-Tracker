@@ -1,6 +1,5 @@
 package com.tsu2track.fitness_tracker;
 
-import java.time.Clock;
 import java.time.LocalDate;
 
 import org.springframework.format.annotation.DateTimeFormat;
@@ -16,27 +15,30 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.tsu2track.fitness_tracker.dto.RepeatRequest;
 import com.tsu2track.fitness_tracker.service.WorkoutRepeats;
+import com.tsu2track.fitness_tracker.validation.DateWindow;
 
 import jakarta.validation.Valid;
 
 /* A workout's repeat rule. `today` is the user's date (the app sends it);
-   the server's date if left out. */
+   the server's date if left out. Changes keep it within a day of the
+   server's date (DateWindow.clientToday), so a rule can't be backdated. */
 @RestController
 @RequestMapping("/workouts/{workoutId}/repeat")
 public class WorkoutRepeatController {
     private final WorkoutRepeats workoutRepeats;
-    private final Clock clock;
+    private final DateWindow dateWindow;
 
-    public WorkoutRepeatController(WorkoutRepeats workoutRepeats, Clock clock) {
+    public WorkoutRepeatController(WorkoutRepeats workoutRepeats, DateWindow dateWindow) {
         this.workoutRepeats = workoutRepeats;
-        this.clock = clock;
+        this.dateWindow = dateWindow;
     }
 
     // 204 when the workout doesn't repeat (any more).
     @GetMapping
     public ResponseEntity<WorkoutRepeat> current(@PathVariable Long workoutId,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate today) {
-        return workoutRepeats.current(workoutId, orToday(today))
+        LocalDate day = today != null ? dateWindow.check("today", today) : dateWindow.today();
+        return workoutRepeats.current(workoutId, day)
             .map(ResponseEntity::ok)
             .orElseGet(() -> ResponseEntity.noContent().build());
     }
@@ -45,17 +47,13 @@ public class WorkoutRepeatController {
     @PutMapping
     public WorkoutRepeat set(@PathVariable Long workoutId, @Valid @RequestBody RepeatRequest body,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate today) {
-        return workoutRepeats.set(workoutId, body, orToday(today));
+        return workoutRepeats.set(workoutId, body, dateWindow.clientToday(today));
     }
 
     // Stop repeating from today.
     @DeleteMapping
     public void stop(@PathVariable Long workoutId,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate today) {
-        workoutRepeats.stop(workoutId, orToday(today));
-    }
-
-    private LocalDate orToday(LocalDate today) {
-        return today != null ? today : LocalDate.now(clock);
+        workoutRepeats.stop(workoutId, dateWindow.clientToday(today));
     }
 }

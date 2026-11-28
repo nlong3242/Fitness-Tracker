@@ -22,13 +22,16 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
+import com.tsu2track.fitness_tracker.security.AuthConfig;
 import com.tsu2track.fitness_tracker.security.SecurityConfig;
 import com.tsu2track.fitness_tracker.service.BodyWeightService;
+import com.tsu2track.fitness_tracker.validation.DateWindow;
 
 /* HTTP layer for the bodyweight log: the weight must be above 0 before
    the service is called, and the date comes from the path. */
 @WebMvcTest(controllers = BodyWeightController.class)
-@Import({ SecurityConfig.class, TestAuth.class })
+// DateWindow checks the path dates; AuthConfig gives it the Clock.
+@Import({ SecurityConfig.class, TestAuth.class, DateWindow.class, AuthConfig.class })
 class BodyWeightWebTest {
 
     private static final LocalDate DAY = LocalDate.of(2026, 10, 25);

@@ -7,7 +7,7 @@
     inset: 0;
     z-index: 2000;
     overflow-y: auto;
-    overscroll-behavior: contain;
+    overscroll-behavior: none;
     background-color: var(--bg);
     background-image:
         linear-gradient(var(--grid-line) 1px, transparent 1px),

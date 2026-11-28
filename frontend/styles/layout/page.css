@@ -13,7 +13,7 @@
     position: fixed;
     inset: 0;
     overflow-y: auto;
-    overscroll-behavior: contain;
+    overscroll-behavior: none;
     /* Keep content clear of the notch / home indicator on iPhone. */
     padding: max(20px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right))
              20px max(20px, env(safe-area-inset-left));

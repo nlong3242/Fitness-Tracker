@@ -14,7 +14,7 @@
 .modal-tab-body {
     max-height: min(58vh, 480px);
     overflow-y: auto;
-    overscroll-behavior: contain;
+    overscroll-behavior: none;
     margin: 0 -6px 16px;
     padding: 0 6px 4px;
 }

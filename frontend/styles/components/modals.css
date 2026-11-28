@@ -18,7 +18,7 @@
     background-color: rgba(59, 39, 35, 0.55);
     display: flex;
     overflow-y: auto;
-    overscroll-behavior: contain;
+    overscroll-behavior: none;
     -webkit-overflow-scrolling: touch;
     padding: max(16px, env(safe-area-inset-top)) 0 max(16px, env(safe-area-inset-bottom));
     box-sizing: border-box;

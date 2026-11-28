@@ -1,14 +1,5 @@
-/* Category filter pills — components/categoryPills.js.
-   Outlined pink pill (3px border) on dark page backgrounds; filled when selected.
-   The .library-pill-row container lives here because it only ever hosts
-   .filter-pill instances (used by the Library page and the Exercise Picker). */
-
-.library-pill-row {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-    margin-bottom: 16px;
-}
+/* Filter pills (the Filters sheet, components/filterSheet.js, and the
+   History tab's ranges): outlined, filled when selected. */
 
 .filter-pill {
     background-color: var(--surface);

@@ -1,27 +1,18 @@
 import { fetchExercise, fetchExercises, keptExercise, keptExercises } from "../api.js";
 import { renderCustomToggle } from "../components/categoryPills.js";
-import { CATEGORY_ORDER, MUSCLES } from "../config.js";
-import { escapeHtml, formatCategoryLabel } from "../utils/format.js";
-import { renderLibraryList, filterExercises } from "../components/libraryList.js";
+import { renderLibraryList } from "../components/libraryList.js";
 import { clearNavGuard } from "../components/bottomNav.js";
-import { SEARCH_ICON, FILTER_ICON, openFilterSheet } from "../components/filterSheet.js";
+import { SEARCH_ICON, FILTER_ICON } from "../components/filterSheet.js";
+import { NO_FILTERS, drawFilterChips, openExerciseFilters } from "../components/exerciseFilters.js";
 import { renderExercisePage } from "./exercisePage.js";
 import { renderExerciseCreatePage } from "./exerciseEdit.js";
 import { setRoute } from "../router.js";
+import { alignPinnedHead } from "../utils/pageStrip.js";
 
 /* What the library last showed (filters, search, Custom only), so coming
    back from an exercise or another tab returns to the same list, where it
    was scrolled (pageTransition.js keeps the scroll). */
 let lastView = { filters: { category: "ALL", muscle: null, side: null, bodyweight: false }, query: "", customOnly: false };
-
-/* The filters: one category, one muscle, one side (or any), bodyweight
-   only or not. NO_FILTERS shows everything. */
-const NO_FILTERS = { category: "ALL", muscle: null, side: null, bodyweight: false };
-const SIDES = [["ONE", "One side"], ["BOTH", "Both sides"]];
-
-function filtersOn(f) {
-    return f.category !== "ALL" || f.muscle !== null || f.side !== null || f.bodyweight;
-}
 
 // As it was left (lastView); view changes some of it ({ filters, query, customOnly }).
 export async function renderExerciseLibrary(view) {
@@ -29,9 +20,10 @@ export async function renderExerciseLibrary(view) {
     clearNavGuard();
     setRoute("#/exercises");
     const container = document.getElementById("app-content");
-    // A main tab: no Back (the tab bar is the way out); Create floats
-    // over the list, just above the tab bar.
+    // A main tab: no Back (the tab bar is the way out). The top is pinned
+    // (layout/page.css .pinned-head) and only the list scrolls under it.
     container.innerHTML = `
+        <div class="pinned-head">
         <header class="tab-head">
             <h1 class="tab-title">Exercises</h1>
         </header>
@@ -43,9 +35,11 @@ export async function renderExerciseLibrary(view) {
         </div>
         <p class="custom-only-note" id="library-custom-note" hidden>Showing your Custom exercises only.</p>
         <div class="active-filters" id="library-active-filters" hidden></div>
+        <button type="button" class="dashed-add-btn pinned-create-btn" id="library-create-btn">+ Create Exercise</button>
+        </div>
         <div id="library-groups" class="library-open"></div>
-        <button type="button" class="floating-btn" id="library-create-btn">Create Exercise</button>
     `;
+    alignPinnedHead(container.querySelector(".pinned-head"));
 
     let filters = { ...NO_FILTERS, ...shown.filters };
     let customOnly = !!shown.customOnly;
@@ -110,46 +104,10 @@ export async function renderExerciseLibrary(view) {
         search.placeholder = `Search ${exercises.length} exercises`;
         renderLibraryList(groupsContainer, exercises, filters.category, onRowClick, search.value, customOnly, filters);
     }
-    // What's picked: a dot on the sliders, and a chip each that unpicks it.
-    function drawChips() {
-        const on = filtersOn(filters);
-        filterBtn.querySelector(".filter-btn-dot").hidden = !on;
-        filterBtn.classList.toggle("on", on);
-        activeFilters.hidden = !on;
-        activeFilters.innerHTML = "";
-        const chips = [
-            filters.category !== "ALL" && [formatCategoryLabel(filters.category), { category: "ALL" }],
-            filters.muscle !== null && [filters.muscle, { muscle: null }],
-            filters.side !== null && [SIDES.find(x => x[0] === filters.side)[1], { side: null }],
-            filters.bodyweight && ["Bodyweight only", { bodyweight: false }]
-        ].filter(Boolean);
-        for (const [label, off] of chips) {
-            const chip = document.createElement("button");
-            chip.type = "button";
-            chip.className = "filter-chip";
-            chip.setAttribute("aria-label", `Remove filter ${label}`);
-            chip.innerHTML = `${escapeHtml(label)}<span aria-hidden="true">&#10005;</span>`;
-            chip.onclick = function() { pick({ ...filters, ...off }); };
-            activeFilters.appendChild(chip);
-        }
-    }
     function rerender() {
-        drawChips();
+        drawFilterChips(filterBtn, activeFilters, filters, pick);
         filterBtn.onclick = function() {
-            openFilterSheet({
-                sections: [
-                    { key: "category", label: "Category", id: "library-pill-row", options: CATEGORY_ORDER.map(c => [c, formatCategoryLabel(c)]) },
-                    { key: "muscle", label: "Muscle", id: "library-muscle-row", small: true, options: MUSCLES.map(m => [m, m]) },
-                    { key: "side", label: "Sides", id: "library-side-row", options: SIDES },
-                    { key: "bodyweight", label: "Availability", id: "library-avail-row", options: [[true, "Bodyweight only"]] }
-                ],
-                start: filters,
-                none: NO_FILTERS,
-                onChange: pick,
-                count: f => filterExercises(exercises, f.category, search.value, customOnly, f).length,
-                noun: ["exercise", "exercises"],
-                idPrefix: "library"
-            });
+            openExerciseFilters({ idPrefix: "library", filters, exercises, query: search.value, customOnly, onChange: pick });
         };
         renderCustomToggle(toggleButton, customNote, customOnly, function(on) {
             customOnly = on;

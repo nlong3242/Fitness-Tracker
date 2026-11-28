@@ -11,3 +11,21 @@ export function alignPageStrips() {
 }
 
 window.addEventListener("resize", alignPageStrips);
+
+/* A .pinned-head (layout/page.css) is painted with the page's grid too.
+   It never moves on screen (top 0), so its grid is shifted by its
+   distance from the left once, and again on a resize. Measured from
+   layout, not the screen, so a page sliding in doesn't throw it off. */
+export function alignPinnedHead(head) {
+    function align() {
+        if (!head.isConnected) {
+            window.removeEventListener("resize", align);
+            return;
+        }
+        let left = 0;
+        for (let el = head; el && el.id !== "app-scroll"; el = el.offsetParent) left += el.offsetLeft;
+        head.style.backgroundPosition = `${-left}px 0px`;
+    }
+    align();
+    window.addEventListener("resize", align);
+}

@@ -1,44 +1,46 @@
-/* Multi-select exercise picker — views/exercisePicker.js.
-   Each row is a <label> wrapping a checkbox + name so the whole row is clickable.
-   Hover treatment matches the cream card pattern used across the app. */
+/* Add / Replace exercise picker — views/exercisePicker.js. Laid out like
+   the Exercises tab (library-list.css .library-open): open rows split by
+   dashed lines, each a <label> so the whole row ticks, with a tick box
+   where the library has its ›. A ticked row is tinted. */
 
-.picker-select-row {
+.picker-title {
+    margin-bottom: 12px;
+}
+
+.picker-open .picker-select-row {
     display: flex;
     align-items: center;
     gap: 12px;
-    background-color: var(--surface);
+    margin: 0;
+    padding: 11px 4px 11px 2px;
+    border-bottom: 2px dashed var(--frame-soft);
     color: var(--text-primary);
-    padding: 14px 18px;
-    margin: 8px 0;
-    border: 2px solid var(--frame);
-    border-radius: 4px;
-    box-shadow: var(--row-shadow);
     cursor: pointer;
-    transition: background-color 0.15s, transform 0.1s;
+    -webkit-tap-highlight-color: transparent;
+    transition: background-color 0.15s;
+}
+
+.picker-open .picker-select-row:last-child {
+    border-bottom: none;
 }
 
 @media (hover: hover) {
-    .picker-select-row:hover {
-        background-color: var(--surface-hover);
-        transform: translateY(-1px);
+    .picker-open .picker-select-row:hover {
+        background-color: rgba(255, 250, 242, 0.6);
     }
 }
 
-.picker-checkbox {
-    width: 18px;
-    height: 18px;
-    accent-color: var(--accent-pink-deep);
-    cursor: pointer;
-    margin: 0;
+.picker-open .picker-select-row:has(.picker-checkbox:checked) {
+    background-color: rgba(239, 196, 182, 0.4);
 }
 
-.picker-select-name {
-    flex: 1;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    font-size: 1em;
-    color: var(--text-primary);
+.picker-checkbox {
+    flex: none;
+    width: 22px;
+    height: 22px;
+    margin: 0;
+    accent-color: var(--accent-pink-deep);
+    cursor: pointer;
 }
 
 /* Add / Replace floats above the tab bar, over the list, so it's in reach

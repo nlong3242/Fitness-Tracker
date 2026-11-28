@@ -6,35 +6,47 @@ import {
 } from "../api.js";
 import { showConfirmModal } from "../components/modals.js";
 import { findWorkout } from "../state.js";
-import { escapeHtml, formatCategoryLabel } from "../utils/format.js";
+import { escapeHtml } from "../utils/format.js";
 import { renderExerciseCreatePage } from "./exerciseEdit.js";
-import {
-    renderCategoryPillRow,
-    renderCustomToggle,
-    groupExercisesByCategory
-} from "../components/categoryPills.js";
-import { filterExercises, exerciseNameHtml, emptyListMessage } from "../components/libraryList.js";
+import { renderCustomToggle } from "../components/categoryPills.js";
+import { renderLibraryList, libraryRowTextHtml } from "../components/libraryList.js";
+import { SEARCH_ICON, FILTER_ICON } from "../components/filterSheet.js";
+import { NO_FILTERS, drawFilterChips, openExerciseFilters } from "../components/exerciseFilters.js";
 import { viewWorkout } from "./workoutDetail.js";
-import { alignPageStrips } from "../utils/pageStrip.js";
+import { alignPageStrips, alignPinnedHead } from "../utils/pageStrip.js";
 
-// kept: { selectedIds, category, query } to start from (back from Create Exercise).
-// opts.single: only one can be ticked (Replace exercise); opts.confirmLabel(count)
-// gives the button's text (default "Add n to <workout>").
+const BACK_GLYPH = `<svg class="back-glyph" viewBox="0 0 10 16" aria-hidden="true"><path d="M8 2 2 8l6 6"/></svg>`;
+
+/* Add exercises to a workout, or pick the one to Replace another with.
+   Laid out like the Exercises tab (views/library.js): a pinned top with
+   ‹ Cancel, the title, the search with the Filters sheet and the eye and
+   + Create Exercise, and the open list scrolling under it, each row with
+   a tick box. The Add / Replace bar
+   floats in once something is ticked.
+   kept: { selectedIds, filters, customOnly, query } to start from (back
+   from Create Exercise). opts.single: only one can be ticked (Replace
+   exercise); opts.confirmLabel(count) gives the button's text (default
+   "Add n to <workout>"). */
 export async function renderMultiSelectExercisePicker(opts, kept) {
     const confirmLabel = opts.confirmLabel || (n => `Add ${n} to "${opts.workoutLabel}"`);
     const container = document.getElementById("app-content");
     container.innerHTML = `
-        <h2>${escapeHtml(opts.title)}</h2>
-        <div class="page-actions task-flow">
-            <button id="picker-create-btn">Create Exercise</button>
-            <button class="btn-secondary" id="picker-cancel-btn" data-nav="back">Cancel</button>
+        <div class="pinned-head">
+        <div class="page-actions page-top task-flow">
+            <button type="button" class="back-link" id="picker-cancel-btn" data-nav="back">${BACK_GLYPH} Cancel</button>
+        </div>
+        <h2 class="page-title picker-title">${escapeHtml(opts.title)}</h2>
+        <div class="library-searchbar">
+            <label class="search-box">${SEARCH_ICON}<input type="search" id="picker-search" class="search-box-input" placeholder="Search exercises"
+                   autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search"></label>
+            <button type="button" class="filter-btn" id="picker-filter-btn" aria-label="Filters" aria-haspopup="dialog">${FILTER_ICON}<span class="filter-btn-dot" hidden></span></button>
             <button type="button" class="btn-secondary eye-btn" id="picker-eye-btn" aria-label="Hide built-in exercises"></button>
         </div>
-        <input type="search" id="picker-search" class="library-search" placeholder="Search exercises"
-               autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">
         <p class="custom-only-note" id="picker-custom-note" hidden>Showing your Custom exercises only.</p>
-        <div id="picker-pill-row" class="library-pill-row"></div>
-        <div id="picker-list"></div>
+        <div class="active-filters" id="picker-active-filters" hidden></div>
+        <button type="button" class="dashed-add-btn pinned-create-btn" id="picker-create-btn">+ Create Exercise</button>
+        </div>
+        <div id="picker-list" class="library-open picker-open"></div>
         <div class="picker-action-footer page-strip">
             <div class="picker-action-bar">
                 <button type="button" id="picker-clear-btn" aria-label="Clear selection">
@@ -51,13 +63,17 @@ export async function renderMultiSelectExercisePicker(opts, kept) {
     const excludedIds = new Set(opts.excludedIds || []);
     const available = allExercises.filter(e => !excludedIds.has(e.id));
 
-    const pillContainer = document.getElementById("picker-pill-row");
+    const listContainer = document.getElementById("picker-list");
+    // Left for another page while the list loaded.
+    if (!listContainer) return;
+    alignPinnedHead(container.querySelector(".pinned-head"));
+    const filterBtn = document.getElementById("picker-filter-btn");
+    const activeFilters = document.getElementById("picker-active-filters");
     const toggleButton = document.getElementById("picker-eye-btn");
     const customNote = document.getElementById("picker-custom-note");
-    const listContainer = document.getElementById("picker-list");
     const addBtn = document.getElementById("picker-add-btn");
 
-    let selectedCategory = kept?.category || "ALL";
+    let filters = { ...NO_FILTERS, ...(kept?.filters || {}) };
     let customOnly = !!kept?.customOnly;
     const selectedIds = new Set(kept?.selectedIds || []);
 
@@ -70,9 +86,12 @@ export async function renderMultiSelectExercisePicker(opts, kept) {
         if (selectedIds.size > 0) addBtn.textContent = confirmLabel(selectedIds.size);
     }
 
+    // A library row with a tick box where the › would be; the whole row ticks.
     function buildSelectableRow(exercise) {
         const row = document.createElement("label");
-        row.className = "picker-select-row";
+        row.className = "library-row picker-select-row";
+        row.dataset.id = exercise.id;
+        row.innerHTML = libraryRowTextHtml(exercise, "picker-select-name");
         const checkbox = document.createElement("input");
         checkbox.type = "checkbox";
         checkbox.className = "picker-checkbox";
@@ -88,74 +107,55 @@ export async function renderMultiSelectExercisePicker(opts, kept) {
             else selectedIds.delete(exercise.id);
             updateAddBtn();
         };
-        const nameSpan = document.createElement("span");
-        nameSpan.className = "picker-select-name";
-        nameSpan.innerHTML = exerciseNameHtml(exercise);
         row.appendChild(checkbox);
-        row.appendChild(nameSpan);
         return row;
-    }
-
-    function renderList() {
-        listContainer.innerHTML = "";
-        if (available.length === 0) {
-            listContainer.innerHTML = `<div class="empty-sessions">${allExercises.length === 0 ? 'No exercises in your library yet. Click "Create Exercise" to add one.' : 'Every library exercise is already in this workout.'}</div>`;
-            return;
-        }
-        const shown = filterExercises(available, selectedCategory, search.value, customOnly);
-        if (shown.length === 0) {
-            listContainer.innerHTML = `<div class="empty-sessions">${emptyListMessage(selectedCategory, search.value, customOnly)}</div>`;
-            return;
-        }
-        if (selectedCategory === "ALL") {
-            const grouped = groupExercisesByCategory(shown);
-            for (const [category, list] of grouped) {
-                if (list.length === 0) continue;
-                const heading = document.createElement("h3");
-                heading.className = "library-group-heading";
-                heading.textContent = formatCategoryLabel(category);
-                listContainer.appendChild(heading);
-                for (const exercise of list) {
-                    listContainer.appendChild(buildSelectableRow(exercise));
-                }
-            }
-        } else {
-            for (const exercise of shown) {
-                listContainer.appendChild(buildSelectableRow(exercise));
-            }
-        }
     }
 
     const search = document.getElementById("picker-search");
     search.value = kept?.query || "";
+    function renderList() {
+        search.placeholder = `Search ${available.length} exercises`;
+        if (available.length === 0) {
+            listContainer.innerHTML = `<div class="empty-sessions">${allExercises.length === 0
+                ? "No exercises in your library yet. Tap + Create Exercise to add one."
+                : "Every library exercise is already in this workout."}</div>`;
+            return;
+        }
+        renderLibraryList(listContainer, available, filters.category, null, search.value, customOnly, filters, buildSelectableRow);
+    }
     search.oninput = renderList;
     search.onkeydown = function(e) { if (e.key === "Enter") search.blur(); };
 
     function rerender() {
-        renderCategoryPillRow(pillContainer, selectedCategory, function(cat) {
-            selectedCategory = cat;
-            rerender();
-        });
+        drawFilterChips(filterBtn, activeFilters, filters, pick);
+        filterBtn.onclick = function() {
+            openExerciseFilters({ idPrefix: "picker", filters, exercises: available, query: search.value, customOnly, onChange: pick });
+        };
         renderCustomToggle(toggleButton, customNote, customOnly, function(on) {
             customOnly = on;
             rerender();
         });
         renderList();
     }
+    function pick(next) {
+        filters = next;
+        rerender();
+    }
     rerender();
     updateAddBtn();
 
     // Create Exercise is a page of its own; coming back redraws the picker
-    // with the ticks and filters kept (and a new exercise ticked).
+    // with the ticks and filters kept (and a new exercise ticked, shown in
+    // its category).
     document.getElementById("picker-create-btn").onclick = function() {
-        const kept = { selectedIds: [...selectedIds], category: selectedCategory, customOnly, query: search.value };
+        const kept = { selectedIds: [...selectedIds], filters, customOnly, query: search.value };
         renderExerciseCreatePage({
-            category: selectedCategory,
+            category: filters.category,
             onCancel: function() { renderMultiSelectExercisePicker(opts, kept); },
             onCreated: function(created) {
                 renderMultiSelectExercisePicker(opts, {
                     selectedIds: opts.single ? [created.id] : [...kept.selectedIds, created.id],
-                    category: created.category,
+                    filters: { ...NO_FILTERS, category: created.category },
                     customOnly: kept.customOnly,
                     query: ""   // so the new one shows
                 });

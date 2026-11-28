@@ -216,23 +216,38 @@ run({ prefix: "libtab", workoutName: "Lib Day", exercises: 1 }, "#/home", async 
     check("group label with its count", heading === `Chest ${chest}`, heading);
     await t.shot("library-tab");
 
-    // Create floats above the tab bar.
-    const fab = await page.$eval("#library-create-btn", b => {
-        const r = b.getBoundingClientRect();
-        const nav = document.getElementById("bottom-nav").getBoundingClientRect();
-        return { fixed: getComputedStyle(b).position === "fixed", gap: Math.round(nav.top - r.bottom), w: Math.round(r.width) };
+    // The top is pinned: title, search, filters, eye and + Create Exercise
+    // stay put while only the list scrolls under them.
+    const create = await page.$eval("#library-create-btn", b => ({
+        text: b.textContent, dashed: b.classList.contains("dashed-add-btn"), inHead: !!b.closest(".pinned-head")
+    }));
+    check("+ Create Exercise is the dashed button in the pinned top", create.text === "+ Create Exercise" && create.dashed && create.inHead,
+        JSON.stringify(create));
+    const head = () => page.evaluate(() => {
+        const el = document.querySelector(".pinned-head");
+        const h = el.getBoundingClientRect();
+        const [px, py] = getComputedStyle(el).backgroundPosition.split(" ").map(parseFloat);
+        const mod = v => ((Math.round(v) % 28) + 28) % 28;
+        const under = document.elementFromPoint(window.innerWidth / 2, h.bottom - 4);
+        return { top: Math.round(h.top), search: Math.round(document.getElementById("library-search").getBoundingClientRect().top),
+                 gridOk: mod(h.left + px) === 0 && mod(h.top + py) === 0, covers: !!under && !!under.closest(".pinned-head") };
     });
-    check("Create Exercise floats just above the tab bar", fab.fixed && fab.gap >= 0 && fab.gap < 24, JSON.stringify(fab));
-
-    // The last row can scroll clear of it.
+    const headTop = await head();
     await page.evaluate(() => { const s = document.getElementById("app-scroll"); s.scrollTop = s.scrollHeight; });
     await t.settle();
+    const headEnd = await head();
+    check("the top stays put while the list scrolls, nothing showing through",
+        headTop.top === 0 && headEnd.top === 0 && headTop.search === headEnd.search && headEnd.gridOk && headEnd.covers,
+        JSON.stringify({ headTop, headEnd }));
+    await t.shot("library-tab-scrolled");
+
+    // The last row can scroll clear of the tab bar.
     const clear = await page.evaluate(() => {
         const rows = document.querySelectorAll(".library-row");
         const last = rows[rows.length - 1].getBoundingClientRect();
-        return Math.round(document.getElementById("library-create-btn").getBoundingClientRect().top - last.bottom);
+        return Math.round(document.getElementById("bottom-nav").getBoundingClientRect().top - last.bottom);
     });
-    check("the last row clears it", clear >= 0, String(clear));
+    check("the last row clears the tab bar", clear >= 0, String(clear));
     await page.evaluate(() => { document.getElementById("app-scroll").scrollTop = 0; });
 
     // Search finds a built-in by another name it goes by.

@@ -40,6 +40,41 @@ run({ prefix: "liveadd", workoutName: "Live Add", exercises: 2 }, "#/workouts", 
     await t.goToPill(2);
     await openAdd();
     check("the picker leaves out today's exercises", !(await pickerNames()).some(n => original.includes(n)));
+    // The Exercises tab's Filters sheet: Legs leaves only legs, with a chip.
+    const all = await t.api("GET", "/exercises");
+    await page.click("#picker-filter-btn");
+    await page.waitForSelector(".sheet-backdrop.open #picker-pill-row .filter-pill");
+    await t.settle();
+    await page.evaluate(() => [...document.querySelectorAll("#picker-pill-row .filter-pill")].find(p => p.textContent === "Legs").click());
+    await page.click("#picker-filter-show");
+    await page.waitForFunction(() => !document.querySelector(".sheet-backdrop"));
+    const legs = await pickerNames();
+    check("Filters: Legs shows only legs exercises, with a Legs chip",
+        legs.length > 0 && legs.every(n => all.find(e => e.name === n).category === "LEGS")
+        && (await page.$$eval("#picker-active-filters .filter-chip", cs => cs.map(c => c.textContent.replace("✕", "")))).join() === "Legs",
+        `${legs.length} rows`);
+    await page.click("#picker-active-filters .filter-chip");
+    await t.settle();
+    // The top stays put while the list scrolls under it, its grid lined up with the page's.
+    const head = () => page.evaluate(() => {
+        const h = document.querySelector(".pinned-head").getBoundingClientRect();
+        const [px, py] = getComputedStyle(document.querySelector(".pinned-head")).backgroundPosition.split(" ").map(parseFloat);
+        const mod = v => ((Math.round(v) % 28) + 28) % 28;
+        const s = document.getElementById("picker-search").getBoundingClientRect();
+        const under = document.elementFromPoint(window.innerWidth / 2, h.bottom - 4);
+        return { top: Math.round(h.top), search: Math.round(s.top), gridOk: mod(h.left + px) === 0 && mod(h.top + py) === 0,
+                 covers: !!under && !!under.closest(".pinned-head") };
+    });
+    const headBefore = await head();
+    await page.evaluate(() => document.getElementById("app-scroll").scrollBy(0, 900));
+    await t.settle();
+    const headAfter = await head();
+    check("the search and filters stay put while the list scrolls, nothing showing through",
+        headBefore.top === 0 && headAfter.top === 0 && headBefore.search === headAfter.search && headAfter.gridOk && headAfter.covers,
+        JSON.stringify({ headBefore, headAfter }));
+    await t.shot("live-add-01b-picker-scrolled");
+    await page.evaluate(() => { document.getElementById("app-scroll").scrollTop = 0; });
+    await t.settle();
     await page.click("#picker-cancel-btn");
     await showing(original[1]);
     check("Cancel adds nothing", (await titles()).length === 2);

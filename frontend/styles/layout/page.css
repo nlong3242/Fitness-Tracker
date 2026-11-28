@@ -180,16 +180,33 @@
     white-space: nowrap;
 }
 
-/* A page's main action floating just above the tab bar (the library's
-   Create Exercise). The page leaves room under its list for it. */
-.floating-btn {
-    position: fixed;
-    left: max(20px, calc(50% - 250px));
-    right: max(20px, calc(50% - 250px));
-    bottom: calc(var(--nav-height) + 6px);
-    z-index: 90;
-    padding: 13px;
-    font-size: 1.15em;
+/* A page's top that stays put while only its list scrolls under it (the
+   Exercises tab, the Add / Replace picker): the title, the search with
+   the filters and eye, and + Create Exercise. It starts at the very top
+   of the screen (over #app-scroll's top padding, the notch on an
+   iPhone), so it never moves when the list scrolls, and is painted like
+   the page so rows going under it vanish (its grid lined up by
+   utils/pageStrip.js alignPinnedHead). A sticky top counts from inside
+   #app-scroll's padding, hence the minus. */
+.pinned-head {
+    position: sticky;
+    top: calc(-1 * max(20px, env(safe-area-inset-top)));
+    z-index: 5;
+    margin-top: calc(-1 * max(20px, env(safe-area-inset-top)));
+    padding-top: max(20px, env(safe-area-inset-top));
+    padding-bottom: 2px;
+    background-color: var(--bg);
+    background-image:
+        linear-gradient(var(--grid-line) 1px, transparent 1px),
+        linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
+    background-size: 28px 28px;
+}
+
+/* + Create Exercise at the foot of a pinned top: the dashed + Add look,
+   a little slimmer. */
+.pinned-create-btn {
+    margin: 2px 0 10px;
+    padding: 11px;
 }
 
 /* A form's fields in one card, as on Profile (auth.css .auth-panel). */

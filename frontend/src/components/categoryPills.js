@@ -1,5 +1,4 @@
 import { CATEGORY_ORDER } from "../config.js";
-import { formatCategoryLabel } from "../utils/format.js";
 import { pixelArt } from "../utils/pixelArt.js";
 
 export function groupExercisesByCategory(exercises) {
@@ -11,20 +10,6 @@ export function groupExercisesByCategory(exercises) {
         groups.get(cat).push(ex);
     }
     return groups;
-}
-
-// One category picked at a time.
-export function renderCategoryPillRow(container, selectedCategory, onSelect) {
-    container.innerHTML = "";
-    for (const cat of ["ALL", ...CATEGORY_ORDER]) {
-        const btn = document.createElement("button");
-        btn.type = "button";
-        btn.className = "filter-pill";
-        if (cat === selectedCategory) btn.classList.add("selected");
-        btn.textContent = cat === "ALL" ? "All" : formatCategoryLabel(cat);
-        btn.onclick = function() { onSelect(cat); };
-        container.appendChild(btn);
-    }
 }
 
 // An eye, open (built-ins shown) or closed (hidden).

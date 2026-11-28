@@ -23,12 +23,6 @@ export function filterExercises(exercises, category, query, customOnly, more) {
     });
 }
 
-// The name, with a "Custom" tag on the user's own exercises.
-export function exerciseNameHtml(exercise) {
-    return `<span class="library-name">${escapeHtml(exercise.name)}</span>`
-        + (exercise.builtIn ? "" : `<span class="library-tag">Custom</span>`);
-}
-
 // Nothing to show: say why.
 export function emptyListMessage(category, query, customOnly) {
     const what = customOnly ? "Custom exercises" : "exercises";
@@ -37,23 +31,33 @@ export function emptyListMessage(category, query, customOnly) {
     return `No ${what} yet.`;
 }
 
-/* A row: the name, and under it a grey line with the equipment and a
-   Custom tag on the user's own (no line when there's neither); a ›.
-   The muscle group isn't repeated: it's the heading or the pill. */
+/* A row's text: the name, and under it a grey line with the equipment and
+   a Custom tag on the user's own (no line when there's neither). The
+   muscle group isn't repeated: it's the heading. nameClass: more classes
+   for the name (the picker's). */
+export function libraryRowTextHtml(exercise, nameClass) {
+    const sub = (exercise.equipment ? escapeHtml(exercise.equipment) : "")
+        + (exercise.builtIn ? "" : `<span class="library-tag">Custom</span>`);
+    return `<div class="library-row-text"><span class="library-name${nameClass ? " " + nameClass : ""}">${escapeHtml(exercise.name)}</span>`
+        + (sub ? `<span class="library-sub">${sub}</span>` : "")
+        + `</div>`;
+}
+
+// The library's row: its text and a ›, opening the exercise.
 function buildLibraryRow(exercise, onRowClick) {
     const li = document.createElement("li");
     li.className = "library-row";
     li.dataset.id = exercise.id;
-    const sub = (exercise.equipment ? escapeHtml(exercise.equipment) : "")
-        + (exercise.builtIn ? "" : `<span class="library-tag">Custom</span>`);
-    li.innerHTML = `<div class="library-row-text"><span class="library-name">${escapeHtml(exercise.name)}</span>`
-        + (sub ? `<span class="library-sub">${sub}</span>` : "")
-        + `</div><span class="library-chevron" aria-hidden="true">&#8250;</span>`;
+    li.innerHTML = libraryRowTextHtml(exercise)
+        + `<span class="library-chevron" aria-hidden="true">&#8250;</span>`;
     li.onclick = function() { onRowClick(exercise); };
     return li;
 }
 
-export function renderLibraryList(container, exercises, selectedCategory, onRowClick, query, customOnly, more) {
+/* buildRow(exercise) (optional): another kind of row, as the picker's
+   with a tick box; onRowClick is then unused. */
+export function renderLibraryList(container, exercises, selectedCategory, onRowClick, query, customOnly, more, buildRow) {
+    const rowFor = buildRow || (exercise => buildLibraryRow(exercise, onRowClick));
     container.innerHTML = "";
     const shown = filterExercises(exercises, selectedCategory, query, customOnly, more);
     if (shown.length === 0) {
@@ -77,7 +81,7 @@ export function renderLibraryList(container, exercises, selectedCategory, onRowC
 
             const ul = document.createElement("ul");
             for (const exercise of list) {
-                ul.appendChild(buildLibraryRow(exercise, onRowClick));
+                ul.appendChild(rowFor(exercise));
             }
             groupDiv.appendChild(ul);
             container.appendChild(groupDiv);
@@ -89,7 +93,7 @@ export function renderLibraryList(container, exercises, selectedCategory, onRowC
         container.appendChild(heading);
         const ul = document.createElement("ul");
         for (const exercise of shown) {
-            ul.appendChild(buildLibraryRow(exercise, onRowClick));
+            ul.appendChild(rowFor(exercise));
         }
         container.appendChild(ul);
     }

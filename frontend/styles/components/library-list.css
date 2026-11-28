@@ -107,9 +107,9 @@
 }
 
 /* Rows straight on the page, split by dashed lines (Home's card lines),
-   no box each. Room at the bottom for the floating Create. */
+   no box each. */
 .library-open {
-    padding-bottom: 72px;
+    padding-bottom: 8px;
 }
 
 .library-open .library-group {

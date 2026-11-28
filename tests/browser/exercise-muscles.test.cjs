@@ -153,10 +153,10 @@ run({ prefix: "exmuscle", workoutName: "Muscle Day", exercises: 1 }, "#/home", a
     await page.waitForSelector(`.library-row[data-id="${made.id}"]`);
     await t.settle();
     await page.evaluate(i => document.querySelector(`.library-row[data-id="${i}"]`).click(), made.id);
-    await page.waitForSelector(".exo-facts");
-    const facts = await page.$$eval(".exo-fact", fs => Object.fromEntries(fs.map(f => [f.querySelector(".exo-fact-label").textContent, f.querySelector(".exo-fact-value").textContent.trim()])));
-    check("the Overview: Primary muscles and Secondary muscles on their own lines",
-        facts["Primary muscles"] === "Chest, Shoulders, Triceps" && facts["Secondary muscles"] === "Biceps" && !("Muscles" in facts), JSON.stringify(facts));
+    await page.waitForSelector(".exo-box");
+    const facts = await page.evaluate(() => Object.fromEntries([...document.querySelectorAll(".exo-box")].map(f => [f.querySelector(".exo-box-label").textContent, f.querySelector(".exo-box-value").textContent.trim()])));
+    check("the Overview: Primary and Secondary muscle groups in boxes of their own",
+        facts["Primary muscle groups"] === "Chest, Shoulders, Triceps" && facts["Secondary muscle groups"] === "Biceps", JSON.stringify(facts));
     await page.click(".page-top .back-link");
     await page.waitForSelector("#library-filter-btn");
     await t.settle();

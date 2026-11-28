@@ -1,111 +1,198 @@
 /* Exercise Overview — components/exerciseOverview.js, on the exercise page
-   and in the live workout's exercise popup. Made for reading: the cues
-   are a roomy list at a larger size, one square bullet per step. */
+   and in the live workout's exercise popup. Laid out like the edit form
+   (pages/exercise-form.css): small capital headings (.exe-label), the
+   cues as numbered steps, the muscles and details in boxes with a small
+   label over the value. On the exercise page it sits on the page itself
+   (no card) under three tiles about you. */
 
-.exo-tags {
+/* The exercise page: the Overview without the History tab's card. */
+#exp-body.exp-body-open {
+    background: none;
+    border: none;
+    box-shadow: none;
+    padding: 0;
+}
+
+/* .exe-label (pages/exercise-form.css) loads later: two classes to win. */
+.exe-label.exo-sec {
+    margin: 24px 0 10px;
+}
+
+.exe-label.exo-sec:first-child {
+    margin-top: 4px;
+}
+
+/* You: Best set, Last time, Done. */
+.exo-stats {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+}
+
+.exo-stat {
     display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-    margin-bottom: 16px;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 82px;
+    padding: 10px 6px 12px;
+    text-align: center;
+    background-color: var(--input-bg);
+    border: 2px solid var(--frame);
+    border-radius: 4px;
+    box-shadow: 0 2px 0 var(--frame);
 }
 
-.exo-tag {
-    background-color: var(--surface-sunk);
-    border: 2px solid var(--frame-soft);
-    border-radius: 3px;
-    padding: 2px 8px;
-    font-size: 0.9em;
-    color: var(--text-primary);
+.exo-stat-label {
+    font-size: 0.72em;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    margin-bottom: 6px;
 }
 
-.exo-tag-kind {
+.exo-stat-value {
+    font-size: 1.1em;
+    font-weight: bold;
+    line-height: 1.2;
+}
+
+.exo-stat-value .exh-unit {
+    font-size: 0.8em;
+}
+
+.exo-stat-sub {
+    margin-top: 3px;
+    font-size: 0.78em;
     color: var(--text-muted);
 }
 
-.exo-tag-custom {
-    background-color: var(--accent-pink-light);
-    border-color: var(--accent-pink-shade);
-    color: var(--text-primary);
-}
-
-.exo-section {
-    padding: 14px 0 6px;
-    border-top: 2px dashed var(--border);
-}
-
-.exo-section:first-of-type {
-    border-top: none;
-    padding-top: 0;
-}
-
-.exo-heading {
-    margin: 0 0 10px;
-    font-size: 1.35em;
-}
-
-.exo-cues {
+/* How to do it: a number in a small pink box per step. Undoes the
+   framed-row look plain <li>s get (base/elements.css). */
+.exo-steps {
     list-style: none;
+    counter-reset: step;
     margin: 0;
     padding: 0;
 }
 
-/* Undo the framed-row look plain <li>s get (base/elements.css). */
-.exo-cues li {
+.exo-steps li {
+    counter-increment: step;
     display: block;
     position: relative;
     background: none;
     border: none;
     box-shadow: none;
     margin: 0 0 14px;
-    padding: 0 0 0 22px;
-    font-size: 1.15em;
-    line-height: 1.15;
+    padding: 0 0 0 40px;
+    font-size: 1.08em;
+    line-height: 1.3;
     color: var(--text-primary);
 }
 
-.exo-cues li::before {
-    content: "";
+.exo-steps li::before {
+    content: counter(step);
     position: absolute;
-    left: 2px;
-    top: 0.5em;
-    width: 8px;
-    height: 8px;
-    background-color: var(--accent-pink-deep);
-}
-
-.exo-facts {
-    display: grid;
-    gap: 8px;
-}
-
-.exo-fact {
+    left: 0;
+    top: -1px;
+    width: 26px;
+    height: 26px;
     display: flex;
-    justify-content: space-between;
-    gap: 16px;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    background-color: var(--accent-pink);
+    border: 2px solid var(--frame);
+    border-radius: 3px;
+    font-size: 0.85em;
+    font-weight: bold;
 }
 
-.exo-fact-label {
+/* A small label over its value, as the edit form's boxes (not tappable). */
+.exo-box {
+    display: block;
+    margin: 0 0 10px;
+    padding: 12px 14px 14px;
+    background-color: var(--input-bg);
+    border: 2px solid var(--frame);
+    border-radius: 4px;
+    box-shadow: 0 2px 0 var(--frame);
+}
+
+.exo-box-label {
+    display: block;
+    margin-bottom: 6px;
+    font-size: 0.9em;
     color: var(--text-muted);
 }
 
-.exo-fact-value {
-    text-align: right;
+.exo-box-value {
+    display: block;
+    font-size: 1.2em;
+    font-weight: bold;
+    line-height: 1.25;
+}
+
+/* Details: two columns of smaller boxes. */
+.exo-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+}
+
+.exo-grid .exo-box {
+    margin: 0;
+}
+
+.exo-grid .exo-box-value {
+    font-size: 1.05em;
+}
+
+/* Also called · Built-in. */
+.exo-foot {
+    margin: 12px 0 0;
+    font-size: 0.85em;
+    color: var(--text-muted);
+    line-height: 1.3;
 }
 
 .exo-notes {
     margin: 0;
     white-space: pre-wrap;
     word-break: break-word;
-    line-height: 1.15;
+    line-height: 1.25;
 }
 
 .exo-empty {
     color: var(--text-muted);
+    font-weight: normal;
     margin: 0;
 }
 
 .exo-pending {
     display: block;
-    font-size: 0.85rem;
+    margin-top: 2px;
+    font-size: 0.8rem;
+    font-weight: normal;
     color: var(--text-muted);
+}
+
+/* The exercise page's ⋮ without its box: three pixels, a little larger. */
+.more-btn-bare .more-box,
+.more-btn-bare[aria-expanded="true"] .more-box {
+    background: none;
+    border: none;
+    box-shadow: none;
+}
+
+.more-btn-bare .more-box svg {
+    width: 4px;
+    height: 20px;
+}
+
+@media (hover: hover) {
+    .more-btn-bare:hover .more-box {
+        background: none;
+        opacity: 0.7;
+    }
 }

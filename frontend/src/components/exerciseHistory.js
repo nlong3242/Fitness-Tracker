@@ -175,7 +175,6 @@ function addDays(iso, n) {
    pace. Weight & distance: Best set, the most weight (then the longest
    distance), with its time if it has one. A unilateral exercise's best gets a line per side in a wide card. */
 function recordsHtml(records) {
-    const type = records.logType || "WEIGHT_REPS";
     const card = (label, value, sub) => `
         <div class="exh-record">
             <div class="exh-record-label">${label}</div>
@@ -183,8 +182,29 @@ function recordsHtml(records) {
             <div class="exh-record-sub">${sub}</div>
         </div>`;
     const unit = u => `<span class="exh-unit"> ${u}</span>`;
+    const best = bestFormat(records);
+    return recordCardsHtml(records, best, card, unit);
+}
 
-    // The type's best: its card label, and a record's value and small print.
+/* The records' best set, for the exercise page's Overview tile:
+   { label, value (HTML), date, side } or null before any finished set.
+   A unilateral exercise's: the two-sided one if any, else the left, else
+   the right, its side ("L" / "R") in side. */
+export function bestSetSummary(records) {
+    if (!records) return null;
+    const best = bestFormat(records);
+    const [side, r] = records.bestSet ? [null, records.bestSet]
+        : records.bestLeft ? ["L", records.bestLeft]
+        : records.bestRight ? ["R", records.bestRight] : [null, null];
+    if (!r) return null;
+    return { label: best.label, value: best.value(r), date: r.date, side };
+}
+
+/* The type's best: its card label, and a record's value (HTML, units
+   small) and small print. Used by the Records cards and bestSetSummary. */
+function bestFormat(records) {
+    const type = records.logType || "WEIGHT_REPS";
+    const unit = u => `<span class="exh-unit"> ${u}</span>`;
     let best;
     if (type === "WEIGHT_REPS") {
         best = { label: "Best set", value: r => `${kg(r.weight)}${unit("kg")} × ${r.reps}`,
@@ -200,7 +220,10 @@ function recordsHtml(records) {
     } else {
         best = { label: "Longest time", value: r => formatDuration(r.durationSeconds), sub: r => shortDate(r.date) };
     }
+    return best;
+}
 
+function recordCardsHtml(records, best, card, unit) {
     const cards = [];
     // Heaviest weight leads with the weight alone; its reps stay as small
     // print so 87.5 × 1 and 87.5 × 9 can still be told apart.

@@ -3,7 +3,7 @@ import { resetExercise } from "../components/resetExercise.js";
 import { createMoreButton } from "../components/actionMenu.js";
 import { clearNavGuard } from "../components/bottomNav.js";
 import { renderExerciseHistory } from "../components/exerciseHistory.js";
-import { exerciseOverviewHtml } from "../components/exerciseOverview.js";
+import { exerciseOverviewHtml, fillOverviewStats } from "../components/exerciseOverview.js";
 import { showConfirmModal } from "../components/modals.js";
 import { escapeHtml } from "../utils/format.js";
 import { setRoute } from "../router.js";
@@ -52,12 +52,15 @@ export function renderExercisePage(exercise, opts) {
             b.setAttribute("aria-selected", String(on));
         }
         const body = document.getElementById("exp-body");
+        // The Overview sits on the page itself; History keeps its card.
+        body.classList.toggle("exp-body-open", tab === "overview");
         if (tab === "history") {
             renderExerciseHistory(body, exercise.id, {
                 onOpenSession: function(session) { openSession(exercise, opts, session); }
             });
         } else {
-            body.innerHTML = exerciseOverviewHtml(exercise);
+            body.innerHTML = exerciseOverviewHtml(exercise, { stats: true });
+            fillOverviewStats(body, exercise.id);
         }
     }
     for (const b of container.querySelectorAll(".exp-tabs .filter-pill")) {
@@ -68,9 +71,11 @@ export function renderExercisePage(exercise, opts) {
     document.getElementById("exp-back-btn").onclick = function() { opts.onBack(); };
 
     if (!opts.workout) {
-        container.querySelector(".page-top").appendChild(createMoreButton(`Options for ${exercise.name}`, function() {
+        const more = createMoreButton(`Options for ${exercise.name}`, function() {
             return exerciseMenu(exercise, opts);
-        }));
+        });
+        more.classList.add("more-btn-bare");
+        container.querySelector(".page-top").appendChild(more);
     }
 }
 

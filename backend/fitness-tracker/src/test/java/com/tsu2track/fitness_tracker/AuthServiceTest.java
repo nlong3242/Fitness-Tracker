@@ -9,6 +9,7 @@ import java.time.Instant;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
@@ -40,6 +41,13 @@ class AuthServiceTest {
     @Autowired PasswordEncoder passwordEncoder;
     @Autowired MovableClock clock;
 
+    // The lockout counters live as long as the shared AuthService: a day on,
+    // whatever an earlier test left has lapsed.
+    @BeforeEach
+    void forgetEarlierTestsFailures() {
+        clock.advance(Duration.ofDays(1));
+    }
+
     @Test
     void signupLogsInAndTheTokenIdentifiesTheUser() {
         var result = auth.signup("  Long@Example.COM ", PASSWORD, TestAuth.INVITE_CODE);
@@ -52,7 +60,7 @@ class AuthServiceTest {
     void loginIgnoresEmailCaseAndSpaces() {
         auth.signup("long@example.com", PASSWORD, TestAuth.INVITE_CODE);
 
-        var result = auth.login(" LONG@example.com ", PASSWORD);
+        var result = login(" LONG@example.com ", PASSWORD);
 
         assertThat(auth.authenticate(result.token()).map(u -> u.email())).contains("long@example.com");
     }
@@ -125,8 +133,8 @@ class AuthServiceTest {
     void wrongPasswordAndUnknownEmailGetTheSameAnswer() {
         auth.signup("long@example.com", PASSWORD, TestAuth.INVITE_CODE);
 
-        var wrongPassword = rejection(() -> auth.login("long@example.com", "nope nope"));
-        var unknownEmail = rejection(() -> auth.login("someone@example.com", PASSWORD));
+        var wrongPassword = rejection(() -> login("long@example.com", "nope nope"));
+        var unknownEmail = rejection(() -> login("someone@example.com", PASSWORD));
 
         assertThat(wrongPassword.getStatus()).isEqualTo(HttpStatus.UNAUTHORIZED);
         assertThat(unknownEmail.getStatus()).isEqualTo(HttpStatus.UNAUTHORIZED);
@@ -136,29 +144,29 @@ class AuthServiceTest {
     @Test
     void fiveWrongPasswordsLockTheEmailForFifteenMinutes() {
         auth.signup("long@example.com", PASSWORD, TestAuth.INVITE_CODE);
-        for (int i = 0; i < 5; i++) rejection(() -> auth.login("long@example.com", "nope nope"));
+        for (int i = 0; i < 5; i++) rejection(() -> login("long@example.com", "nope nope"));
 
         // Locked even with the right password.
-        assertRejected(() -> auth.login("long@example.com", PASSWORD), HttpStatus.TOO_MANY_REQUESTS, "(credentials)");
-        assertThat(rejection(() -> auth.login("long@example.com", PASSWORD)).getMessage())
+        assertRejected(() -> login("long@example.com", PASSWORD), HttpStatus.TOO_MANY_REQUESTS, "(credentials)");
+        assertThat(rejection(() -> login("long@example.com", PASSWORD)).getMessage())
             .isEqualTo("Too many attempts. Try again in 15 minutes.");
 
         clock.advance(Duration.ofMinutes(14));
-        assertThat(rejection(() -> auth.login("long@example.com", PASSWORD)).getMessage())
+        assertThat(rejection(() -> login("long@example.com", PASSWORD)).getMessage())
             .isEqualTo("Too many attempts. Try again in 1 minute.");
 
         clock.advance(Duration.ofMinutes(2));
-        assertThat(auth.login("long@example.com", PASSWORD).token()).isNotBlank();
+        assertThat(login("long@example.com", PASSWORD).token()).isNotBlank();
     }
 
     @Test
     void aSuccessfulLoginClearsEarlierFailures() {
         auth.signup("long@example.com", PASSWORD, TestAuth.INVITE_CODE);
-        for (int i = 0; i < 4; i++) rejection(() -> auth.login("long@example.com", "nope nope"));
-        auth.login("long@example.com", PASSWORD);
-        for (int i = 0; i < 4; i++) rejection(() -> auth.login("long@example.com", "nope nope"));
+        for (int i = 0; i < 4; i++) rejection(() -> login("long@example.com", "nope nope"));
+        login("long@example.com", PASSWORD);
+        for (int i = 0; i < 4; i++) rejection(() -> login("long@example.com", "nope nope"));
 
-        assertThat(auth.login("long@example.com", PASSWORD).token()).isNotBlank();
+        assertThat(login("long@example.com", PASSWORD).token()).isNotBlank();
     }
 
     @Test
@@ -199,7 +207,7 @@ class AuthServiceTest {
     @Test
     void logoutEndsOnlyThatDevicesLogin() {
         String phone = auth.signup("long@example.com", PASSWORD, TestAuth.INVITE_CODE).token();
-        String laptop = auth.login("long@example.com", PASSWORD).token();
+        String laptop = login("long@example.com", PASSWORD).token();
 
         auth.logout(phone);
 
@@ -210,7 +218,7 @@ class AuthServiceTest {
     @Test
     void logoutEverywhereEndsEveryDevicesLogin() {
         var phone = auth.signup("long@example.com", PASSWORD, TestAuth.INVITE_CODE);
-        String laptop = auth.login("long@example.com", PASSWORD).token();
+        String laptop = login("long@example.com", PASSWORD).token();
         String friends = auth.signup("friend@example.com", PASSWORD, TestAuth.INVITE_CODE).token();
 
         auth.logoutEverywhere(phone.user().id());
@@ -223,7 +231,7 @@ class AuthServiceTest {
     @Test
     void changingThePasswordKeepsThisDeviceAndLogsOutTheOthers() {
         var phone = auth.signup("long@example.com", PASSWORD, TestAuth.INVITE_CODE);
-        String laptop = auth.login("long@example.com", PASSWORD).token();
+        String laptop = login("long@example.com", PASSWORD).token();
         String friends = auth.signup("friend@example.com", PASSWORD, TestAuth.INVITE_CODE).token();
 
         auth.changePassword(phone.user().id(), phone.token(), PASSWORD, "battery staple");
@@ -231,8 +239,8 @@ class AuthServiceTest {
         assertThat(auth.authenticate(phone.token())).isPresent();
         assertThat(auth.authenticate(laptop)).isEmpty();
         assertThat(auth.authenticate(friends)).isPresent();
-        assertThat(auth.login("long@example.com", "battery staple").token()).isNotBlank();
-        assertRejected(() -> auth.login("long@example.com", PASSWORD), HttpStatus.UNAUTHORIZED, "(credentials)");
+        assertThat(login("long@example.com", "battery staple").token()).isNotBlank();
+        assertRejected(() -> login("long@example.com", PASSWORD), HttpStatus.UNAUTHORIZED, "(credentials)");
     }
 
     @Test
@@ -243,11 +251,11 @@ class AuthServiceTest {
             HttpStatus.BAD_REQUEST, "currentPassword");
         assertThat(rejection(() -> auth.changePassword(phone.user().id(), phone.token(), "nope nope", "battery staple"))
             .getMessage()).isEqualTo("Current password is incorrect.");
-        assertThat(auth.login("long@example.com", PASSWORD).token()).isNotBlank();
+        assertThat(login("long@example.com", PASSWORD).token()).isNotBlank();
     }
 
     @Test
-    void wrongCurrentPasswordsCountTowardTheLockout() {
+    void wrongCurrentPasswordsLockOnTheirOwnCounter() {
         var phone = auth.signup("long@example.com", PASSWORD, TestAuth.INVITE_CODE);
         for (int i = 0; i < 5; i++) {
             rejection(() -> auth.changePassword(phone.user().id(), phone.token(), "nope nope", "battery staple"));
@@ -255,7 +263,89 @@ class AuthServiceTest {
 
         assertRejected(() -> auth.changePassword(phone.user().id(), phone.token(), PASSWORD, "battery staple"),
             HttpStatus.TOO_MANY_REQUESTS, "currentPassword");
-        assertRejected(() -> auth.login("long@example.com", PASSWORD), HttpStatus.TOO_MANY_REQUESTS, "(credentials)");
+        assertRejected(() -> auth.confirmPassword(phone.user().id(), PASSWORD, "password", "Password is incorrect."),
+            HttpStatus.TOO_MANY_REQUESTS, "password");
+        // Login has its own counters.
+        assertThat(login("long@example.com", PASSWORD).token()).isNotBlank();
+    }
+
+    // M3: an attacker locking the email's login can't stop its owner, signed
+    // in on their phone, from changing the password or deleting the account.
+    @Test
+    void aLockedOutEmailsSignedInOwnerCanStillChangeThePassword() {
+        var phone = auth.signup("long@example.com", PASSWORD, TestAuth.INVITE_CODE);
+        for (int i = 0; i < 25; i++) {
+            String ip = "203.0.113." + i;
+            rejection(() -> auth.login("long@example.com", "nope nope", ip));
+        }
+        assertRejected(() -> auth.login("long@example.com", PASSWORD, "198.51.100.7"),
+            HttpStatus.TOO_MANY_REQUESTS, "(credentials)");
+
+        auth.changePassword(phone.user().id(), phone.token(), PASSWORD, "battery staple");
+
+        assertThat(auth.authenticate(phone.token())).isPresent();
+    }
+
+    // Locked from one IP, the same email still logs in from another, until
+    // MAX_FAILED_LOGINS_PER_EMAIL wrong ones from anywhere lock it everywhere.
+    @Test
+    void theLoginLockIsPerEmailAndIpWithALooserPerEmailLimit() {
+        auth.signup("long@example.com", PASSWORD, TestAuth.INVITE_CODE);
+        for (int i = 0; i < 5; i++) rejection(() -> auth.login("long@example.com", "nope nope", "203.0.113.1"));
+
+        assertRejected(() -> auth.login("long@example.com", PASSWORD, "203.0.113.1"),
+            HttpStatus.TOO_MANY_REQUESTS, "(credentials)");
+        assertThat(auth.login("long@example.com", PASSWORD, "198.51.100.7").token()).isNotBlank();
+
+        // A success clears the email's count; 20 more from 20 IPs lock it.
+        for (int i = 0; i < 20; i++) {
+            String ip = "192.0.2." + i;
+            assertRejected(() -> auth.login("long@example.com", "nope nope", ip), HttpStatus.UNAUTHORIZED, "(credentials)");
+        }
+        assertRejected(() -> auth.login("long@example.com", PASSWORD, "198.51.100.7"),
+            HttpStatus.TOO_MANY_REQUESTS, "(credentials)");
+
+        clock.advance(Duration.ofMinutes(16));
+        assertThat(auth.login("long@example.com", PASSWORD, "198.51.100.7").token()).isNotBlank();
+    }
+
+    @Test
+    void failuresBelowTheLimitAreForgottenAfterFifteenMinutes() {
+        auth.signup("long@example.com", PASSWORD, TestAuth.INVITE_CODE);
+        for (int i = 0; i < 4; i++) rejection(() -> login("long@example.com", "nope nope"));
+        clock.advance(Duration.ofMinutes(15));
+        for (int i = 0; i < 4; i++) rejection(() -> login("long@example.com", "nope nope"));
+
+        assertThat(login("long@example.com", PASSWORD).token()).isNotBlank();
+    }
+
+    // 1-04: BCrypt reads 72 bytes, so "<right 72 bytes>XYZ" would have matched.
+    @Test
+    void aPasswordOverSeventyTwoBytesIsWrongAtLoginAndConfirm() {
+        String seventyTwo = "a".repeat(72);
+        var phone = auth.signup("long@example.com", seventyTwo, TestAuth.INVITE_CODE);
+
+        assertRejected(() -> login("long@example.com", seventyTwo + "XYZ"), HttpStatus.UNAUTHORIZED, "(credentials)");
+        assertRejected(() -> auth.confirmPassword(phone.user().id(), seventyTwo + "XYZ", "password", "Password is incorrect."),
+            HttpStatus.BAD_REQUEST, "password");
+        assertThat(login("long@example.com", seventyTwo).token()).isNotBlank();
+    }
+
+    // 8-06: at most 20 logins per account; a new one ends the least recently used.
+    @Test
+    void anAccountKeepsAtMostTwentyTokens() {
+        String first = auth.signup("long@example.com", PASSWORD, TestAuth.INVITE_CODE).token();
+        String second = null;
+        for (int i = 0; i < 20; i++) {
+            clock.advance(Duration.ofSeconds(1));
+            String token = login("long@example.com", PASSWORD).token();
+            if (i == 0) second = token;
+        }
+
+        Long userId = userRepository.findByEmail("long@example.com").orElseThrow().getId();
+        assertThat(tokenRepository.findAll().stream().filter(t -> t.getUserId().equals(userId))).hasSize(20);
+        assertThat(auth.authenticate(first)).isEmpty();
+        assertThat(auth.authenticate(second)).isPresent();
     }
 
     @Test
@@ -271,6 +361,12 @@ class AuthServiceTest {
         assertThat(auth.authenticate("made-up")).isEmpty();
         assertThat(auth.authenticate("")).isEmpty();
         assertThat(auth.authenticate(null)).isEmpty();
+    }
+
+    private static final String IP = "127.0.0.1";
+
+    private AuthService.LoginResult login(String email, String password) {
+        return auth.login(email, password, IP);
     }
 
     private Long ownerOf(String table) {

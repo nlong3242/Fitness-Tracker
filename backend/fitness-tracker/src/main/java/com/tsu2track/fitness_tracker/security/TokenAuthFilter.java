@@ -1,8 +1,6 @@
 package com.tsu2track.fitness_tracker.security;
 
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -10,17 +8,17 @@ import java.util.Set;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.MediaType;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
+import org.springframework.security.web.util.matcher.OrRequestMatcher;
+import org.springframework.security.web.util.matcher.RequestMatcher;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import tools.jackson.databind.ObjectMapper;
 
-import com.tsu2track.fitness_tracker.ValidationExceptionHandler.FieldErrorDetail;
-import com.tsu2track.fitness_tracker.ValidationExceptionHandler.ValidationErrorResponse;
 import com.tsu2track.fitness_tracker.service.AuthService;
 
 import jakarta.servlet.FilterChain;
@@ -28,14 +26,25 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
-/* Every request except sign-up and login must carry a login token:
-   "Authorization: Bearer <token>". A valid one puts its AuthUser in the
-   security context; anything else gets a 401 the client answers by
-   showing the login page. */
+/* Every request except sign-up, login, the health check and the app's own
+   pages must carry a login token: "Authorization: Bearer <token>". A valid
+   one puts its AuthUser in the security context; anything else gets a 401
+   the client answers by showing the login page. */
 @Component
 public class TokenAuthFilter extends OncePerRequestFilter {
 
     public static final Set<String> OPEN_PATHS = Set.of("/auth/signup", "/auth/login");
+
+    /* GETs open without a token: the health check and the front end's files,
+       when the server also serves the app (one address, as on Railway).
+       Everything else, the whole API, still needs one. */
+    public static final List<String> PUBLIC_GET_PATHS = List.of(
+        "/", "/index.html", "/manifest.webmanifest", "/privacy.html", "/health",
+        "/src/**", "/styles/**", "/fonts/**", "/icons/**", "/images/**");
+    public static final RequestMatcher PUBLIC_GETS = new OrRequestMatcher(PUBLIC_GET_PATHS.stream()
+        .map(path -> (RequestMatcher) PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.GET, path))
+        .toList());
+
     private static final String BEARER = "Bearer ";
 
     private final AuthService authService;
@@ -55,7 +64,8 @@ public class TokenAuthFilter extends OncePerRequestFilter {
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
         return HttpMethod.OPTIONS.matches(request.getMethod())
-            || OPEN_PATHS.contains(request.getRequestURI());
+            || OPEN_PATHS.contains(request.getRequestURI())
+            || PUBLIC_GETS.matches(request);
     }
 
     @Override
@@ -67,7 +77,8 @@ public class TokenAuthFilter extends OncePerRequestFilter {
         Optional<AuthUser> user = authService.authenticate(
             bearerToken(request.getHeader(HttpHeaders.AUTHORIZATION)));
         if (user.isEmpty()) {
-            writeUnauthorized(request, response);
+            ErrorBodies.write(request, response, objectMapper, HttpStatus.UNAUTHORIZED,
+                "Authorization", "missing, invalid or expired login");
             return;
         }
 
@@ -82,19 +93,5 @@ public class TokenAuthFilter extends OncePerRequestFilter {
         } finally {
             SecurityContextHolder.clearContext();
         }
-    }
-
-    private void writeUnauthorized(HttpServletRequest request, HttpServletResponse response) throws IOException {
-        var body = new ValidationErrorResponse(
-            Instant.now().toString(),
-            HttpStatus.UNAUTHORIZED.value(),
-            "Unauthorized",
-            request.getRequestURI(),
-            List.of(new FieldErrorDetail("Authorization", "missing, invalid or expired login"))
-        );
-        response.setStatus(HttpStatus.UNAUTHORIZED.value());
-        response.setContentType(MediaType.APPLICATION_JSON_VALUE);
-        response.setCharacterEncoding(StandardCharsets.UTF_8.name());
-        response.getWriter().write(objectMapper.writeValueAsString(body));
     }
 }

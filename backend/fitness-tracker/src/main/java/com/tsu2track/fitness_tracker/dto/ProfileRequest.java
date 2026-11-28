@@ -2,6 +2,8 @@ package com.tsu2track.fitness_tracker.dto;
 
 import java.time.LocalDate;
 
+import com.tsu2track.fitness_tracker.validation.InDateWindow;
+
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
@@ -16,6 +18,7 @@ public record ProfileRequest(
     String name,
 
     @Past(message = "Date of birth must be in the past.")
+    @InDateWindow
     LocalDate birthDate,
 
     @Min(value = 100, message = "Height must be between 100 and 250 cm.")

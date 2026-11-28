@@ -2,6 +2,8 @@ package com.tsu2track.fitness_tracker;
 
 import java.time.LocalDate;
 
+import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.format.annotation.DateTimeFormat.ISO;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -15,6 +17,7 @@ import com.tsu2track.fitness_tracker.dto.RestSecondsRequest;
 import com.tsu2track.fitness_tracker.dto.RestTimerRequest;
 import com.tsu2track.fitness_tracker.dto.WorkoutTimerRequest;
 import com.tsu2track.fitness_tracker.service.ProfileService;
+import com.tsu2track.fitness_tracker.validation.DateWindow;
 
 import jakarta.validation.Valid;
 
@@ -22,9 +25,11 @@ import jakarta.validation.Valid;
 @RequestMapping("/profile")
 public class ProfileController {
     private final ProfileService profileService;
+    private final DateWindow dateWindow;
 
-    public ProfileController(ProfileService profileService) {
+    public ProfileController(ProfileService profileService, DateWindow dateWindow) {
         this.profileService = profileService;
+        this.dateWindow = dateWindow;
     }
 
     // 204 until the profile is first saved (the app then asks for it).
@@ -36,11 +41,12 @@ public class ProfileController {
     }
 
     // PUT: one profile per account, saved whole each time. weekStart (the
-    // Monday of the user's week) dates a weekly goal change.
+    // Monday of the user's week) dates a weekly goal change; it's kept to the
+    // server's week give or take a day, so a change can't be backdated.
     @PutMapping
     public UserProfile save(@Valid @RequestBody ProfileRequest body,
-                            @RequestParam(required = false) LocalDate weekStart) {
-        return profileService.save(body, weekStart);
+                            @RequestParam(required = false) @DateTimeFormat(iso = ISO.DATE) LocalDate weekStart) {
+        return profileService.save(body, dateWindow.clientWeekStart(weekStart));
     }
 
     // The rest timer's length (Settings), saved on its own so the profile

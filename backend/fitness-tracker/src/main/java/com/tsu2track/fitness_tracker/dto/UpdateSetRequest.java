@@ -8,8 +8,8 @@ import jakarta.validation.constraints.PositiveOrZero;
 
 // As CreateSetRequest: the set's LogType decides which numbers it needs.
 public record UpdateSetRequest(
-    @PositiveOrZero Double weight,
-    @Min(1) Integer reps,
+    @PositiveOrZero @DecimalMax("2000") Double weight,
+    @Min(1) @Max(9999) Integer reps,
     @Min(1) @Max(59999) Integer durationSeconds,
     @Positive @DecimalMax("1000") Double distanceKm
 ) {}

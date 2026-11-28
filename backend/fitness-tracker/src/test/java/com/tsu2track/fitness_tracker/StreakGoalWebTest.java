@@ -6,6 +6,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.time.Clock;
 import java.time.LocalDate;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -14,6 +15,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
+import org.springframework.test.context.bean.override.convention.TestBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -30,6 +32,10 @@ class StreakGoalWebTest {
 
     // This week's Monday, and n weeks back.
     private static final LocalDate THIS_WEEK = LocalDate.of(2026, 10, 26);
+
+    // The app's today must be the server's give or take a day (DateWindow).
+    @TestBean Clock clock;
+    static Clock clock() { return new TestClock(); }
 
     @Autowired MockMvc mvc;
     @Autowired WorkoutRepository workouts;
@@ -124,6 +130,7 @@ class StreakGoalWebTest {
 
     // The weekly goal as saved from the profile page in that week.
     private void goal(int goal, LocalDate weekStart) throws Exception {
+        TestClock.on(clock, weekStart);
         mvc.perform(put("/profile").param("weekStart", weekStart.toString()).header("Authorization", bearer)
                 .contentType(MediaType.APPLICATION_JSON).content("{\"name\": \"Long\", \"weeklyGoal\": " + goal + "}"))
             .andExpect(status().isOk());

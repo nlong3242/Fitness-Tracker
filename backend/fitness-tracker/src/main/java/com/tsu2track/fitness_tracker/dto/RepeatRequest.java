@@ -2,6 +2,8 @@ package com.tsu2track.fitness_tracker.dto;
 
 import java.time.LocalDate;
 
+import com.tsu2track.fitness_tracker.validation.InDateWindow;
+
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 
@@ -10,6 +12,6 @@ import jakarta.validation.constraints.Min;
 public record RepeatRequest(
     @Min(1) @Max(127) Integer weekdays,
     @Min(1) @Max(365) Integer everyDays,
-    LocalDate startDate,
-    LocalDate endDate
+    @InDateWindow LocalDate startDate,
+    @InDateWindow LocalDate endDate
 ) {}

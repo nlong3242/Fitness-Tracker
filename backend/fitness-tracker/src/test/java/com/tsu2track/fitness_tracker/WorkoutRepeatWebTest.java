@@ -12,6 +12,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.time.Clock;
 import java.time.LocalDate;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -20,6 +21,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
+import org.springframework.test.context.bean.override.convention.TestBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.transaction.annotation.Transactional;
@@ -38,6 +40,10 @@ class WorkoutRepeatWebTest {
     private static final int MON_THU = 0b0001001;
     private static final int TUE_FRI = 0b0010010;
 
+    // The app's today must be the server's give or take a day (DateWindow).
+    @TestBean Clock clock;
+    static Clock clock() { return new TestClock(); }
+
     @Autowired MockMvc mvc;
     @Autowired AuthService authService;
     @Autowired WorkoutRepeatRepository repeatRepository;
@@ -47,6 +53,7 @@ class WorkoutRepeatWebTest {
 
     @BeforeEach
     void setUp() throws Exception {
+        TestClock.real(clock);   // a login made after a later test day would have run out
         bearer = "Bearer " + authService.signup("rule@example.com", "password123", TestAuth.INVITE_CODE).token();
         workout = idOf(mvc.perform(post("/workouts").header("Authorization", bearer)
             .contentType(MediaType.APPLICATION_JSON).content("{\"name\": \"Upper\"}")));
@@ -355,15 +362,18 @@ class WorkoutRepeatWebTest {
     // --- helpers ---
 
     private ResultActions current(LocalDate today) throws Exception {
+        TestClock.on(clock, today);
         return mvc.perform(get("/workouts/" + workout + "/repeat?today=" + today).header("Authorization", bearer));
     }
 
     private ResultActions set(LocalDate today, String body) throws Exception {
+        TestClock.on(clock, today);
         return mvc.perform(put("/workouts/" + workout + "/repeat?today=" + today).header("Authorization", bearer)
             .contentType(MediaType.APPLICATION_JSON).content(body));
     }
 
     private ResultActions stop(LocalDate today) throws Exception {
+        TestClock.on(clock, today);
         return mvc.perform(delete("/workouts/" + workout + "/repeat?today=" + today).header("Authorization", bearer));
     }
 

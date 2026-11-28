@@ -17,6 +17,7 @@ import com.tsu2track.fitness_tracker.dto.UpdateExerciseRequest;
 import com.tsu2track.fitness_tracker.service.ExerciseService;
 
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Size;
 
 @RestController
 public class ExerciseController {
@@ -104,14 +105,16 @@ public class ExerciseController {
 
     // ----- Notes -----
 
+    // Up to 5000 characters, what the notes columns hold (3-05).
     public static class NoteBody {
+        @Size(max = 5000, message = "A note can be at most 5000 characters.")
         private String content;
         public String getContent() { return content; }
         public void setContent(String content) { this.content = content; }
     }
 
     @PutMapping("/exercises/{id}/note")
-    public Exercise updateNote(@PathVariable Long id, @RequestBody NoteBody body) {
+    public Exercise updateNote(@PathVariable Long id, @Valid @RequestBody NoteBody body) {
         return exerciseService.updateNote(id, body.getContent());
     }
 }

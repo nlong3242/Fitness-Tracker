@@ -21,6 +21,7 @@ import com.tsu2track.fitness_tracker.dto.CreateScheduledWorkoutRequest;
 import com.tsu2track.fitness_tracker.dto.UpdateScheduledWorkoutRequest;
 import com.tsu2track.fitness_tracker.security.CurrentUser;
 import com.tsu2track.fitness_tracker.service.CalendarPlans;
+import com.tsu2track.fitness_tracker.validation.DateWindow;
 
 import jakarta.validation.Valid;
 
@@ -35,17 +36,20 @@ public class ScheduledWorkoutController {
     private final WorkoutRepository workoutRepository;
     private final SessionRepository sessionRepository;
     private final CalendarPlans calendarPlans;
+    private final DateWindow dateWindow;
 
     public ScheduledWorkoutController(
         ScheduledWorkoutRepository scheduledWorkoutRepository,
         WorkoutRepository workoutRepository,
         SessionRepository sessionRepository,
-        CalendarPlans calendarPlans
+        CalendarPlans calendarPlans,
+        DateWindow dateWindow
     ) {
         this.scheduledWorkoutRepository = scheduledWorkoutRepository;
         this.workoutRepository = workoutRepository;
         this.sessionRepository = sessionRepository;
         this.calendarPlans = calendarPlans;
+        this.dateWindow = dateWindow;
     }
 
     @GetMapping
@@ -53,6 +57,8 @@ public class ScheduledWorkoutController {
         @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
         @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to
     ) {
+        dateWindow.check("from", from);
+        dateWindow.check("to", to);
         if (to.isBefore(from)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "'to' must be on or after 'from'");
         }
@@ -66,7 +72,7 @@ public class ScheduledWorkoutController {
     public List<ScheduledWorkout> getByDate(
         @PathVariable @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date
     ) {
-        return calendarPlans.on(date);
+        return calendarPlans.on(dateWindow.check("date", date));
     }
 
     @PostMapping

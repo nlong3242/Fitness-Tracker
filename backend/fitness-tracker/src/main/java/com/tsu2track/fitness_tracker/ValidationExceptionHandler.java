@@ -1,23 +1,46 @@
 package com.tsu2track.fitness_tracker;
 
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.stream.Collectors;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.context.MessageSourceResolvable;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.AuthenticationException;
+import org.springframework.validation.FieldError;
+import org.springframework.web.ErrorResponse;
+import org.springframework.web.HttpMediaTypeNotAcceptableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.HandlerMethodValidationException;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.server.ResponseStatusException;
 
 import tools.jackson.databind.DatabindException;
 import tools.jackson.databind.exc.InvalidFormatException;
 
 import jakarta.servlet.http.HttpServletRequest;
 
+/* Every error the API answers has this one shape (3-12):
+   {timestamp, status, error, path, errors: [{field, message}]}.
+   Messages are ours, never an exception's own text: a field's rule, a
+   ResponseStatusException's reason (written for the user), or for
+   anything unexpected just "Something went wrong." (the details go to
+   the log). field is "(request)" when no one field is to blame. */
 @RestControllerAdvice
 public class ValidationExceptionHandler {
+    private static final Logger log = LoggerFactory.getLogger(ValidationExceptionHandler.class);
+    private static final String NO_FIELD = "(request)";
 
     public record FieldErrorDetail(String field, String message) {}
 
@@ -36,14 +59,38 @@ public class ValidationExceptionHandler {
         List<FieldErrorDetail> details = ex.getBindingResult().getFieldErrors().stream()
             .map(fe -> new FieldErrorDetail(fe.getField(), fe.getDefaultMessage()))
             .toList();
-        ValidationErrorResponse body = new ValidationErrorResponse(
-            Instant.now().toString(),
-            400,
-            "Validation failed",
-            request.getRequestURI(),
-            details
-        );
-        return ResponseEntity.badRequest().body(body);
+        return validationFailed(request, details);
+    }
+
+    // Constraints on request parameters (and, with them, on the body).
+    @ExceptionHandler(HandlerMethodValidationException.class)
+    public ResponseEntity<ValidationErrorResponse> handleMethodValidation(
+            HandlerMethodValidationException ex,
+            HttpServletRequest request) {
+        List<FieldErrorDetail> details = new ArrayList<>();
+        ex.getParameterValidationResults().forEach(result -> {
+            String name = result.getMethodParameter().getParameterName();
+            for (MessageSourceResolvable error : result.getResolvableErrors()) {
+                String field = error instanceof FieldError fe ? fe.getField() : name;
+                details.add(new FieldErrorDetail(field != null ? field : NO_FIELD, error.getDefaultMessage()));
+            }
+        });
+        return validationFailed(request, details);
+    }
+
+    @ExceptionHandler(MissingServletRequestParameterException.class)
+    public ResponseEntity<ValidationErrorResponse> handleMissingParam(
+            MissingServletRequestParameterException ex,
+            HttpServletRequest request) {
+        return validationFailed(request, List.of(new FieldErrorDetail(ex.getParameterName(), "is required")));
+    }
+
+    // A path or query value of the wrong kind: "abc" for an id, 2026-13-01 for a date.
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ResponseEntity<ValidationErrorResponse> handleTypeMismatch(
+            MethodArgumentTypeMismatchException ex,
+            HttpServletRequest request) {
+        return validationFailed(request, List.of(new FieldErrorDetail(ex.getName(), "invalid value")));
     }
 
     @ExceptionHandler(HttpMessageNotReadableException.class)
@@ -68,29 +115,64 @@ public class ValidationExceptionHandler {
                 message = "invalid value";
             }
         }
-
-        ValidationErrorResponse body = new ValidationErrorResponse(
-            Instant.now().toString(),
-            400,
-            "Validation failed",
-            request.getRequestURI(),
-            List.of(new FieldErrorDetail(field, message))
-        );
-        return ResponseEntity.badRequest().body(body);
+        return validationFailed(request, List.of(new FieldErrorDetail(field, message)));
     }
 
     @ExceptionHandler(ApiFieldException.class)
     public ResponseEntity<ValidationErrorResponse> handleApiField(
             ApiFieldException ex,
             HttpServletRequest request) {
+        return error(ex.getStatus(), request, List.of(new FieldErrorDetail(ex.getField(), ex.getMessage())));
+    }
+
+    // "Workout not found", "This workout is already scheduled for that date"...
+    @ExceptionHandler(ResponseStatusException.class)
+    public ResponseEntity<ValidationErrorResponse> handleStatus(
+            ResponseStatusException ex,
+            HttpServletRequest request) {
+        HttpStatusCode status = ex.getStatusCode();
+        String message = ex.getReason() != null ? ex.getReason() : phrase(status);
+        return error(status, request, List.of(new FieldErrorDetail(NO_FIELD, message)));
+    }
+
+    /* Everything else. Spring's own errors (unknown path 404, wrong method
+       405, wrong content type 415...) keep their status with its standard
+       phrase; anything unexpected is a 500 with no detail. Security's and
+       "can't answer in that format" go on to their usual handling. */
+    @ExceptionHandler(Exception.class)
+    public ResponseEntity<ValidationErrorResponse> handleOther(
+            Exception ex,
+            HttpServletRequest request) throws Exception {
+        if (ex instanceof AccessDeniedException || ex instanceof AuthenticationException
+                || ex instanceof HttpMediaTypeNotAcceptableException) {
+            throw ex;
+        }
+        if (ex instanceof ErrorResponse known) {
+            HttpStatusCode status = known.getStatusCode();
+            return error(status, request, List.of(new FieldErrorDetail(NO_FIELD, phrase(status))));
+        }
+        log.error("Unexpected error on {} {}", request.getMethod(), request.getRequestURI(), ex);
+        return error(HttpStatus.INTERNAL_SERVER_ERROR, request,
+            List.of(new FieldErrorDetail(NO_FIELD, "Something went wrong.")));
+    }
+
+    private static ResponseEntity<ValidationErrorResponse> validationFailed(
+            HttpServletRequest request, List<FieldErrorDetail> details) {
         ValidationErrorResponse body = new ValidationErrorResponse(
-            Instant.now().toString(),
-            ex.getStatus().value(),
-            ex.getStatus().getReasonPhrase(),
-            request.getRequestURI(),
-            List.of(new FieldErrorDetail(ex.getField(), ex.getMessage()))
-        );
-        return ResponseEntity.status(ex.getStatus()).body(body);
+            Instant.now().toString(), 400, "Validation failed", request.getRequestURI(), details);
+        return ResponseEntity.badRequest().body(body);
+    }
+
+    private static ResponseEntity<ValidationErrorResponse> error(
+            HttpStatusCode status, HttpServletRequest request, List<FieldErrorDetail> details) {
+        ValidationErrorResponse body = new ValidationErrorResponse(
+            Instant.now().toString(), status.value(), phrase(status), request.getRequestURI(), details);
+        return ResponseEntity.status(status).body(body);
+    }
+
+    private static String phrase(HttpStatusCode status) {
+        HttpStatus known = HttpStatus.resolve(status.value());
+        return known != null ? known.getReasonPhrase() : "Error";
     }
 
     private static String extractFieldPath(DatabindException jme) {

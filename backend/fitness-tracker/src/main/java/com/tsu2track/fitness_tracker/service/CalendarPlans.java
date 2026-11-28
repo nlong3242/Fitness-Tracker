@@ -26,8 +26,9 @@ import com.tsu2track.fitness_tracker.security.CurrentUser;
    unsaved entries: no id, PLANNED, repeatDate = date. */
 @Component
 public class CalendarPlans {
-    // How far ahead Home looks for the next plan when only rules could
-    // supply one (a rule plans at least once every 365 days).
+    // How far ahead Home looks for the next plan (a rule plans at least
+    // once every 365 days). Always the limit, even with a saved plan further
+    // out: rules are expanded day by day up to it (M13).
     private static final int NEXT_LOOKAHEAD_DAYS = 400;
 
     private final ScheduledWorkoutRepository scheduled;
@@ -71,18 +72,20 @@ public class CalendarPlans {
         return between(date, date);
     }
 
-    /* The earliest plan still to do from today: a saved PLANNED entry or a
-       rule's day, saved ones first within a day. A saved plan bounds the
-       search, so rules are only expanded up to it. */
+    /* The earliest plan still to do from today, up to NEXT_LOOKAHEAD_DAYS
+       ahead: a saved PLANNED entry or a rule's day, saved ones first within
+       a day. A nearer saved plan bounds the search, so rules are only
+       expanded up to it. A saved plan beyond the limit is still found. */
     public Optional<ScheduledWorkout> next(LocalDate today) {
-        LocalDate until = scheduled
+        LocalDate limit = today.plusDays(NEXT_LOOKAHEAD_DAYS);
+        Optional<ScheduledWorkout> saved = scheduled
             .findFirstByUserIdAndStatusAndDateGreaterThanEqualOrderByDateAscCreatedAtAsc(
-                CurrentUser.id(), ScheduleStatus.PLANNED, today)
-            .map(ScheduledWorkout::getDate)
-            .orElse(today.plusDays(NEXT_LOOKAHEAD_DAYS));
-        return between(today, until).stream()
+                CurrentUser.id(), ScheduleStatus.PLANNED, today);
+        LocalDate until = saved.map(ScheduledWorkout::getDate).filter(d -> d.isBefore(limit)).orElse(limit);
+        Optional<ScheduledWorkout> found = between(today, until).stream()
             .filter(s -> s.getStatus() == ScheduleStatus.PLANNED)
             .findFirst();
+        return found.isPresent() ? found : saved;
     }
 
     // Plans still to do on a day, saved and from rules.

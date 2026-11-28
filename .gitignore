@@ -9,3 +9,15 @@ node_modules/
 *.db
 data/
 backups/
+
+# Secrets and signing files: never commit (5-03). Railway and Codemagic
+# keep the real values in their own secret stores.
+.env*
+*.p12
+*.p8
+*.mobileprovision
+*.cer
+*.jks
+*.pem
+*.key
+.dev-invite-code

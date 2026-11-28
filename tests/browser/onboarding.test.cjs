@@ -108,6 +108,9 @@ run({ prefix: "onboard", workoutName: "Onboard Day" }, "#/home", async t => {
             && document.getElementById("auth-confirm").autocomplete === "new-password"));
     check("step 2: At least 8 characters. under Password", await text(".onb-step .auth-hint") === "At least 8 characters.");
     check("step 2 fits the screen", await fits());
+    const privacy = await page.$eval("#onb-privacy-link", a => ({ href: a.getAttribute("href"), target: a.target, text: a.textContent }));
+    check("step 2: a Privacy policy link to privacy.html, in a new tab (the form stays)",
+        privacy.href === "privacy.html" && privacy.target === "_blank" && privacy.text === "Privacy policy", JSON.stringify(privacy));
     await t.shot("onboarding-09-step-2");
     // Errors in the order they'd be fixed.
     check("empty: Email is required.", await submitSays("Email is required."));

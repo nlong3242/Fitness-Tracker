@@ -2,6 +2,11 @@
 <html lang="en">
 <head>
     <meta charset="utf-8">
+    <!-- No Content-Security-Policy meta here on purpose: the server sends
+         it as a header, and the iOS build adds a meta with its own API
+         address. Here it would block dev, where the page (5500) calls the
+         API on 8080. The app keeps to that policy: nothing inline (no
+         <script>/<style> blocks, no style="" or on*="" attributes). -->
     <!-- maximum-scale=1 stops iOS Safari auto-zooming when an input under
          16px is focused; pinch-zoom still works. viewport-fit=cover lets
          the safe-area insets in the CSS take effect under the notch. -->

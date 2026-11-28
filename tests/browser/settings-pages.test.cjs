@@ -33,7 +33,14 @@ run({ prefix: "setpages", workoutName: "Set Day", exercises: 1 }, "#/home", asyn
     check("Back says Home", s.back === "Home", s.back);
     check("who's logged in: a letter and the name", s.avatar === "T" && s.name === "Tester", JSON.stringify(s));
     check("You, Workouts, Account", s.sections.join() === "You,Workouts,Account", s.sections.join());
-    check("rows in order", s.rows.join() === "Profile,Bodyweight,Timers,Change password,Log out,Log out everywhere,Delete account", s.rows.join());
+    check("rows in order", s.rows.join() === "Profile,Bodyweight,Timers,Change password,Privacy policy,Log out,Log out everywhere,Delete account", s.rows.join());
+    const privacy = await page.$eval("#settings-privacy-link", a => {
+        const r = a.getBoundingClientRect(), pw = document.getElementById("settings-password-btn").getBoundingClientRect();
+        return { href: a.getAttribute("href"), target: a.target, underline: getComputedStyle(a).textDecorationLine,
+            sameSize: Math.abs(r.height - pw.height) < 1 && Math.abs(r.width - pw.width) < 1 };
+    });
+    check("Privacy policy: a link to privacy.html, drawn like the rows around it",
+        privacy.href === "privacy.html" && privacy.target === "_blank" && privacy.underline === "none" && privacy.sameSize, JSON.stringify(privacy));
     check("Bodyweight says the latest", s.bw === "72.6 kg · 2 days ago", s.bw);
     check("Timers says what's set", /^Rest \d+:\d\d · stopwatch (on|off)$/.test(s.timers), s.timers);
     check("Log out and Delete account rows in red", s.danger.join() === "Log out,Log out everywhere,Delete account");

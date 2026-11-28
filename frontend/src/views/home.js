@@ -10,7 +10,7 @@ import { navigateToCalendarDay } from "./calendar.js";
 import { viewSessionSummary, sessionSummaryRoute } from "./summary.js";
 import { getWorkoutStartedAt } from "../session.js";
 import { renderExercisePage } from "./exercisePage.js";
-import { formatDuration, formatMetres } from "../utils/format.js";
+import { formatDuration, formatMetres, escapeHtml } from "../utils/format.js";
 import { pixelArt } from "../utils/pixelArt.js";
 import { setRoute } from "../router.js";
 
@@ -228,6 +228,7 @@ export function renderHomePage(opts) {
             <span class="home-chevron" aria-hidden="true">&#8250;</span>
         </button>
     `;
+    sizeStepsTile(container);
 
     document.getElementById("home-settings-btn").onclick = function() { renderSettingsPage(); };
     showGreeting();
@@ -686,7 +687,7 @@ function showLatestPr(pr) {
     }).join(" · ");
     document.getElementById("home-pr-label").textContent = `Latest PR · ${dayHeading(pr.date)}`;
     document.getElementById("home-pr-value").innerHTML =
-        `<span class="home-row-name">${esc(pr.exerciseName)}</span><span class="home-row-nums"> · ${sides}</span>`;
+        `<span class="home-row-name">${escapeHtml(pr.exerciseName)}</span><span class="home-row-nums"> · ${sides}</span>`;
     row.setAttribute("aria-label", `Latest PR, ${dayHeading(pr.date)}: ${pr.exerciseName}, ${sides}. Open its history`);
     setRow(row, true, function() { openPrHistory(pr.exerciseId); });
 }
@@ -736,7 +737,7 @@ function showLastSession(last, sets) {
         return;
     }
     const name = workoutName(last.workoutId);
-    value.innerHTML = `<span class="home-row-name">${esc(name)}</span><span class="home-row-nums"> · ${dayHeading(last.date)}</span>`;
+    value.innerHTML = `<span class="home-row-name">${escapeHtml(name)}</span><span class="home-row-nums"> · ${dayHeading(last.date)}</span>`;
     stats.textContent = setCount(sets) + (last.durationSeconds ? ` · ${duration(last.durationSeconds)}` : "");
     row.setAttribute("aria-label", `Last session: ${name}, ${dayHeading(last.date)}, ${stats.textContent}. Open its summary`);
     setRow(row, true, function() {
@@ -779,7 +780,7 @@ function renderDayCard() {
 
     if (live) {
         c = { badge: "In progress", badgeClass: "logged", name: live.name, sub: "In progress",
-            foot: `<button type="button" class="home-card-btn live" data-action="resume">Resume ${esc(live.name)}</button>` };
+            foot: `<button type="button" class="home-card-btn live" data-action="resume">Resume ${escapeHtml(live.name)}</button>` };
     } else if (!info) {
         // Still loading: nothing to say yet, and Start waits (today may have
         // a plan to link it to). Failed: today can still start something.
@@ -793,7 +794,7 @@ function renderDayCard() {
     } else if (sessions.length > 1) {
         c = { badge: "Done", badgeClass: "logged", lines: sessions.map(function(one) {
             return `<button type="button" class="home-card-line" data-action="summary" ${sessionData(one)}>
-                    <span class="home-card-line-name">${esc(one.workoutName)}</span>
+                    <span class="home-card-line-name">${escapeHtml(one.workoutName)}</span>
                     <span class="home-card-stats">${sessionStats(one)}</span><span class="home-chevron">&#8250;</span>
                 </button>`;
         }).join("") };
@@ -807,7 +808,7 @@ function renderDayCard() {
         const next = overview && overview.nextPlanned;
         const upcoming = next && next.date > today;
         c = { name: "Nothing planned today",
-            sub: upcoming ? `Next up: <b>${esc(workoutName(next.workoutId))}</b> · ${dayHeading(next.date)}`
+            sub: upcoming ? `Next up: <b>${escapeHtml(workoutName(next.workoutId))}</b> · ${dayHeading(next.date)}`
                 : "Pick a workout, or plan one in the calendar",
             foot: startAnyButton() };
     } else if (plans.length) {
@@ -827,7 +828,7 @@ function renderDayCard() {
             ${c.badge ? `<span class="home-tile-badge ${c.badgeClass}">${c.badge}</span>` : ""}
         </div>
         ${c.lines ? `<div class="home-card-lines">${c.lines}</div>` : `
-            <div class="home-card-name">${esc(c.name)}</div>
+            <div class="home-card-name">${escapeHtml(c.name)}</div>
             <div class="home-card-sub" id="home-card-sub">${c.sub}</div>`}
         ${c.foot || ""}`;
     if (live) showLiveDetails(live);
@@ -851,7 +852,7 @@ function todayPlanCard(plans, sessions, today) {
     let sub;
     if (sessions.length) {
         const last = sessions[sessions.length - 1];
-        sub = `<button type="button" class="home-card-done" data-action="summary" ${sessionData(last)}>${CHECK}<span>${esc(last.workoutName)} done earlier · ${setCount(last.sets)}</span> <span class="home-chevron">&#8250;</span></button>` + more;
+        sub = `<button type="button" class="home-card-done" data-action="summary" ${sessionData(last)}>${CHECK}<span>${escapeHtml(last.workoutName)} done earlier · ${setCount(last.sets)}</span> <span class="home-chevron">&#8250;</span></button>` + more;
     } else {
         const lastDone = next && overview.nextLastDone;
         sub = exerciseCount(workoutId) + (lastDone ? ` · last done ${dayHeading(lastDone)}` : "") + more;
@@ -859,7 +860,7 @@ function todayPlanCard(plans, sessions, today) {
     const canStart = workout && workout.exerciseCount > 0;
     return { badge: "Planned", badgeClass: "planned", name, sub,
         foot: canStart
-            ? `<button type="button" class="home-card-btn" data-action="start" data-workout="${workoutId}">Start ${esc(name)}</button>`
+            ? `<button type="button" class="home-card-btn" data-action="start" data-workout="${workoutId}">Start ${escapeHtml(name)}</button>`
             : `<button type="button" class="home-card-btn secondary" data-action="calendar">View in Calendar</button>` };
 }
 
@@ -974,35 +975,41 @@ function sessionData(one) {
     return `data-workout="${one.workoutId}" data-session="${one.sessionId}" data-date="${selected}"`;
 }
 
-// Names are the user's own text.
-function esc(text) {
-    return String(text).replace(/[&<>"]/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[ch]));
-}
-
 function workoutName(workoutId) {
     const workout = findWorkout(workoutId);
     return workout ? workout.name : "Workout";
 }
 
 // Steps tile: today's progress bar, today's count, and a 7-day bar chart
-// with a dashed line at the goal. Sample data for now.
+// with a dashed line at the goal. Sample data for now. The sizes are set
+// afterwards (sizeStepsTile): the CSP allows no style="" in markup.
 function stepsTileBody() {
     const today = SAMPLE_STEPS[SAMPLE_STEPS.length - 1];
-    const pct = Math.min(100, Math.round((today / STEP_GOAL) * 100));
-    const top = Math.max(STEP_GOAL, ...SAMPLE_STEPS) * 1.05;
-    const bars = SAMPLE_STEPS.map(n =>
-        `<div class="home-steps-bar" style="height: ${Math.round((n / top) * 100)}%"></div>`).join("");
+    const bars = SAMPLE_STEPS.map(() => `<div class="home-steps-bar"></div>`).join("");
     return `
         <div class="home-tile-body">
             ${SNEAKER}
             <div class="home-tile-value">${today.toLocaleString("en-NZ")}<span class="home-tile-unit"> / ${shortCount(STEP_GOAL)}</span></div>
         </div>
-        <div class="home-meter"><div class="home-meter-fill" style="width: ${pct}%"></div></div>
+        <div class="home-meter"><div class="home-meter-fill"></div></div>
         <div class="home-steps-chart">
-            <div class="home-steps-goal" style="bottom: ${Math.round((STEP_GOAL / top) * 100)}%"></div>
+            <div class="home-steps-goal"></div>
             ${bars}
         </div>
     `;
+}
+
+// The Steps tile's meter fill, goal line and bar heights.
+function sizeStepsTile(container) {
+    const today = SAMPLE_STEPS[SAMPLE_STEPS.length - 1];
+    const top = Math.max(STEP_GOAL, ...SAMPLE_STEPS) * 1.05;
+    const fill = container.querySelector(".home-meter-fill");
+    if (fill) fill.style.width = `${Math.min(100, Math.round((today / STEP_GOAL) * 100))}%`;
+    const goal = container.querySelector(".home-steps-goal");
+    if (goal) goal.style.bottom = `${Math.round((STEP_GOAL / top) * 100)}%`;
+    container.querySelectorAll(".home-steps-bar").forEach((bar, i) => {
+        bar.style.height = `${Math.round((SAMPLE_STEPS[i] / top) * 100)}%`;
+    });
 }
 
 // "10k" for a round thousand, else "8,500": keeps the goal short beside

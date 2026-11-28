@@ -288,6 +288,14 @@
     background-color: var(--accent-pink-deep);
 }
 
+/* n of the 5 steps (login.js stepHtml); here, as the CSP allows no
+   style="" in markup. */
+.onb-progress[aria-valuenow="1"] span { width: 20%; }
+.onb-progress[aria-valuenow="2"] span { width: 40%; }
+.onb-progress[aria-valuenow="3"] span { width: 60%; }
+.onb-progress[aria-valuenow="4"] span { width: 80%; }
+.onb-progress[aria-valuenow="5"] span { width: 100%; }
+
 .onb-step-body {
     flex: 1 0 auto;
     padding-bottom: 20px;

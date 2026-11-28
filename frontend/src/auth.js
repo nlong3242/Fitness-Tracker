@@ -36,3 +36,38 @@ export function hasLoggedInHere() {
 export function clearToken() {
     try { localStorage.removeItem(TOKEN_KEY); } catch (e) { /* ignore */ }
 }
+
+/* Everything an account leaves on this device, for Log out, Delete account
+   and a login the server turned down (api.js): every fitness.* key (the
+   token, drafts, the started workout, today's exercise changes, the last
+   route, ...), every restTimer* key, and all of sessionStorage (Home's day,
+   the Bodyweight range). Kept: fitness.loggedInBefore (a logged-out app
+   opens on Log in, not Welcome) and fitness.apiBase (which server, not
+   whose data). The caller reloads, so nothing is left in memory either. */
+const KEEP_KEYS = [LOGGED_IN_BEFORE_KEY, "fitness.apiBase"];
+
+export function clearAccountStorage() {
+    try {
+        const doomed = [];
+        for (let i = 0; i < localStorage.length; i++) {
+            const key = localStorage.key(i);
+            if (key === null || KEEP_KEYS.includes(key)) continue;
+            if (key.startsWith("fitness.") || key.startsWith("restTimer")) doomed.push(key);
+        }
+        for (const key of doomed) localStorage.removeItem(key);
+    } catch (e) { /* storage unavailable: nothing to clear */ }
+    // The token on its own too, in case the loop above couldn't run.
+    clearToken();
+    try { sessionStorage.clear(); } catch (e) { /* ignore */ }
+}
+
+/* clearAccountStorage, then a fresh start on the app's first page: with no
+   token it opens on Log in, with nothing of the account left in memory.
+   Whatever the page still writes while it goes (a route, a draft) is
+   cleared again as it unloads. */
+export function clearAccountAndReload() {
+    clearAccountStorage();
+    window.addEventListener("pagehide", clearAccountStorage);
+    history.replaceState(null, "", location.pathname);
+    location.reload();
+}

@@ -220,7 +220,7 @@ export const STOPWATCH_ICON = `
 function ringHtml(className, r) {
     const length = 2 * Math.PI * r;
     return `
-        <div class="rest-ring ${className}" style="--ring-length: ${length}">
+        <div class="rest-ring ${className}">
             <svg viewBox="0 0 100 100" aria-hidden="true">
                 <circle class="rest-ring-track" cx="50" cy="50" r="${r}"/>
                 <circle class="rest-ring-arc" cx="50" cy="50" r="${r}"

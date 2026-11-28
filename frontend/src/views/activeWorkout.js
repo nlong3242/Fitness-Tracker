@@ -319,8 +319,11 @@ export async function startWorkout(workoutId, options) {
             </button>
         </div>
         <div id="exercise-cards"></div>
-        <div id="preview-summary" style="display:none"></div>
+        <div id="preview-summary"></div>
     `;
+    // Hidden until the review shows (setActive); set here, as the CSP
+    // allows no style="" in markup.
+    document.getElementById("preview-summary").style.display = "none";
 
     // Leaving is safe now (the resume bar brings you back), so no guard.
     clearNavGuard();

@@ -48,6 +48,12 @@
     }
 }
 
+/* Privacy policy is a link (a page of its own), drawn as a row. */
+a.settings-row {
+    box-sizing: border-box;
+    text-decoration: none;
+}
+
 .settings-row.danger {
     color: var(--danger);
 }

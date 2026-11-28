@@ -4,14 +4,9 @@
 <dict>
   <key>CAPACITOR_DEBUG</key>
 	<string>$(CAPACITOR_DEBUG)</string>
-	<!-- The backend is plain HTTP on the PC's Tailscale IP, which ATS would
-	     block. Drop this once the backend is served over HTTPS
-	     (e.g. `tailscale serve`). -->
-	<key>NSAppTransportSecurity</key>
-	<dict>
-		<key>NSAllowsArbitraryLoads</key>
-		<true/>
-	</dict>
+	<!-- Release builds use this file: no ATS exception, so HTTPS only.
+	     Debug builds use Info-Debug.plist, which is this file plus an
+	     exception for the PC backend over Tailscale. Change both. -->
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleDisplayName</key>
@@ -57,7 +52,7 @@
 	<string>Main</string>
 	<key>UIRequiredDeviceCapabilities</key>
 	<array>
-		<string>armv7</string>
+		<string>arm64</string>
 	</array>
 	<key>UISupportedInterfaceOrientations</key>
 	<array>

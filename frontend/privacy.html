@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#F4E9D8">
+    <!-- A static page: no scripts, no inline styles. The server's CSP
+         header applies on the web; this tag covers the copy bundled into
+         the iOS app. -->
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+    <title>Privacy policy · Tsu2Track</title>
+    <link rel="icon" type="image/png" href="icons/favicon.png">
+    <link rel="stylesheet" href="styles/base/variables.css">
+    <link rel="stylesheet" href="styles/privacy.css">
+</head>
+<body>
+<main class="policy">
+    <!-- Inside the iOS app this page replaces the app in the web view, so
+         it needs a way back. On the web it opens in a new tab; the link
+         then opens the app there. -->
+    <nav class="back-top"><a class="back-link" href="index.html">‹ Back to the app</a></nav>
+    <h1>Tsu2Track privacy policy</h1>
+    <p class="updated">Last updated: <span class="fill">[DATE]</span></p>
+
+    <!-- The parts in [SQUARE BRACKETS] must be filled in before this page
+         goes live (App Store Connect needs its address). Keep this page in
+         step with mobile/ios/App/App/PrivacyInfo.xcprivacy and the App Store
+         privacy label. -->
+
+    <section>
+        <h2>Who we are</h2>
+        <p>Tsu2Track is a workout tracker run by <strong class="fill">[OPERATOR NAME]</strong>, based in New Zealand.
+           In this policy "we" means them.</p>
+        <p>Questions, requests about your data, or complaints: email
+           <strong class="fill">[CONTACT EMAIL]</strong>. We aim to reply within 20 working days.</p>
+    </section>
+
+    <section>
+        <h2>What we collect and why</h2>
+        <p>Only what the app needs to work. Everything below is linked to your account and used only to run the app for you.</p>
+        <table>
+            <thead><tr><th>Data</th><th>Why</th></tr></thead>
+            <tbody>
+                <tr><td>Email address and password</td><td>To create your account and sign you in. We keep only a one-way hash of your password, never the password itself.</td></tr>
+                <tr><td>Name</td><td>To show your profile.</td></tr>
+                <tr><td>Date of birth and height (optional)</td><td>To show your age and height on your profile. You can leave them out.</td></tr>
+                <tr><td>Bodyweight</td><td>To track your bodyweight over time, if you log it.</td></tr>
+                <tr><td>Workouts, exercises, sets, plans and goals</td><td>The training log itself: what you did, when, and your progress and streaks.</td></tr>
+                <tr><td>Notes and names you type</td><td>Exercise notes and the names of your own workouts and exercises, so you can see them again.</td></tr>
+                <tr><td>Account ID and sign-in tokens</td><td>To keep you signed in on your devices. A sign-in lapses after 90 days without use, when you log out, or when you change your password.</td></tr>
+            </tbody>
+        </table>
+        <p>We don't collect your location, contacts, photos, advertising identifiers or browsing activity, and the app has no analytics or crash-reporting services.</p>
+    </section>
+
+    <section>
+        <h2>Health and fitness data</h2>
+        <p>Bodyweight, height and your training history are health and fitness data. We never use them for advertising or marketing,
+           never share them with anyone for those purposes, and don't store them in iCloud. If the app later reads data from Apple Health
+           (for example step counts), the same rules apply, and we will update this policy first.</p>
+    </section>
+
+    <section>
+        <h2>Screen Time</h2>
+        <p>A future version may let you block distracting apps during a workout using Apple's Screen Time. If it does, the apps and
+           websites you choose stay on your device: Apple gives the app only opaque tokens, which can't be read as app names, and they
+           are never sent to our server.</p>
+    </section>
+
+    <section>
+        <h2>No selling, no ads, no tracking</h2>
+        <p>We don't sell your data, show ads, or track you across other companies' apps or websites. We don't share your data with
+           anyone except the hosting provider below, which stores it on our behalf, or where the law requires it.</p>
+    </section>
+
+    <section>
+        <h2>Where your data is stored</h2>
+        <p>Your data is stored in a database run by our hosting provider, <strong>Railway</strong>
+           (<span class="fill">[REGION, e.g. "servers in Singapore"]</span>). The app talks to the server only over an encrypted
+           connection (HTTPS).</p>
+        <p>On your phone the app keeps your sign-in token, a few settings and a copy of recent screens in the app's own storage, so it opens quickly. Logging out or deleting your account removes them from that device.</p>
+    </section>
+
+    <section>
+        <h2>How long we keep it</h2>
+        <p>We keep your data for as long as you have an account. When you delete your account, it is removed from the live
+           database straight away. Copies in the hosting provider's database backups are kept for up to
+           <strong class="fill">[BACKUP RETENTION, e.g. 7 days]</strong> and then deleted.</p>
+    </section>
+
+    <section>
+        <h2>Deleting your account</h2>
+        <p>In the app, go to <strong>Settings → Delete account</strong> and enter your password. This deletes your account and
+           everything in it: profile, workouts, sets, plans, goals, notes and bodyweight entries.</p>
+    </section>
+
+    <section>
+        <h2>Getting a copy of your data</h2>
+        <p>Email <strong class="fill">[CONTACT EMAIL]</strong> from the address you signed up with and we'll send you a copy of
+           your data in a common format (JSON or CSV) within 20 working days.</p>
+    </section>
+
+    <section>
+        <h2>Age</h2>
+        <p>Tsu2Track is not meant for children under <span class="fill">[MINIMUM AGE, e.g. 16]</span>. If you are younger, please don't create an account. If we learn that an
+           account belongs to someone younger, we will delete it.</p>
+    </section>
+
+    <section>
+        <h2>Your rights</h2>
+        <p>You can ask to see, correct or delete the personal information we hold about you, and you can correct most of it yourself
+           in the app. We follow the New Zealand Privacy Act 2020. If you're not happy with how we handle a request, you can complain
+           to the Office of the Privacy Commissioner (privacy.org.nz), or to the data protection authority where you live.</p>
+    </section>
+
+    <section>
+        <h2>Changes</h2>
+        <p>If we change this policy, we'll update the date at the top. For a change that matters, such as collecting a new kind of
+           data, we'll tell you in the app first.</p>
+    </section>
+
+    <p class="back"><a href="index.html">Back to Tsu2Track</a></p>
+</main>
+</body>
+</html>

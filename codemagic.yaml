@@ -1,27 +1,60 @@
-# Builds an UNSIGNED Tsu2Track.ipa on Codemagic's Macs. Sign and install it
-# from Windows with Sideloadly using a free Apple ID (re-sign every 7 days).
+# iOS builds on Codemagic's Macs. Every workflow is manual ("Start new build").
+#
+# - ios-unsigned: the DEV build. An unsigned Tsu2Track.ipa (Debug
+#   configuration) that talks to the PC's backend over Tailscale. Sign and
+#   install it from Windows with Sideloadly. Debug is the only build whose
+#   Info.plist (Info-Debug.plist) lets plain HTTP through ATS, and only to
+#   the PC; it also honours the fitness.apiBase override.
+# - ios-testflight-staging / ios-testflight: signed Release builds uploaded
+#   to TestFlight, pointing at the staging or production server over HTTPS.
+#
+# The backend address is written into the app at build time by
+# mobile/scripts/set-api-base.cjs (from API_BASE). For the TestFlight
+# workflows it comes from a Codemagic environment variable group, so no
+# server address, key or certificate is in this file. Set up in Codemagic
+# (Team settings), once:
+#   - Integrations > Developer Portal: an App Store Connect API key, named
+#     as in `integrations.app_store_connect` below (CODEMAGIC_ASC_KEY_NAME).
+#   - Code signing identities: the iOS Distribution certificate, and an App
+#     Store provisioning profile for com.tsu2track.app (or let Codemagic
+#     fetch them through the integration).
+#   - Environment variable groups:
+#       tsu2track_staging     API_BASE = https://<staging server>
+#       tsu2track_production  API_BASE = https://<production server>
+#     and in both: APP_STORE_APPLE_ID = the app's numeric Apple ID
+#     (App Store Connect > App Information).
 workflows:
   ios-unsigned:
-    name: iOS unsigned ipa
+    name: iOS unsigned ipa (dev, Tailscale)
     instance_type: mac_mini_m2
     max_build_duration: 30
     working_directory: mobile
     environment:
       node: 24
       xcode: latest
+      vars:
+        # The PC's backend over Tailscale. Dev build only: the Release
+        # builds below never contain it.
+        API_BASE: http://100.110.203.64:8080
+        APP_DEBUG_BUILD: "true"
     triggering:
       events: []   # manual "Start new build" only
     scripts:
-      - name: Install Capacitor
+      - &install
+        name: Install Capacitor
         script: npm ci
-      - name: Copy ../frontend into the iOS project
+      - &sync
+        name: Copy ../frontend into the iOS project
         script: npx cap sync ios
+      - &api_base
+        name: Write the backend address into the bundled front end
+        script: node scripts/set-api-base.cjs
       - name: Build App.app without signing
         script: |
           xcodebuild \
             -project ios/App/App.xcodeproj \
             -scheme App \
-            -configuration Release \
+            -configuration Debug \
             -destination 'generic/platform=iOS' \
             -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
@@ -29,7 +62,88 @@ workflows:
       - name: Package as .ipa
         script: |
           mkdir -p Payload
-          cp -R build/Build/Products/Release-iphoneos/App.app Payload/
+          cp -R build/Build/Products/Debug-iphoneos/App.app Payload/
           zip -qr /tmp/Tsu2Track.ipa Payload
     artifacts:
       - /tmp/Tsu2Track.ipa   # absolute, so working_directory doesn't matter
+
+  ios-testflight-staging:
+    name: iOS TestFlight (staging server)
+    instance_type: mac_mini_m2
+    max_build_duration: 45
+    working_directory: mobile
+    integrations:
+      app_store_connect: CODEMAGIC_ASC_KEY_NAME   # the key's name in Codemagic, not the key
+    environment:
+      node: 24
+      xcode: latest
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.tsu2track.app
+      groups:
+        - tsu2track_staging   # API_BASE, APP_STORE_APPLE_ID
+      vars:
+        APP_DEBUG_BUILD: "false"
+    triggering:
+      events: []
+    scripts:
+      - *install
+      - *sync
+      - *api_base
+      - &use_profiles
+        name: Use the signing profiles on the Xcode project
+        script: xcode-project use-profiles
+      - &build_ipa
+        name: Build the signed Release ipa
+        script: |
+          # TestFlight needs a build number higher than the last upload.
+          LATEST=$(app-store-connect get-latest-testflight-build-number "$APP_STORE_APPLE_ID" || echo 0)
+          NEXT=$(( LATEST > BUILD_NUMBER ? LATEST + 1 : BUILD_NUMBER ))
+          echo "Build number $NEXT"
+          xcode-project build-ipa \
+            --project ios/App/App.xcodeproj \
+            --scheme App \
+            --config Release \
+            --archive-xcargs "COMPILER_INDEX_STORE_ENABLE=NO CURRENT_PROJECT_VERSION=$NEXT"
+    artifacts:
+      - build/ios/ipa/*.ipa
+    publishing:
+      app_store_connect:
+        auth: integration
+        # Internal testers (your own Apple ID) only; no beta review.
+        submit_to_testflight: false
+
+  ios-testflight:
+    name: iOS TestFlight (production server)
+    instance_type: mac_mini_m2
+    max_build_duration: 45
+    working_directory: mobile
+    integrations:
+      app_store_connect: CODEMAGIC_ASC_KEY_NAME
+    environment:
+      node: 24
+      xcode: latest
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.tsu2track.app
+      groups:
+        - tsu2track_production   # API_BASE, APP_STORE_APPLE_ID
+      vars:
+        APP_DEBUG_BUILD: "false"
+    triggering:
+      events: []
+    scripts:
+      - *install
+      - *sync
+      - *api_base
+      - *use_profiles
+      - *build_ipa
+    artifacts:
+      - build/ios/ipa/*.ipa
+    publishing:
+      app_store_connect:
+        auth: integration
+        # Beta review, then the external tester group gets it.
+        submit_to_testflight: true
+        beta_groups:
+          - Testers   # the group's name in App Store Connect > TestFlight

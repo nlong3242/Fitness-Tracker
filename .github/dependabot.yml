@@ -1,0 +1,51 @@
+# Dependabot opens pull requests when a dependency has a new version (5-06).
+# Each one runs the backend and browser tests like any other pull request;
+# merge it only when they pass. Weekly, grouped, so it's a few PRs a week
+# at most. The GitHub Actions in .github/workflows are pinned to commit
+# SHAs; Dependabot updates the SHA and the "# vX.Y.Z" comment together.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]
+
+  # The backend (pom.xml). Spring Boot's parent manages most versions.
+  - package-ecosystem: maven
+    directory: /backend/fitness-tracker
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      maven-minor-and-patch:
+        update-types: [minor, patch]
+
+  # The browser tests (Puppeteer) and the iOS app (Capacitor).
+  - package-ecosystem: npm
+    directory: /tests/browser
+    schedule:
+      interval: weekly
+    groups:
+      browser-tests:
+        update-types: [minor, patch]
+
+  - package-ecosystem: npm
+    directory: /mobile
+    schedule:
+      interval: weekly
+    groups:
+      mobile-minor-and-patch:
+        update-types: [minor, patch]
+
+  # The Dockerfile's base images (eclipse-temurin).
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly
+    ignore:
+      # Stay on Java 25 (LTS) until we choose to move.
+      - dependency-name: eclipse-temurin
+        update-types: [version-update:semver-major]

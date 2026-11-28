@@ -1,0 +1,14 @@
+# The Docker build (Dockerfile, repo root) only needs the backend's sources
+# and the front end. Everything else stays out: the H2 data and backups, the
+# notes files, tests, the iOS project, build outputs.
+*
+!backend/fitness-tracker/.mvn/
+!backend/fitness-tracker/mvnw
+!backend/fitness-tracker/pom.xml
+!backend/fitness-tracker/src/main/
+!frontend/
+
+# Re-excluded inside the folders let back in above.
+backend/fitness-tracker/.mvn/wrapper/maven-wrapper.jar
+**/.DS_Store
+frontend/images/icon.jpg

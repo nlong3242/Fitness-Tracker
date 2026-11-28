@@ -193,3 +193,136 @@
         color: var(--danger);
     }
 }
+
+/* Primary / Secondary muscle group: a button drawn like the drop-downs,
+   opening the muscles page. A long list ends in "…". */
+.exe-row-select .exe-row-pick,
+.exe-row-select .exe-row-pick:active {
+    display: block;
+    width: 100%;
+    height: calc(1.2em + 24px);
+    margin: 0;
+    padding: 10px 34px 10px 12px;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    text-align: left;
+    font-family: inherit;
+    font-size: 0.92em;
+    font-weight: normal;
+    line-height: 1.2;
+    color: var(--text-primary);
+    background-color: var(--input-bg);
+    border: 2px solid var(--frame);
+    border-radius: 3px;
+    box-shadow: 0 2px 0 var(--frame);
+    transform: none;
+}
+
+.exe-row-select .exe-row-pick.unset {
+    color: var(--text-muted);
+}
+
+@media (hover: hover) {
+    .exe-row-select .exe-row-pick:hover {
+        background-color: var(--input-bg);
+        border-color: var(--accent-pink-deep);
+    }
+}
+
+/* The muscles page: a key, then every muscle in two columns, primary
+   ones deep pink, secondary ones green. */
+.muscle-key {
+    display: flex;
+    gap: 18px;
+    margin: 0 0 14px;
+    font-size: 0.9em;
+    color: var(--text-muted);
+}
+
+.muscle-key span {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.muscle-swatch {
+    display: inline-block;
+    width: 14px;
+    height: 14px;
+    border: 2px solid var(--frame);
+    border-radius: 3px;
+}
+
+.muscle-swatch.primary,
+.muscle-btn.primary {
+    background-color: var(--accent-pink-deep);
+    color: #fff;
+}
+
+.muscle-swatch.secondary,
+.muscle-btn.secondary {
+    background-color: #CFE3C3;
+    color: var(--action-text);
+}
+
+.muscle-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+}
+
+.muscle-btn,
+.muscle-btn:active {
+    position: relative;
+    margin: 0;
+    min-height: 46px;
+    padding: 10px 8px;
+    font-size: 0.95em;
+    font-weight: 600;
+    color: var(--text-primary);
+    background-color: var(--surface);
+    border: 2px solid var(--frame);
+    border-radius: 3px;
+    box-shadow: 0 2px 0 var(--shadow-hard);
+}
+
+.muscle-btn:active {
+    transform: translateY(2px);
+    box-shadow: none;
+}
+
+.muscle-btn.primary,
+.muscle-btn.primary:active {
+    background-color: var(--accent-pink-deep);
+    color: #fff;
+}
+
+.muscle-btn.secondary,
+.muscle-btn.secondary:active {
+    background-color: #CFE3C3;
+    color: var(--action-text);
+}
+
+/* The other group's muscles are locked on each page. */
+.muscle-btn:disabled {
+    opacity: 0.6;
+    cursor: default;
+    transform: none;
+}
+
+/* Its group, small in the top corner, clear of the name. */
+.muscle-btn-tag {
+    position: absolute;
+    right: 6px;
+    top: 3px;
+    font-size: 0.58em;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+}
+
+@media (hover: hover) {
+    .muscle-btn:not(:disabled):hover {
+        border-color: var(--accent-pink-deep);
+    }
+}

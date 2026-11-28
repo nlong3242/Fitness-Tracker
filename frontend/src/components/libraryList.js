@@ -14,7 +14,8 @@ export function filterExercises(exercises, category, query, customOnly, more) {
     return exercises.filter(function(e) {
         if (customOnly && e.builtIn) return false;
         if (category !== "ALL" && (e.category || "CHEST") !== category) return false;
-        if (muscle !== null && !parseMuscles(e.muscles).includes(muscle)) return false;
+        // Primary or secondary: a muscle it works either way.
+        if (muscle !== null && ![...parseMuscles(e.muscles), ...parseMuscles(e.secondaryMuscles)].includes(muscle)) return false;
         if (side !== null && (side === "ONE") !== (e.unilateral === true)) return false;
         if (bodyweight && (e.equipment || "").toLowerCase() !== "body only") return false;
         // A built-in's other names count too: "ohp" finds Overhead Press.

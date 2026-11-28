@@ -28,8 +28,8 @@ run({ prefix: "exform", workoutName: "Form Day", exercises: 1 }, "#/home", async
     check("the form is on the page, not in a card", look.border === "0px" && look.bg === "rgba(0, 0, 0, 0)", JSON.stringify(look));
     check("labels in small capitals; Logging, Details, Cues headings",
         look.upper === "uppercase" && look.sections.join("|") === "Logging|Details · optional|Cues · optional", look.sections.join("|"));
-    check("rows: Logged as, Unilateral, Main muscle, Equipment, Type",
-        look.rows.join("|") === "Logged as|Unilateral|Main muscle|Equipment|Type", look.rows.join("|"));
+    check("rows: Logged as, Unilateral, Primary / Secondary muscle group, Equipment, Type",
+        look.rows.join("|") === "Logged as|Unilateral|Primary muscle group|Secondary muscle group|Equipment|Type", look.rows.join("|"));
     check("cues are a + Add cues button, not a text box", look.cuesBtn === "+ Add cues" && !look.textarea, look.cuesBtn);
 
     // The button stays at the bottom, on a strip painted like the page.
@@ -58,7 +58,11 @@ run({ prefix: "exform", workoutName: "Form Day", exercises: 1 }, "#/home", async
     await page.evaluate(() => document.getElementById("app-scroll").scrollTo(0, 0));
     await page.type("#exe-name", "Aaa Form Row");
     await page.click('[data-category="BACK"]');
-    await page.select("#exe-muscle", "Lats");
+    await page.click("#exe-primary-btn");
+    await page.waitForSelector(".muscle-btn");
+    await page.evaluate(() => document.querySelector('.muscle-btn[data-muscle="Lats"]').click());
+    await page.click("#muscles-back-btn");
+    await page.waitForSelector("#exe-primary-btn");
     await page.evaluate(() => document.getElementById("app-scroll").scrollTo(0, 5000));
     await t.settle();
     await t.shot("exercise-form-01-filled");
@@ -125,7 +129,7 @@ run({ prefix: "exform", workoutName: "Form Day", exercises: 1 }, "#/home", async
     const back = await page.evaluate(() => ({
         name: document.getElementById("exe-name").value,
         back: document.querySelector('[data-category="BACK"]').classList.contains("selected"),
-        muscle: document.getElementById("exe-muscle").value,
+        muscle: document.getElementById("exe-primary-btn").textContent,
         list: [...document.querySelectorAll("#exe-cues-preview li")].map(l => l.textContent),
         btn: document.getElementById("exe-cues-btn").textContent
     }));

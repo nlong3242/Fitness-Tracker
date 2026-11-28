@@ -3,7 +3,8 @@ import { escapeHtml, formatCategoryLabel } from "../utils/format.js";
 
 /* An exercise's Overview, read-only: a row of tags (group, type,
    equipment, level, Built-in or Custom), the cues as a list (one line of
-   the cues per point), the other names a built-in goes by, the muscles,
+   the cues per point), the other names a built-in goes by, the primary and
+   secondary muscles (a past session's copy has no secondary ones),
    whether it's logged a side at a time, and the user's note. Used on the exercise page (views/exercisePage.js)
    and in the live workout's exercise popup (modals.js). */
 export function exerciseOverviewHtml(exercise) {
@@ -35,9 +36,14 @@ export function exerciseOverviewHtml(exercise) {
                 <span class="exo-fact-value">${escapeHtml(exercise.alsoCalled)}</span>
             </div>` : ""}
             <div class="exo-fact">
-                <span class="exo-fact-label">Muscles</span>
-                <span class="exo-fact-value">${exercise.primaryMuscleGroups ? escapeHtml(exercise.primaryMuscleGroups) : `<span class="exo-empty">None</span>`}</span>
+                <span class="exo-fact-label">Primary muscles</span>
+                <span class="exo-fact-value">${musclesHtml(exercise.primaryMuscleGroups)}</span>
             </div>
+            ${exercise.secondaryMuscleGroups !== undefined ? `
+            <div class="exo-fact">
+                <span class="exo-fact-label">Secondary muscles</span>
+                <span class="exo-fact-value">${musclesHtml(exercise.secondaryMuscleGroups)}</span>
+            </div>` : ""}
             ${loggedAsHtml(exercise)}
             <div class="exo-fact">
                 <span class="exo-fact-label">Unilateral</span>
@@ -65,4 +71,8 @@ function loggedAsHtml(exercise) {
                 <span class="exo-fact-label">Logged as</span>
                 <span class="exo-fact-value">${logTypeLabel(exercise.logType)}${pending}</span>
             </div>`;
+}
+
+function musclesHtml(text) {
+    return text ? escapeHtml(text) : `<span class="exo-empty">None</span>`;
 }

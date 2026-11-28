@@ -141,7 +141,7 @@ run({ prefix: "libtab", workoutName: "Lib Day", exercises: 1 }, "#/home", async 
     await pickIn("library-muscle-row", "Quadriceps");
     await pickIn("library-side-row", "One side");
     await t.settle();
-    const legsOneQuad = all.filter(e => e.category === "LEGS" && e.unilateral && (e.muscles || "").includes("Quadriceps")).length;
+    const legsOneQuad = all.filter(e => e.category === "LEGS" && e.unilateral && `${e.muscles},${e.secondaryMuscles}`.includes("Quadriceps")).length;
     check("one per section: Legs replaced Chest", (await chips()).join() === "Legs,Quadriceps,One side", (await chips()).join());
     check("they combine", legsOneQuad > 0 && await rowCount() === legsOneQuad, `${await rowCount()} vs ${legsOneQuad}`);
     await t.shot("library-filters-picked");
@@ -155,7 +155,7 @@ run({ prefix: "libtab", workoutName: "Lib Day", exercises: 1 }, "#/home", async 
         label: document.querySelector(".library-group-heading").textContent.replace(/\s+/g, " ").trim(),
         groups: document.querySelectorAll(".library-group-heading").length
     }));
-    const legQuad = all.filter(e => e.category === "LEGS" && (e.muscles || "").includes("Quadriceps")).length;
+    const legQuad = all.filter(e => e.category === "LEGS" && `${e.muscles},${e.secondaryMuscles}`.includes("Quadriceps")).length;
     check("closed: a chip each and a dot", legs.dot && (await chips()).join() === "Legs,Quadriceps", JSON.stringify(legs));
     check("one list, labelled with its count", legs.groups === 1 && legs.label === `Legs ${legQuad}`, JSON.stringify(legs));
     await t.shot("library-legs");

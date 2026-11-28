@@ -1,10 +1,12 @@
-/* An exercise's main muscle on the form (views/exerciseEdit.js) is picked
-   from a drop-down (config.js MUSCLES, Uncategorised first), so the
-   library's Muscle filter works for Custom exercises too. Others it
-   already has stay after it ("Also works"). Saved as "Chest, Triceps",
-   the built-ins' spelling. A value typed in before the list is read into
-   it ("tris" → Triceps, "lower back" → Erectors); a word not on it stays
-   a choice, picked, until another is. */
+/* An exercise's primary and secondary muscle groups (V25) on the form
+   (views/exerciseEdit.js): two rows, each a box opening one page with
+   every muscle (config.js MUSCLES): primary ones deep pink, secondary ones
+   green. A tap adds or takes off a muscle of that page's group; the
+   other group's are locked, both ways. Saved as lists ("Chest, Triceps"), in the list's order. A value
+   typed in before the list is read into it ("tris" → Triceps, "lower
+   back" → Erectors); a word not on it shows after the list until taken
+   off. The library's Muscle filter finds either group; the Overview shows
+   them on two lines. */
 const { run } = require("./harness.cjs");
 
 run({ prefix: "exmuscle", workoutName: "Muscle Day", exercises: 1 }, "#/home", async t => {
@@ -19,13 +21,38 @@ run({ prefix: "exmuscle", workoutName: "Muscle Day", exercises: 1 }, "#/home", a
     await page.waitForSelector(".library-row");
     await t.settle();
 
-    const form = () => page.evaluate(() => ({
-        value: document.getElementById("exe-muscle").value,
-        unset: document.getElementById("exe-muscle").classList.contains("unset"),
-        note: document.getElementById("exe-muscle-others").hidden ? null : document.getElementById("exe-muscle-others").textContent,
-        options: [...document.querySelectorAll("#exe-muscle option")].map(o => o.textContent),
-        saveOff: document.getElementById("exe-save-btn").disabled
+    const rows = () => page.evaluate(() => {
+        const p = document.getElementById("exe-primary-btn"), s = document.getElementById("exe-secondary-btn");
+        return {
+            primary: p.textContent, primaryUnset: p.classList.contains("unset"),
+            secondary: s.textContent, secondaryUnset: s.classList.contains("unset"),
+            labels: [...document.querySelectorAll(".exe-row-label")].map(l => l.textContent),
+            saveOff: document.getElementById("exe-save-btn").disabled
+        };
+    });
+    const musclePage = () => page.evaluate(() => ({
+        title: document.querySelector(".exh-page-title").textContent,
+        all: [...document.querySelectorAll(".muscle-btn")].map(b => b.dataset.muscle),
+        primary: [...document.querySelectorAll(".muscle-btn.primary")].map(b => b.dataset.muscle),
+        secondary: [...document.querySelectorAll(".muscle-btn.secondary")].map(b => b.dataset.muscle),
+        locked: [...document.querySelectorAll(".muscle-btn:disabled")].map(b => b.dataset.muscle),
+        pressed: [...document.querySelectorAll('.muscle-btn[aria-pressed="true"]')].map(b => b.dataset.muscle),
+        colours: (() => {
+            const c = sel => { const b = document.querySelector(sel); return b ? getComputedStyle(b).backgroundColor : null; };
+            return { p: c(".muscle-btn.primary"), s: c(".muscle-btn.secondary"), n: c(".muscle-btn:not(.primary):not(.secondary)") };
+        })()
     }));
+    const open = async which => {
+        await page.click(`#exe-${which}-btn`);
+        await page.waitForSelector(".muscle-grid .muscle-btn");
+        await t.settle();
+    };
+    const tap = m => page.evaluate(x => document.querySelector(`.muscle-btn[data-muscle="${x}"]`).click(), m);
+    const back = async () => {
+        await page.click("#muscles-back-btn");
+        await page.waitForSelector("#exe-primary-btn");
+        await t.settle();
+    };
     const openEdit = async id => {
         await page.click('#bottom-nav [data-tab="exercises"]');
         await page.waitForSelector(`.library-row[data-id="${id}"]`);
@@ -36,74 +63,132 @@ run({ prefix: "exmuscle", workoutName: "Muscle Day", exercises: 1 }, "#/home", a
         await page.click(".page-top .more-btn");
         await page.waitForSelector(".action-menu-item");
         await page.evaluate(() => [...document.querySelectorAll(".action-menu-item")].find(i => i.textContent === "Edit exercise").click());
-        await page.waitForSelector("#exe-muscle");
+        await page.waitForSelector("#exe-primary-btn");
+        await t.settle();
     };
 
-    // Create: Uncategorised to start, then pick one.
+    // Create: both groups None to start.
     await page.click("#library-create-btn");
-    await page.waitForSelector("#exe-muscle");
-    let f = await form();
-    check("a drop-down, not pills or a text box", !(await page.$("#exe-muscles")) && !(await page.$("input#exe-muscle")));
-    check("Uncategorised first, then 16 muscles by area",
-        f.options.length === 17 && f.options[0] === "Uncategorised" && f.options[1] === "Chest" && f.options.includes("Erectors")
-        && !f.options.includes("Middle back") && !f.options.includes("Lower back"), f.options.join(","));
-    check("starts Uncategorised, greyed", f.value === "" && f.unset && f.note === null, JSON.stringify(f));
+    await page.waitForSelector("#exe-primary-btn");
+    let r = await rows();
+    check("two rows: Primary muscle group, Secondary muscle group; no drop-down",
+        r.labels.includes("Primary muscle group") && r.labels.includes("Secondary muscle group") && !(await page.$("#exe-muscle")), r.labels.join("|"));
+    check("both start None, greyed", r.primary === "None" && r.primaryUnset && r.secondary === "None" && r.secondaryUnset, JSON.stringify(r));
     await page.type("#exe-name", "Aab New Press");
     await page.click('#exe-categories [data-category="CHEST"]');
-    await page.select("#exe-muscle", "Triceps");
-    f = await form();
-    check("picked: not greyed", f.value === "Triceps" && !f.unset);
-    await t.shot("exercise-muscles-form");
-    const created = page.waitForResponse(r => r.request().method() === "POST" && /\/exercises$/.test(r.url()));
-    await page.click("#exe-save-btn");
-    await created;
-    await page.waitForSelector(".library-row");
-    let made = (await t.api("GET", "/exercises")).find(e => e.name === "Aab New Press");
-    check("saved", made && made.muscles === "Triceps", made && made.muscles);
 
-    // The library's Muscle filter finds it, and the old typed-in "tris".
+    // Primary: more than one.
+    await open("primary");
+    let m = await musclePage();
+    check("the Primary page lists all 16 muscles, none picked",
+        m.title === "Primary muscle groups" && m.all.length === 16 && m.all[0] === "Chest" && m.all.includes("Erectors") && m.primary.length === 0, JSON.stringify(m));
+    await tap("Shoulders");
+    await tap("Chest");
+    m = await musclePage();
+    check("two primary ones picked, deep pink", m.primary.join() === "Chest,Shoulders" && m.pressed.join() === "Chest,Shoulders"
+        && m.colours.p !== m.colours.n, JSON.stringify(m));
+    await back();
+    r = await rows();
+    check("‹ Back: the row lists them in the list's order", r.primary === "Chest, Shoulders" && !r.primaryUnset, r.primary);
+
+    // Secondary: primary ones locked.
+    await open("secondary");
+    m = await musclePage();
+    check("the Secondary page shows the primary ones, locked", m.title === "Secondary muscle groups"
+        && m.locked.join() === "Chest,Shoulders" && m.primary.join() === "Chest,Shoulders", JSON.stringify(m));
+    await tap("Chest");
+    await tap("Triceps");
+    await tap("Biceps");
+    m = await musclePage();
+    check("a tap on a locked one does nothing; others turn green", m.primary.join() === "Chest,Shoulders"
+        && m.secondary.join() === "Triceps,Biceps" && m.pressed.join() === "Triceps,Biceps" && m.colours.s !== m.colours.p && m.colours.s !== m.colours.n,
+        JSON.stringify(m));
+    await t.shot("exercise-muscles-secondary-page");
+    await back();
+    r = await rows();
+    check("the Secondary row lists them", r.secondary === "Triceps, Biceps", r.secondary);
+
+    // Primary again: the secondary ones are locked; taking one off on its
+    // own page frees it.
+    await open("primary");
+    m = await musclePage();
+    const tags = await page.evaluate(() => [...document.querySelectorAll(".muscle-btn:disabled .muscle-btn-tag")].map(x => x.textContent));
+    check("on the Primary page the secondary ones are locked", m.locked.join() === "Triceps,Biceps" && tags.join() === "Secondary,Secondary", JSON.stringify(m));
+    await tap("Triceps");
+    m = await musclePage();
+    check("a tap on a locked secondary one does nothing", m.primary.join() === "Chest,Shoulders" && m.secondary.join() === "Triceps,Biceps", JSON.stringify(m));
+    await t.shot("exercise-muscles-primary-page");
+    await back();
+    await open("secondary");
+    await tap("Triceps");
+    await back();
+    await open("primary");
+    await tap("Triceps");
+    await back();
+    r = await rows();
+    check("taken off Secondary, it can be made primary", r.primary === "Chest, Shoulders, Triceps" && r.secondary === "Biceps", JSON.stringify(r));
+    await t.shot("exercise-muscles-form");
+
+    await page.click("#exe-save-btn");
+    await page.waitForFunction(() => !document.getElementById("exe-save-btn"));
+    await t.settle();
+    const made = (await t.api("GET", "/exercises")).find(e => e.name === "Aab New Press");
+    check("saved as two lists", made && made.muscles === "Chest, Shoulders, Triceps" && made.secondaryMuscles === "Biceps",
+        made && JSON.stringify([made.muscles, made.secondaryMuscles]));
+
+    // The Overview: two lines.
+    await page.click('#bottom-nav [data-tab="exercises"]');
+    await page.waitForSelector(`.library-row[data-id="${made.id}"]`);
+    await t.settle();
+    await page.evaluate(i => document.querySelector(`.library-row[data-id="${i}"]`).click(), made.id);
+    await page.waitForSelector(".exo-facts");
+    const facts = await page.$$eval(".exo-fact", fs => Object.fromEntries(fs.map(f => [f.querySelector(".exo-fact-label").textContent, f.querySelector(".exo-fact-value").textContent.trim()])));
+    check("the Overview: Primary muscles and Secondary muscles on their own lines",
+        facts["Primary muscles"] === "Chest, Shoulders, Triceps" && facts["Secondary muscles"] === "Biceps" && !("Muscles" in facts), JSON.stringify(facts));
+    await page.click(".page-top .back-link");
+    await page.waitForSelector("#library-filter-btn");
+    await t.settle();
+
+    // The library's Muscle filter: either group, and old typed-in words.
     await page.click("#library-filter-btn");
     await page.waitForSelector(".sheet-backdrop.open #library-muscle-row .filter-pill");
-    const pickMuscle = m => page.evaluate(x => [...document.querySelectorAll("#library-muscle-row .filter-pill")].find(p => p.textContent === x).click(), m);
+    const pickMuscle = x => page.evaluate(y => [...document.querySelectorAll("#library-muscle-row .filter-pill")].find(p => p.textContent === y).click(), x);
+    const names = () => page.$$eval(".library-name", ns => ns.map(n => n.textContent));
+    await pickMuscle("Biceps");
+    await t.settle();
+    check("the Biceps filter finds it by its secondary muscle", (await names()).includes("Aab New Press"));
     await pickMuscle("Triceps");
     await t.settle();
-    const names = await page.$$eval(".library-name", ns => ns.map(n => n.textContent));
-    check("the Triceps filter shows it", names.includes("Aab New Press"), names.slice(0, 5).join(","));
-    check("and the old typed-in one (tris)", names.includes("Aaa Old Typed"));
+    let n = await names();
+    check("the Triceps filter: it, and the old typed-in one (tris)", n.includes("Aab New Press") && n.includes("Aaa Old Typed"));
     await pickMuscle("Erectors");
     await t.settle();
-    check("lower back is found as Erectors", (await page.$$eval(".library-name", ns => ns.map(n => n.textContent))).includes("Aaa Old Typed"));
+    check("lower back is found as Erectors", (await names()).includes("Aaa Old Typed"));
     await page.click("#library-filter-clear");
-    check("Clear: no muscle picked", !(await page.$("#library-muscle-row .filter-pill.selected")));
     await page.click("#library-filter-show");
     await page.waitForFunction(() => !document.querySelector(".sheet-backdrop"));
 
-    // Edit the old one: its first is the main one, the rest "Also works".
+    // The old one: read in, not a change.
     await openEdit(old.id);
-    f = await form();
-    check("old text read in: Triceps the main one", f.value === "Triceps", JSON.stringify(f));
-    check("the others under it", f.note === "Also works: Chest, Erectors", f.note);
-    check("reading it in isn't a change: Save stays off", f.saveOff);
-    await page.select("#exe-muscle", "Chest");
-    f = await form();
-    // The old main one is replaced, not moved; the one picked isn't listed twice.
-    check("a main one from the others: replaces the old, not listed twice", f.note === "Also works: Erectors", f.note);
-    check("a change", !f.saveOff);
-    const saved = page.waitForResponse(r => r.request().method() === "PUT" && /\/exercises\/\d+$/.test(r.url()));
-    await page.click("#exe-save-btn");
-    await saved;
-    let after = (await t.api("GET", "/exercises")).find(e => e.id === old.id);
-    check("saved main first, the others after", after.muscles === "Chest, Erectors", after.muscles);
+    r = await rows();
+    check("old text read in as primary muscles; Save stays off", r.primary === "Triceps, Chest, Erectors" && r.secondary === "None" && r.saveOff, JSON.stringify(r));
 
-    // A word not on the list stays a choice until another is picked.
+    // A word not on the list shows after it, picked, until taken off.
+    await page.click("#exe-cancel-btn");
+    await page.waitForSelector(".page-top .more-btn");
     await openEdit(odd.id);
-    f = await form();
-    check("Serratus kept as the main one", f.value === "Serratus" && f.options[f.options.length - 1] === "Serratus" && f.saveOff,
-        JSON.stringify(f));
-    await page.select("#exe-muscle", "");
-    const cleared = page.waitForResponse(r => r.request().method() === "PUT" && /\/exercises\/\d+$/.test(r.url()));
+    r = await rows();
+    check("Serratus kept", r.primary === "Serratus" && r.saveOff, JSON.stringify(r));
+    await open("primary");
+    m = await musclePage();
+    check("Serratus shows after the list, picked", m.all.length === 17 && m.all[16] === "Serratus" && m.primary.join() === "Serratus", JSON.stringify(m.all));
+    await tap("Serratus");
+    await back();
+    r = await rows();
+    check("taken off: None, and a change", r.primary === "None" && !r.saveOff, JSON.stringify(r));
     await page.click("#exe-save-btn");
-    await cleared;
-    after = (await t.api("GET", "/exercises")).find(e => e.id === odd.id);
-    check("Uncategorised saves no muscle", after.muscles === null, String(after.muscles));
+    await page.waitForFunction(() => !document.getElementById("exe-save-btn"));
+    await t.settle();
+    const after = (await t.api("GET", "/exercises")).find(e => e.id === odd.id);
+    check("None saves no muscle", after.muscles === null && after.secondaryMuscles === null, JSON.stringify([after.muscles, after.secondaryMuscles]));
 });

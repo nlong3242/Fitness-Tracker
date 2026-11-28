@@ -117,11 +117,17 @@ export function renderExerciseCreatePage(opts) {
    row's right end; Cues open a page of their own (openCuesPage); the
    Create / Save button stays at the bottom on a .page-strip. */
 function renderExerciseForm(cfg) {
+    /* Primary and secondary muscle groups, each a list picked on a page of
+       its own (openMusclesPage). Read into the list's spelling ("tris" →
+       Triceps), so an old typed-in value isn't a change; a word not on the
+       list stays until it's taken off. A muscle is in one group only. */
+    const startPrimary = parseMuscles(cfg.initial.primaryMuscleGroups);
+    const startSecondary = parseMuscles(cfg.initial.secondaryMuscleGroups).filter(m => !startPrimary.includes(m));
     const original = {
         name: cfg.initial.name || "",
         category: cfg.initial.category || null,
-        // Read into the list's spelling, so an old typed-in value isn't a change.
-        primaryMuscleGroups: parseMuscles(cfg.initial.primaryMuscleGroups).join(", "),
+        primaryMuscleGroups: startPrimary.join(", "),
+        secondaryMuscleGroups: startSecondary.join(", "),
         exerciseType: cfg.initial.exerciseType || "",
         equipment: cfg.initial.equipment || "",
         // One cue a line (exerciseOverview.js lists them so); read the same
@@ -137,15 +143,6 @@ function renderExerciseForm(cfg) {
     // Equipment from before (or not in the list) stays a choice, so it's kept.
     const equipmentChoices = original.equipment && !EQUIPMENT.includes(original.equipment)
         ? [...EQUIPMENT, original.equipment] : EQUIPMENT;
-
-    /* The main muscle from a drop-down (Uncategorised: none). Any others
-       the exercise already has (built-ins often list two) stay after it,
-       shown under the drop-down. One typed in before the list that isn't
-       on it stays a choice, picked, until another is. */
-    const startMuscles = parseMuscles(original.primaryMuscleGroups);
-    const otherMuscles = startMuscles.slice(1);
-    const mainChoices = startMuscles.length > 0 && !MUSCLES.includes(startMuscles[0])
-        ? [...MUSCLES, startMuscles[0]] : MUSCLES;
 
     const container = document.getElementById("app-content");
     container.innerHTML = `
@@ -188,14 +185,12 @@ function renderExerciseForm(cfg) {
             <h3 class="exe-label exe-section">Details · optional</h3>
             <div class="exe-rows modal-field">
                 <div class="exe-row">
-                    <label class="exe-row-label" for="exe-muscle">Main muscle</label>
-                    <span class="modal-select exe-row-select">
-                        <select id="exe-muscle">
-                            <option value="">Uncategorised</option>
-                            ${mainChoices.map(m => `<option value="${escapeHtml(m)}">${escapeHtml(m)}</option>`).join("")}
-                        </select>
-                    </span>
-                    <p class="exe-field-note" id="exe-muscle-others" hidden></p>
+                    <span class="exe-row-label" id="exe-primary-label">Primary muscle group</span>
+                    <span class="modal-select exe-row-select"><button type="button" class="exe-row-pick" id="exe-primary-btn" aria-labelledby="exe-primary-label exe-primary-btn"></button></span>
+                </div>
+                <div class="exe-row">
+                    <span class="exe-row-label" id="exe-secondary-label">Secondary muscle group</span>
+                    <span class="modal-select exe-row-select"><button type="button" class="exe-row-pick" id="exe-secondary-btn" aria-labelledby="exe-secondary-label exe-secondary-btn"></button></span>
                 </div>
                 <div class="exe-row">
                     <label class="exe-row-label" for="exe-equipment">Equipment</label>
@@ -227,12 +222,10 @@ function renderExerciseForm(cfg) {
     alignPageStrips();
 
     const nameInput = document.getElementById("exe-name");
-    const muscleSelect = document.getElementById("exe-muscle");
-    const musclesNote = document.getElementById("exe-muscle-others");
-    muscleSelect.value = startMuscles[0] || "";
-    // The main one first, then the others it had.
-    function others() { return otherMuscles.filter(m => m !== muscleSelect.value); }
-    function musclesText() { return [muscleSelect.value, ...others()].filter(Boolean).join(", "); }
+    const primaryBtn = document.getElementById("exe-primary-btn");
+    const secondaryBtn = document.getElementById("exe-secondary-btn");
+    let primary = [...startPrimary];
+    let secondary = [...startSecondary];
     const equipmentSelect = document.getElementById("exe-equipment");
     const logTypeSelect = document.getElementById("exe-logtype");
     const logTypeField = document.getElementById("exe-logtype-field");
@@ -263,7 +256,8 @@ function renderExerciseForm(cfg) {
         return {
             name: nameInput.value,
             category: category,
-            primaryMuscleGroups: musclesText(),
+            primaryMuscleGroups: primary.join(", "),
+            secondaryMuscleGroups: secondary.join(", "),
             exerciseType: exerciseType,
             equipment: equipmentSelect.value,
             cues: cuesText(),
@@ -287,9 +281,10 @@ function renderExerciseForm(cfg) {
         for (const b of container.querySelectorAll("[data-type]")) {
             b.classList.toggle("selected", b.dataset.type === exerciseType);
         }
-        musclesNote.hidden = others().length === 0;
-        musclesNote.textContent = `Also works: ${others().join(", ")}`;
-        muscleSelect.classList.toggle("unset", muscleSelect.value === "");
+        primaryBtn.textContent = primary.join(", ") || "None";
+        primaryBtn.classList.toggle("unset", primary.length === 0);
+        secondaryBtn.textContent = secondary.join(", ") || "None";
+        secondaryBtn.classList.toggle("unset", secondary.length === 0);
         equipmentSelect.classList.toggle("unset", equipmentSelect.value === "");
         logTypeField.hidden = category === "CARDIO";
         // Still waiting, or another change that will wait the same way.
@@ -314,7 +309,15 @@ function renderExerciseForm(cfg) {
             refresh();
         };
     }
-    muscleSelect.onchange = refresh;
+    for (const [btn, mode] of [[primaryBtn, "primary"], [secondaryBtn, "secondary"]]) {
+        btn.onclick = function() {
+            openMusclesPage(container, mode, primary, secondary, function(p, sec) {
+                primary = p;
+                secondary = sec;
+                refresh();
+            });
+        };
+    }
     nameInput.oninput = refresh;
     equipmentSelect.onchange = refresh;
     logTypeSelect.onchange = refresh;
@@ -351,7 +354,8 @@ function renderExerciseForm(cfg) {
             await form.onSave({
                 name: name,
                 category: category,
-                primaryMuscleGroups: musclesText() || null,
+                primaryMuscleGroups: primary.join(", ") || null,
+                secondaryMuscleGroups: secondary.join(", ") || null,
                 exerciseType: exerciseType.trim() || null,
                 equipment: equipmentSelect.value || null,
                 cues: cuesText() || null,
@@ -381,21 +385,16 @@ const PIXEL_X = `<svg viewBox="0 0 7 7" aria-hidden="true" fill="currentColor">$
 
 /* The cues, a page of their own over the exercise form: a box per cue
    ("Cue #1", "Cue #2", ...) each with an ✕, and + Add cue for another.
-   Return and pasted lines start a new box, as a cue is one line. The
-   form's page is taken off the screen whole and put back by ‹ Back, so
-   what was typed there, its handlers and its scroll are kept (the page
-   transitions see two different pages: utils/pageTransition.js). It holds
-   no route of its own, like the form. done(cues) gets the boxes' text,
+   Return and pasted lines start a new box, as a cue is one line. Drawn
+   over the form by openSubPage; it holds no route of its own, like the
+   form. done(cues) gets the boxes' text,
    empty ones dropped. */
 function openCuesPage(container, start, done) {
-    const formNodes = [...container.childNodes];
     const cues = start.length ? [...start] : [""];
     // No cues yet: straight to typing the first.
     let focusIndex = start.length ? -1 : 0;
 
-    const page = document.createElement("div");
-    page.className = "exe-cues-page";
-    page.innerHTML = `
+    const sub = openSubPage(container, "exe-cues-page", `
         <div class="page-actions page-top task-flow">
             <button type="button" class="back-link" id="cues-back-btn" data-nav="back"><svg class="back-glyph" viewBox="0 0 10 16" aria-hidden="true"><path d="M8 2 2 8l6 6"/></svg> Back</button>
         </div>
@@ -404,9 +403,8 @@ function openCuesPage(container, start, done) {
         <div id="cues-list"></div>
         <button type="button" class="dashed-add-btn" id="cues-add-btn">+ Add cue</button>
         <p class="exe-field-note" id="cues-max-note" hidden>Up to ${MAX_CUES} cues.</p>
-    `;
-    container.replaceChildren(page);
-    document.getElementById("app-scroll").scrollTo(0, 0);
+    `);
+    const page = sub.page;
 
     const list = page.querySelector("#cues-list");
     const addBtn = page.querySelector("#cues-add-btn");
@@ -479,9 +477,93 @@ function openCuesPage(container, start, done) {
         draw();
     };
     page.querySelector("#cues-back-btn").onclick = function() {
-        container.replaceChildren(...formNodes);
-        alignPageStrips();
+        sub.close();
         done(cues.map(c => c.trim()).filter(Boolean));
+    };
+    draw();
+}
+
+/* A page of the form's own (Cues, muscle groups), drawn over it: the
+   form's page is taken off the screen whole and put back by close(), so
+   what was typed there, its handlers and its scroll are kept. The page
+   transitions see two different pages (utils/pageTransition.js): it
+   slides in, and close() from a ‹ Back (.back-link) slides back. */
+function openSubPage(container, className, html) {
+    const formNodes = [...container.childNodes];
+    const page = document.createElement("div");
+    page.className = className;
+    page.innerHTML = html;
+    container.replaceChildren(page);
+    document.getElementById("app-scroll").scrollTo(0, 0);
+    return {
+        page,
+        close() {
+            container.replaceChildren(...formNodes);
+            alignPageStrips();
+        }
+    };
+}
+
+/* Muscles in the list's order (config.js MUSCLES), any old word not on
+   it after them. */
+function inMuscleOrder(list) {
+    const known = MUSCLES.filter(m => list.includes(m));
+    return [...known, ...list.filter(m => !MUSCLES.includes(m))];
+}
+
+/* Primary or secondary muscle groups, picked from one list of every
+   muscle: primary ones deep pink, secondary ones green, so both groups
+   show on either page. A tap adds or takes off a muscle of this page's
+   group; the other group's are locked (marked with their group), changed
+   on their own page.
+   An old word not on the list shows after it, so it can be taken off.
+   ‹ Back returns to the form: done(primary, secondary). */
+function openMusclesPage(container, mode, startPrimary, startSecondary, done) {
+    let primary = [...startPrimary];
+    let secondary = [...startSecondary];
+    const isPrimary = mode === "primary";
+    const choices = [...MUSCLES, ...[...primary, ...secondary].filter(m => !MUSCLES.includes(m))];
+
+    const sub = openSubPage(container, "exe-muscles-page", `
+        <div class="page-actions page-top task-flow">
+            <button type="button" class="back-link" id="muscles-back-btn" data-nav="back"><svg class="back-glyph" viewBox="0 0 10 16" aria-hidden="true"><path d="M8 2 2 8l6 6"/></svg> Back</button>
+        </div>
+        <h2 class="exh-page-title">${isPrimary ? "Primary" : "Secondary"} muscle groups</h2>
+        <p class="exe-cues-intro">${isPrimary
+            ? "Tap the muscles it mainly works. You can pick more than one. Secondary ones are changed on the Secondary page."
+            : "Tap the muscles it also works. Primary ones are changed on the Primary page."}</p>
+        <div class="muscle-key" aria-hidden="true">
+            <span><i class="muscle-swatch primary"></i>Primary</span>
+            <span><i class="muscle-swatch secondary"></i>Secondary</span>
+        </div>
+        <div class="muscle-grid" id="muscle-grid" role="group" aria-label="Muscles"></div>
+    `);
+    const grid = sub.page.querySelector("#muscle-grid");
+
+    function draw() {
+        grid.innerHTML = choices.map(m => {
+            const group = primary.includes(m) ? "primary" : secondary.includes(m) ? "secondary" : "";
+            const locked = group !== "" && group !== mode;
+            const tag = group === "primary" ? "Primary" : "Secondary";
+            return `<button type="button" class="muscle-btn ${group}" data-muscle="${escapeHtml(m)}" aria-pressed="${group === mode}"${locked ? " disabled" : ""}>${escapeHtml(m)}${locked ? `<span class="muscle-btn-tag">${tag}</span>` : ""}</button>`;
+        }).join("");
+        for (const b of grid.querySelectorAll(".muscle-btn")) {
+            b.onclick = function() { tap(b.dataset.muscle); };
+        }
+    }
+
+    function tap(m) {
+        // The other group's are locked.
+        if ((isPrimary ? secondary : primary).includes(m)) return;
+        const toggle = list => list.includes(m) ? list.filter(x => x !== m) : inMuscleOrder([...list, m]);
+        if (isPrimary) primary = toggle(primary);
+        else secondary = toggle(secondary);
+        draw();
+    }
+
+    sub.page.querySelector("#muscles-back-btn").onclick = function() {
+        sub.close();
+        done(primary, secondary);
     };
     draw();
 }

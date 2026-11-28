@@ -9,6 +9,7 @@ import {
     updateWorkoutExercise
 } from "../api.js";
 import { escapeHtml, formatCategoryLabel } from "../utils/format.js";
+import { alignPageStrips } from "../utils/pageStrip.js";
 import { setRoute } from "../router.js";
 import { renderExercisePage } from "./exercisePage.js";
 
@@ -110,7 +111,11 @@ export function renderExerciseCreatePage(opts) {
    returns { confirmLeave, onCancel, onSave(data) } - the caller
    fills in the handlers. Save is off until the name and category are set
    and (unless alwaysSavable) something changed; onSave throwing shows an
-   error and lets the user try again. */
+   error and lets the user try again.
+   Laid out as a screen, not a card: Name and Category, then rows under
+   small headings (Logging, Details), each drop-down a small box at the
+   row's right end; Cues open a page of their own (openCuesPage); the
+   Create / Save button stays at the bottom on a .page-strip. */
 function renderExerciseForm(cfg) {
     const original = {
         name: cfg.initial.name || "",
@@ -119,7 +124,9 @@ function renderExerciseForm(cfg) {
         primaryMuscleGroups: parseMuscles(cfg.initial.primaryMuscleGroups).join(", "),
         exerciseType: cfg.initial.exerciseType || "",
         equipment: cfg.initial.equipment || "",
-        cues: cfg.initial.cues || "",
+        // One cue a line (exerciseOverview.js lists them so); read the same
+        // way it's written, so stray blank lines aren't a change.
+        cues: cueLines(cfg.initial.cues).join("\n"),
         unilateral: cfg.initial.unilateral === true,
         // A change still waiting for the open workout to end shows as the
         // choice, with a note (ExerciseService.changeLogType).
@@ -146,67 +153,78 @@ function renderExerciseForm(cfg) {
             <button type="button" class="back-link" id="exe-cancel-btn" data-nav="back"><svg class="back-glyph" viewBox="0 0 10 16" aria-hidden="true"><path d="M8 2 2 8l6 6"/></svg> Cancel</button>
         </div>
         <h2 class="exh-page-title">${escapeHtml(cfg.title)}</h2>
-        <form class="exh-page-panel exe-form" id="exe-form" novalidate>
-            <div class="modal-field">
-                <label class="modal-field-label" for="exe-name">Name <span class="required">*</span></label>
-                <input type="text" id="exe-name" maxlength="120" placeholder="Enter exercise name">
+        <form class="exe-form" id="exe-form" novalidate>
+            <div class="modal-field exe-field">
+                <label class="exe-label" for="exe-name">Name <span class="required">*</span></label>
+                <input type="text" id="exe-name" maxlength="120" placeholder="e.g. Cable Row">
             </div>
-            <div class="modal-field">
-                <span class="modal-field-label">Category <span class="required">*</span></span>
-                <div class="modal-pill-row" id="exe-categories">
+            <div class="modal-field exe-field">
+                <span class="exe-label" id="exe-category-label">Category <span class="required">*</span></span>
+                <div class="modal-pill-row" id="exe-categories" role="group" aria-labelledby="exe-category-label">
                     ${CATEGORY_ORDER.map(c => `<button type="button" class="modal-pill" data-category="${c}">${escapeHtml(formatCategoryLabel(c))}</button>`).join("")}
                 </div>
             </div>
-            <div class="modal-field" id="exe-logtype-field">
-                <label class="modal-field-label" for="exe-logtype">Logged as</label>
-                <span class="modal-select">
-                    <select id="exe-logtype">
-                        ${LOG_TYPES.map(t => `<option value="${t.value}">${escapeHtml(t.label)}</option>`).join("")}
-                    </select>
-                </span>
-                <p class="exe-field-note" id="exe-logtype-note" hidden>Applies after your current workout</p>
-            </div>
-            <div class="modal-field">
-                <label class="modal-field-label" for="exe-muscle">Main Muscle</label>
-                <span class="modal-select">
-                    <select id="exe-muscle">
-                        <option value="">Uncategorised</option>
-                        ${mainChoices.map(m => `<option value="${escapeHtml(m)}">${escapeHtml(m)}</option>`).join("")}
-                    </select>
-                </span>
-                <p class="exe-field-note" id="exe-muscle-others" hidden></p>
-            </div>
-            <div class="modal-field">
-                <span class="modal-field-label">Exercise Type</span>
-                <div class="modal-pill-row">
-                    ${EXERCISE_TYPES.map(t => `<button type="button" class="modal-pill" data-type="${escapeHtml(t)}">${escapeHtml(t)}</button>`).join("")}
+
+            <h3 class="exe-label exe-section">Logging</h3>
+            <div class="exe-rows modal-field">
+                <div class="exe-row" id="exe-logtype-field">
+                    <label class="exe-row-label" for="exe-logtype">Logged as</label>
+                    <span class="modal-select exe-row-select">
+                        <select id="exe-logtype">
+                            ${LOG_TYPES.map(t => `<option value="${t.value}">${escapeHtml(t.label)}</option>`).join("")}
+                        </select>
+                    </span>
+                    <p class="exe-field-note" id="exe-logtype-note" hidden>Applies after your current workout</p>
+                </div>
+                <div class="exe-row">
+                    <span class="exe-row-label" id="exe-unilateral-label">Unilateral</span>
+                    <div class="modal-pill-row" role="group" aria-labelledby="exe-unilateral-label">
+                        <button type="button" class="modal-pill" data-unilateral="yes">Yes</button>
+                        <button type="button" class="modal-pill" data-unilateral="no">No</button>
+                    </div>
                 </div>
             </div>
-            <div class="modal-field">
-                <label class="modal-field-label" for="exe-equipment">Equipment</label>
-                <span class="modal-select">
-                    <select id="exe-equipment">
-                        <option value="">None</option>
-                        ${equipmentChoices.map(e => `<option value="${escapeHtml(e)}">${escapeHtml(e)}</option>`).join("")}
-                    </select>
-                </span>
-            </div>
-            <div class="modal-field">
-                <label class="modal-field-label" for="exe-cues">Cues</label>
-                <textarea id="exe-cues" maxlength="4000" placeholder="One step or reminder a line"></textarea>
-            </div>
-            <div class="modal-field">
-                <span class="modal-field-label">Unilateral</span>
-                <div class="modal-pill-row">
-                    <button type="button" class="modal-pill" data-unilateral="yes">Yes</button>
-                    <button type="button" class="modal-pill" data-unilateral="no">No</button>
+
+            <h3 class="exe-label exe-section">Details · optional</h3>
+            <div class="exe-rows modal-field">
+                <div class="exe-row">
+                    <label class="exe-row-label" for="exe-muscle">Main muscle</label>
+                    <span class="modal-select exe-row-select">
+                        <select id="exe-muscle">
+                            <option value="">Uncategorised</option>
+                            ${mainChoices.map(m => `<option value="${escapeHtml(m)}">${escapeHtml(m)}</option>`).join("")}
+                        </select>
+                    </span>
+                    <p class="exe-field-note" id="exe-muscle-others" hidden></p>
+                </div>
+                <div class="exe-row">
+                    <label class="exe-row-label" for="exe-equipment">Equipment</label>
+                    <span class="modal-select exe-row-select">
+                        <select id="exe-equipment">
+                            <option value="">None</option>
+                            ${equipmentChoices.map(e => `<option value="${escapeHtml(e)}">${escapeHtml(e)}</option>`).join("")}
+                        </select>
+                    </span>
+                </div>
+                <div class="exe-row">
+                    <span class="exe-row-label" id="exe-type-label">Type</span>
+                    <div class="modal-pill-row" role="group" aria-labelledby="exe-type-label">
+                        ${EXERCISE_TYPES.map(t => `<button type="button" class="modal-pill" data-type="${escapeHtml(t)}">${escapeHtml(t)}</button>`).join("")}
+                    </div>
                 </div>
             </div>
+
+            <h3 class="exe-label exe-section">Cues · optional</h3>
+            <ol class="exe-cues-preview" id="exe-cues-preview" hidden></ol>
+            <button type="button" class="dashed-add-btn exe-cues-btn" id="exe-cues-btn">+ Add cues</button>
             <p class="auth-error" id="exe-error" role="alert" hidden></p>
-            <button type="button" class="auth-submit form-save-btn" id="exe-save-btn" disabled>${escapeHtml(cfg.saveLabel)}</button>
         </form>
+        <div class="exe-save-footer page-strip">
+            <button type="button" class="auth-submit form-save-btn" id="exe-save-btn" disabled>${escapeHtml(cfg.saveLabel)}</button>
+        </div>
     `;
     document.getElementById("app-scroll").scrollTo(0, 0);
+    alignPageStrips();
 
     const nameInput = document.getElementById("exe-name");
     const muscleSelect = document.getElementById("exe-muscle");
@@ -219,13 +237,14 @@ function renderExerciseForm(cfg) {
     const logTypeSelect = document.getElementById("exe-logtype");
     const logTypeField = document.getElementById("exe-logtype-field");
     const logTypeNote = document.getElementById("exe-logtype-note");
-    const cuesInput = document.getElementById("exe-cues");
+    const cuesPreview = document.getElementById("exe-cues-preview");
+    const cuesBtn = document.getElementById("exe-cues-btn");
     const saveBtn = document.getElementById("exe-save-btn");
     const errorEl = document.getElementById("exe-error");
     nameInput.value = original.name;
     equipmentSelect.value = original.equipment;
     logTypeSelect.value = original.logType;
-    cuesInput.value = original.cues;
+    let cues = original.cues ? original.cues.split("\n") : [];
     let category = original.category;
     let unilateral = original.unilateral;
     // A type from before the pills (typed in) shows no pill and is kept
@@ -236,6 +255,9 @@ function renderExerciseForm(cfg) {
     function logType() {
         return category === "CARDIO" ? "DISTANCE_TIME" : logTypeSelect.value;
     }
+    function cuesText() {
+        return cues.map(c => c.trim()).filter(Boolean).join("\n");
+    }
 
     function current() {
         return {
@@ -244,7 +266,7 @@ function renderExerciseForm(cfg) {
             primaryMuscleGroups: musclesText(),
             exerciseType: exerciseType,
             equipment: equipmentSelect.value,
-            cues: cuesInput.value,
+            cues: cuesText(),
             unilateral: unilateral,
             logType: logType()
         };
@@ -268,15 +290,15 @@ function renderExerciseForm(cfg) {
         musclesNote.hidden = others().length === 0;
         musclesNote.textContent = `Also works: ${others().join(", ")}`;
         muscleSelect.classList.toggle("unset", muscleSelect.value === "");
+        equipmentSelect.classList.toggle("unset", equipmentSelect.value === "");
         logTypeField.hidden = category === "CARDIO";
         // Still waiting, or another change that will wait the same way.
         logTypeNote.hidden = !(cfg.initial.pendingLogType && logType() !== loggedNow);
-    }
-    // The cues box grows with the text (up to about half the screen, then
-    // it scrolls; modals.css).
-    function fitCues() {
-        cuesInput.style.height = "auto";
-        cuesInput.style.height = `${cuesInput.scrollHeight + 4}px`;
+        // The cues as they'll show on the Overview, then the button.
+        const shown = cueLines(cuesText());
+        cuesPreview.hidden = shown.length === 0;
+        cuesPreview.innerHTML = shown.map(c => `<li>${escapeHtml(c)}</li>`).join("");
+        cuesBtn.textContent = shown.length ? "Edit cues" : "+ Add cues";
     }
 
     for (const b of container.querySelectorAll("[data-category]")) {
@@ -296,9 +318,13 @@ function renderExerciseForm(cfg) {
     nameInput.oninput = refresh;
     equipmentSelect.onchange = refresh;
     logTypeSelect.onchange = refresh;
-    cuesInput.oninput = function() { fitCues(); refresh(); };
+    cuesBtn.onclick = function() {
+        openCuesPage(container, cues, function(edited) {
+            cues = edited;
+            refresh();
+        });
+    };
     refresh();
-    requestAnimationFrame(fitCues);
 
     const form = {
         // Unsaved changes: ask before throwing them away.
@@ -328,7 +354,7 @@ function renderExerciseForm(cfg) {
                 primaryMuscleGroups: musclesText() || null,
                 exerciseType: exerciseType.trim() || null,
                 equipment: equipmentSelect.value || null,
-                cues: cuesInput.value.trim() || null,
+                cues: cuesText() || null,
                 unilateral: unilateral,
                 logType: logType()
             });
@@ -340,4 +366,122 @@ function renderExerciseForm(cfg) {
     };
 
     return form;
+}
+
+// One cue a line, as exerciseOverview.js shows them.
+function cueLines(text) {
+    return (text || "").split("\n").map(s => s.trim()).filter(Boolean);
+}
+
+/* Up to MAX_CUES cues of up to CUE_MAX characters: 10 × 390 plus the line
+   breaks stays under the server's 4000 (CreateExerciseRequest.cues). */
+const MAX_CUES = 10;
+const CUE_MAX = 390;
+const PIXEL_X = `<svg viewBox="0 0 7 7" aria-hidden="true" fill="currentColor">${[0, 1, 2, 3, 4, 5, 6].map(i => `<rect x="${i}" y="${i}" width="1" height="1"/><rect x="${6 - i}" y="${i}" width="1" height="1"/>`).join("")}</svg>`;
+
+/* The cues, a page of their own over the exercise form: a box per cue
+   ("Cue #1", "Cue #2", ...) each with an ✕, and + Add cue for another.
+   Return and pasted lines start a new box, as a cue is one line. The
+   form's page is taken off the screen whole and put back by ‹ Back, so
+   what was typed there, its handlers and its scroll are kept (the page
+   transitions see two different pages: utils/pageTransition.js). It holds
+   no route of its own, like the form. done(cues) gets the boxes' text,
+   empty ones dropped. */
+function openCuesPage(container, start, done) {
+    const formNodes = [...container.childNodes];
+    const cues = start.length ? [...start] : [""];
+    // No cues yet: straight to typing the first.
+    let focusIndex = start.length ? -1 : 0;
+
+    const page = document.createElement("div");
+    page.className = "exe-cues-page";
+    page.innerHTML = `
+        <div class="page-actions page-top task-flow">
+            <button type="button" class="back-link" id="cues-back-btn" data-nav="back"><svg class="back-glyph" viewBox="0 0 10 16" aria-hidden="true"><path d="M8 2 2 8l6 6"/></svg> Back</button>
+        </div>
+        <h2 class="exh-page-title">Cues</h2>
+        <p class="exe-cues-intro">Short reminders for doing it well, one per box. They show as a list on the exercise's Overview.</p>
+        <div id="cues-list"></div>
+        <button type="button" class="dashed-add-btn" id="cues-add-btn">+ Add cue</button>
+        <p class="exe-field-note" id="cues-max-note" hidden>Up to ${MAX_CUES} cues.</p>
+    `;
+    container.replaceChildren(page);
+    document.getElementById("app-scroll").scrollTo(0, 0);
+
+    const list = page.querySelector("#cues-list");
+    const addBtn = page.querySelector("#cues-add-btn");
+    const maxNote = page.querySelector("#cues-max-note");
+
+    // Each box grows with its text: no scrolling inside a box.
+    function fit(box) {
+        box.style.height = "auto";
+        box.style.height = `${box.scrollHeight + 4}px`;
+    }
+
+    function draw() {
+        list.innerHTML = cues.map((c, i) => `
+            <div class="modal-field cue-field">
+                <label class="exe-label" for="cue-${i}">Cue #${i + 1}</label>
+                <div class="cue-box">
+                    <textarea id="cue-${i}" rows="1" maxlength="${CUE_MAX}" enterkeyhint="next" placeholder="e.g. Keep your chest up"></textarea>
+                    <button type="button" class="cue-remove-btn" data-index="${i}" aria-label="Remove cue ${i + 1}">${PIXEL_X}</button>
+                </div>
+            </div>`).join("");
+        list.querySelectorAll("textarea").forEach(function(box, i) {
+            box.value = cues[i];
+            box.oninput = function() {
+                // Pasted lines: one box each.
+                const parts = box.value.split(/\r?\n/);
+                if (parts.length > 1) {
+                    const extra = parts.slice(1).map(p => p.trim()).filter(Boolean).slice(0, MAX_CUES - cues.length);
+                    cues.splice(i, 1, parts[0], ...extra);
+                    focusIndex = i + extra.length;
+                    draw();
+                    return;
+                }
+                cues[i] = box.value;
+                fit(box);
+            };
+            // Return: a new cue after this one.
+            box.onkeydown = function(e) {
+                if (e.key !== "Enter" || e.isComposing) return;
+                e.preventDefault();
+                if (cues.length >= MAX_CUES) return;
+                cues.splice(i + 1, 0, "");
+                focusIndex = i + 1;
+                draw();
+            };
+        });
+        list.querySelectorAll(".cue-remove-btn").forEach(function(btn) {
+            btn.onclick = function() {
+                cues.splice(Number(btn.dataset.index), 1);
+                draw();
+            };
+        });
+        const full = cues.length >= MAX_CUES;
+        addBtn.hidden = full;
+        maxNote.hidden = !full;
+        list.querySelectorAll("textarea").forEach(fit);
+        if (focusIndex >= 0) {
+            const box = list.querySelectorAll("textarea")[focusIndex];
+            focusIndex = -1;
+            if (box) {
+                box.focus();
+                box.setSelectionRange(box.value.length, box.value.length);
+            }
+        }
+    }
+
+    addBtn.onclick = function() {
+        if (cues.length >= MAX_CUES) return;
+        cues.push("");
+        focusIndex = cues.length - 1;
+        draw();
+    };
+    page.querySelector("#cues-back-btn").onclick = function() {
+        container.replaceChildren(...formNodes);
+        alignPageStrips();
+        done(cues.map(c => c.trim()).filter(Boolean));
+    };
+    draw();
 }

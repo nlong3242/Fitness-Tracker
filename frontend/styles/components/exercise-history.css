@@ -191,12 +191,7 @@
 }
 
 /* Exercise page (views/exercisePage.js): Overview / History tabs side by
-   side. Its top is .page-top (Back and the ⋮). The edit page: Cancel,
-   then Save on the right. */
-.exp-actions #exe-save-btn {
-    margin-left: auto;
-}
-
+   side. Its top is .page-top (Back and the ⋮). */
 .exp-tabs {
     display: grid;
     grid-template-columns: 1fr 1fr;
@@ -206,11 +201,6 @@
 
 .exp-tabs .filter-pill {
     padding: 8px 0;
-}
-
-/* Edit page (views/exerciseEdit.js): the popup's fields on a page. */
-.exe-form .modal-field:last-of-type {
-    margin-bottom: 4px;
 }
 
 /* Under Logged as: the change waits for the open workout to end. */

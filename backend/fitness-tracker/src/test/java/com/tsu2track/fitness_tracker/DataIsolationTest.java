@@ -6,7 +6,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -107,7 +106,7 @@ class DataIsolationTest {
         send(b, put("/exercises/" + exercise), bench).andExpect(status().isNotFound());
         send(b, put("/workouts/" + workout + "/exercises/" + exercise), bench).andExpect(status().isNotFound());
         send(b, put("/exercises/" + exercise + "/note"), "{\"content\": \"hi\"}").andExpect(status().isNotFound());
-        call(b, delete("/exercises/" + exercise));
+        call(b, delete("/exercises/" + exercise)).andExpect(status().isNotFound());
         send(b, post("/workouts/" + workout + "/exercises"), bench).andExpect(status().isNotFound());
         call(b, post("/workouts/" + workout + "/exercises/" + exercise + "/link")).andExpect(status().isNotFound());
         call(b, delete("/workouts/" + workout + "/exercises/" + exercise)).andExpect(status().isNotFound());
@@ -118,12 +117,12 @@ class DataIsolationTest {
         long own = id(send(b, post("/workouts"), "{\"name\": \"Mine\"}"));
         call(b, post("/workouts/" + own + "/exercises/" + exercise + "/link")).andExpect(status().isNotFound());
 
-        call(b, post("/workouts/" + workout + "/sessions")).andExpect(content().string(""));
+        call(b, post("/workouts/" + workout + "/sessions")).andExpect(status().isNotFound());
         call(b, post("/sessions/" + unfinished + "/finish")).andExpect(status().isNotFound());
         send(b, post("/sessions/" + unfinished + "/sets?exerciseId=" + exercise), "{\"weight\": 1, \"reps\": 1}")
-            .andExpect(content().string(""));
-        send(b, put("/sets/" + set), "{\"weight\": 1, \"reps\": 1}").andExpect(content().string(""));
-        call(b, delete("/sets/" + set));
+            .andExpect(status().isNotFound());
+        send(b, put("/sets/" + set), "{\"weight\": 1, \"reps\": 1}").andExpect(status().isNotFound());
+        call(b, delete("/sets/" + set)).andExpect(status().isNotFound());
         send(b, post("/sessions/" + finished + "/exercises"), "{\"exerciseIds\": [" + exercise + "]}")
             .andExpect(status().isNotFound());
         call(b, delete("/sessions/" + finished + "/exercises/" + exercise)).andExpect(status().isNotFound());

@@ -144,6 +144,8 @@ class ExerciseSetRepositoryTest {
         Session s = new Session();
         s.setWorkout(w);
         s.setDate(date);
+        // Past sessions (an account has at most one open: V26).
+        s.setFinished(true);
         return em.persist(s);
     }
 

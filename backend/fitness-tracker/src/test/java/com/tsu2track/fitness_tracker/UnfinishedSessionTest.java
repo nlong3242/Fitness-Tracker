@@ -1,6 +1,7 @@
 package com.tsu2track.fitness_tracker;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.time.LocalDate;
 
@@ -49,15 +50,16 @@ class UnfinishedSessionTest {
             .extracting(Session::getId).isEqualTo(open.getId());
     }
 
+    // An account has at most one open (V26; once several could pile up and
+    // the newest won), so there's never a choice to make.
     @Test
-    void mostRecentUnfinishedWinsByDateThenId() {
-        session(LocalDate.of(2026, 1, 5), false);
-        session(LocalDate.of(2026, 1, 9), false);
-        Session latest = session(LocalDate.of(2026, 1, 9), false);
-        session(LocalDate.of(2026, 1, 12), true); // newer but finished
+    void aSecondUnfinishedSessionIsRefused() {
+        Session open = session(LocalDate.of(2026, 1, 9), false);
+        session(LocalDate.of(2026, 1, 12), true);
 
-        assertThat(sessionService.findUnfinishedSession()).get()
-            .extracting(Session::getId).isEqualTo(latest.getId());
+        assertThatThrownBy(() -> session(LocalDate.of(2026, 1, 10), false))
+            .isInstanceOf(org.hibernate.exception.ConstraintViolationException.class);
+        assertThat(open.getId()).isNotNull();
     }
 
     private Session session(LocalDate date, boolean finished) {

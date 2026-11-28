@@ -137,9 +137,9 @@ public class ExerciseService {
 
     public void softDelete(Long id) {
         Long userId = CurrentUser.id();
-        Optional<Exercise> existing = exerciseRepository.findUsable(id, userId);
-        if (existing.isEmpty()) return;
-        Exercise exercise = existing.get();
+        // 404 for another account's exercise, as for a missing one.
+        Exercise exercise = exerciseRepository.findUsable(id, userId)
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Exercise not found"));
         if (exercise.isBuiltIn()) {
             hidden.hide(userId, id);
             return;

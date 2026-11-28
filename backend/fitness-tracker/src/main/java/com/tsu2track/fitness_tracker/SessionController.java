@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Optional;
 
 import org.springframework.data.domain.Page;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -21,9 +22,15 @@ import org.springframework.web.bind.annotation.RestController;
 import com.tsu2track.fitness_tracker.service.ExerciseHistoryService;
 import com.tsu2track.fitness_tracker.service.SessionService;
 
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Size;
+
 @RestController
 public class SessionController {
     private static final int MAX_PAGE_SIZE = 100;
+    // Most exercise ids one list may carry (a workout's, a finish's): far
+    // more than any real workout, few enough to load in one query.
+    public static final int MAX_IDS = 200;
 
     private final SessionService sessionService;
     private final ExerciseHistoryService exerciseHistoryService;
@@ -85,10 +92,25 @@ public class SessionController {
                                long lastSessionSets, LocalDate nextLastDone,
                                ExerciseHistoryService.LatestPr latestPr) {}
 
+    // The dates Home sends (weekStart, today) must fall from 1900 to ten
+    // years ahead; others are 400 rather than a search of centuries.
+    static final LocalDate EARLIEST_DATE = LocalDate.of(1900, 1, 1);
+    static final int LATEST_DATE_YEARS_AHEAD = 10;
+
+    static void checkDate(String field, LocalDate date) {
+        if (date == null) return;
+        if (date.isBefore(EARLIEST_DATE) || date.isAfter(LocalDate.now().plusYears(LATEST_DATE_YEARS_AHEAD))) {
+            throw new ApiFieldException(HttpStatus.BAD_REQUEST, field,
+                "must be from " + EARLIEST_DATE + " to " + LATEST_DATE_YEARS_AHEAD + " years from today");
+        }
+    }
+
     // today defaults to the server's date for pages cached before it was sent.
     @GetMapping("/sessions/overview")
     public HomeOverview getOverview(@RequestParam LocalDate weekStart,
                                     @RequestParam(required = false) LocalDate today) {
+        checkDate("weekStart", weekStart);
+        checkDate("today", today);
         ScheduledWorkout next = sessionService.findNextPlanned(today != null ? today : LocalDate.now()).orElse(null);
         Session last = sessionService.findLastFinishedSession().orElse(null);
         return new HomeOverview(
@@ -107,31 +129,61 @@ public class SessionController {
     // when stepping to another week (the overview has this week's).
     @GetMapping("/sessions/week")
     public List<SessionService.WeekDay> getWeek(@RequestParam LocalDate weekStart) {
+        checkDate("weekStart", weekStart);
         return sessionService.weekDays(weekStart);
     }
 
     // startedAt (optional): when Start was tapped, for the workout stopwatch.
     // scheduledWorkoutId (optional): the calendar plan it was started from.
+    // date (optional): the phone's date, used within a day of the server's
+    // (SessionService.MAX_DATE_SKEW_DAYS).
     public static class CreateSessionBody {
         private Instant startedAt;
         private Long scheduledWorkoutId;
+        private LocalDate date;
         public Instant getStartedAt() { return startedAt; }
         public void setStartedAt(Instant startedAt) { this.startedAt = startedAt; }
         public Long getScheduledWorkoutId() { return scheduledWorkoutId; }
         public void setScheduledWorkoutId(Long scheduledWorkoutId) { this.scheduledWorkoutId = scheduledWorkoutId; }
+        public LocalDate getDate() { return date; }
+        public void setDate(LocalDate date) { this.date = date; }
     }
 
     /* Only one workout in progress per account: with one already open
        (e.g. started on another device), 409 with that session, so the app
-       can offer to discard it or go to it instead. */
+       can offer to discard it or go to it instead. Two starts at the same
+       moment both pass the first check; the database lets only one in
+       (V26) and the other gets the same 409. 404 for a workout that isn't
+       the account's. */
     @PostMapping("/workouts/{workoutId}/sessions")
     public ResponseEntity<Session> createSession(@PathVariable Long workoutId,
                                                  @RequestBody(required = false) CreateSessionBody body) {
         Optional<Session> open = sessionService.findUnfinishedSession();
         if (open.isPresent()) return ResponseEntity.status(HttpStatus.CONFLICT).body(open.get());
-        Session created = body == null ? sessionService.createSession(workoutId, null)
-            : sessionService.createSession(workoutId, body.getStartedAt(), body.getScheduledWorkoutId());
-        return ResponseEntity.ok(created);
+        try {
+            Session created = body == null ? sessionService.createSession(workoutId, null)
+                : sessionService.createSession(workoutId, body.getStartedAt(), body.getScheduledWorkoutId(), body.getDate());
+            return ResponseEntity.ok(created);
+        } catch (DataIntegrityViolationException e) {
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(openAfterRace().orElseThrow(() -> e));
+        }
+    }
+
+    // The session that won a start race. It's committed before the loser's
+    // insert fails on Postgres; H2 can refuse while the winner is still
+    // committing, so look again briefly.
+    private Optional<Session> openAfterRace() {
+        for (int attempt = 0; attempt < 20; attempt++) {
+            Optional<Session> open = sessionService.findUnfinishedSession();
+            if (open.isPresent()) return open;
+            try {
+                Thread.sleep(25);
+            } catch (InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+                break;
+            }
+        }
+        return Optional.empty();
     }
 
     /* finishedAt (optional): when the workout ended, if not now (auto-end).
@@ -140,7 +192,9 @@ public class SessionController {
        the workout); it wins over orderedExerciseIds. updateWorkout: also
        make the workout's own list match exerciseIds, from now on. */
     public static class FinishBody {
+        @Size(max = MAX_IDS)
         private List<Long> orderedExerciseIds;
+        @Size(max = MAX_IDS)
         private List<Long> exerciseIds;
         private boolean updateWorkout;
         private Instant finishedAt;
@@ -155,7 +209,7 @@ public class SessionController {
     }
 
     @PostMapping("/sessions/{sessionId}/finish")
-    public Session finishSession(@PathVariable Long sessionId, @RequestBody(required = false) FinishBody body) {
+    public Session finishSession(@PathVariable Long sessionId, @RequestBody(required = false) @Valid FinishBody body) {
         if (body == null) return sessionService.finishSession(sessionId, null, null);
         if (body.getExerciseIds() != null) {
             return sessionService.finishWithExercises(sessionId, body.getExerciseIds(),
@@ -165,6 +219,7 @@ public class SessionController {
     }
 
     public static class ExerciseListBody {
+        @Size(max = MAX_IDS)
         private List<Long> exerciseIds;
         public List<Long> getExerciseIds() { return exerciseIds; }
         public void setExerciseIds(List<Long> exerciseIds) { this.exerciseIds = exerciseIds; }
@@ -174,7 +229,7 @@ public class SessionController {
        workout from now on" at the end of a live workout with nothing
        logged (no session to finish). */
     @PutMapping("/workouts/{workoutId}/exercise-list")
-    public ResponseEntity<Void> setWorkoutExerciseList(@PathVariable Long workoutId, @RequestBody ExerciseListBody body) {
+    public ResponseEntity<Void> setWorkoutExerciseList(@PathVariable Long workoutId, @RequestBody @Valid ExerciseListBody body) {
         sessionService.setWorkoutList(workoutId, body.getExerciseIds());
         return ResponseEntity.noContent().build();
     }
@@ -194,7 +249,7 @@ public class SessionController {
        own list stays). 409 for a workout still in progress. Each answers the
        session's exercises as they now are. */
     @PostMapping("/sessions/{sessionId}/exercises")
-    public List<SessionExercise> addSessionExercises(@PathVariable Long sessionId, @RequestBody ExerciseListBody body) {
+    public List<SessionExercise> addSessionExercises(@PathVariable Long sessionId, @RequestBody @Valid ExerciseListBody body) {
         return sessionService.addSessionExercises(sessionId, body.getExerciseIds());
     }
 

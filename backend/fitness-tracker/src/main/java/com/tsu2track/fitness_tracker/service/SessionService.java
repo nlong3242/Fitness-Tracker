@@ -4,6 +4,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -225,29 +226,47 @@ public class SessionService {
         return createSession(workoutId, startedAt, null);
     }
 
+    public Session createSession(Long workoutId, Instant startedAt, Long scheduledWorkoutId) {
+        return createSession(workoutId, startedAt, scheduledWorkoutId, null);
+    }
+
+    // The phone's date for a new session is believed this many days either
+    // side of the server's; further off, the server's date is used.
+    static final long MAX_DATE_SKEW_DAYS = 1;
+
     /* startedAt: when Start was tapped on the phone, which is before this
        session exists (it's made on the first logged set).
        scheduledWorkoutId: the calendar plan it was started from. Kept only
-       if it's this user's plan for this workout; otherwise ignored. */
-    public Session createSession(Long workoutId, Instant startedAt, Long scheduledWorkoutId) {
-        Optional<Workout> workout = workoutRepository.findByIdAndUserId(workoutId, CurrentUser.id());
-        if (!workout.isPresent()) {
-            return null;
-        }
+       if it's this user's plan for this workout; otherwise ignored.
+       date: the phone's own date, so the workout lands on the user's day
+       whatever the server's time zone (within MAX_DATE_SKEW_DAYS).
+       404 for a workout that isn't the account's. With one already in
+       progress the database refuses another (V26) with a
+       DataIntegrityViolationException, which SessionController answers
+       with its 409. */
+    public Session createSession(Long workoutId, Instant startedAt, Long scheduledWorkoutId, LocalDate date) {
+        Workout workout = ownedWorkout(workoutId);
         Instant now = Instant.now();
         boolean believable = startedAt != null && !startedAt.isAfter(now)
             && startedAt.isAfter(now.minus(MAX_START_AGE_HOURS, ChronoUnit.HOURS));
         Session session = new Session();
-        session.setDate(LocalDate.now());
+        session.setDate(sessionDate(date));
         session.setLastActivityAt(now);
         session.setStartedAt(believable ? startedAt : now);
-        session.setWorkout(workout.get());
+        session.setWorkout(workout);
         if (scheduledWorkoutId != null) {
             scheduledWorkoutRepository.findByIdAndUserId(scheduledWorkoutId, CurrentUser.id())
                 .filter(plan -> workoutId.equals(plan.getWorkoutId()))
                 .ifPresent(plan -> session.setScheduledWorkoutId(plan.getId()));
         }
         return sessionRepository.save(session);
+    }
+
+    // The date sent by the phone if it's believable, else the server's.
+    static LocalDate sessionDate(LocalDate sent) {
+        LocalDate server = LocalDate.now();
+        if (sent == null || Math.abs(ChronoUnit.DAYS.between(server, sent)) > MAX_DATE_SKEW_DAYS) return server;
+        return sent;
     }
 
     public Session finishSession(Long sessionId, List<Long> orderedExerciseIds) {
@@ -259,10 +278,9 @@ public class SessionService {
        the start and now. */
     @Transactional
     public Session finishSession(Long sessionId, List<Long> orderedExerciseIds, Instant finishedAt) {
-        Session session = ownedSession(sessionId);
-        if (session.isFinished()) {
-            return session;
-        }
+        Optional<Session> claimed = claimFinish(sessionId);
+        if (claimed.isEmpty()) return ownedSession(sessionId);
+        Session session = claimed.get();
         Long workoutId = session.getWorkoutId();
         List<WorkoutExercise> currentJoins = workoutExerciseRepository.findLiveByWorkoutId(workoutId);
 
@@ -295,16 +313,27 @@ public class SessionService {
        otherwise the workout is left as it was ("today only"). */
     @Transactional
     public Session finishWithExercises(Long sessionId, List<Long> exerciseIds, boolean updateWorkout, Instant finishedAt) {
-        Session session = ownedSession(sessionId);
-        if (session.isFinished()) {
-            return session;
-        }
+        Optional<Session> claimed = claimFinish(sessionId);
+        if (claimed.isEmpty()) return ownedSession(sessionId);
+        Session session = claimed.get();
         Map<Long, Exercise> exercisesById = usableInOrder(exerciseIds);
         // An empty list would leave the workout with nothing in it.
         if (updateWorkout && !exercisesById.isEmpty()) {
             setWorkoutExercises(session.getWorkout(), new ArrayList<>(exercisesById.values()));
         }
         return writeFinish(session, exercisesById, finishedAt);
+    }
+
+    /* Marks the account's session finished with one statement that changes
+       it only while it's still open, so of two finishes at once (a double
+       tap, two devices) exactly one goes on to write the history snapshot;
+       the other waits for it on the row, then changes nothing. Answers the
+       session (now finished) to the one that did; empty if it was already
+       finished or isn't the account's (the caller's ownedSession then
+       answers it, or 404). */
+    private Optional<Session> claimFinish(Long sessionId) {
+        if (sessionRepository.markFinished(sessionId, CurrentUser.id()) == 0) return Optional.empty();
+        return Optional.of(ownedSession(sessionId));
     }
 
     /* "Update the workout from now on" when nothing was logged, so there's
@@ -324,14 +353,29 @@ public class SessionService {
     // The ids' exercises in order, skipping repeats and any that aren't
     // usable (another account's, deleted, unknown).
     private Map<Long, Exercise> usableInOrder(List<Long> exerciseIds) {
+        Map<Long, Exercise> usable = usableById(exerciseIds);
         Map<Long, Exercise> exercisesById = new LinkedHashMap<>();
         for (Long id : exerciseIds) {
-            if (id == null || exercisesById.containsKey(id)) continue;
-            exerciseRepository.findUsable(id, CurrentUser.id())
-                .filter(e -> !e.isDeleted())
-                .ifPresent(e -> exercisesById.put(id, e));
+            Exercise ex = id == null ? null : usable.get(id);
+            if (ex != null) exercisesById.putIfAbsent(id, ex);
         }
         return exercisesById;
+    }
+
+    /* The usable ones of these ids (the account's own or built-in, not
+       deleted: as usableExercise), in one query however many there are
+       (SessionController caps a list at MAX_IDS). */
+    private Map<Long, Exercise> usableById(Collection<Long> ids) {
+        Set<Long> wanted = new HashSet<>(ids);
+        wanted.remove(null);
+        Map<Long, Exercise> usable = new HashMap<>();
+        if (wanted.isEmpty()) return usable;
+        Long userId = CurrentUser.id();
+        for (Exercise ex : exerciseRepository.findAllById(wanted)) {
+            boolean theirs = ex.isBuiltIn() || userId.equals(ex.getUserId());
+            if (theirs && !ex.isDeleted()) usable.put(ex.getId(), ex);
+        }
+        return usable;
     }
 
     /* Makes the workout's list exactly these, in order. Links that stay
@@ -363,14 +407,17 @@ public class SessionService {
         if (session.getStartedAt() != null && end.isBefore(session.getStartedAt())) end = session.getStartedAt();
         session.setFinishedAt(end);
 
-        List<ExerciseSet> sessionSets = exerciseSetRepository.findBySession_Id(session.getId());
-        for (ExerciseSet set : sessionSets) {
+        // In the order of their sets; loaded in one query.
+        List<Long> logged = new ArrayList<>();
+        for (ExerciseSet set : exerciseSetRepository.findBySession_Id(session.getId())) {
             Long exId = set.getExerciseId();
-            if (exId != null && !exercisesById.containsKey(exId)) {
-                Optional<Exercise> ex = exerciseRepository.findById(exId);
-                if (ex.isPresent()) {
-                    exercisesById.put(exId, ex.get());
-                }
+            if (exId != null && !exercisesById.containsKey(exId) && !logged.contains(exId)) logged.add(exId);
+        }
+        if (!logged.isEmpty()) {
+            Map<Long, Exercise> found = new HashMap<>();
+            for (Exercise ex : exerciseRepository.findAllById(logged)) found.put(ex.getId(), ex);
+            for (Long exId : logged) {
+                if (found.containsKey(exId)) exercisesById.put(exId, found.get(exId));
             }
         }
 
@@ -572,10 +619,12 @@ public class SessionService {
         List<SessionExercise> current = sessionExerciseRepository.findBySession_IdOrderByPositionAsc(sessionId);
         Set<Long> present = new HashSet<>();
         for (SessionExercise entry : current) present.add(entry.getExercise().getId());
+        Map<Long, Exercise> usable = usableById(exerciseIds);
         Map<Long, Exercise> adding = new LinkedHashMap<>();
         for (Long id : exerciseIds) {
             if (id == null || adding.containsKey(id)) continue;
-            Exercise ex = usableExercise(id);
+            Exercise ex = usable.get(id);
+            if (ex == null) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Exercise not found");
             if (present.contains(id)) {
                 throw new ResponseStatusException(HttpStatus.CONFLICT, ex.getName() + " is already in this workout");
             }
@@ -736,58 +785,59 @@ public class SessionService {
 
     public record LastDone(Long sessionId, LocalDate date, Long workoutId, String workoutName, List<ExerciseSet> sets) {}
 
+    // 404 for a session that isn't the account's, or an exercise it can't use.
     public ExerciseSet createSet(Long sessionId, Long exerciseId, CreateSetRequest req) {
-        Optional<Session> session = sessionRepository.findByIdAndUserId(sessionId, CurrentUser.id());
-        Optional<Exercise> exercise = exerciseRepository.findUsable(exerciseId, CurrentUser.id());
-        if (session.isPresent() && exercise.isPresent()) {
-            /* A finished workout can be edited (editing history), but only
-               its own exercises, as they were logged: the finish snapshot's
-               type and sidedness, not the exercise's current ones. A whole
-               exercise is added first (addSessionExercises). */
-            LogType logType = exercise.get().getLogType();
-            Boolean unilateral = exercise.get().getUnilateral();
-            if (session.get().isFinished()) {
-                SessionExercise snapshot = sessionExerciseRepository
-                    .findFirstBySession_IdAndExercise_Id(sessionId, exerciseId)
-                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.CONFLICT, "Exercise isn't in this workout"));
-                logType = snapshot.getLogType();
-                unilateral = snapshot.getUnilateral();
-            }
-            boolean isUnilateral = Boolean.TRUE.equals(unilateral);
-            if (isUnilateral && req.side() == null) {
-                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Side is required for unilateral exercises");
-            }
-            if (!isUnilateral && req.side() != null) {
-                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Side must not be set for bilateral exercises");
-            }
-            ExerciseSet set = new ExerciseSet();
-            set.setLogType(logType);
-            setNumbers(set, req.weight(), req.reps(), req.durationSeconds(), req.distanceKm());
-            set.setSide(req.side());
-            set.setExercise(exercise.get());
-            set.setSession(session.get());
-            touch(session.get());
-            return exerciseSetRepository.save(set);
+        Session session = ownedSession(sessionId);
+        Exercise exercise = exerciseRepository.findUsable(exerciseId, CurrentUser.id())
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Exercise not found"));
+        /* A finished workout can be edited (editing history), but only
+           its own exercises, as they were logged: the finish snapshot's
+           type and sidedness, not the exercise's current ones. A whole
+           exercise is added first (addSessionExercises). */
+        LogType logType = exercise.getLogType();
+        Boolean unilateral = exercise.getUnilateral();
+        if (session.isFinished()) {
+            SessionExercise snapshot = sessionExerciseRepository
+                .findFirstBySession_IdAndExercise_Id(sessionId, exerciseId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.CONFLICT, "Exercise isn't in this workout"));
+            logType = snapshot.getLogType();
+            unilateral = snapshot.getUnilateral();
         }
-        return null;
+        boolean isUnilateral = Boolean.TRUE.equals(unilateral);
+        if (isUnilateral && req.side() == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Side is required for unilateral exercises");
+        }
+        if (!isUnilateral && req.side() != null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Side must not be set for bilateral exercises");
+        }
+        ExerciseSet set = new ExerciseSet();
+        set.setLogType(logType);
+        setNumbers(set, req.weight(), req.reps(), req.durationSeconds(), req.distanceKm());
+        set.setSide(req.side());
+        set.setExercise(exercise);
+        set.setSession(session);
+        touch(session);
+        return exerciseSetRepository.save(set);
     }
 
+    // 404 for a set that isn't in one of the account's sessions (or is gone).
     public ExerciseSet updateSet(Long setId, UpdateSetRequest req) {
-        Optional<ExerciseSet> existing = exerciseSetRepository.findByIdAndSession_UserId(setId, CurrentUser.id());
-        if (existing.isPresent()) {
-            ExerciseSet set = existing.get();
-            setNumbers(set, req.weight(), req.reps(), req.durationSeconds(), req.distanceKm());
-            if (set.getSession() != null) touch(set.getSession());
-            return exerciseSetRepository.save(set);
-        }
-        return null;
+        ExerciseSet set = ownedSet(setId);
+        setNumbers(set, req.weight(), req.reps(), req.durationSeconds(), req.distanceKm());
+        if (set.getSession() != null) touch(set.getSession());
+        return exerciseSetRepository.save(set);
     }
 
+    // 404 as for updateSet, a set already deleted included.
     public void deleteSet(Long setId) {
-        Optional<ExerciseSet> existing = exerciseSetRepository.findByIdAndSession_UserId(setId, CurrentUser.id());
-        if (existing.isEmpty()) return;
-        if (existing.get().getSession() != null) touch(existing.get().getSession());
-        exerciseSetRepository.delete(existing.get());
+        ExerciseSet set = ownedSet(setId);
+        if (set.getSession() != null) touch(set.getSession());
+        exerciseSetRepository.delete(set);
+    }
+
+    private ExerciseSet ownedSet(Long setId) {
+        return exerciseSetRepository.findByIdAndSession_UserId(setId, CurrentUser.id())
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Set not found"));
     }
 
     /* Puts the numbers on a set, checked against its logType: each type

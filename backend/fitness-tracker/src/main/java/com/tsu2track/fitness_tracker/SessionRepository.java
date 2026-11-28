@@ -7,6 +7,7 @@ import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -20,6 +21,13 @@ public interface SessionRepository extends JpaRepository<Session, Long> {
     List<Session> findByUserIdAndFinishedTrueOrderByDateDescIdDesc(Long userId, Pageable pageable);
     Optional<Session> findFirstByUserIdAndWorkout_IdAndFinishedTrueOrderByDateDescIdDesc(Long userId, Long workoutId);
     long countByUserIdAndFinishedTrueAndDateBetween(Long userId, LocalDate from, LocalDate to);
+
+    // Finish: 1 if this call finished the account's open session, 0 if it
+    // was already finished (or isn't theirs). A second finish at the same
+    // moment waits on the row and then finds nothing to change.
+    @Modifying(flushAutomatically = true)
+    @Query("UPDATE Session s SET s.finished = true WHERE s.id = :id AND s.userId = :userId AND s.finished = false")
+    int markFinished(@Param("id") Long id, @Param("userId") Long userId);
 
     // One date per finished session (two on a day: that date twice).
     @Query("""

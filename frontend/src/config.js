@@ -1,24 +1,44 @@
-// In a browser the backend runs on port 8080 of whichever machine served
-// this page, so the same build works from the PC (127.0.0.1) and from the
-// phone over Tailscale (the PC's tailnet address).
-//
-// Inside the iOS app the page is served from capacitor://localhost, so
-// there is no machine to derive it from: it defaults to the PC's tailnet
-// address and can be overridden with
-//   localStorage.setItem("fitness.apiBase", "http://<host>:8080")
-const NATIVE_API_BASE = "http://100.110.203.64:8080";
+/* Where the backend is.
+
+   Browser:
+   - Served by the backend itself (Railway, or the jar / Docker image on
+     :8080): the page and the API share one address, so the API is the
+     page's own origin. That's any page on the default port (https://x/,
+     http://x/) or on 8080.
+   - Served by a separate static server on any other port (Live Server
+     on 5500 from dev-phone.ps1, the browser tests' 5591/56xx): the
+     backend is on port 8080 of the same machine, so the same files work
+     from the PC (127.0.0.1) and from the phone over Tailscale.
+
+   iOS app: the page is served from capacitor://localhost, so there is
+   no address to derive. The build writes NATIVE_BUILD below into the
+   copy bundled into the app (mobile/scripts/set-api-base.cjs, run by
+   codemagic.yaml after `cap sync`): the staging or production HTTPS
+   address, or the PC's Tailscale address for a dev build. Only a dev
+   (debug) build honours an override, for pointing it somewhere else:
+     localStorage.setItem("fitness.apiBase", "http://<host>:8080")
+   Keep NATIVE_BUILD on one line: the build script replaces that line. */
+const NATIVE_BUILD = { apiBase: "", debug: false };
 
 function nativeApiBase() {
-    try {
-        return localStorage.getItem("fitness.apiBase") || NATIVE_API_BASE;
-    } catch (e) {
-        return NATIVE_API_BASE;
+    if (NATIVE_BUILD.debug) {
+        try {
+            const override = localStorage.getItem("fitness.apiBase");
+            if (override) return override;
+        } catch (e) { /* no storage: use the built-in address */ }
     }
+    return NATIVE_BUILD.apiBase;
+}
+
+function browserApiBase() {
+    const port = location.port;
+    if (port === "" || port === "8080") return location.origin;
+    return `${location.protocol}//${location.hostname}:8080`;
 }
 
 export const API_BASE = window.Capacitor?.isNativePlatform?.()
     ? nativeApiBase()
-    : `${location.protocol}//${location.hostname}:8080`;
+    : browserApiBase();
 
 export const CATEGORY_ORDER = ["CHEST", "ARMS", "BACK", "LEGS", "SHOULDERS", "CORE", "CARDIO", "OTHER"];
 

@@ -63,6 +63,8 @@ run({ prefix: "exmuscle", workoutName: "Muscle Day", exercises: 1 }, "#/home", a
         await t.settle();
     };
     const openEdit = async id => {
+        // The exercise page has no tab bar: Back first.
+        if (await page.$("#exp-back-btn")) { await page.click("#exp-back-btn"); await t.settle(); }
         await page.click('#bottom-nav [data-tab="exercises"]');
         await page.waitForSelector(`.library-row[data-id="${id}"]`);
         await t.settle();

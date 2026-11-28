@@ -147,6 +147,10 @@ run({ prefix: "instant", workoutName: "Leg Day", exercises: 3 }, "#/workouts", a
     /* Home again: filled at once from its last load, not a "–" on every
        card. (Loaded here, after the exercise removed above: a change in
        the app means its earlier data isn't trusted.) */
+    // The exercise page has no tab bar: Back first.
+    await page.click(".page-top .back-link");
+    await page.waitForSelector(".library-row");
+    await t.settle();
     await page.click('#bottom-nav [data-tab="home"]');
     await page.waitForFunction(() => document.getElementById("home-week-foot").textContent.trim() !== "");
     await t.settle();

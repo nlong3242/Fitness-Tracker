@@ -47,6 +47,7 @@ run({ prefix: "exoverview", workoutName: "Overview Day", exercises: 1 }, "#/home
     check("muscles and details in boxes",
         ["Primary muscle groups", "Secondary muscle groups", "Category", "Equipment", "Logged as", "Unilateral"].every(l => layout.boxes.includes(l)),
         layout.boxes.join("|"));
+    check("no tab bar on the page", await page.$eval("#bottom-nav", n => getComputedStyle(n).display === "none"));
     check("the ⋮ has no box", layout.moreBorder === "0px" && layout.moreBg === "rgba(0, 0, 0, 0)", JSON.stringify(layout));
     await page.click(".page-top .more-btn");
     await page.waitForSelector(".action-menu-item");

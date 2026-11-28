@@ -369,7 +369,7 @@ class LogTypeTest {
     // --- helpers ---
 
     private Exercise exercise(String name, ExerciseCategory category, LogType type) {
-        return exercises.create(new CreateExerciseRequest(name, category, null, null, null, null, null, false, type));
+        return exercises.create(new CreateExerciseRequest(name, category, null, null, null, null, null, null, false, type));
     }
 
     private Exercise inWorkout(Exercise exercise) {
@@ -379,7 +379,7 @@ class LogTypeTest {
 
     private void update(Exercise exercise, ExerciseCategory category, LogType type) {
         exercises.update(exercise.getId(),
-            new UpdateExerciseRequest(exercise.getName(), category, null, null, null, null, false, type));
+            new UpdateExerciseRequest(exercise.getName(), category, null, null, null, null, null, false, type));
     }
 
     private Session finishedSession(Exercise exercise, CreateSetRequest... sets) {

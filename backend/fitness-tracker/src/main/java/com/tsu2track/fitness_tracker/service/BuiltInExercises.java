@@ -108,7 +108,10 @@ public class BuiltInExercises implements SmartInitializingSingleton {
             exercise.setSourceId(entry.id());
             exercise.setName(entry.name());
             exercise.setCategory(category);
-            exercise.setPrimaryMuscleGroups(joined(entry.muscles(), ", ", Integer.MAX_VALUE));
+            // The file lists the main muscle first: it's the primary, the rest secondary.
+            List<String> muscles = entry.muscles() == null ? List.of() : entry.muscles();
+            exercise.setPrimaryMuscleGroups(joined(muscles.isEmpty() ? muscles : muscles.subList(0, 1), ", ", Integer.MAX_VALUE));
+            exercise.setSecondaryMuscleGroups(joined(muscles.size() > 1 ? muscles.subList(1, muscles.size()) : List.of(), ", ", Integer.MAX_VALUE));
             exercise.setExerciseType(entry.type());
             exercise.setEquipment(entry.equipment());
             exercise.setLevel(entry.level());

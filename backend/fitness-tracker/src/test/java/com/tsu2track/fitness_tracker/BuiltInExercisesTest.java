@@ -63,7 +63,8 @@ class BuiltInExercisesTest {
             .andExpect(jsonPath("$.name").value(BENCH))
             .andExpect(jsonPath("$.builtIn").value(true))
             .andExpect(jsonPath("$.category").value("CHEST"))
-            .andExpect(jsonPath("$.primaryMuscleGroups").value("Chest, Triceps, Shoulders"))
+            .andExpect(jsonPath("$.primaryMuscleGroups").value("Chest"))
+            .andExpect(jsonPath("$.secondaryMuscleGroups").value("Triceps, Shoulders"))
             .andExpect(jsonPath("$.exerciseType").value("Compound"))
             .andExpect(jsonPath("$.equipment").value("Barbell"))
             .andExpect(jsonPath("$.level").value("Intermediate"))
@@ -284,6 +285,8 @@ class BuiltInExercisesTest {
             .andExpect(jsonPath("$.builtIn").value(false))
             .andExpect(jsonPath("$.name").value(BENCH))
             .andExpect(jsonPath("$.equipment").value("Barbell"))
+            .andExpect(jsonPath("$.primaryMuscleGroups").value("Chest"))
+            .andExpect(jsonPath("$.secondaryMuscleGroups").value("Triceps, Shoulders"))
             .andExpect(jsonPath("$.notes").value("a's note"))
             .andReturn().getResponse().getContentAsString();
         long copy = ((Number) JsonPath.read(copyJson, "$.id")).longValue();

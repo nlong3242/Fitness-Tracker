@@ -62,12 +62,12 @@ public class ExerciseService {
     // A row of the library list: just enough to list, search and filter.
     // The rest (cues, notes, ...) comes with findById when one is opened,
     // so the list of hundreds stays small.
-    // muscles: as stored ("Chest, Triceps"); unilateral: one side at a time
+    // muscles / secondaryMuscles: as stored ("Chest, Triceps"); unilateral: one side at a time
     // (null, from before it was asked, counts as both); alsoCalled: a
     // built-in's other names, so search finds them (null on Custom ones);
     // logType: how its sets are logged.
     public record ListItem(Long id, String name, ExerciseCategory category, String equipment,
-                           String muscles, boolean unilateral, boolean builtIn, String alsoCalled,
+                           String muscles, String secondaryMuscles, boolean unilateral, boolean builtIn, String alsoCalled,
                            LogType logType) {}
 
     // The library: Custom and built-in together (less the hidden ones), A-Z.
@@ -81,7 +81,7 @@ public class ExerciseService {
         all.sort(Comparator.comparing(Exercise::getName, String.CASE_INSENSITIVE_ORDER));
         return all.stream()
             .map(e -> new ListItem(e.getId(), e.getName(), e.getCategory(), e.getEquipment(),
-                e.getPrimaryMuscleGroups(), Boolean.TRUE.equals(e.getUnilateral()), e.isBuiltIn(), e.getAlsoCalled(), e.getLogType()))
+                e.getPrimaryMuscleGroups(), e.getSecondaryMuscleGroups(), Boolean.TRUE.equals(e.getUnilateral()), e.isBuiltIn(), e.getAlsoCalled(), e.getLogType()))
             .toList();
     }
 
@@ -103,6 +103,7 @@ public class ExerciseService {
         existing.setName(body.name());
         existing.setCategory(body.category());
         existing.setPrimaryMuscleGroups(body.primaryMuscleGroups());
+        existing.setSecondaryMuscleGroups(body.secondaryMuscleGroups());
         existing.setExerciseType(body.exerciseType());
         existing.setEquipment(body.equipment());
         existing.setCues(body.cues());
@@ -175,6 +176,7 @@ public class ExerciseService {
         copy.setName(original.getName());
         copy.setCategory(original.getCategory());
         copy.setPrimaryMuscleGroups(original.getPrimaryMuscleGroups());
+        copy.setSecondaryMuscleGroups(original.getSecondaryMuscleGroups());
         copy.setExerciseType(original.getExerciseType());
         copy.setCues(original.getCues());
         copy.setUnilateral(original.getUnilateral());
@@ -310,6 +312,7 @@ public class ExerciseService {
         exercise.setName(req.name());
         exercise.setCategory(req.category());
         exercise.setPrimaryMuscleGroups(req.primaryMuscleGroups());
+        exercise.setSecondaryMuscleGroups(req.secondaryMuscleGroups());
         exercise.setExerciseType(req.exerciseType());
         exercise.setEquipment(req.equipment());
         exercise.setCues(req.cues());

@@ -29,7 +29,10 @@ public class Exercise extends Owned {
     @Enumerated(EnumType.STRING)
     private ExerciseCategory category;
 
+    // Each a list, "Chest, Triceps" (V25): the muscles it mainly works,
+    // then the ones it also works.
     private String primaryMuscleGroups;
+    private String secondaryMuscleGroups;
     private String exerciseType;
 
     @Column(length = 4000)
@@ -113,6 +116,14 @@ public class Exercise extends Owned {
 
     public void setPrimaryMuscleGroups(String primaryMuscleGroups) {
         this.primaryMuscleGroups = primaryMuscleGroups;
+    }
+
+    public String getSecondaryMuscleGroups() {
+        return secondaryMuscleGroups;
+    }
+
+    public void setSecondaryMuscleGroups(String secondaryMuscleGroups) {
+        this.secondaryMuscleGroups = secondaryMuscleGroups;
     }
 
     public String getExerciseType() {

@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.util.List;
@@ -107,20 +108,44 @@ class WorkoutListWebTest {
     @Test
     void theLibraryListCarriesMusclesAndSides() throws Exception {
         mvc.perform(post("/exercises").header("Authorization", bearer).contentType(MediaType.APPLICATION_JSON)
-                .content("{\"name\": \"Aaa One Arm Row\", \"category\": \"BACK\", \"primaryMuscleGroups\": \"Lats, Biceps\", \"unilateral\": true}"))
+                .content("{\"name\": \"Aaa One Arm Row\", \"category\": \"BACK\", \"primaryMuscleGroups\": \"Lats\", \"secondaryMuscleGroups\": \"Biceps, Traps\", \"unilateral\": true}"))
             .andExpect(status().isOk());
         mvc.perform(post("/exercises").header("Authorization", bearer).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"name\": \"Aaa Plain Row\", \"category\": \"BACK\"}"))
             .andExpect(status().isOk());
         String all = mvc.perform(get("/exercises").header("Authorization", bearer))
             .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
-        assertThat(JsonPath.<List<String>>read(all, "$[?(@.name == 'Aaa One Arm Row')].muscles")).containsExactly("Lats, Biceps");
+        assertThat(JsonPath.<List<String>>read(all, "$[?(@.name == 'Aaa One Arm Row')].muscles")).containsExactly("Lats");
+        assertThat(JsonPath.<List<String>>read(all, "$[?(@.name == 'Aaa One Arm Row')].secondaryMuscles")).containsExactly("Biceps, Traps");
         assertThat(JsonPath.<List<Boolean>>read(all, "$[?(@.name == 'Aaa One Arm Row')].unilateral")).containsExactly(true);
         assertThat(JsonPath.<List<Boolean>>read(all, "$[?(@.name == 'Aaa Plain Row')].unilateral")).containsExactly(false);
         // A built-in one-arm exercise is one side; its muscles come with it.
         assertThat(JsonPath.<List<Boolean>>read(all, "$[?(@.name == 'One-Arm Dumbbell Row')].unilateral")).containsExactly(true);
-        assertThat(JsonPath.<List<String>>read(all, "$[?(@.name == 'One-Arm Dumbbell Row')].muscles")).containsExactly("Lats, Traps, Biceps");
+        assertThat(JsonPath.<List<String>>read(all, "$[?(@.name == 'One-Arm Dumbbell Row')].muscles")).containsExactly("Lats");
+        assertThat(JsonPath.<List<String>>read(all, "$[?(@.name == 'One-Arm Dumbbell Row')].secondaryMuscles")).containsExactly("Traps, Biceps");
         assertThat(JsonPath.<List<String>>read(all, "$[?(@.muscles =~ /.*(Middle|Lower) back.*/)].name")).isEmpty();
+    }
+
+    // Primary and secondary muscle groups (V25): each a list, set, changed and cleared on their own.
+    @Test
+    void primaryAndSecondaryMusclesAreKeptApart() throws Exception {
+        String made = mvc.perform(post("/exercises").header("Authorization", bearer).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\": \"Aaa Squat\", \"category\": \"LEGS\", \"primaryMuscleGroups\": \"Quadriceps, Glutes\", \"secondaryMuscleGroups\": \"Hamstrings, Erectors\"}"))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        long id = idOf(made);
+        assertThat((String) JsonPath.read(made, "$.primaryMuscleGroups")).isEqualTo("Quadriceps, Glutes");
+        assertThat((String) JsonPath.read(made, "$.secondaryMuscleGroups")).isEqualTo("Hamstrings, Erectors");
+
+        String changed = mvc.perform(put("/exercises/" + id).header("Authorization", bearer).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\": \"Aaa Squat\", \"category\": \"LEGS\", \"primaryMuscleGroups\": \"Quadriceps\", \"secondaryMuscleGroups\": \"Glutes\"}"))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat((String) JsonPath.read(changed, "$.primaryMuscleGroups")).isEqualTo("Quadriceps");
+        assertThat((String) JsonPath.read(changed, "$.secondaryMuscleGroups")).isEqualTo("Glutes");
+
+        String cleared = mvc.perform(put("/exercises/" + id).header("Authorization", bearer).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\": \"Aaa Squat\", \"category\": \"LEGS\", \"primaryMuscleGroups\": \"Quadriceps\"}"))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat((Object) JsonPath.read(cleared, "$.secondaryMuscleGroups")).isNull();
     }
 
     // ----- helpers -----

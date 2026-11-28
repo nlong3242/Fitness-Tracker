@@ -12,6 +12,13 @@ const { run } = require("./harness.cjs");
 run({ prefix: "exmuscle", workoutName: "Muscle Day", exercises: 1 }, "#/home", async t => {
     const { page, check } = t;
 
+    // A box low on the form can sit under the fixed Create bar: bring it to the middle first, as a thumb would.
+    const tapClear = async sel => {
+        await page.evaluate(s => document.querySelector(s).scrollIntoView({ block: "center" }), sel);
+        await t.settle();
+        await page.click(sel);
+    };
+
     const old = await t.api("POST", "/exercises", { name: "Aaa Old Typed", category: "CHEST", primaryMuscleGroups: "tris, chest, lower back" });
     const odd = await t.api("POST", "/exercises", { name: "Aac Odd Typed", category: "CHEST", primaryMuscleGroups: "Serratus" });
 
@@ -22,34 +29,36 @@ run({ prefix: "exmuscle", workoutName: "Muscle Day", exercises: 1 }, "#/home", a
     await t.settle();
 
     const rows = () => page.evaluate(() => {
-        const p = document.getElementById("exe-primary-btn"), s = document.getElementById("exe-secondary-btn");
+        const card = id => document.getElementById(id);
+        const value = id => card(id).classList.contains("unset") ? "None" : card(id).querySelector(".exe-pick-card-value").textContent;
         return {
-            primary: p.textContent, primaryUnset: p.classList.contains("unset"),
-            secondary: s.textContent, secondaryUnset: s.classList.contains("unset"),
+            primary: value("exe-primary-btn"), primaryUnset: card("exe-primary-btn").classList.contains("unset"),
+            secondary: value("exe-secondary-btn"), secondaryUnset: card("exe-secondary-btn").classList.contains("unset"),
+            cards: [...document.querySelectorAll("#exe-primary-btn, #exe-secondary-btn")].map(c => c.textContent.replace(/\s+/g, " ").trim()),
             labels: [...document.querySelectorAll(".exe-row-label")].map(l => l.textContent),
             saveOff: document.getElementById("exe-save-btn").disabled
         };
     });
     const musclePage = () => page.evaluate(() => ({
         title: document.querySelector(".exh-page-title").textContent,
-        all: [...document.querySelectorAll(".muscle-btn")].map(b => b.dataset.muscle),
-        primary: [...document.querySelectorAll(".muscle-btn.primary")].map(b => b.dataset.muscle),
-        secondary: [...document.querySelectorAll(".muscle-btn.secondary")].map(b => b.dataset.muscle),
-        locked: [...document.querySelectorAll(".muscle-btn:disabled")].map(b => b.dataset.muscle),
-        pressed: [...document.querySelectorAll('.muscle-btn[aria-pressed="true"]')].map(b => b.dataset.muscle),
+        all: [...document.querySelectorAll(".pick-btn")].map(b => b.dataset.choice),
+        primary: [...document.querySelectorAll(".pick-btn.primary")].map(b => b.dataset.choice),
+        secondary: [...document.querySelectorAll(".pick-btn.secondary")].map(b => b.dataset.choice),
+        locked: [...document.querySelectorAll(".pick-btn:disabled")].map(b => b.dataset.choice),
+        pressed: [...document.querySelectorAll('.pick-btn[aria-pressed="true"]')].map(b => b.dataset.choice),
         colours: (() => {
             const c = sel => { const b = document.querySelector(sel); return b ? getComputedStyle(b).backgroundColor : null; };
-            return { p: c(".muscle-btn.primary"), s: c(".muscle-btn.secondary"), n: c(".muscle-btn:not(.primary):not(.secondary)") };
+            return { p: c(".pick-btn.primary"), s: c(".pick-btn.secondary"), n: c(".pick-btn:not(.primary):not(.secondary)") };
         })()
     }));
     const open = async which => {
-        await page.click(`#exe-${which}-btn`);
-        await page.waitForSelector(".muscle-grid .muscle-btn");
+        await tapClear(`#exe-${which}-btn`);
+        await page.waitForSelector(".pick-grid .pick-btn");
         await t.settle();
     };
-    const tap = m => page.evaluate(x => document.querySelector(`.muscle-btn[data-muscle="${x}"]`).click(), m);
+    const tap = m => page.evaluate(x => document.querySelector(`.pick-btn[data-choice="${x}"]`).click(), m);
     const back = async () => {
-        await page.click("#muscles-back-btn");
+        await page.click("#pick-back-btn");
         await page.waitForSelector("#exe-primary-btn");
         await t.settle();
     };
@@ -71,9 +80,11 @@ run({ prefix: "exmuscle", workoutName: "Muscle Day", exercises: 1 }, "#/home", a
     await page.click("#library-create-btn");
     await page.waitForSelector("#exe-primary-btn");
     let r = await rows();
-    check("two rows: Primary muscle group, Secondary muscle group; no drop-down",
-        r.labels.includes("Primary muscle group") && r.labels.includes("Secondary muscle group") && !(await page.$("#exe-muscle")), r.labels.join("|"));
-    check("both start None, greyed", r.primary === "None" && r.primaryUnset && r.secondary === "None" && r.secondaryUnset, JSON.stringify(r));
+    check("two boxes, Primary and Secondary muscle groups; no drop-down",
+        r.cards.length === 2 && !(await page.$("#exe-muscle")), JSON.stringify(r.cards));
+    check("each a small label over Select …, greyed",
+        r.cards.join("|") === "Primary muscle groups Select primary muscle groups|Secondary muscle groups Select secondary muscle groups"
+        && r.primaryUnset && r.secondaryUnset, JSON.stringify(r));
     await page.type("#exe-name", "Aab New Press");
     await page.click('#exe-categories [data-category="CHEST"]');
 
@@ -89,7 +100,8 @@ run({ prefix: "exmuscle", workoutName: "Muscle Day", exercises: 1 }, "#/home", a
         && m.colours.p !== m.colours.n, JSON.stringify(m));
     await back();
     r = await rows();
-    check("‹ Back: the row lists them in the list's order", r.primary === "Chest, Shoulders" && !r.primaryUnset, r.primary);
+    check("‹ Back: the box shows them, in the list's order",
+        r.primary === "Chest, Shoulders" && !r.primaryUnset && r.secondaryUnset, JSON.stringify(r));
 
     // Secondary: primary ones locked.
     await open("secondary");
@@ -112,7 +124,7 @@ run({ prefix: "exmuscle", workoutName: "Muscle Day", exercises: 1 }, "#/home", a
     // own page frees it.
     await open("primary");
     m = await musclePage();
-    const tags = await page.evaluate(() => [...document.querySelectorAll(".muscle-btn:disabled .muscle-btn-tag")].map(x => x.textContent));
+    const tags = await page.evaluate(() => [...document.querySelectorAll(".pick-btn:disabled .pick-btn-tag")].map(x => x.textContent));
     check("on the Primary page the secondary ones are locked", m.locked.join() === "Triceps,Biceps" && tags.join() === "Secondary,Secondary", JSON.stringify(m));
     await tap("Triceps");
     m = await musclePage();

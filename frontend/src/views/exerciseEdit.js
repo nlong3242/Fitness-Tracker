@@ -183,24 +183,19 @@ function renderExerciseForm(cfg) {
             </div>
 
             <h3 class="exe-label exe-section">Details · optional</h3>
+            <button type="button" class="exe-pick-card" id="exe-primary-btn">
+                <span class="exe-pick-card-label">Primary muscle groups</span>
+                <span class="exe-pick-card-value" id="exe-primary-value"></span>
+            </button>
+            <button type="button" class="exe-pick-card" id="exe-secondary-btn">
+                <span class="exe-pick-card-label">Secondary muscle groups</span>
+                <span class="exe-pick-card-value" id="exe-secondary-value"></span>
+            </button>
+            <button type="button" class="exe-pick-card" id="exe-equipment-btn">
+                <span class="exe-pick-card-label">Equipment</span>
+                <span class="exe-pick-card-value" id="exe-equipment-value"></span>
+            </button>
             <div class="exe-rows modal-field">
-                <div class="exe-row">
-                    <span class="exe-row-label" id="exe-primary-label">Primary muscle group</span>
-                    <span class="modal-select exe-row-select"><button type="button" class="exe-row-pick" id="exe-primary-btn" aria-labelledby="exe-primary-label exe-primary-btn"></button></span>
-                </div>
-                <div class="exe-row">
-                    <span class="exe-row-label" id="exe-secondary-label">Secondary muscle group</span>
-                    <span class="modal-select exe-row-select"><button type="button" class="exe-row-pick" id="exe-secondary-btn" aria-labelledby="exe-secondary-label exe-secondary-btn"></button></span>
-                </div>
-                <div class="exe-row">
-                    <label class="exe-row-label" for="exe-equipment">Equipment</label>
-                    <span class="modal-select exe-row-select">
-                        <select id="exe-equipment">
-                            <option value="">None</option>
-                            ${equipmentChoices.map(e => `<option value="${escapeHtml(e)}">${escapeHtml(e)}</option>`).join("")}
-                        </select>
-                    </span>
-                </div>
                 <div class="exe-row">
                     <span class="exe-row-label" id="exe-type-label">Type</span>
                     <div class="modal-pill-row" role="group" aria-labelledby="exe-type-label">
@@ -224,9 +219,12 @@ function renderExerciseForm(cfg) {
     const nameInput = document.getElementById("exe-name");
     const primaryBtn = document.getElementById("exe-primary-btn");
     const secondaryBtn = document.getElementById("exe-secondary-btn");
+    const primaryValue = document.getElementById("exe-primary-value");
+    const secondaryValue = document.getElementById("exe-secondary-value");
     let primary = [...startPrimary];
     let secondary = [...startSecondary];
-    const equipmentSelect = document.getElementById("exe-equipment");
+    const equipmentBtn = document.getElementById("exe-equipment-btn");
+    const equipmentValue = document.getElementById("exe-equipment-value");
     const logTypeSelect = document.getElementById("exe-logtype");
     const logTypeField = document.getElementById("exe-logtype-field");
     const logTypeNote = document.getElementById("exe-logtype-note");
@@ -235,7 +233,7 @@ function renderExerciseForm(cfg) {
     const saveBtn = document.getElementById("exe-save-btn");
     const errorEl = document.getElementById("exe-error");
     nameInput.value = original.name;
-    equipmentSelect.value = original.equipment;
+    let equipment = original.equipment;
     logTypeSelect.value = original.logType;
     let cues = original.cues ? original.cues.split("\n") : [];
     let category = original.category;
@@ -259,7 +257,7 @@ function renderExerciseForm(cfg) {
             primaryMuscleGroups: primary.join(", "),
             secondaryMuscleGroups: secondary.join(", "),
             exerciseType: exerciseType,
-            equipment: equipmentSelect.value,
+            equipment: equipment,
             cues: cuesText(),
             unilateral: unilateral,
             logType: logType()
@@ -281,11 +279,13 @@ function renderExerciseForm(cfg) {
         for (const b of container.querySelectorAll("[data-type]")) {
             b.classList.toggle("selected", b.dataset.type === exerciseType);
         }
-        primaryBtn.textContent = primary.join(", ") || "None";
-        primaryBtn.classList.toggle("unset", primary.length === 0);
-        secondaryBtn.textContent = secondary.join(", ") || "None";
-        secondaryBtn.classList.toggle("unset", secondary.length === 0);
-        equipmentSelect.classList.toggle("unset", equipmentSelect.value === "");
+        // Each a box opening the muscles page: what's chosen, or Select ….
+        for (const [btn, value, chosen, group] of [[primaryBtn, primaryValue, primary, "primary"], [secondaryBtn, secondaryValue, secondary, "secondary"]]) {
+            value.textContent = chosen.join(", ") || `Select ${group} muscle groups`;
+            btn.classList.toggle("unset", chosen.length === 0);
+        }
+        equipmentValue.textContent = equipment || "Select equipment";
+        equipmentBtn.classList.toggle("unset", !equipment);
         logTypeField.hidden = category === "CARDIO";
         // Still waiting, or another change that will wait the same way.
         logTypeNote.hidden = !(cfg.initial.pendingLogType && logType() !== loggedNow);
@@ -319,7 +319,12 @@ function renderExerciseForm(cfg) {
         };
     }
     nameInput.oninput = refresh;
-    equipmentSelect.onchange = refresh;
+    equipmentBtn.onclick = function() {
+        openEquipmentPage(container, equipmentChoices, equipment, function(picked) {
+            equipment = picked;
+            refresh();
+        });
+    };
     logTypeSelect.onchange = refresh;
     cuesBtn.onclick = function() {
         openCuesPage(container, cues, function(edited) {
@@ -357,7 +362,7 @@ function renderExerciseForm(cfg) {
                 primaryMuscleGroups: primary.join(", ") || null,
                 secondaryMuscleGroups: secondary.join(", ") || null,
                 exerciseType: exerciseType.trim() || null,
-                equipment: equipmentSelect.value || null,
+                equipment: equipment || null,
                 cues: cuesText() || null,
                 unilateral: unilateral,
                 logType: logType()
@@ -522,48 +527,84 @@ function openMusclesPage(container, mode, startPrimary, startSecondary, done) {
     let primary = [...startPrimary];
     let secondary = [...startSecondary];
     const isPrimary = mode === "primary";
-    const choices = [...MUSCLES, ...[...primary, ...secondary].filter(m => !MUSCLES.includes(m))];
-
-    const sub = openSubPage(container, "exe-muscles-page", `
-        <div class="page-actions page-top task-flow">
-            <button type="button" class="back-link" id="muscles-back-btn" data-nav="back"><svg class="back-glyph" viewBox="0 0 10 16" aria-hidden="true"><path d="M8 2 2 8l6 6"/></svg> Back</button>
-        </div>
-        <h2 class="exh-page-title">${isPrimary ? "Primary" : "Secondary"} muscle groups</h2>
-        <p class="exe-cues-intro">${isPrimary
+    const groupOf = m => primary.includes(m) ? "primary" : secondary.includes(m) ? "secondary" : "";
+    openPickPage(container, {
+        title: `${isPrimary ? "Primary" : "Secondary"} muscle groups`,
+        intro: isPrimary
             ? "Tap the muscles it mainly works. You can pick more than one. Secondary ones are changed on the Secondary page."
-            : "Tap the muscles it also works. Primary ones are changed on the Primary page."}</p>
-        <div class="muscle-key" aria-hidden="true">
-            <span><i class="muscle-swatch primary"></i>Primary</span>
-            <span><i class="muscle-swatch secondary"></i>Secondary</span>
+            : "Tap the muscles it also works. Primary ones are changed on the Primary page.",
+        legend: [["primary", "Primary"], ["secondary", "Secondary"]],
+        label: "Muscles",
+        choices: [...MUSCLES, ...[...primary, ...secondary].filter(m => !MUSCLES.includes(m))],
+        groupOf,
+        // The other group's are locked, marked with their group.
+        lockedTag: m => groupOf(m) !== "" && groupOf(m) !== mode ? (groupOf(m) === "primary" ? "Primary" : "Secondary") : null,
+        picked: m => groupOf(m) === mode,
+        tap(m) {
+            const toggle = list => list.includes(m) ? list.filter(x => x !== m) : inMuscleOrder([...list, m]);
+            if (isPrimary) primary = toggle(primary);
+            else secondary = toggle(secondary);
+        },
+        back() { done(primary, secondary); }
+    });
+}
+
+/* The equipment: one at most. A tap picks it (in place of another);
+   the picked one tapped again clears it. One from before that isn't on
+   the list is a choice too (choices). ‹ Back: done(equipment or ""). */
+function openEquipmentPage(container, choices, start, done) {
+    let equipment = start || "";
+    openPickPage(container, {
+        title: "Equipment",
+        intro: "Tap what it's done with. Tap it again to clear it.",
+        legend: null,
+        label: "Equipment",
+        choices,
+        groupOf: e => e === equipment ? "primary" : "",
+        lockedTag: () => null,
+        picked: e => e === equipment,
+        tap(e) { equipment = equipment === e ? "" : e; },
+        back() { done(equipment); }
+    });
+}
+
+/* The page the muscles and the equipment are picked on: a title, a
+   line, maybe a colour key, then every choice in two columns. opts:
+     choices          - the names, in order
+     groupOf(c)       - "primary" (deep pink), "secondary" (green) or ""
+     lockedTag(c)     - a word for a choice that can't be tapped here, else null
+     picked(c)        - pressed on this page (for screen readers)
+     tap(c)           - change the caller's state; the page then redraws
+     back()           - after ‹ Back has put the form back
+     legend           - [[group, label], ...] or null; label: the grid's name */
+function openPickPage(container, opts) {
+    const sub = openSubPage(container, "exe-pick-page", `
+        <div class="page-actions page-top task-flow">
+            <button type="button" class="back-link" id="pick-back-btn" data-nav="back"><svg class="back-glyph" viewBox="0 0 10 16" aria-hidden="true"><path d="M8 2 2 8l6 6"/></svg> Back</button>
         </div>
-        <div class="muscle-grid" id="muscle-grid" role="group" aria-label="Muscles"></div>
+        <h2 class="exh-page-title">${escapeHtml(opts.title)}</h2>
+        <p class="exe-cues-intro">${escapeHtml(opts.intro)}</p>
+        ${opts.legend ? `<div class="pick-key" aria-hidden="true">${opts.legend.map(([g, l]) => `<span><i class="pick-swatch ${g}"></i>${escapeHtml(l)}</span>`).join("")}</div>` : ""}
+        <div class="pick-grid" id="pick-grid" role="group" aria-label="${escapeHtml(opts.label)}"></div>
     `);
-    const grid = sub.page.querySelector("#muscle-grid");
+    const grid = sub.page.querySelector("#pick-grid");
 
     function draw() {
-        grid.innerHTML = choices.map(m => {
-            const group = primary.includes(m) ? "primary" : secondary.includes(m) ? "secondary" : "";
-            const locked = group !== "" && group !== mode;
-            const tag = group === "primary" ? "Primary" : "Secondary";
-            return `<button type="button" class="muscle-btn ${group}" data-muscle="${escapeHtml(m)}" aria-pressed="${group === mode}"${locked ? " disabled" : ""}>${escapeHtml(m)}${locked ? `<span class="muscle-btn-tag">${tag}</span>` : ""}</button>`;
+        grid.innerHTML = opts.choices.map(c => {
+            const tag = opts.lockedTag(c);
+            return `<button type="button" class="pick-btn ${opts.groupOf(c)}" data-choice="${escapeHtml(c)}" aria-pressed="${opts.picked(c)}"${tag ? " disabled" : ""}>${escapeHtml(c)}${tag ? `<span class="pick-btn-tag">${escapeHtml(tag)}</span>` : ""}</button>`;
         }).join("");
-        for (const b of grid.querySelectorAll(".muscle-btn")) {
-            b.onclick = function() { tap(b.dataset.muscle); };
+        for (const b of grid.querySelectorAll(".pick-btn")) {
+            b.onclick = function() {
+                opts.tap(b.dataset.choice);
+                draw();
+            };
         }
     }
 
-    function tap(m) {
-        // The other group's are locked.
-        if ((isPrimary ? secondary : primary).includes(m)) return;
-        const toggle = list => list.includes(m) ? list.filter(x => x !== m) : inMuscleOrder([...list, m]);
-        if (isPrimary) primary = toggle(primary);
-        else secondary = toggle(secondary);
-        draw();
-    }
-
-    sub.page.querySelector("#muscles-back-btn").onclick = function() {
+    sub.page.querySelector("#pick-back-btn").onclick = function() {
         sub.close();
-        done(primary, secondary);
+        opts.back();
     };
     draw();
 }

@@ -10,6 +10,13 @@ const { run } = require("./harness.cjs");
 run({ prefix: "exform", workoutName: "Form Day", exercises: 1 }, "#/home", async t => {
     const { page, check } = t;
 
+    // A box low on the form can sit under the fixed Create bar: bring it to the middle first, as a thumb would.
+    const tapClear = async sel => {
+        await page.evaluate(s => document.querySelector(s).scrollIntoView({ block: "center" }), sel);
+        await t.settle();
+        await page.click(sel);
+    };
+
     await page.click('#bottom-nav [data-tab="exercises"]');
     await page.waitForSelector("#library-create-btn");
     await t.settle();
@@ -23,13 +30,17 @@ run({ prefix: "exform", workoutName: "Form Day", exercises: 1 }, "#/home", async
         const rows = [...document.querySelectorAll(".exe-row")].map(r => r.querySelector(".exe-row-label").textContent);
         const sections = [...document.querySelectorAll(".exe-section")].map(h => h.textContent);
         return { border: form.borderTopWidth, bg: form.backgroundColor, upper: label.textTransform, rows, sections,
-                 cuesBtn: document.getElementById("exe-cues-btn").textContent, textarea: !!document.querySelector("#exe-form textarea") };
+                 cuesBtn: document.getElementById("exe-cues-btn").textContent,
+                 cards: [...document.querySelectorAll(".exe-pick-card-label")].map(l => l.textContent),
+                 equipment: document.getElementById("exe-equipment-value").textContent,
+                 select: !!document.querySelector("#exe-equipment"), textarea: !!document.querySelector("#exe-form textarea") };
     });
     check("the form is on the page, not in a card", look.border === "0px" && look.bg === "rgba(0, 0, 0, 0)", JSON.stringify(look));
     check("labels in small capitals; Logging, Details, Cues headings",
         look.upper === "uppercase" && look.sections.join("|") === "Logging|Details · optional|Cues · optional", look.sections.join("|"));
-    check("rows: Logged as, Unilateral, Primary / Secondary muscle group, Equipment, Type",
-        look.rows.join("|") === "Logged as|Unilateral|Primary muscle group|Secondary muscle group|Equipment|Type", look.rows.join("|"));
+    check("rows: Logged as, Unilateral, Type; muscles and equipment are boxes",
+        look.rows.join("|") === "Logged as|Unilateral|Type" && look.cards.join("|") === "Primary muscle groups|Secondary muscle groups|Equipment"
+        && look.equipment === "Select equipment" && !look.select, JSON.stringify(look));
     check("cues are a + Add cues button, not a text box", look.cuesBtn === "+ Add cues" && !look.textarea, look.cuesBtn);
 
     // The button stays at the bottom, on a strip painted like the page.
@@ -58,17 +69,45 @@ run({ prefix: "exform", workoutName: "Form Day", exercises: 1 }, "#/home", async
     await page.evaluate(() => document.getElementById("app-scroll").scrollTo(0, 0));
     await page.type("#exe-name", "Aaa Form Row");
     await page.click('[data-category="BACK"]');
-    await page.click("#exe-primary-btn");
-    await page.waitForSelector(".muscle-btn");
-    await page.evaluate(() => document.querySelector('.muscle-btn[data-muscle="Lats"]').click());
-    await page.click("#muscles-back-btn");
+    await tapClear("#exe-primary-btn");
+    await page.waitForSelector(".pick-btn");
+    await page.evaluate(() => document.querySelector('.pick-btn[data-choice="Lats"]').click());
+    await page.click("#pick-back-btn");
     await page.waitForSelector("#exe-primary-btn");
+
+    // Equipment: the same page, one at most.
+    await tapClear("#exe-equipment-btn");
+    await page.waitForSelector(".pick-btn");
+    await t.settle();
+    const equipPage = () => page.evaluate(() => ({
+        title: document.querySelector(".exh-page-title").textContent,
+        all: [...document.querySelectorAll(".pick-btn")].map(b => b.dataset.choice),
+        picked: [...document.querySelectorAll(".pick-btn.primary")].map(b => b.dataset.choice),
+        key: !!document.querySelector(".pick-key")
+    }));
+    const tapEquip = e => page.evaluate(x => document.querySelector(`.pick-btn[data-choice="${x}"]`).click(), e);
+    let eq = await equipPage();
+    check("Equipment opens the same pick page: every item, none picked, no colour key",
+        eq.title === "Equipment" && eq.all.length === 14 && eq.all[0] === "Barbell" && eq.picked.length === 0 && !eq.key, JSON.stringify(eq));
+    await tapEquip("Barbell");
+    await tapEquip("Cable");
+    eq = await equipPage();
+    check("one at most: Cable takes Barbell's place", eq.picked.join() === "Cable", JSON.stringify(eq.picked));
+    await tapEquip("Cable");
+    eq = await equipPage();
+    check("tapping the picked one clears it", eq.picked.length === 0);
+    await tapEquip("Cable");
+    await t.shot("exercise-form-01b-equipment");
+    await page.click("#pick-back-btn");
+    await page.waitForSelector("#exe-equipment-btn");
+    check("‹ Back: the box shows it", await page.$eval("#exe-equipment-value", v => v.textContent) === "Cable"
+        && !(await page.$eval("#exe-equipment-btn", b => b.classList.contains("unset"))));
     await page.evaluate(() => document.getElementById("app-scroll").scrollTo(0, 5000));
     await t.settle();
     await t.shot("exercise-form-01-filled");
 
     // The Cues page.
-    await page.click("#exe-cues-btn");
+    await tapClear("#exe-cues-btn");
     await page.waitForSelector("#cue-0");
     await t.settle();
     const cuesPage = () => page.evaluate(() => ({
@@ -129,7 +168,7 @@ run({ prefix: "exform", workoutName: "Form Day", exercises: 1 }, "#/home", async
     const back = await page.evaluate(() => ({
         name: document.getElementById("exe-name").value,
         back: document.querySelector('[data-category="BACK"]').classList.contains("selected"),
-        muscle: document.getElementById("exe-primary-btn").textContent,
+        muscle: document.getElementById("exe-primary-value").textContent,
         list: [...document.querySelectorAll("#exe-cues-preview li")].map(l => l.textContent),
         btn: document.getElementById("exe-cues-btn").textContent
     }));
@@ -143,6 +182,7 @@ run({ prefix: "exform", workoutName: "Form Day", exercises: 1 }, "#/home", async
     await t.settle();
     const listed = (await t.api("GET", "/exercises")).find(e => e.name === "Aaa Form Row");
     const saved = listed && await t.api("GET", `/exercises/${listed.id}`);
+    check("created with its equipment", !!saved && saved.equipment === "Cable", saved && saved.equipment);
     check("created with one cue a line", !!saved && !!saved.cues && saved.cues.split("\n").length === 4
         && saved.cues.startsWith("Sit tall, chest on the pad.\nSqueeze your shoulder blades together"), saved && JSON.stringify(saved.cues));
 
@@ -160,7 +200,7 @@ run({ prefix: "exform", workoutName: "Form Day", exercises: 1 }, "#/home", async
     await t.settle();
     check("Edit: Save changes off until something changes",
         await page.$eval("#exe-save-btn", b => b.disabled && b.textContent === "Save changes"));
-    await page.click("#exe-cues-btn");
+    await tapClear("#exe-cues-btn");
     await page.waitForSelector("#cue-0");
     await t.settle();
     c = await cuesPage();

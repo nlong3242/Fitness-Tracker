@@ -1,6 +1,10 @@
 package com.tsu2track.fitness_tracker;
 
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.Base64;
 import java.util.List;
 
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -11,6 +15,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.context.request.WebRequest;
 
 import com.tsu2track.fitness_tracker.dto.CreateExerciseRequest;
 import com.tsu2track.fitness_tracker.dto.UpdateExerciseRequest;
@@ -29,9 +34,26 @@ public class ExerciseController {
 
     // ----- Library endpoints -----
 
+    /* The whole library (about 300 rows). It carries an ETag made from its
+       contents, and a request whose If-None-Match still matches gets an empty
+       304: the app keeps the list on the device and only downloads it again
+       when something in it changed (an edit here or on another device, or a
+       new built-in). */
     @GetMapping("/exercises")
-    public List<ExerciseService.ListItem> getAllExercises() {
-        return exerciseService.findAll();
+    public List<ExerciseService.ListItem> getAllExercises(WebRequest request) {
+        List<ExerciseService.ListItem> all = exerciseService.findAll();
+        if (request.checkNotModified(etagOf(all))) return null;
+        return all;
+    }
+
+    // Records print every field, with enums by name, so equal lists give the same tag across restarts.
+    static String etagOf(List<ExerciseService.ListItem> items) {
+        try {
+            byte[] hash = MessageDigest.getInstance("SHA-256").digest(items.toString().getBytes(StandardCharsets.UTF_8));
+            return "\"" + Base64.getUrlEncoder().withoutPadding().encodeToString(hash) + "\"";
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     @GetMapping("/exercises/{id}")

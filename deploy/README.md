@@ -145,19 +145,17 @@ that's set up (`application-prod.properties`):
 - `X-Forwarded-Proto: https` makes the app see the request as secure, which is what makes Spring
   send the HSTS header.
 
-Railway doesn't promise that 100.64.0.0/10 range, so check it on staging. From your PC, try 11
-logins within a minute, each with a **different made-up email** (so it's the per-address limit
-that triggers, not one account's lockout): the 11th is refused (HTTP 429). Straight away, log in
-from your phone **on mobile data (Wi-Fi off)**: that must still work. If the phone is blocked
-too, the app is seeing Railway's address for everyone. In that case, set this variable on the
-app service and check again:
+**What staging showed (2026-11-29):** going by `X-Forwarded-For`, every request came out as a
+different Railway address, so the login limit never triggered. The prod profile now takes the
+client from `X-Real-IP` instead (`server.tomcat.remoteip.remote-ip-header=x-real-ip`). Railway's
+edge sets that header to the caller's address and replaces any copy a caller sends. Checked
+then: 20 logins at once from one PC gave 10 allowed and 10 refused (429), and the same again with
+made-up `X-Real-IP` and `X-Forwarded-For` headers on every request.
 
-```
-SERVER_TOMCAT_REMOTEIP_REMOTE_IP_HEADER = X-Real-IP
-```
-
-(Railway also sends `X-Real-IP` with just the client's address.) If that doesn't help either,
-tell the Lead: the proxy's address range has to be added to `internal-proxies`.
+To check a new environment: send 20 logins at once, each with a **different made-up email** (so
+it's the per-address limit, not one account's lockout); about 10 should get 429. Then log in
+from your phone **on mobile data (Wi-Fi off)**: that must still work. If the PC's burst all gets
+through, or the phone is blocked too, tell the Lead.
 
 ## 6. Postgres backups (both environments, production for sure)
 

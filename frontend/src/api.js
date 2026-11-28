@@ -36,17 +36,22 @@ async function requestKept(path) {
     return data;
 }
 
-async function request(method, path, body) {
-    if (method !== "GET") changed();
+async function request(method, path, body, headers) {
+    if (method !== "GET") {
+        changed();
+        // Anything that may add, edit or hide an exercise: the library kept
+        // on the device is no longer to be shown before it's checked.
+        if (path.includes("/exercises")) forgetLibrary();
+    }
     try {
-        return await send(method, path, body);
+        return await send(method, path, body, headers);
     } finally {
         if (method !== "GET") changed();
     }
 }
 
-async function send(method, path, body) {
-    const opts = { method, headers: {} };
+async function send(method, path, body, headers) {
+    const opts = { method, headers: { ...headers } };
     const token = getToken();
     if (token) {
         opts.headers["Authorization"] = `Bearer ${token}`;
@@ -518,12 +523,52 @@ export async function deleteSet(setId) {
 
 // --- Exercises ---
 
-export function fetchExercises() {
-    return requestKept("/exercises");
+/* The library (about 300 exercises) is also kept on the device, with the
+   server's ETag for it: it shows at once even after the app was closed, and
+   the check behind it only downloads the list again when it changed (the
+   server answers an empty 304 otherwise). Removed on log out with the other
+   fitness.* keys, and by any change to an exercise made here. */
+const LIBRARY_KEY = "fitness.exerciseLibrary";
+
+function storedLibrary() {
+    try {
+        const stored = JSON.parse(localStorage.getItem(LIBRARY_KEY));
+        return stored && typeof stored.etag === "string" && Array.isArray(stored.list) ? stored : null;
+    } catch (e) {
+        return null;
+    }
 }
 
+function forgetLibrary() {
+    try { localStorage.removeItem(LIBRARY_KEY); } catch (e) { /* ignore */ }
+}
+
+export async function fetchExercises() {
+    const at = writes;
+    const stored = storedLibrary();
+    const response = await request("GET", "/exercises", undefined, stored ? { "If-None-Match": stored.etag } : undefined);
+    let list;
+    if (response.status === 304 && stored) {
+        list = stored.list;
+    } else {
+        if (!response.ok) throw new ApiError(response);
+        list = await response.json();
+        const etag = response.headers.get("ETag");
+        // Not if something changed while it loaded: it may already be out of date.
+        if (etag && at === writes) {
+            try { localStorage.setItem(LIBRARY_KEY, JSON.stringify({ etag, list })); } catch (e) { /* full or refused: memory only */ }
+        }
+    }
+    if (at === writes) kept.set("/exercises", structuredClone(list));
+    return list;
+}
+
+// As last loaded, from memory or else from the device, or undefined.
 export function keptExercises() {
-    return keptAnswer("/exercises");
+    const inMemory = keptAnswer("/exercises");
+    if (inMemory !== undefined) return inMemory;
+    const stored = storedLibrary();
+    return stored ? stored.list : undefined;
 }
 
 export function fetchExercise(exerciseId) {

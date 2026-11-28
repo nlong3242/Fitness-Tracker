@@ -6,8 +6,8 @@ A mobile-first workout tracker: plan workouts, log every set at the gym, and see
 
 <p>
   <img src="docs/screenshots/home.png" alt="Home: week strip, today's workout, bodyweight and steps tiles" width="260">
-  <img src="docs/screenshots/set-logging.png" alt="Logging sets, with green and red arrows against last time" width="260">
-  <img src="docs/screenshots/summary.png" alt="Workout summary with totals and the workout's time" width="260">
+  <img src="docs/screenshots/set-logging.png" alt="Logging sets, with last time's sets shown above as a guide" width="260">
+  <img src="docs/screenshots/summary.png" alt="Workout summary: totals, and each set against last time in green and red" width="260">
 </p>
 
 ## Testing

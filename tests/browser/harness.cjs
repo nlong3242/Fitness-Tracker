@@ -397,7 +397,10 @@ function run(seed, hash, body) {
                 // where the workout was started; the bar is waited for below).
                 const done = await page.$(".task-flow #summary-back-btn");
                 if (done && await done.isVisible()) await done.click();
-                const tab = await page.waitForSelector('#bottom-nav [data-tab="workouts"]', { visible: true });
+                // Nor on an exercise's page: its Back first.
+                const exercise = await page.$("#exp-back-btn");
+                if (exercise && await exercise.isVisible()) await exercise.click();
+                const tab =await page.waitForSelector('#bottom-nav [data-tab="workouts"]', { visible: true });
                 // The list draws twice (cache, then server): click once the
                 // server's list is in, or the click can land on a button
                 // that's about to be replaced and do nothing.

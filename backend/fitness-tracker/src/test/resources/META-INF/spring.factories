@@ -1,0 +1,2 @@
+# Picks H2 or Postgres for every Spring test (TestDatabase).
+org.springframework.test.context.ContextCustomizerFactory=com.tsu2track.fitness_tracker.TestDatabase

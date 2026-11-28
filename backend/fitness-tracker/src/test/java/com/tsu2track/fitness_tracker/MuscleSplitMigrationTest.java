@@ -40,7 +40,7 @@ class MuscleSplitMigrationTest {
 
     // The migration's update statement, as written in the file.
     private static String splitStatement() throws Exception {
-        String sql = new ClassPathResource("db/migration/V25__exercise_secondary_muscles.sql")
+        String sql = new ClassPathResource("db/migration/common/V25__exercise_secondary_muscles.sql")
             .getContentAsString(StandardCharsets.UTF_8);
         String update = sql.substring(sql.indexOf("update exercise"));
         return update.substring(0, update.indexOf(';'));

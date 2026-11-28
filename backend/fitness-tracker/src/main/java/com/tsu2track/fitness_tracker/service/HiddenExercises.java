@@ -30,10 +30,18 @@ public class HiddenExercises {
         return ids;
     }
 
+    // Hiding one already hidden changes nothing. Plain SQL that H2 and
+    // Postgres both run (H2's "merge ... key" isn't Postgres SQL).
     @Transactional
     public void hide(Long userId, Long exerciseId) {
+        Number already = (Number) entityManager.createNativeQuery(
+                "select count(*) from exercise_hidden where user_id = ?1 and exercise_id = ?2")
+            .setParameter(1, userId)
+            .setParameter(2, exerciseId)
+            .getSingleResult();
+        if (already.longValue() > 0) return;
         entityManager.createNativeQuery(
-                "merge into exercise_hidden (user_id, exercise_id) key (user_id, exercise_id) values (?1, ?2)")
+                "insert into exercise_hidden (user_id, exercise_id) values (?1, ?2)")
             .setParameter(1, userId)
             .setParameter(2, exerciseId)
             .executeUpdate();

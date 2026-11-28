@@ -1,5 +1,7 @@
-# Runs the backend's tests on every push and pull request. They use an
-# in-memory database (src/test/resources/config), so nothing else is needed.
+# Runs the backend's tests on every push and pull request, twice: on the
+# in-memory H2 the PC uses (src/test/resources/config), and on a real
+# Postgres, the database production runs on (-Ppostgres: embedded-postgres
+# starts one inside the test run). Nothing else is needed for either.
 name: Backend tests
 
 on:
@@ -8,6 +10,7 @@ on:
 
 jobs:
   test:
+    name: Tests (H2)
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:
@@ -31,4 +34,30 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: test-reports
+          path: backend/fitness-tracker/target/surefire-reports/
+
+  test-postgres:
+    name: Tests (Postgres)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: backend/fitness-tracker
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "25"
+          cache: maven
+
+      - name: Run tests on Postgres
+        run: sh mvnw -B test -Ppostgres
+
+      - name: Keep the test reports if something failed
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-reports-postgres
           path: backend/fitness-tracker/target/surefire-reports/

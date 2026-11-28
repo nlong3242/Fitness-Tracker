@@ -20,6 +20,7 @@ import com.tsu2track.fitness_tracker.security.TokenAuthFilter;
 import com.tsu2track.fitness_tracker.service.AccountService;
 import com.tsu2track.fitness_tracker.service.AuthService;
 
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 
 // signup and login are the only endpoints open without a token (SecurityConfig).
@@ -41,8 +42,9 @@ public class AuthController {
     }
 
     @PostMapping("/login")
-    public AuthService.LoginResult login(@Valid @RequestBody LoginRequest body) {
-        return authService.login(body.email(), body.password());
+    public AuthService.LoginResult login(@Valid @RequestBody LoginRequest body, HttpServletRequest request) {
+        // The client IP for the lockout: see AuthService.login.
+        return authService.login(body.email(), body.password(), request.getRemoteAddr());
     }
 
     // Ends this device's login only.

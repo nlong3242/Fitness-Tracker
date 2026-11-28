@@ -1,7 +1,7 @@
 import { setActiveTab, clearNavGuard } from "../components/bottomNav.js";
 import { showConfirmModal } from "../components/modals.js";
 import { setRoute } from "../router.js";
-import { fetchMe, logout, logoutEverywhere, changePassword, saveRestSeconds, saveShowWorkoutTimer, saveRestTimerOn, fetchBodyWeightSummary, keptBodyWeightSummary } from "../api.js";
+import { fetchMe, logout, logoutEverywhere, changePassword, deleteAccount, saveRestSeconds, saveShowWorkoutTimer, saveRestTimerOn, fetchBodyWeightSummary, keptBodyWeightSummary } from "../api.js";
 import {
     getRestSeconds, restTimerOn, turnRestTimerOff, formatRest, QUICK_TIMES, STEP_SECONDS, MIN_REST_SECONDS, MAX_REST_SECONDS
 } from "../components/restTimer.js";
@@ -15,7 +15,7 @@ import { escapeHtml } from "../utils/format.js";
 /* Settings — opened from the gear on Home: a card with who's logged in,
    then rows in sections, each with a line saying what's set:
    You (Profile, Bodyweight), Workouts (Timers), Account (Change password,
-   Log out, Log out everywhere). */
+   Log out, Log out everywhere, Delete account). */
 
 // Kept on this device for whoever is logged in; the next account mustn't
 // inherit them (see router.js, drafts.js, session.js).
@@ -62,6 +62,7 @@ export async function renderSettingsPage(notice = "") {
             ${row("settings-password-btn", "Change password", null)}
             ${row("settings-logout-btn", "Log out", null, " danger")}
             ${row("settings-logout-all-btn", "Log out everywhere", null, " danger")}
+            ${row("settings-delete-btn", "Delete account", null, " danger")}
         </div>
     `;
     showNotice(notice);
@@ -72,6 +73,7 @@ export async function renderSettingsPage(notice = "") {
     document.getElementById("settings-password-btn").onclick = function() { renderChangePasswordPage(); };
     document.getElementById("settings-logout-btn").onclick = logOut;
     document.getElementById("settings-logout-all-btn").onclick = logOutEverywhere;
+    document.getElementById("settings-delete-btn").onclick = function() { renderDeleteAccountPage(); };
     document.getElementById("settings-rest-btn").onclick = function() { renderRestTimerPage(); };
 
     try {
@@ -354,6 +356,88 @@ function endLoginOnThisDevice() {
     // this account left in memory.
     history.replaceState(null, "", location.pathname);
     location.reload();
+}
+
+/* Delete account: what goes, then the password again and a red Delete
+   my account, with one more "are you sure". Afterwards this device is
+   logged out (as Log out does) and the login page shows. */
+export function renderDeleteAccountPage() {
+    clearNavGuard();
+    setRoute("#/settings/delete-account");
+    const container = document.getElementById("app-content");
+    container.innerHTML = `
+        <div class="page-actions page-top">
+            <button type="button" class="back-link" id="delete-back-btn"><svg class="back-glyph" viewBox="0 0 10 16" aria-hidden="true"><path d="M8 2 2 8l6 6"/></svg> Settings</button>
+        </div>
+        <h2 class="page-title">Delete account</h2>
+        <form class="auth-panel" id="delete-form" novalidate>
+            <p class="delete-account-warning">This deletes your account and everything in it for good: workouts, history, records, plans, bodyweight and your profile. It can't be undone.</p>
+            <input type="email" id="delete-username" autocomplete="username" hidden>
+            <div class="auth-field">
+                <label class="auth-label" for="delete-password">Password</label>
+                <div class="auth-password-row">
+                    <input id="delete-password" type="password" autocomplete="current-password">
+                    <button type="button" class="btn-secondary auth-show" id="delete-show"
+                            aria-controls="delete-password"></button>
+                </div>
+            </div>
+            <p class="auth-error" id="delete-error" role="alert" hidden></p>
+            <button type="submit" class="auth-submit btn-danger" id="delete-submit">Delete my account</button>
+        </form>
+    `;
+    const form = document.getElementById("delete-form");
+    const password = document.getElementById("delete-password");
+    const show = document.getElementById("delete-show");
+    const error = document.getElementById("delete-error");
+    const submit = document.getElementById("delete-submit");
+
+    document.getElementById("delete-back-btn").onclick = function() { renderSettingsPage(); };
+    fetchMe().then(function(me) {
+        const username = document.getElementById("delete-username");
+        if (username) username.value = me.email;
+    }).catch(function() { /* only the password manager misses out */ });
+
+    function showError(message) {
+        error.textContent = message;
+        error.hidden = !message;
+    }
+    function setShown(shown) {
+        password.type = shown ? "text" : "password";
+        show.textContent = shown ? "Hide" : "Show";
+        show.setAttribute("aria-pressed", String(shown));
+        show.setAttribute("aria-label", (shown ? "Hide" : "Show") + " password");
+    }
+    show.onmousedown = function(e) { e.preventDefault(); };
+    show.onclick = function() { setShown(password.type === "password"); };
+
+    form.onsubmit = async function(e) {
+        e.preventDefault();
+        setShown(false);
+        if (!password.value) {
+            showError("Password is required.");
+            return;
+        }
+        showError("");
+        const sure = await showConfirmModal(
+            "Delete your account and all of its data? This can't be undone.", "Delete account");
+        if (!sure) return;
+        submit.disabled = true;
+        try {
+            const result = await deleteAccount(password.value);
+            if (!result.ok) {
+                showError(serverMessage(result));
+                submit.disabled = false;
+                return;
+            }
+        } catch (err) {
+            showError("Unable to connect to the server. Please try again.");
+            submit.disabled = false;
+            return;
+        }
+        endLoginOnThisDevice();
+    };
+
+    setShown(false);
 }
 
 /* Current password, then the new one twice, each with a Show/Hide (the

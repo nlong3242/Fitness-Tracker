@@ -12,7 +12,7 @@ A mobile-first workout tracker: plan workouts, log every set at the gym, and see
 
 ## Testing
 
-406 backend tests and 54 browser test scripts. Both run on GitHub Actions for every push and pull request.
+412 backend tests and 57 browser test scripts. Both run on GitHub Actions for every push and pull request.
 
 - **Service and repository tests** (`@DataJpaTest`) run the business logic and queries against an in-memory database, such as auth, bodyweight, exercise history and finishing a workout.
 - **MockMvc tests** call the REST endpoints the way the app does, checking status codes, JSON and validation. [`DataIsolationTest`](backend/fitness-tracker/src/test/java/com/tsu2track/fitness_tracker/DataIsolationTest.java) has account B try every endpoint with account A's ids, and expects "not found" each time.
@@ -74,7 +74,7 @@ How to run them is under [Running the tests](#running-the-tests).
 - A first open shows a **Welcome** page and four **intro slides** (real screens of the app), then **sign-up in five steps**: invite code, email and password (the account is made here), name, weekly goal, and an optional date of birth and height. Then "Make my first workout" or look around first. Closing the app part-way through picks up again at the name.
 - **Log in** has its own page; after logging out, or when a login expires, the app opens straight on it. Each account only sees its own data.
 - A **profile** (name, optional date of birth, height, weekly goal), edited in Settings.
-- **Settings**: edit the profile, set the timers (rest time, stopwatch on/off), change the password, and log out on this device or everywhere.
+- **Settings**: edit the profile, set the timers (rest time, stopwatch on/off), change the password, log out on this device or everywhere, and **delete the account** (password again, then a final "are you sure"; the account and everything in it go for good, shared built-in exercises stay).
 
 ## Tech stack
 
@@ -151,7 +151,7 @@ Every call except sign-up and login needs `Authorization: Bearer <token>`. Anoth
 
 | Area | Endpoints |
 | --- | --- |
-| Auth | `POST /auth/signup`, `/auth/login`, `/auth/logout`, `/auth/logout-all`, `/auth/password`; `GET /auth/me` |
+| Auth | `POST /auth/signup`, `/auth/login`, `/auth/logout`, `/auth/logout-all`, `/auth/password`, `/auth/delete-account`; `GET /auth/me` |
 | Profile | `GET/PUT /profile`; `PUT /profile/rest-seconds`, `/profile/workout-timer` |
 | Workouts | `GET/POST /workouts`, `DELETE /workouts/{id}`; `PUT /workouts/{id}/exercise-list`; `DELETE /workouts/{id}/history` (`GET …/history/count` to preview) |
 | Workout exercises | `GET/POST /workouts/{id}/exercises`; `POST …/exercises/{exerciseId}/link`; `PUT/DELETE …/exercises/{id}`; `PUT …/exercises/{id}/replace/{replacementId}`; `PATCH …/exercises/order` |

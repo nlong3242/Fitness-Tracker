@@ -153,19 +153,27 @@ public class AuthService {
        400, not 401, for a wrong password: the app treats 401 as "logged out". */
     @Transactional
     public void changePassword(Long userId, String rawToken, String currentPassword, String newPassword) {
-        AppUser user = userRepository.findById(userId).orElseThrow();
-        LocalDateTime now = now();
-        rejectIfLocked(user.getEmail(), now, "currentPassword");
-        if (!passwordEncoder.matches(currentPassword, user.getPasswordHash())) {
-            recordFailure(user.getEmail(), now);
-            throw new ApiFieldException(HttpStatus.BAD_REQUEST, "currentPassword", "Current password is incorrect.");
-        }
-        failures.remove(user.getEmail());
+        AppUser user = confirmPassword(userId, currentPassword, "currentPassword", "Current password is incorrect.");
         if (newPassword.getBytes(StandardCharsets.UTF_8).length > 72) {
             throw new ApiFieldException(HttpStatus.BAD_REQUEST, "newPassword", "Password is too long.");
         }
         user.setPasswordHash(passwordEncoder.encode(newPassword));
         tokenRepository.deleteByUserIdAndTokenHashNot(userId, hash(rawToken));
+    }
+
+    /* The account, once its password is confirmed: for changing the password
+       and deleting the account. A wrong one counts toward the login lockout
+       and is a 400 on field (not 401: the app treats 401 as "logged out"). */
+    public AppUser confirmPassword(Long userId, String password, String field, String wrongMessage) {
+        AppUser user = userRepository.findById(userId).orElseThrow();
+        LocalDateTime now = now();
+        rejectIfLocked(user.getEmail(), now, field);
+        if (!passwordEncoder.matches(password, user.getPasswordHash())) {
+            recordFailure(user.getEmail(), now);
+            throw new ApiFieldException(HttpStatus.BAD_REQUEST, field, wrongMessage);
+        }
+        failures.remove(user.getEmail());
+        return user;
     }
 
     private void rejectIfLocked(String email, LocalDateTime now, String field) {

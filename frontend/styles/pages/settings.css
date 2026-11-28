@@ -324,3 +324,11 @@
 #rest-settings .settings-switch-row .settings-row-label {
     font-size: 1.08em;
 }
+
+/* Delete account (views/settings.js renderDeleteAccountPage): what goes,
+   above the password. */
+.delete-account-warning {
+    margin: 0 0 16px;
+    line-height: 1.3;
+    color: var(--danger);
+}

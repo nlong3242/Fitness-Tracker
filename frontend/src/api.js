@@ -95,6 +95,14 @@ export async function changePassword(currentPassword, newPassword) {
     return { ok: response.ok, status: response.status, data };
 }
 
+// Deletes the account and everything in it, for good. Answers { ok, status,
+// data } like changePassword: a wrong password is a 400 explained in errors[0].
+export async function deleteAccount(password) {
+    const response = await request("POST", "/auth/delete-account", { password });
+    const data = await response.json().catch(() => null);
+    return { ok: response.ok, status: response.status, data };
+}
+
 // Ends every login of this account, this device's included.
 export function logoutEverywhere() {
     return requestOk("POST", "/auth/logout-all");

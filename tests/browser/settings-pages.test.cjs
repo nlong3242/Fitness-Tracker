@@ -33,10 +33,10 @@ run({ prefix: "setpages", workoutName: "Set Day", exercises: 1 }, "#/home", asyn
     check("Back says Home", s.back === "Home", s.back);
     check("who's logged in: a letter and the name", s.avatar === "T" && s.name === "Tester", JSON.stringify(s));
     check("You, Workouts, Account", s.sections.join() === "You,Workouts,Account", s.sections.join());
-    check("rows in order", s.rows.join() === "Profile,Bodyweight,Timers,Change password,Log out,Log out everywhere", s.rows.join());
+    check("rows in order", s.rows.join() === "Profile,Bodyweight,Timers,Change password,Log out,Log out everywhere,Delete account", s.rows.join());
     check("Bodyweight says the latest", s.bw === "72.6 kg · 2 days ago", s.bw);
     check("Timers says what's set", /^Rest \d+:\d\d · stopwatch (on|off)$/.test(s.timers), s.timers);
-    check("Log out rows in red", s.danger.join() === "Log out,Log out everywhere");
+    check("Log out and Delete account rows in red", s.danger.join() === "Log out,Log out everywhere,Delete account");
     check("fits at 390px", s.fits);
     await t.shot("settings");
 

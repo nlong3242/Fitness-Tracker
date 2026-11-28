@@ -12,10 +12,12 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.tsu2track.fitness_tracker.dto.ChangePasswordRequest;
+import com.tsu2track.fitness_tracker.dto.DeleteAccountRequest;
 import com.tsu2track.fitness_tracker.dto.LoginRequest;
 import com.tsu2track.fitness_tracker.dto.SignupRequest;
 import com.tsu2track.fitness_tracker.security.AuthUser;
 import com.tsu2track.fitness_tracker.security.TokenAuthFilter;
+import com.tsu2track.fitness_tracker.service.AccountService;
 import com.tsu2track.fitness_tracker.service.AuthService;
 
 import jakarta.validation.Valid;
@@ -25,9 +27,11 @@ import jakarta.validation.Valid;
 @RequestMapping("/auth")
 public class AuthController {
     private final AuthService authService;
+    private final AccountService accountService;
 
-    public AuthController(AuthService authService) {
+    public AuthController(AuthService authService, AccountService accountService) {
         this.authService = authService;
+        this.accountService = accountService;
     }
 
     @PostMapping("/signup")
@@ -63,6 +67,15 @@ public class AuthController {
             @Valid @RequestBody ChangePasswordRequest body) {
         authService.changePassword(user.id(), TokenAuthFilter.bearerToken(authorization),
             body.currentPassword(), body.newPassword());
+        return ResponseEntity.noContent().build();
+    }
+
+    // Deletes the account and everything it owns, for good (AccountService).
+    @PostMapping("/delete-account")
+    public ResponseEntity<Void> deleteAccount(
+            @AuthenticationPrincipal AuthUser user,
+            @Valid @RequestBody DeleteAccountRequest body) {
+        accountService.deleteAccount(user.id(), body.password());
         return ResponseEntity.noContent().build();
     }
 

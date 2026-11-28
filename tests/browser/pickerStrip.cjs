@@ -1,5 +1,5 @@
 /* The picker's Add / Replace bar sits on a .page-strip: painted like the
-   page (grid lined up), running from the bar's top edge down to the tab
+   page (pattern lined up), running from the bar's top edge down to the tab
    bar, so the list scrolling under it doesn't show. Measured here for the
    Add and Replace tests. */
 async function pickerStrip(page) {
@@ -11,7 +11,7 @@ async function pickerStrip(page) {
         const fr = f.getBoundingClientRect(), br = b.getBoundingClientRect(), nr = nav.getBoundingClientRect();
         const fs = getComputedStyle(f), bs = getComputedStyle(document.body);
         const [px, py] = fs.backgroundPosition.split(" ").map(parseFloat);
-        const mod = v => ((Math.round(v) % 28) + 28) % 28;
+        const mod = v => ((Math.round(v) % 40) + 40) % 40;   // the page pattern's 40px tile
         const at = y => document.elementFromPoint(window.innerWidth / 2, y);
         return {
             shown: fs.visibility === "visible" && fs.opacity === "1",

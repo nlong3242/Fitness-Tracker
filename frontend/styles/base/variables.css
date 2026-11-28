@@ -18,7 +18,12 @@
 
     /* Page */
     --bg: #F4E9D8;
-    --grid-line: #E6D6C1;
+    /* The page's pattern: diagonal stripes in a slightly darker cream,
+       each edge a staircase of 4px steps to match the pixel look. A 40px
+       tile; anything painted like the page (base/elements.css body,
+       .page-strip, .pinned-head, the sign-in screen) uses both. */
+    --page-pattern: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='40' shape-rendering='crispEdges'%3E%3Cpath fill='%23EFE2CE' d='M0 0h20v4H0zM0 4h16v4H0zM36 4h4v4H36zM0 8h12v4H0zM32 8h8v4H32zM0 12h8v4H0zM28 12h12v4H28zM0 16h4v4H0zM24 16h16v4H24zM20 20h20v4H20zM16 24h20v4H16zM12 28h20v4H12zM8 32h20v4H8zM4 36h20v4H4z'/%3E%3C/svg%3E");
+    --page-pattern-size: 40px 40px;
     --text-on-bg: #3B2723;
     --text-on-bg-muted: #7E6359;
 

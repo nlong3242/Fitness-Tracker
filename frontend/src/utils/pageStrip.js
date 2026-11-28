@@ -1,7 +1,7 @@
-/* A .page-strip (layout/page.css) is painted with the page's grid so a
+/* A .page-strip (layout/page.css) is painted with the page's pattern so a
    floating button can sit on it looking like empty page while hiding what
-   scrolls under it. The page's grid starts at the screen's top left; shift
-   each strip's grid so its lines meet the page's. Called once a strip is on
+   scrolls under it. The page's pattern starts at the screen's top left; shift
+   each strip's pattern so it meets the page's. Called once a strip is on
    screen, and again when the screen changes size (rotation, iOS toolbar). */
 export function alignPageStrips() {
     for (const strip of document.querySelectorAll(".page-strip")) {
@@ -12,8 +12,8 @@ export function alignPageStrips() {
 
 window.addEventListener("resize", alignPageStrips);
 
-/* A .pinned-head (layout/page.css) is painted with the page's grid too.
-   It never moves on screen (top 0), so its grid is shifted by its
+/* A .pinned-head (layout/page.css) is painted with the page's pattern too.
+   It never moves on screen (top 0), so its pattern is shifted by its
    distance from the left once, and again on a resize. Measured from
    layout, not the screen, so a page sliding in doesn't throw it off. */
 export function alignPinnedHead(head) {

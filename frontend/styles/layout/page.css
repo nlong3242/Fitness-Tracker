@@ -36,10 +36,8 @@
     z-index: 100;
     box-sizing: border-box;
     background-color: var(--bg);
-    background-image:
-        linear-gradient(var(--grid-line) 1px, transparent 1px),
-        linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
-    background-size: 28px 28px;
+    background-image: var(--page-pattern);
+    background-size: var(--page-pattern-size);
 }
 
 .page-actions {
@@ -185,7 +183,7 @@
    the filters and eye, and + Create Exercise. It starts at the very top
    of the screen (over #app-scroll's top padding, the notch on an
    iPhone), so it never moves when the list scrolls, and is painted like
-   the page so rows going under it vanish (its grid lined up by
+   the page so rows going under it vanish (its pattern lined up by
    utils/pageStrip.js alignPinnedHead). A sticky top counts from inside
    #app-scroll's padding, hence the minus. */
 .pinned-head {
@@ -196,10 +194,8 @@
     padding-top: max(20px, env(safe-area-inset-top));
     padding-bottom: 2px;
     background-color: var(--bg);
-    background-image:
-        linear-gradient(var(--grid-line) 1px, transparent 1px),
-        linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
-    background-size: 28px 28px;
+    background-image: var(--page-pattern);
+    background-size: var(--page-pattern-size);
 }
 
 /* + Create Exercise at the foot of a pinned top: the dashed + Add look,

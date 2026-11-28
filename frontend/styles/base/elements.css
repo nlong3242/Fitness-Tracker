@@ -12,8 +12,8 @@ body {
     overscroll-behavior: none;
 }
 
-/* Grid-paper page. #app-scroll is transparent, so the grid stays put
-   while content scrolls over it. */
+/* Pixel-striped page (--page-pattern). #app-scroll is transparent, so
+   the stripes stay put while content scrolls over them. */
 body {
     font-family: var(--font-pixel);
     /* The pixel face runs small; 18px reads like 16px of a normal font. */
@@ -21,10 +21,8 @@ body {
     /* No faux bold/italic: smeared pixels look worse than regular weight. */
     font-synthesis: none;
     background-color: var(--bg);
-    background-image:
-        linear-gradient(var(--grid-line) 1px, transparent 1px),
-        linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
-    background-size: 28px 28px;
+    background-image: var(--page-pattern);
+    background-size: var(--page-pattern-size);
     color: var(--text-on-bg);
     margin: 0;
     -webkit-tap-highlight-color: transparent;

@@ -1,6 +1,6 @@
 /* Log in / Create account — views/login.js.
    The home sign-board title over one framed panel, on a full-screen layer
-   of grid paper above the app, the nav and popups (modals are 1000). */
+   of the striped page above the app, the nav and popups (modals are 1000). */
 
 .auth-screen {
     position: fixed;
@@ -9,10 +9,8 @@
     overflow-y: auto;
     overscroll-behavior: none;
     background-color: var(--bg);
-    background-image:
-        linear-gradient(var(--grid-line) 1px, transparent 1px),
-        linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
-    background-size: 28px 28px;
+    background-image: var(--page-pattern);
+    background-size: var(--page-pattern-size);
     /* Same insets as #app-scroll (layout/page.css). */
     padding: max(20px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right))
              20px max(20px, env(safe-area-inset-left));

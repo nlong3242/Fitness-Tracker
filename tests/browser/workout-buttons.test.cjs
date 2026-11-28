@@ -75,7 +75,7 @@ run({ prefix: "wbuttons", workoutName: "Buttons Test" }, "#/workouts", async t =
     check("Next on the last exercise opens the review", (await page.$("#summary-finish-btn")) !== null);
 
     // The review's Finish Workout: the picker's pink bar, floating at the
-    // bottom on a strip painted like the page itself (grid lined up), so
+    // bottom on a strip painted like the page itself (pattern lined up), so
     // it looks like empty page but hides what scrolls under it
     await t.settle();
     const bar = await page.evaluate(() => {
@@ -86,7 +86,7 @@ run({ prefix: "wbuttons", workoutName: "Buttons Test" }, "#/workouts", async t =
         const r = b.getBoundingClientRect();
         const fs = getComputedStyle(f), bs = getComputedStyle(document.body);
         const [px, py] = fs.backgroundPosition.split(" ").map(parseFloat);
-        const mod = v => ((Math.round(v) % 28) + 28) % 28;
+        const mod = v => ((Math.round(v) % 40) + 40) % 40;   // the page pattern's 40px tile
         return { position: fs.position, stripToEdge: Math.round(window.innerHeight - fr.bottom),
             stripWidth: Math.round(fr.width),
             pageColour: fs.backgroundColor === bs.backgroundColor, pageGrid: fs.backgroundImage === bs.backgroundImage,

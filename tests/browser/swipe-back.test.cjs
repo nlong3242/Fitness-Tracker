@@ -52,11 +52,56 @@ run({ prefix: "swipe", workoutName: "Swipe Day", exercises: 2 }, "#/home", async
         document.querySelector("#bottom-nav .nav-tab.active")?.dataset.tab === n && !!document.querySelector(s),
         { timeout: 5000 }, name, sel).then(() => true, () => false);
     const left = () => page.evaluate(() => Math.round(document.getElementById("app-scroll").getBoundingClientRect().left));
+    // What shows under the swiped page (utils/pageCopies.js).
+    const under = () => page.evaluate(() => {
+        const wrap = document.querySelector(".swipe-under");
+        const root = wrap && wrap.querySelector(".page-ghost")?.shadowRoot;
+        return {
+            shown: !!wrap,
+            placeholder: !!root?.querySelector(".copy-placeholder"),
+            title: root?.querySelector(".page-title, h1, h2")?.textContent.trim() || "",
+            home: !!root?.querySelector("#home-day-card"),
+            workouts: !!root?.querySelector(".workout-row"),
+            // Three quarters across: a cross-fade, the new page nearly clear, the old one fading.
+            crossFade: Number(getComputedStyle(document.getElementById("app-scroll")).opacity) < 0.9
+                && Number(getComputedStyle(wrap.querySelector(".page-ghost")).opacity) > 0.75
+        };
+    });
+    const leftovers = () => page.evaluate(() => document.querySelectorAll(".swipe-under").length);
     let mid = null;
     let during = null;
-    await swipe(330, 40, { y: 560, hold: async () => { during = await left(); await t.shot("swipe-tab-mid"); } });
+    let u = null;
+    await swipe(330, 40, { y: 560, hold: async () => { during = await left(); u = await under(); await t.shot("swipe-tab-mid"); } });
     check("tabs: the page follows the finger leftwards", during < -250, String(during));
+    check("…a tab not seen yet: its placeholder underneath, cross-fading with the page",
+        u.shown && u.placeholder && u.title === "Workouts" && u.crossFade, JSON.stringify(u));
     check("…Home → Workouts", await onTab("workouts", ".workout-row"), await activeTab());
+    await t.settle();
+    check("…nothing left underneath", (await leftovers()) === 0);
+    check("…Home's copy saved on the phone", await t.waitFor(() => {
+        try { return /home-day-card/.test(JSON.parse(localStorage.getItem("fitness.tabCopy.home")).html); } catch (e) { return false; }
+    }));
+
+    // Back to Home and along again: Workouts' own copy underneath now.
+    await swipe(60, 330, { y: 600, hold: async () => { u = await under(); } });
+    check("rightwards to Home: Home's copy underneath", u.home && !u.placeholder, JSON.stringify(u));
+    await onTab("home", "#home-day-card");
+    await t.settle();
+    await swipe(330, 40, { y: 560, hold: async () => { u = await under(); } });
+    check("…and back: Workouts' copy, not the placeholder", u.workouts && !u.placeholder, JSON.stringify(u));
+    await onTab("workouts", ".workout-row");
+    await t.settle();
+    // After a reload the tabs' copies come from the phone.
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await t.appStarted();
+    await onTab("workouts", ".workout-row");
+    await t.settle();
+    await swipe(60, 330, { y: 600, hold: async () => { u = await under(); } });
+    check("after a reload: Home's saved copy underneath", u.home, JSON.stringify(u));
+    await onTab("home", "#home-day-card");
+    await t.settle();
+    await swipe(330, 40, { y: 560 });
+    await onTab("workouts", ".workout-row");
     await t.settle();
     await swipe(330, 40, { y: 600 });
     check("…→ Calendar", await onTab("calendar", ".calendar-grid"), await activeTab());
@@ -103,11 +148,12 @@ run({ prefix: "swipe", workoutName: "Swipe Day", exercises: 2 }, "#/home", async
 
     // Settings: far enough goes back Home, the page following the finger.
     await openSettings();
-    await swipe(4, 300, { hold: async () => { during = await page.evaluate(() => Math.round(document.getElementById("app-scroll").getBoundingClientRect().left)); await t.shot("swipe-back-mid"); } });
+    await swipe(4, 300, { hold: async () => { during = await left(); u = await under(); await t.shot("swipe-back-mid"); } });
     check("the page follows the finger", during > 250 && during <= 300, String(during));
+    check("…with Home's copy underneath, cross-fading", u.home && u.crossFade, JSON.stringify(u));
     check("let go past a third: back Home", await t.waitFor(() => location.hash === "#/home" && !!document.getElementById("home-day-card")), await hash());
     await t.settle();
-    check("…and nothing left moved", !(await moved()));
+    check("…and nothing left moved", !(await moved()) && (await leftovers()) === 0);
 
     // Short and slow: springs back, stays.
     await openSettings();

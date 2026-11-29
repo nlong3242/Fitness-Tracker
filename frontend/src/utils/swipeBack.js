@@ -21,11 +21,18 @@
    card), which would then scroll with it. Those parts are shifted along
    with the page instead.
 
+   Under the page, the one it goes to shows as the finger uncovers it: a
+   copy of it (utils/pageCopies.js), starting a little to the side and
+   shaded, moving into place as the swipe goes on. Let go and the real page
+   is drawn exactly over that copy. With no copy (after a reload, Back to
+   a page not seen since), only the shaded stripes show, and the page
+   slides in once drawn.
+
    After the swipe the page stays off screen until the next one is drawn
-   (some read the server first), then that one slides in from the side the
-   finger came from (utils/pageTransition.js). If nothing is drawn (Back
-   asked first, or there was nowhere to go), the page slides back. */
+   (some read the server first). If nothing is drawn (Back asked first, or
+   there was nowhere to go), the page slides back. */
 import { noteSwipe } from "./pageTransition.js";
+import { copyUnder } from "./pageCopies.js";
 
 const EDGE_PX = 24;        // where a swipe back may start
 const DECIDE_PX = 10;      // movement before it's a swipe or a scroll
@@ -34,6 +41,10 @@ const FLICK_PX_MS = 0.5;   // or this fast
 const SETTLE_MS = 180;
 const FADE_TO = 0.6;       // how much the page fades by the far edge
 const END_GIVE = 0.25;     // past the first or last tab: how much it gives
+const UNDER_SHIFT = 0.3;   // the page underneath starts this far aside (shaded)
+const UNDER_FROM = 0.4;    // and this faint, clearing as the swipe goes on
+const CROSS_FROM = 0.4;    // over it, the old page fades only after this share
+const CROSS_TO = 0.85;     // …and this much by the far edge
 const WAIT_FOR_PAGE_MS = 800;
 const TAB_ORDER = ["home", "workouts", "calendar", "exercises"];
 const COVERS = ".modal-overlay, .sheet-backdrop.open, .action-menu, .auth-screen, body.rest-timer-open";
@@ -41,7 +52,7 @@ const COVERS = ".modal-overlay, .sheet-backdrop.open, .action-menu, .auth-screen
 const OWN_GESTURE = "#home-strip, input, textarea, select, [contenteditable]";
 
 /* { mode: "back" | "tab", x0, y0, back (its ‹ Back), tab: { prev, next },
-   target (the tab to go to), fixed, engaged, dx, samples } */
+   fixed, under (what shows underneath), engaged, dx, samples } */
 let drag = null;
 
 export function initSwipeBack() {
@@ -78,6 +89,7 @@ export function initSwipeBack() {
             if (Math.abs(dy) > Math.abs(dx) || (drag.mode === "back" && dx <= 0)) { drag = null; return; }
             drag.engaged = true;
             drag.fixed = fixedParts(content);
+            drag.under = null;
             if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
             scroller.classList.add("swipe-back");
         }
@@ -85,7 +97,8 @@ export function initSwipeBack() {
         drag.dx = drag.mode === "back" ? Math.max(0, dx) : tabOffset(drag, dx, scroller);
         drag.samples.push({ x: t.clientX, at: e.timeStamp });
         if (drag.samples.length > 5) drag.samples.shift();
-        place(scroller, drag.fixed, drag.dx);
+        showUnder(drag);
+        place(scroller, drag, drag.dx);
     }, { passive: false });
 
     const end = function() {
@@ -101,7 +114,7 @@ export function initSwipeBack() {
         const goes = target && dir !== 0
             && (Math.abs(d.dx) > width * DONE_SHARE || (v > FLICK_PX_MS && Math.abs(d.dx) > 40));
         if (goes) leave(scroller, content, d, dir * width, target);
-        else settle(scroller, d.fixed, d.dx, 0);
+        else settle(scroller, d, d.dx, 0);
     };
     document.addEventListener("touchend", end, { passive: true });
     document.addEventListener("touchcancel", end, { passive: true });
@@ -155,51 +168,98 @@ function speed(samples) {
     return b.at > a.at ? (b.x - a.x) / (b.at - a.at) : 0;
 }
 
-/* The page at dx: it fades as it goes (to 40% at the far edge), and the
-   shade over the stripes behind it clears (--swipe: 0 → 1, page.css). */
-function place(scroller, fixed, dx) {
-    const p = Math.min(1, Math.abs(dx) / (scroller.clientWidth || window.innerWidth));
-    scroller.style.left = `${dx}px`;
-    scroller.style.right = `${-dx}px`;
-    scroller.style.opacity = String(1 - FADE_TO * p);
-    document.body.style.setProperty("--swipe", p.toFixed(3));
-    document.body.classList.toggle("swipe-left", dx < 0);
-    for (const el of fixed) el.style.translate = dx ? `${dx}px 0` : "";
+/* What shows under the page: for Back, the page it goes to; between tabs,
+   the tab on the side being uncovered (changing if the finger turns). */
+function showUnder(d) {
+    const want = d.mode === "back" ? "back"
+        : d.dx < 0 ? d.tab.next : d.dx > 0 ? d.tab.prev : null;
+    if (d.under && d.under.target === want) return;
+    if (d.under) d.under.wrap.remove();
+    const wrap = document.createElement("div");
+    wrap.className = "swipe-under";
+    wrap.setAttribute("aria-hidden", "true");
+    wrap.inert = true;
+    const copy = want ? copyUnder(want) : { layer: null, real: false };
+    if (copy.layer) wrap.appendChild(copy.layer);
+    const shade = document.createElement("div");
+    shade.className = "swipe-under-shade";
+    wrap.appendChild(shade);
+    document.body.appendChild(wrap);
+    d.under = { target: want, wrap, layer: copy.layer, shade, real: copy.real };
 }
 
-function clear(scroller, fixed) {
-    scroller.style.left = scroller.style.right = scroller.style.opacity = "";
+function dropUnder(d) {
+    if (d.under) d.under.wrap.remove();
+    d.under = null;
+}
+
+/* The page at dx: it fades as it goes (to 40% at the far edge) unless a
+   page shows underneath, which moves from a little aside into place, its
+   shade clearing. */
+function place(scroller, d, dx) {
+    const width = scroller.clientWidth || window.innerWidth;
+    const p = Math.min(1, Math.abs(dx) / width);
+    scroller.style.left = `${dx}px`;
+    scroller.style.right = `${-dx}px`;
+    /* Over a page underneath: a cross-fade, the old page solid for the
+       first part of the swipe (so the two hardly show through each other)
+       and fading after it, the new one clearing from faint. With nothing
+       underneath, the old page fades all the way. */
+    const over = d.under && d.under.layer;
+    const fade = over ? Math.max(0, (p - CROSS_FROM) / (1 - CROSS_FROM)) : p;
+    scroller.style.opacity = String(1 - (over ? CROSS_TO : FADE_TO) * fade);
+    // Over a page: no edge of its own (no shadow, its stripes lined up with
+    // the ones behind), so nothing draws a line where the two meet.
+    scroller.classList.toggle("swipe-over", !!over);
+    scroller.style.backgroundPosition = over ? `${-dx}px 0` : "";
+    document.body.style.setProperty("--swipe", p.toFixed(3));
+    document.body.classList.toggle("swipe-left", dx < 0);
+    for (const el of d.fixed) el.style.translate = dx ? `${dx}px 0` : "";
+    if (d.under) {
+        if (d.under.layer) {
+            d.under.layer.style.translate = `${-Math.sign(dx) * UNDER_SHIFT * width * (1 - p)}px 0`;
+            d.under.layer.style.opacity = String(UNDER_FROM + (1 - UNDER_FROM) * p);
+        }
+        d.under.shade.style.opacity = String(1 - p);
+    }
+}
+
+function clear(scroller, d) {
+    scroller.style.left = scroller.style.right = scroller.style.opacity = scroller.style.backgroundPosition = "";
+    scroller.classList.remove("swipe-over");
     document.body.style.removeProperty("--swipe");
     document.body.classList.remove("swipe-left");
-    for (const el of fixed) el.style.translate = "";
+    for (const el of d.fixed) el.style.translate = "";
     scroller.classList.remove("swipe-back");
+    dropUnder(d);
 }
 
 // Eases from one place to another, then calls done.
-function settle(scroller, fixed, from, to, done) {
+function settle(scroller, d, from, to, done) {
     const start = performance.now();
     const step = function(now) {
         const k = Math.min(1, (now - start) / SETTLE_MS);
         const eased = 1 - Math.pow(1 - k, 3);
-        place(scroller, fixed, from + (to - from) * eased);
+        place(scroller, d, from + (to - from) * eased);
         if (k < 1) requestAnimationFrame(step);
         else if (done) done();
-        else clear(scroller, fixed);
+        else clear(scroller, d);
     };
     requestAnimationFrame(step);
 }
 
-// Off the screen, then Back or the tab; the page it goes to slides in.
+/* Off the screen, then Back or the tab. With a copy of that page showing
+   underneath, the real one is drawn right over it; otherwise it slides in. */
 function leave(scroller, content, d, offscreen, target) {
-    settle(scroller, d.fixed, d.dx, offscreen, function() {
+    settle(scroller, d, d.dx, offscreen, function() {
         let finished = false;
         const finish = function(swapped) {
             if (finished) return;
             finished = true;
             observer.disconnect();
             clearTimeout(timer);
-            if (swapped) clear(scroller, d.fixed);
-            else settle(scroller, d.fixed, offscreen, 0);
+            if (swapped) clear(scroller, d);
+            else settle(scroller, d, offscreen, 0);
         };
         const observer = new MutationObserver(function() {
             if (content.children.length > 0) finish(true);
@@ -207,7 +267,7 @@ function leave(scroller, content, d, offscreen, target) {
         observer.observe(content, { childList: true });
         // Nothing drawn in time (it asked first, or went nowhere): back it comes.
         const timer = setTimeout(function() { finish(false); }, WAIT_FOR_PAGE_MS);
-        noteSwipe(d.mode, offscreen > 0 ? "back" : "forward");
+        noteSwipe(d.mode, offscreen > 0 ? "back" : "forward", !!(d.under && d.under.real));
         target.click();
         // A dialog asking first: bring the page back under it.
         if (document.querySelector(".modal-overlay")) finish(false);

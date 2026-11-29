@@ -57,9 +57,29 @@ let restoring = null;       // { target, until }: Back's scroll, while the page 
    a tab ("tab"): the page it goes to slides in from the side the finger
    came from (anim: "back" from the left, "forward" from the right), with
    no fading copy of the old page, which the finger has already moved off
-   the screen. A tab keeps a tab's scroll (where it was left). */
-export function noteSwipe(mode, anim) {
-    tapped = { kind: mode === "tab" ? "tab" : "back", anim, at: performance.now(), swipe: true };
+   the screen. A tab keeps a tab's scroll (where it was left). seamless:
+   a copy of the page it goes to was already showing in place (under the
+   swipe), so the real one just takes its place, with no movement. */
+export function noteSwipe(mode, anim, seamless = false) {
+    tapped = { kind: mode === "tab" ? "tab" : "back", anim, seamless, at: performance.now(), swipe: true };
+}
+
+/* Told of every page change (not a page redrawing itself), before the new
+   page is scrolled: { old (the old page's parts, gone from the page),
+   left (which page that was, as placeOf), oldScroll (where it was
+   scrolled), place (the new page) }. utils/pageCopies.js keeps copies. */
+const swapListeners = [];
+export function onPageSwap(fn) { swapListeners.push(fn); }
+
+// Which page this is now (route + title), as page changes key it.
+export function currentPlace() {
+    const content = document.getElementById("app-content");
+    return content ? placeOf(content) : "";
+}
+
+// Where a page will be scrolled when it's next shown by Back or a tab.
+export function scrollFor(place) {
+    return places.get(place) || 0;
 }
 
 export function initPageTransitions() {
@@ -125,11 +145,14 @@ export function initPageTransitions() {
         if (same) return; // a page redrawing itself keeps its scroll
         const tap = tapped && performance.now() - tapped.at <= TAP_WINDOW_MS ? tapped : null;
         tapped = null;
+        for (const fn of swapListeners) {
+            try { fn({ old, left, oldScroll: lastScroll, place }); } catch (e) { /* a copy is only a nicety */ }
+        }
 
         places.set(left, lastScroll);
         scrollTo(scroller, tap && tap.kind !== "forward" ? places.get(place) || 0 : 0);
 
-        if (!tap) return;
+        if (!tap || tap.seamless) return;
         const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
         if (!reduce && !tap.swipe) fadeOut(old, content, scroller, tap.kind);
         animateIn(content, tap.anim || tap.kind, reduce);
@@ -185,31 +208,8 @@ function animateIn(content, kind, reduce) {
 function fadeOut(oldParts, content, scroller, kind) {
     if (ghost) ghost.remove();
     if (oldParts.length === 0) return;
-    const box = content.getBoundingClientRect();
-    /* Where the page's content starts inside the scroller: its padding,
-       not content's own top, which the NEW page can pull up (a pinned
-       head's negative margin collapses through #app-content). The copy is
-       absolutely placed, so the old page's first margin applies inside it
-       just as it did on the page. */
-    const topInScroller = parseFloat(getComputedStyle(scroller).paddingTop) || 0;
-
-    const styles = appStyles();
-    if (!styles || !document.body.attachShadow) return;
-    const layer = document.createElement("div");
-    layer.className = "page-ghost";
-    layer.setAttribute("aria-hidden", "true");
-    layer.inert = true;
-    const root = layer.attachShadow({ mode: "open" });
-    root.adoptedStyleSheets = [styles];
-    // Its own #app-content, so rules written for the page still apply.
-    const sheet = document.createElement("div");
-    sheet.id = "app-content";
-    sheet.className = "page-ghost-sheet";
-    sheet.style.top = `${topInScroller - lastScroll}px`;
-    sheet.style.left = `${box.left}px`;
-    sheet.style.width = `${box.width}px`;
-    for (const part of oldParts) sheet.appendChild(copyOf(part));
-    root.appendChild(sheet);
+    const layer = copyLayer(oldParts.map(copyOf), lastScroll);
+    if (!layer) return;
     document.body.appendChild(layer);
     ghost = layer;
 
@@ -221,6 +221,43 @@ function fadeOut(oldParts, content, scroller, kind) {
         layer.remove();
         if (ghost === layer) ghost = null;
     };
+}
+
+/* A still copy of a page (its parts, already copied), drawn where the page
+   sits on screen when scrolled to scrollTop, in a layer of its own
+   (.page-ghost) that ignores taps. Not yet on the page; null when copies
+   can't be drawn. Also the page under a swipe (utils/pageCopies.js). */
+export function copyLayer(parts, scrollTop) {
+    const content = document.getElementById("app-content");
+    const scroller = document.getElementById("app-scroll");
+    if (!content || !scroller) return null;
+    const box = content.getBoundingClientRect();
+    /* Where the page's content starts inside the scroller: its padding,
+       not content's own top, which the NEW page can pull up (a pinned
+       head's negative margin collapses through #app-content). The copy is
+       absolutely placed, so the old page's first margin applies inside it
+       just as it did on the page. */
+    const topInScroller = parseFloat(getComputedStyle(scroller).paddingTop) || 0;
+
+    const styles = appStyles();
+    if (!styles || !document.body.attachShadow) return null;
+    const layer = document.createElement("div");
+    layer.className = "page-ghost";
+    layer.setAttribute("aria-hidden", "true");
+    layer.inert = true;
+    const root = layer.attachShadow({ mode: "open" });
+    root.adoptedStyleSheets = [styles];
+    // Its own #app-content, so rules written for the page still apply.
+    const sheet = document.createElement("div");
+    sheet.id = "app-content";
+    sheet.className = "page-ghost-sheet";
+    sheet.style.top = `${topInScroller - scrollTop}px`;
+    // The page's left edge as when not mid-swipe (#app-scroll moves then).
+    sheet.style.left = `${box.left - scroller.getBoundingClientRect().left}px`;
+    sheet.style.width = `${box.width}px`;
+    for (const part of parts) sheet.appendChild(part);
+    root.appendChild(sheet);
+    return layer;
 }
 
 /* The app's CSS as one sheet a shadow root can use (built once; @imports
@@ -248,13 +285,19 @@ function appStyles() {
 }
 
 // A copy that looks the same: typed values aren't attributes, so copy them.
-function copyOf(el) {
+export function copyOf(el) {
     const copy = el.cloneNode(true);
     const from = el.querySelectorAll("input, textarea, select");
     const to = copy.querySelectorAll("input, textarea, select");
     for (let i = 0; i < from.length; i++) {
         if (from[i].type === "checkbox" || from[i].type === "radio") to[i].checked = from[i].checked;
         else to[i].value = from[i].value;
+    }
+    // Charts: a copied canvas starts blank, so draw it again.
+    const canvasFrom = el.querySelectorAll("canvas");
+    const canvasTo = copy.querySelectorAll("canvas");
+    for (let i = 0; i < canvasFrom.length; i++) {
+        try { canvasTo[i].getContext("2d").drawImage(canvasFrom[i], 0, 0); } catch (e) { /* stays blank */ }
     }
     return copy;
 }

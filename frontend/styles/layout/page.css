@@ -19,16 +19,34 @@
              20px max(20px, env(safe-area-inset-left));
 }
 
-/* While a swipe back drags the page (utils/swipeBack.js): the page gets
-   its own stripes and a shadow on its left edge, and fades as it goes
-   (its opacity, set there). Behind it the striped page shows under a
-   shade that clears as the swipe goes on (--swipe, 0 → 1), as if the page
-   underneath were coming forward. */
+/* While a swipe drags the page (utils/swipeBack.js): the page gets its
+   own stripes and a shadow on its edge, and fades as it goes (its opacity,
+   set there), over the page it goes to (.swipe-under). */
 #app-scroll.swipe-back {
+    z-index: 1;
     background-color: var(--bg);
     background-image: var(--page-pattern);
     background-size: var(--page-pattern-size);
     box-shadow: -6px 0 18px rgba(74, 42, 34, calc(0.22 * (1 - var(--swipe, 0))));
+}
+
+/* Over a copy of the page it goes to: no shadow (swipeBack.js lines its
+   stripes up with the ones behind), so no line where the pages meet. */
+#app-scroll.swipe-back.swipe-over,
+body.swipe-left #app-scroll.swipe-back.swipe-over {
+    box-shadow: none;
+}
+
+/* …and a soft leading edge: the page fades to clear over its first
+   48px, so it blends into the one underneath instead of meeting it. */
+#app-scroll.swipe-back.swipe-over {
+    -webkit-mask-image: linear-gradient(to right, transparent, #000 48px);
+    mask-image: linear-gradient(to right, transparent, #000 48px);
+}
+
+body.swipe-left #app-scroll.swipe-back.swipe-over {
+    -webkit-mask-image: linear-gradient(to left, transparent, #000 48px);
+    mask-image: linear-gradient(to left, transparent, #000 48px);
 }
 
 /* Swiping leftwards (to the next tab): the shadow on the right edge. */
@@ -36,13 +54,38 @@ body.swipe-left #app-scroll.swipe-back {
     box-shadow: 6px 0 18px rgba(74, 42, 34, calc(0.22 * (1 - var(--swipe, 0))));
 }
 
-body:has(#app-scroll.swipe-back)::before {
-    content: "";
+/* Under the swiped page: a copy of the page it goes to
+   (utils/pageCopies.js), moved and shaded from swipeBack.js, over the
+   page's own stripes. */
+.swipe-under {
     position: fixed;
     inset: 0;
-    background-color: rgba(59, 39, 35, calc(0.22 * (1 - var(--swipe, 0))));
+    z-index: 0;
+    overflow: hidden;
     pointer-events: none;
 }
+
+.swipe-under-shade {
+    position: absolute;
+    inset: 0;
+    z-index: 60;
+    background-color: rgba(59, 39, 35, 0.22);
+}
+
+/* A tab not seen yet on this phone: its title and blank shapes. */
+.copy-placeholder .copy-shape {
+    margin-bottom: 14px;
+    border-radius: 12px;
+    background-color: var(--surface);
+    opacity: 0.7;
+}
+
+.copy-placeholder .copy-shape.strip { height: 96px; }
+.copy-placeholder .copy-shape.tall { height: 168px; }
+.copy-placeholder .copy-shape.pair { height: 150px; }
+.copy-placeholder .copy-shape.row { height: 64px; }
+.copy-placeholder .copy-shape.bar { height: 48px; border-radius: 24px; }
+.copy-placeholder .copy-shape.month { height: 340px; }
 
 #app-content {
     max-width: 500px;

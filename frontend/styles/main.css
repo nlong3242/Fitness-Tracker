@@ -44,6 +44,9 @@
 @import url("./pages/active-workout.css");
 @import url("./pages/summary.css");
 
+/* The big buttons' shape, over the pages' own (components/big-buttons.css). */
+@import url("./components/big-buttons.css");
+
 /* 6. Animations / effects (load last so .dragging / .drag-placeholder
       can use !important to override the underlying card/row styles). */
 @import url("./animations/drag-drop.css");

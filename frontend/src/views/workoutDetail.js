@@ -66,7 +66,7 @@ export async function viewWorkout(workoutId) {
             <div><span class="wd-label">Last done</span><span class="wd-big wd-mid" id="wd-last">${workout.lastDone ? formatLastDone(workout.lastDone) : "Never"}</span></div>
             <div><span class="wd-label">Took</span><span class="wd-big wd-mid" id="wd-took">–</span></div>
         </div>
-        <button class="wd-start-btn" id="workout-start-btn">Start Workout &#8250;</button>
+        <button class="wd-start-btn" id="workout-start-btn"><svg class="play-glyph" viewBox="0 0 10 12" aria-hidden="true"><path d="M0 0v12l10-6z"/></svg>Start Workout</button>
         <div class="section-label wd-section" id="wd-exercises-label">Exercises</div>
         </div>
         <ul id="exercise-list"></ul>

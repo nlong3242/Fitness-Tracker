@@ -53,8 +53,8 @@ run({ prefix: "caltab", workoutName: "Cal Plan", exercises: 1 }, "#/home", async
     check("its plans under the grid", m.label.includes(`Today · ${todayLabel}`) && m.rows.length === 2, JSON.stringify(m.rows));
     const plan = m.rows.find(r => r.name === "Cal Plan");
     const doneRow = m.rows.find(r => r.name === "Cal Done");
-    check("planned: Start ›, exercises, Reschedule / Skip / Delete in the ⋮",
-        plan && plan.start === "Start›" && plan.sub === "1 exercise" && plan.actions === "reschedule skip delete", JSON.stringify(plan));
+    check("planned: ▶ Start, exercises, Reschedule / Skip / Delete in the ⋮",
+        plan && plan.start === "Start" && plan.sub === "1 exercise" && plan.actions === "reschedule skip delete", JSON.stringify(plan));
     check("done: Done, its session, only Delete", doneRow && doneRow.status === "Done" && /Session 1 · 1 set/.test(doneRow.sub) && doneRow.actions === "delete",
         JSON.stringify(doneRow));
     const startLook = await page.$eval('#cal-agenda [data-action="start"]', b => ({ bg: getComputedStyle(b).backgroundColor, pink: getComputedStyle(document.documentElement).getPropertyValue("--accent-pink").trim() }));

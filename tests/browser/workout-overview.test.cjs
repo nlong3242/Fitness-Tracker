@@ -46,7 +46,7 @@ run({ prefix: "overview", workoutName: "Over Day", exercises: 2 }, "#/workouts",
     check("rows: number, name, category · equipment, plain ⋮",
         v.rows.length === 2 && v.rows[0].num === "1" && v.rows[0].name === bench.name && v.rows[0].sub === "Chest · Barbell" && v.rows.every(r => r.plain),
         JSON.stringify(v.rows));
-    check("Start Workout ›", v.start === "Start Workout ›", v.start);
+    check("▶ Start Workout", v.start === "Start Workout", v.start);
     check("fits at 390px", v.fits);
     await t.shot("workout-overview");
 

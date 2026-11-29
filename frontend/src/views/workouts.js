@@ -209,7 +209,7 @@ function drawWorkoutRows(list, view) {
         button.type = "button";
         if (count > 0 || isLive) {
             button.className = "workout-row-start" + (isLive ? " live" : "");
-            button.innerHTML = `${isLive ? "Resume Workout" : "Start Workout"}<span class="workout-card-arrow" aria-hidden="true">&#8250;</span>`;
+            button.innerHTML = `<svg class="play-glyph" viewBox="0 0 10 12" aria-hidden="true"><path d="M0 0v12l10-6z"/></svg>${isLive ? "Resume Workout" : "Start Workout"}`;
             button.setAttribute("aria-label", `${isLive ? "Resume" : "Start"} ${workout.name}`);
             button.onclick = function(e) {
                 e.stopPropagation();

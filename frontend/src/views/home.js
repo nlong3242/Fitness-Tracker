@@ -18,6 +18,9 @@ import { bodyWeightInRange, BODY_WEIGHT_RANGE_SHORT } from "../config.js";
 import { healthAvailable, stepsAsked, askForSteps, recentSteps, loadStepGoals, currentStepGoal } from "../utils/steps.js";
 
 // Bathroom scale: rose platform, readout window with a needle, feet.
+// The ▶ on a Start button (components/big-buttons.css .play-glyph).
+const PLAY = `<svg class="play-glyph" viewBox="0 0 10 12" aria-hidden="true"><path d="M0 0v12l10-6z"/></svg>`;
+
 const SCALE = pixelArt([
     ".oooooooooooo.",
     "offffffffffffo",
@@ -876,13 +879,13 @@ function todayPlanCard(plans, sessions, today) {
     const canStart = workout && workout.exerciseCount > 0;
     return { badge: "Planned", badgeClass: "planned", name, sub,
         foot: canStart
-            ? `<button type="button" class="home-card-btn" data-action="start" data-workout="${workoutId}">Start ${escapeHtml(name)}</button>`
+            ? `<button type="button" class="home-card-btn" data-action="start" data-workout="${workoutId}">${PLAY}Start ${escapeHtml(name)}</button>`
             : `<button type="button" class="home-card-btn secondary" data-action="calendar">View in Calendar</button>` };
 }
 
 // waiting: shown but not pressable yet (the card keeps its height).
 function startAnyButton(waiting) {
-    return `<button type="button" class="home-card-btn" data-action="workouts"${waiting ? " disabled" : ""}>Start a Workout</button>`;
+    return `<button type="button" class="home-card-btn" data-action="workouts"${waiting ? " disabled" : ""}>${PLAY}Start a Workout</button>`;
 }
 
 // The card's buttons, wired once: the card is redrawn on every change.

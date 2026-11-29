@@ -81,11 +81,11 @@ run({ prefix: "taskbar", workoutName: "Flow Day", exercises: 1 }, "#/home", asyn
     await t.settle();
     check("Back: Home, bar back", await barShown());
 
-    // 4. The same summary opened from Home (browsing): bar shown
+    // 4. The same summary opened from Home: no bar either (only the four tabs have it)
     await page.waitForFunction(() => document.querySelector("#home-last-row:not([disabled])"));
     await page.click("#home-last-row");
     await page.waitForSelector("#summary-back-btn", { visible: true });
     await t.settle();
     label = await page.$eval("#summary-back-btn", b => b.textContent.replace("‹", "").trim());
-    check("a summary opened later: bar shown", (await barShown()) && label === "Back", label);
+    check("a summary opened later: no bar either", !(await barShown()) && label === "Back", label);
 });

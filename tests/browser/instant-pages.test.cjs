@@ -120,6 +120,7 @@ run({ prefix: "instant", workoutName: "Leg Day", exercises: 3 }, "#/workouts", a
     check("stats filled in", stats[0].startsWith("3") && !stats.includes("–"), JSON.stringify(stats));
 
     // Calendar: the month without waiting for the workout list
+    await t.backToTabs();
     hold(/\/workouts$/);
     await page.click('#bottom-nav [data-tab="calendar"]');
     check("calendar: the month shows while the workouts are held", await page.waitForSelector(".calendar-grid", { timeout: 3000 }).then(() => true, () => false));

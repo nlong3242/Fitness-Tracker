@@ -42,7 +42,7 @@ export async function renderBodyWeightPage(options) {
     const container = document.getElementById("app-content");
     container.innerHTML = `
         <div class="pinned-head bw-pinned">
-        <div class="page-actions page-top">
+        <div class="page-actions page-top task-flow">
             <button type="button" class="back-link" id="bw-back-btn"><svg class="back-glyph" viewBox="0 0 10 16" aria-hidden="true"><path d="M8 2 2 8l6 6"/></svg> ${from === "settings" ? "Settings" : "Home"}</button>
         </div>
         <div class="tab-head bw-head">

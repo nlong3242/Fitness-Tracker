@@ -191,7 +191,7 @@ export async function renderProfilePage() {
     setRoute("#/settings/profile");
     const container = document.getElementById("app-content");
     container.innerHTML = `
-        <div class="page-actions page-top">
+        <div class="page-actions page-top task-flow">
             <button type="button" class="back-link" id="profile-back-btn"><svg class="back-glyph" viewBox="0 0 10 16" aria-hidden="true"><path d="M8 2 2 8l6 6"/></svg> Settings</button>
         </div>
         <h2 class="page-title">Profile</h2>

@@ -176,7 +176,7 @@ export async function renderWorkoutSummary(workout, sessionId, sessionDate, opti
     // with an onBack).
     const topBackHtml = mode === "preview"
         ? (onBack ? `<button type="button" class="back-link" id="summary-top-back-btn"><svg class="back-glyph" viewBox="0 0 10 16" aria-hidden="true"><path d="M8 2 2 8l6 6"/></svg> Back</button>` : "")
-        : `<div class="page-actions page-top${opts.justFinished ? " task-flow" : ""}"><button type="button" class="back-link" id="summary-back-btn"><svg class="back-glyph" viewBox="0 0 10 16" aria-hidden="true"><path d="M8 2 2 8l6 6"/></svg> ${backLabel}</button></div>`;
+        : `<div class="page-actions page-top task-flow"><button type="button" class="back-link" id="summary-back-btn"><svg class="back-glyph" viewBox="0 0 10 16" aria-hidden="true"><path d="M8 2 2 8l6 6"/></svg> ${backLabel}</button></div>`;
 
     const statBox = (label, key) => `
             <div class="stat-box">

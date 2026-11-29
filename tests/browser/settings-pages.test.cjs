@@ -145,6 +145,7 @@ run({ prefix: "setpages", workoutName: "Set Day", exercises: 1 }, "#/home", asyn
 
     // Opened from Home's tile after Settings: Back goes Home, not Settings,
     // also after a reload on the page.
+    await t.backToTabs();
     await page.click('#bottom-nav [data-tab="home"]');
     await page.waitForSelector("#home-weight-tile");
     await t.settle();

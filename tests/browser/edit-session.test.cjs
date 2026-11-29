@@ -137,7 +137,7 @@ run({ prefix: "editses", workoutName: "Edit Past", exercises: 1 }, "#/workouts",
     await t.settle();
     check("Next on the last goes to the summary",
         page.url().endsWith(`#/workouts/${workout.id}/sessions/${past.id}?date=${past.date}`), page.url());
-    check("the tab bar is back", await navShown());
+    check("no tab bar on the summary either", !(await navShown()));
     await t.shot("edit-session-02-summary");
 
     // 7. ‹ Back also goes to the summary (opened by address, as after a reload)
@@ -145,5 +145,5 @@ run({ prefix: "editses", workoutName: "Edit Past", exercises: 1 }, "#/workouts",
     await page.click("#edit-session-back-btn");
     await page.waitForSelector("#summary-back-btn");
     check("‹ Back goes to the summary", page.url().includes(`/sessions/${past.id}?date=`), page.url());
-    check("with the tab bar back", await navShown());
+    check("…still with no tab bar", !(await navShown()));
 });

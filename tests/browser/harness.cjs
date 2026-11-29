@@ -387,6 +387,19 @@ function run(seed, hash, body) {
                 else await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
             },
             // Starts (or resumes) the seeded workout from the Workouts tab.
+            /* Only the four tabs have the tab bar: from a page opened from
+               one (a summary, an exercise, Settings and its pages…), taps
+               its ‹ Back until the bar is there. */
+            async backToTabs() {
+                for (let i = 0; i < 4; i++) {
+                    const back = await page.$(".task-flow .back-link");
+                    if (!back || !(await back.isVisible())) break;
+                    const route = await page.evaluate(() => location.hash);
+                    await back.click();
+                    await page.waitForFunction(r => location.hash !== r || !document.querySelector(".task-flow .back-link"), { timeout: 5000 }, route).catch(() => {});
+                    await settled();
+                }
+            },
             async startWorkout() {
                 const name = workout.name;
                 const selector = `[aria-label="Start ${name}"], [aria-label="Resume ${name}"]`;
@@ -396,16 +409,9 @@ function run(seed, hash, body) {
                     await home.click();
                     await page.waitForSelector("#home-greeting");
                 }
-                // Nor on the summary right after Finish: its Back first (to
-                // where the workout was started; the bar is waited for below).
-                const done = await page.$(".task-flow #summary-back-btn");
-                if (done && await done.isVisible()) await done.click();
-                // Nor on an exercise's page: its Back first.
-                const exercise = await page.$("#exp-back-btn");
-                if (exercise && await exercise.isVisible()) await exercise.click();
-                // Nor on Settings: its ‹ Home first.
-                const settings = await page.$("#settings-back-btn");
-                if (settings && await settings.isVisible()) await settings.click();
+                // Nor on any page opened from a tab (a summary, an exercise,
+                // Settings and its pages…).
+                await t.backToTabs();
                 const tab =await page.waitForSelector('#bottom-nav [data-tab="workouts"]', { visible: true });
                 // The list draws twice (cache, then server): click once the
                 // server's list is in, or the click can land on a button

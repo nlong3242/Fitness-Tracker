@@ -595,6 +595,13 @@ export function showExerciseReadOnlyModal(exercise) {
         `;
         document.body.appendChild(overlay);
         renderExerciseHistory(overlay.querySelector('[data-body="history"]'), exercise.id);
+        // The line over the scrolling part gets a shadow once something has
+        // gone under it (exercise-history.css .modal-tab-body.scrolled).
+        for (const body of overlay.querySelectorAll(".modal-tab-body")) {
+            body.addEventListener("scroll", function() {
+                body.classList.toggle("scrolled", body.scrollTop > 0);
+            }, { passive: true });
+        }
         for (const tab of overlay.querySelectorAll(".modal-tab-row .filter-pill")) {
             tab.onclick = function() {
                 for (const t of overlay.querySelectorAll(".modal-tab-row .filter-pill")) {

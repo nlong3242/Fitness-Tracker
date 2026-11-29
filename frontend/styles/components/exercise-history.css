@@ -8,15 +8,23 @@
 .modal-tab-row {
     display: flex;
     gap: 6px;
-    margin: -6px 0 14px;
+    margin: -6px 0 10px;
 }
 
+/* A line over it, as under a page's pinned top (layout/page.css
+   .pinned-head), and once something has scrolled under the line, the
+   cards' hard shadow (modals.js adds .scrolled). */
 .modal-tab-body {
     max-height: min(58vh, 480px);
     overflow-y: auto;
     overscroll-behavior: none;
     margin: 0 -6px 16px;
-    padding: 0 6px 4px;
+    padding: 12px 6px 4px;
+    border-top: 2px solid var(--frame);
+}
+
+.modal-tab-body.scrolled {
+    box-shadow: inset 0 3px 0 var(--shadow-hard);
 }
 
 .exh-empty {

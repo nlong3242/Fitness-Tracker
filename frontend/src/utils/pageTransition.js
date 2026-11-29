@@ -53,6 +53,15 @@ const places = new Map();   // a page (route + title) → where it was scrolled 
 let lastPlace = null;
 let restoring = null;       // { target, until }: Back's scroll, while the page grows
 
+/* A swipe (utils/swipeBack.js) is about to click ‹ Back (mode "back") or
+   a tab ("tab"): the page it goes to slides in from the side the finger
+   came from (anim: "back" from the left, "forward" from the right), with
+   no fading copy of the old page, which the finger has already moved off
+   the screen. A tab keeps a tab's scroll (where it was left). */
+export function noteSwipe(mode, anim) {
+    tapped = { kind: mode === "tab" ? "tab" : "back", anim, at: performance.now(), swipe: true };
+}
+
 export function initPageTransitions() {
     const content = document.getElementById("app-content");
     const scroller = document.getElementById("app-scroll");
@@ -122,8 +131,8 @@ export function initPageTransitions() {
 
         if (!tap) return;
         const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-        if (!reduce) fadeOut(old, content, scroller, tap.kind);
-        animateIn(content, tap.kind, reduce);
+        if (!reduce && !tap.swipe) fadeOut(old, content, scroller, tap.kind);
+        animateIn(content, tap.anim || tap.kind, reduce);
     }).observe(content, { childList: true });
 }
 

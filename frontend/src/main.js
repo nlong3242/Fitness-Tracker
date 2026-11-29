@@ -12,6 +12,7 @@ import { initRestTimer } from "./components/restTimer.js";
 import { startIdleWatch } from "./autoEnd.js";
 import { keepCaretAtEnd } from "./utils/caretAtEnd.js";
 import { initPageTransitions } from "./utils/pageTransition.js";
+import { initSwipeBack } from "./utils/swipeBack.js";
 import { initFocus } from "./utils/focus.js";
 import { remindIdle } from "./utils/reminders.js";
 
@@ -68,6 +69,7 @@ async function bootstrap() {
     trackVisualViewport();
     keepCaretAtEnd();
     initPageTransitions();
+    initSwipeBack();
     // iOS only shows a button or row as pressed (:active) while a finger is
     // on it if the page listens for touches; without this a tap gives no
     // feedback until the next page appears.

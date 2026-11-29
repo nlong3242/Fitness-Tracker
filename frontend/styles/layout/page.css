@@ -19,6 +19,31 @@
              20px max(20px, env(safe-area-inset-left));
 }
 
+/* While a swipe back drags the page (utils/swipeBack.js): the page gets
+   its own stripes and a shadow on its left edge, and fades as it goes
+   (its opacity, set there). Behind it the striped page shows under a
+   shade that clears as the swipe goes on (--swipe, 0 → 1), as if the page
+   underneath were coming forward. */
+#app-scroll.swipe-back {
+    background-color: var(--bg);
+    background-image: var(--page-pattern);
+    background-size: var(--page-pattern-size);
+    box-shadow: -6px 0 18px rgba(74, 42, 34, calc(0.22 * (1 - var(--swipe, 0))));
+}
+
+/* Swiping leftwards (to the next tab): the shadow on the right edge. */
+body.swipe-left #app-scroll.swipe-back {
+    box-shadow: 6px 0 18px rgba(74, 42, 34, calc(0.22 * (1 - var(--swipe, 0))));
+}
+
+body:has(#app-scroll.swipe-back)::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    background-color: rgba(59, 39, 35, calc(0.22 * (1 - var(--swipe, 0))));
+    pointer-events: none;
+}
+
 #app-content {
     max-width: 500px;
     margin: 0 auto;

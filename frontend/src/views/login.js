@@ -30,15 +30,15 @@ export const ICON = "icons/apple-touch-icon.png";
 // Real screens of the app (images/onboarding, taken from a seeded test run).
 const SLIDES = [
     { image: "images/onboarding/plan.webp", title: "Plan your week",
-      text: "Make your workouts once, put them on the calendar, and set them to repeat. Today's shows up on Home." },
+      text: "Decide once, show up every time. Put your workouts on the calendar, set them to repeat, and just press Start." },
     { image: "images/onboarding/block.webp", title: "Train without distraction",
       text: "Every \"quick check\" stretches your rest and cools you down. Keep up to 5 apps; the rest wait until you finish." },
     { image: "images/onboarding/log.webp", title: "Log every set",
-      text: "Last time's numbers are waiting in each row. Tap the set number to do the same again, or type what you did." },
+      text: "No notebook, no guessing. Last time's weights and reps are already there; tap the set number to repeat them." },
     { image: "images/onboarding/rest.webp", title: "Rest, then go again",
-      text: "The rest timer starts on its own after each set, and a stopwatch times the whole workout." },
+      text: "Rest long enough, never too long. The timer starts itself after every set, and a stopwatch keeps the whole session honest." },
     { image: "images/onboarding/progress.webp", title: "See yourself improve",
-      text: "Your week, streak, latest PR and bodyweight on Home, with a summary after every workout." }
+      text: "Proof the work is paying off. Your streak, latest PR and bodyweight live on Home, with a summary after every workout." }
 ];
 
 const BACK_GLYPH = `<svg class="back-glyph" viewBox="0 0 10 16" aria-hidden="true"><path d="M8 2 2 8l6 6"/></svg>`;

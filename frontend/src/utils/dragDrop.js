@@ -14,6 +14,8 @@ export function attachLongPressDrag(rowEl, opts) {
     let placeholder = null;
     let listEl = null;
     let autoScrollAnimId = null;
+    let lastTickAt = 0;   // sideways auto-scroll: the last frame's time
+    let carry = 0;        // ...and the part of a pixel not yet scrolled
 
     rowEl.addEventListener("pointerdown", onPointerDown);
     rowEl.addEventListener("contextmenu", function(e) {
@@ -227,21 +229,45 @@ export function attachLongPressDrag(rowEl, opts) {
             autoScrollAnimId = null;
             return;
         }
+        /* Sideways (the live workout's exercise tabs): by time, not per
+           frame, so a 120 Hz screen isn't twice as fast; from about 40 px a
+           second just inside the 60 px edge zone up to 260 at the edge. The
+           part of a pixel each frame doesn't move is carried over. */
+        const now = performance.now();
+        const dt = Math.min(50, now - (lastTickAt || now - 16));
+        lastTickAt = now;
         const rect = listEl.getBoundingClientRect();
-        const edgeZone = 50;
-        const speed = 10;
-        const before = listEl.scrollLeft;
+        const edgeZone = 60;
+        const minSpeed = 40, maxSpeed = 260;  // px a second
+        let dir = 0, depth = 0;
         if (lastPointerX < rect.left + edgeZone) {
-            listEl.scrollLeft = Math.max(0, before - speed);
+            dir = -1;
+            depth = (rect.left + edgeZone - lastPointerX) / edgeZone;
         } else if (lastPointerX > rect.right - edgeZone) {
-            const maxScroll = listEl.scrollWidth - listEl.clientWidth;
-            listEl.scrollLeft = Math.min(maxScroll, before + speed);
+            dir = 1;
+            depth = (lastPointerX - (rect.right - edgeZone)) / edgeZone;
         }
-        if (listEl.scrollLeft !== before) {
-            recomputePlaceholder();
-            autoScrollAnimId = requestAnimationFrame(autoScrollTick);
-        } else {
+        if (dir === 0) {
+            carry = 0;
+            lastTickAt = 0;
             autoScrollAnimId = null;
+            return;
+        }
+        const speed = minSpeed + (maxSpeed - minSpeed) * Math.min(1, depth);
+        carry += dir * speed * dt / 1000;
+        const whole = carry < 0 ? Math.ceil(carry) : Math.floor(carry);
+        carry -= whole;
+        const before = listEl.scrollLeft;
+        const maxScroll = listEl.scrollWidth - listEl.clientWidth;
+        listEl.scrollLeft = Math.max(0, Math.min(maxScroll, before + whole));
+        const atEnd = dir < 0 ? listEl.scrollLeft <= 0 : listEl.scrollLeft >= maxScroll - 1;
+        if (listEl.scrollLeft !== before) recomputePlaceholder();
+        if (atEnd) {
+            carry = 0;
+            lastTickAt = 0;
+            autoScrollAnimId = null;
+        } else {
+            autoScrollAnimId = requestAnimationFrame(autoScrollTick);
         }
     }
 
@@ -250,6 +276,8 @@ export function attachLongPressDrag(rowEl, opts) {
             cancelAnimationFrame(autoScrollAnimId);
             autoScrollAnimId = null;
         }
+        carry = 0;
+        lastTickAt = 0;
         document.removeEventListener("keydown", onKeyDown);
         document.body.style.cursor = "";
         document.body.style.userSelect = "";

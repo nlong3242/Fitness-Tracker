@@ -2,7 +2,8 @@ import { login, signup } from "../api.js";
 import { setToken, hasLoggedInHere } from "../auth.js";
 
 /* Onboarding and Log in: Welcome, four intro slides, Log in, and sign-up
-   as steps (1 invite code, 2 email and password, which makes the account). Shown at startup when there's no login, and
+   as steps (the privacy page, whose box must be ticked first, then 1 invite
+   code, 2 email and password, which makes the account). Shown at startup when there's no login, and
    whenever the server rejects the token (expired or revoked), see main.js.
 
    Where it opens: a phone that has never been logged in here gets the
@@ -58,6 +59,8 @@ export function renderLoginPage() {
         if (page === "welcome") screen.innerHTML = welcomeHtml();
         else if (page === "slides") screen.innerHTML = slideHtml(slide);
         else if (page === "login") screen.innerHTML = loginHtml();
+        else if (page === "privacy") screen.innerHTML = privacyHtml();
+        else if (page === "policy") screen.innerHTML = policyHtml();
         else if (page === "step1") screen.innerHTML = inviteStepHtml();
         else screen.innerHTML = accountStepHtml();
         screen.dataset.page = page;
@@ -67,6 +70,8 @@ export function renderLoginPage() {
         if (page === "welcome") wireWelcome();
         else if (page === "slides") wireSlide(slide);
         else if (page === "login") wireLogin();
+        else if (page === "privacy") wirePrivacy();
+        else if (page === "policy") wirePolicy();
         else if (page === "step1") wireInviteStep(error);
         else wireAccountStep();
         // A screen reader starts on the new page, not the button just gone.
@@ -76,14 +81,45 @@ export function renderLoginPage() {
         }
     }
 
-    /* Sign-up: "Create an account", Skip and the last slide lead to step 1,
-       whose Back returns there. What's typed is kept while moving between
-       the steps. */
+    /* Sign-up: "Create an account", Skip and the last slide lead to the
+       privacy page (tick to agree, then Continue to step 1), whose Back
+       returns there. What's typed and the tick are kept while moving
+       between the steps. The full policy opens as a page here too
+       (policyFrom: where its Back goes), so reading it keeps the sign-up. */
     let signupBack = null;
-    const draft = { invite: "", email: "", password: "", confirm: "" };
+    let policyFrom = "privacy";
+    const draft = { agreed: false, invite: "", email: "", password: "", confirm: "" };
     function toSignup(from) {
         signupBack = from;
-        show("step1");
+        show("privacy");
+    }
+
+    function wirePrivacy() {
+        screen.querySelector("#onb-back").onclick = () => {
+            const from = signupBack || { page: "welcome" };
+            show(from.page, { slide: from.slide, back: true });
+        };
+        const agree = screen.querySelector("#onb-agree");
+        const next = screen.querySelector("#auth-submit");
+        agree.checked = draft.agreed;
+        next.disabled = !draft.agreed;
+        agree.onchange = () => { draft.agreed = agree.checked; next.disabled = !agree.checked; };
+        screen.querySelector("#onb-read-policy").onclick = () => { policyFrom = "privacy"; show("policy"); };
+        screen.querySelector("#auth-form").onsubmit = function(e) {
+            e.preventDefault();
+            if (draft.agreed) show("step1");
+        };
+    }
+
+    async function wirePolicy() {
+        screen.querySelector("#onb-back").onclick = () => show(policyFrom, { back: true });
+        const box = screen.querySelector("#onb-policy");
+        try {
+            const content = await policyContent();
+            if (box.isConnected) box.replaceChildren(...content);
+        } catch (e) {
+            if (box.isConnected) box.textContent = "Couldn't load the privacy policy. Check your connection and try again.";
+        }
     }
 
     function wireWelcome() {
@@ -113,10 +149,7 @@ export function renderLoginPage() {
     }
 
     function wireInviteStep(error) {
-        screen.querySelector("#onb-back").onclick = () => {
-            const from = signupBack || { page: "welcome" };
-            show(from.page, { slide: from.slide, back: true });
-        };
+        screen.querySelector("#onb-back").onclick = () => show("privacy", { back: true });
         const invite = screen.querySelector("#auth-invite");
         invite.value = draft.invite;
         const errorLine = screen.querySelector("#auth-error");
@@ -145,6 +178,7 @@ export function renderLoginPage() {
         confirm.value = draft.confirm;
         const keep = () => Object.assign(draft, { email: email.value, password: password.value, confirm: confirm.value });
         screen.querySelector("#onb-back").onclick = () => { keep(); show("step1", { back: true }); };
+        screen.querySelector("#onb-privacy-link").onclick = () => { keep(); policyFrom = "step2"; show("policy"); };
         wireShow(screen.querySelector("#auth-show"), [password, confirm]);
         // What to tell the user, in the order they'd fix it.
         wireSubmit(screen.querySelector("#auth-form"), function() {
@@ -352,5 +386,70 @@ function accountStepHtml() {
             <label class="onb-label" for="auth-confirm">Confirm password</label>
             <input id="auth-confirm" type="password" name="confirm-password" autocomplete="new-password">
         </div>`, "Create account",
-        `<p class="onb-switch">How your data is kept: <a class="onb-link" id="onb-privacy-link" href="privacy.html" target="_blank" rel="noopener">Privacy policy</a></p>`);
+        `<p class="onb-switch">How your data is kept: <button type="button" class="onb-link" id="onb-privacy-link">Privacy policy</button></p>`);
+}
+
+/* Before the invite code: what happens to their data in three lines, and
+   "I agree to the Privacy Policy" (the policy opens in the app) right above
+   Continue, which stays off until it's ticked. Laid out like the slides. */
+const PIX = 'viewBox="0 0 10 10" shape-rendering="crispEdges" aria-hidden="true"';
+const PRIVACY_POINTS = [
+    { title: "Only what the app needs", text: "Your email, name, workouts and bodyweight.",
+      icon: `<svg ${PIX}><rect x="1" y="1" width="8" height="8" class="pix-line"/><rect x="3" y="3" width="4" height="1" class="pix-ink"/><rect x="3" y="5" width="4" height="1" class="pix-ink"/></svg>` },
+    { title: "Health steps stay on your phone", text: "They're shown on Home and never sent to us.",
+      icon: `<svg ${PIX}><rect x="2.5" y="0.5" width="5" height="9" class="pix-line"/><rect x="4" y="7" width="2" height="1" class="pix-rose"/></svg>` },
+    { title: "No ads, no selling", text: "We never sell your data or track you.",
+      icon: `<svg viewBox="1 0 10 10" shape-rendering="crispEdges" aria-hidden="true"><rect x="3" y="2" width="6" height="5" class="pix-rose"/><rect x="4" y="7" width="4" height="1" class="pix-rose"/><rect x="5" y="8" width="2" height="1" class="pix-rose"/><rect x="2" y="1" width="8" height="1" class="pix-ink"/><rect x="2" y="2" width="1" height="5" class="pix-ink"/><rect x="9" y="2" width="1" height="5" class="pix-ink"/><rect x="3" y="7" width="1" height="1" class="pix-ink"/><rect x="8" y="7" width="1" height="1" class="pix-ink"/><rect x="4" y="8" width="1" height="1" class="pix-ink"/><rect x="7" y="8" width="1" height="1" class="pix-ink"/><rect x="5" y="9" width="2" height="1" class="pix-ink"/><rect x="3" y="4" width="1" height="1" class="pix-light"/><rect x="4" y="5" width="1" height="1" class="pix-light"/><rect x="5" y="6" width="1" height="1" class="pix-light"/><rect x="6" y="5" width="1" height="1" class="pix-light"/><rect x="7" y="4" width="1" height="1" class="pix-light"/><rect x="8" y="3" width="1" height="1" class="pix-light"/></svg>` }
+];
+
+function privacyHtml() {
+    const points = PRIVACY_POINTS.map(p => `
+        <li><span class="onb-privacy-icon">${p.icon}</span>
+            <span class="onb-privacy-point"><b>${p.title}</b><span>${p.text}</span></span></li>`).join("");
+    return `
+        <form class="onb-page onb-privacy" id="auth-form" novalidate>
+            ${backRow()}
+            <div class="onb-middle">
+                <div class="onb-privacy-lock" aria-hidden="true">
+                    <svg viewBox="0 0 13 13" shape-rendering="crispEdges">
+                        <rect x="4" y="1" width="5" height="1" class="pix-ink"/>
+                        <rect x="3" y="2" width="1" height="4" class="pix-ink"/><rect x="9" y="2" width="1" height="4" class="pix-ink"/>
+                        <rect x="2" y="6" width="9" height="6" class="pix-ink"/>
+                        <rect x="3" y="7" width="7" height="4" class="pix-rose"/>
+                        <rect x="6" y="8" width="1" height="2" class="pix-ink"/>
+                    </svg>
+                </div>
+                <h1 class="onb-slide-title">We care about your privacy</h1>
+                <p class="onb-slide-text">Before you make an account, here's how Tsu2Track looks after your data.</p>
+                <ul class="onb-privacy-points">${points}</ul>
+            </div>
+            <div class="onb-bottom">
+                <label class="onb-agree">
+                    <input type="checkbox" id="onb-agree">
+                    <span class="onb-agree-box" aria-hidden="true"><svg viewBox="0 0 12 10"><path d="M1.5 5l3 3 6-6.5"/></svg></span>
+                    <span>I agree to the <button type="button" class="onb-link" id="onb-read-policy">Privacy Policy</button></span>
+                </label>
+                <button type="submit" class="onb-main" id="auth-submit">Continue</button>
+            </div>
+        </form>`;
+}
+
+function policyHtml() {
+    return `
+        <div class="onb-page onb-policy-page">
+            ${backRow()}
+            <div class="onb-policy" id="onb-policy">Loading…</div>
+        </div>`;
+}
+
+/* The policy's own page (privacy.html, bundled with the app), minus its
+   links back to the app. */
+async function policyContent() {
+    const response = await fetch("privacy.html", { cache: "no-cache" });
+    if (!response.ok) throw new Error(String(response.status));
+    const doc = new DOMParser().parseFromString(await response.text(), "text/html");
+    const main = doc.querySelector("main.policy");
+    if (!main) throw new Error("no policy");
+    main.querySelectorAll(".back-top, .back").forEach(el => el.remove());
+    return [...main.children].map(el => document.importNode(el, true));
 }

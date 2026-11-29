@@ -65,13 +65,54 @@ run({ prefix: "onboard", workoutName: "Onboard Day" }, "#/home", async t => {
     await page.click("#onb-next");
     await page.waitForSelector('.onb-slide[data-slide="3"]');
     await page.click("#onb-next");
-    check("Let's set you up: step 1", await pageIs("step1"));
+    check("Let's set you up: the privacy page", await pageIs("privacy"));
+    const privacyPage = () => page.evaluate(() => ({
+        ticked: document.getElementById("onb-agree").checked,
+        off: document.getElementById("auth-submit").disabled,
+        title: document.querySelector(".onb-privacy h1").textContent,
+        points: document.querySelectorAll(".onb-privacy-points li").length,
+        label: document.querySelector(".onb-agree").textContent.replace(/\s+/g, " ").trim()
+    }));
+    let pp = await privacyPage();
+    check("privacy: We care about your privacy, three points, an unticked box, Continue off",
+        pp.title === "We care about your privacy" && pp.points === 3 && !pp.ticked && pp.off
+        && pp.label === "I agree to the Privacy Policy", JSON.stringify(pp));
+    check("privacy page fits the screen", await fits());
+    await t.shot("onboarding-08a-privacy");
+    await page.click("#auth-submit");
+    check("…Continue does nothing until ticked", await page.$eval("#auth-screen", sc => sc.dataset.page) === "privacy");
+    // The full policy opens here, and its Back keeps the page as it was.
+    await page.click("#onb-read-policy");
+    check("Privacy Policy (in the tick's sentence): the policy, in the app, not a tick", await pageIs("policy")
+        && await t.waitFor(() => document.querySelectorAll("#onb-policy section").length > 5));
+    const policy = await page.evaluate(() => ({
+        title: document.querySelector("#onb-policy h1").textContent,
+        backLinks: document.querySelectorAll("#onb-policy .back-top, #onb-policy .back").length,
+        health: [...document.querySelectorAll("#onb-policy h2")].some(h => h.textContent === "Apple Health")
+    }));
+    check("…all of it, without its links out of the app", policy.title === "Tsu2Track privacy policy" && policy.backLinks === 0 && policy.health,
+        JSON.stringify(policy));
+    await t.shot("onboarding-08b-policy");
+    await page.click("#onb-back");
+    check("…its Back: the privacy page, still unticked", await pageIs("privacy") && !(await privacyPage()).ticked);
+    await page.click(".onb-agree-box");
+    pp = await privacyPage();
+    check("ticked: Continue on", pp.ticked && !pp.off, JSON.stringify(pp));
+    await page.click(".onb-agree-box");
+    check("unticked: off again", (await privacyPage()).off);
+    await page.click(".onb-agree-box");
+    await page.click("#auth-submit");
+    check("ticked, Continue: step 1", await pageIs("step1"));
+    await page.click("#onb-back");
+    check("step 1's Back: the privacy page, still ticked", await pageIs("privacy") && (await privacyPage()).ticked);
     await page.click("#onb-back");
     check("its Back: the last slide", !!(await page.waitForSelector('.onb-slide[data-slide="3"]', { timeout: 3000 }).catch(() => null)));
     for (let i = 0; i < 3; i++) await page.click("#onb-back");
     await page.waitForSelector('.onb-slide[data-slide="0"]');
     await page.click("#onb-skip");
-    check("Skip: step 1", await pageIs("step1"));
+    check("Skip: the privacy page, the tick kept", await pageIs("privacy") && (await privacyPage()).ticked);
+    await page.click("#auth-submit");
+    await pageIs("step1");
 
     // 2b. Sign-up steps 1–2 (a real sign-up is at the end)
     const step = () => page.evaluate(() => ({
@@ -108,9 +149,7 @@ run({ prefix: "onboard", workoutName: "Onboard Day" }, "#/home", async t => {
             && document.getElementById("auth-confirm").autocomplete === "new-password"));
     check("step 2: At least 8 characters. under Password", await text(".onb-step .auth-hint") === "At least 8 characters.");
     check("step 2 fits the screen", await fits());
-    const privacy = await page.$eval("#onb-privacy-link", a => ({ href: a.getAttribute("href"), target: a.target, text: a.textContent }));
-    check("step 2: a Privacy policy link to privacy.html, in a new tab (the form stays)",
-        privacy.href === "privacy.html" && privacy.target === "_blank" && privacy.text === "Privacy policy", JSON.stringify(privacy));
+    check("step 2: a Privacy policy link", await text("#onb-privacy-link") === "Privacy policy");
     await t.shot("onboarding-09-step-2");
     // Errors in the order they'd be fixed.
     check("empty: Email is required.", await submitSays("Email is required."));
@@ -142,6 +181,8 @@ run({ prefix: "onboard", workoutName: "Onboard Day" }, "#/home", async t => {
     await page.click("#onb-back");
     check("step 2's Back: step 1", await pageIs("step1"));
     await page.click("#onb-back");
+    await pageIs("privacy");
+    await page.click("#onb-back");
     await page.waitForSelector('.onb-slide[data-slide="0"]');
     check("step 1's Back: the slide Skip was on", true);
     await page.click("#onb-back");
@@ -163,7 +204,7 @@ run({ prefix: "onboard", workoutName: "Onboard Day" }, "#/home", async t => {
     check("Log in fits the screen", await fits());
     await t.shot("onboarding-06-login");
     await page.click("#onb-to-signup");
-    check("Create an account: step 1", await pageIs("step1"));
+    check("Create an account: the privacy page", await pageIs("privacy"));
     await page.click("#onb-back");
     check("its Back: Log in", await pageIs("login"));
     await page.click("#onb-back");
@@ -222,6 +263,9 @@ run({ prefix: "onboard", workoutName: "Onboard Day" }, "#/home", async t => {
 
     // 8. Signing up for real
     await page.click("#onb-to-signup");
+    await pageIs("privacy");
+    await page.click(".onb-agree-box");
+    await page.click("#auth-submit");
     await pageIs("step1");
     await fill("#auth-invite", "test");
     await page.click("#auth-submit");

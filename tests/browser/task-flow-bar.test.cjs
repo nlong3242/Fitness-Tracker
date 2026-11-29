@@ -23,9 +23,9 @@ run({ prefix: "taskbar", workoutName: "Flow Day", exercises: 1 }, "#/home", asyn
     await page.waitForSelector("#new-workout-name");
     await t.settle();
     check("Create Workout: no bar", !(await barShown()));
-    // (Its room at the bottom is for its own Save bar, not the tab bar.)
-    check("…its Save bar at the screen's bottom edge, not above a tab bar", await page.$eval(".cw-save-footer",
-        f => Math.abs(f.getBoundingClientRect().bottom - innerHeight) <= 1));
+    // (Its room at the bottom is for its own Save card, not the tab bar.)
+    check("…its Save card sits near the screen's bottom edge, not above a tab bar", await page.$eval("#cw-dock",
+        d => parseFloat(getComputedStyle(d).bottom) < 30));
     await t.shot("task-flow-01-create");
     await page.click("#back-btn");
     await page.waitForSelector("#workouts-create-btn", { visible: true });

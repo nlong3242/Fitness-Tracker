@@ -20,13 +20,14 @@ import { addExercise } from "./exercisePicker.js";
 import { renderExerciseCreatePage } from "./exerciseEdit.js";
 import { renderLibraryList, libraryRowTextHtml } from "../components/libraryList.js";
 import { NO_FILTERS as NO_EXERCISE_FILTERS, drawFilterChips, openExerciseFilters } from "../components/exerciseFilters.js";
-import { alignPageStrips, alignPinnedHead } from "../utils/pageStrip.js";
+import { alignPinnedHead } from "../utils/pageStrip.js";
+import { attachLongPressDrag } from "../utils/dragDrop.js";
 import { viewPastSessions } from "./pastSessions.js";
 import { startWorkout } from "./activeWorkout.js";
-import { escapeHtml, formatShortDate } from "../utils/format.js";
+import { escapeHtml, formatShortDate, formatCategoryLabel } from "../utils/format.js";
 import { pixelArt } from "../utils/pixelArt.js";
 import { workoutTypeTag, attachTypeSelect, workoutTypeLabel, UNCATEGORISED, WORKOUT_TYPES } from "../components/workoutType.js";
-import { SEARCH_ICON, FILTER_ICON, openFilterSheet } from "../components/filterSheet.js";
+import { SEARCH_ICON, FILTER_ICON, openFilterSheet, openSheet } from "../components/filterSheet.js";
 import { renderCustomToggle } from "../components/categoryPills.js";
 import { setRoute } from "../router.js";
 
@@ -269,11 +270,13 @@ async function removeWorkout(workout) {
 /* Create Workout: the name typed straight into the title, the type chip,
    and the library's search, filters and + Create Exercise stay put (a
    .pinned-head, as on a workout's page and the Exercises tab), with the
-   library scrolling under them, each row with a tick box. The workout
-   gets them in the order ticked (reordered on its page afterwards), so
-   there's no going to a picker and back. Save Workout floats in at the
-   bottom once something is ticked, with how many; with no name yet it
-   asks for one.
+   library scrolling under them, each row with a tick box that shows its
+   place in the workout once ticked (1, 2, 3...), so there's no going to a
+   picker and back. Once something is ticked a card floats in at the
+   bottom: the picked ones as numbered chips with a ⌃ (either opens a
+   sheet listing them in order, to reorder by holding, ✕ to remove, or
+   Clear all) over Save Workout, which says how many and asks for a name
+   if there's none.
 
    initialState: the draft to start from (back from Create Exercise).
    options (optional):
@@ -316,10 +319,12 @@ export function renderCreateWorkoutPage(initialState, options) {
         </div>
         <div id="cw-library" class="library-open picker-open"></div>
 
-        <div class="picker-action-footer page-strip cw-save-footer">
-            <div class="picker-action-bar">
-                <button type="button" id="save-workout-btn">Save Workout</button>
+        <div class="cw-dock" id="cw-dock">
+            <div class="cw-tray">
+                <button type="button" class="cw-chips" id="cw-chips" aria-label="See the picked exercises"></button>
+                <button type="button" class="cw-up" id="cw-up" aria-label="See the picked exercises"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 8l4-4 4 4"/></svg></button>
             </div>
+            <button type="button" id="save-workout-btn">Save Workout</button>
         </div>
     `;
 
@@ -352,16 +357,28 @@ export function renderCreateWorkoutPage(initialState, options) {
         return await showConfirmModal("Discard this workout?", "Discard");
     });
 
-    // Save floats in once something is ticked, saying how many.
-    function updateSave() {
+    /* After any change to the picks: the card at the bottom (floats in
+       once something is ticked; its text and chips stay as they were while
+       it slides away) and the numbers in the library's tick boxes. */
+    const dock = document.getElementById("cw-dock");
+    const chips = document.getElementById("cw-chips");
+    function updatePicked() {
         const n = draft.pendingExercises.length;
         saveBtn.disabled = n === 0;
-        saveBtn.closest(".picker-action-footer").classList.toggle("shown", n > 0);
-        alignPageStrips();
-        // Its text stays as it was while it slides away.
-        if (n > 0) saveBtn.textContent = `Save Workout · ${n} exercise${n === 1 ? "" : "s"}`;
+        dock.classList.toggle("shown", n > 0);
+        if (n > 0) {
+            saveBtn.textContent = `Save Workout · ${n} exercise${n === 1 ? "" : "s"}`;
+            chips.innerHTML = draft.pendingExercises.map((e, i) =>
+                `<span class="cw-chip"><b>${i + 1}</b>${escapeHtml(e.name)}</span>`).join("");
+            chips.classList.toggle("overflows", chips.scrollWidth > chips.clientWidth + 1);
+        }
+        const place = new Map(draft.pendingExercises.map((e, i) => [String(e.id), i + 1]));
+        for (const row of document.querySelectorAll("#cw-library .picker-select-row")) {
+            const at = place.get(row.dataset.id);
+            row.querySelector(".picker-checkbox").checked = !!at;
+            row.querySelector(".cw-tick-n").textContent = at || "";
+        }
     }
-    updateSave();
 
     // The library: rows as in the picker, ticked if picked.
     const libraryEl = document.getElementById("cw-library");
@@ -373,21 +390,23 @@ export function renderCreateWorkoutPage(initialState, options) {
     search.value = chooser.query;
     let library = [];
 
+    // The tick box looks like the picker's, with the place in the order
+    // where the tick would be (workouts.css .cw-tick).
     function buildSelectableRow(exercise) {
         const row = document.createElement("label");
         row.className = "library-row picker-select-row";
         row.dataset.id = exercise.id;
         row.innerHTML = libraryRowTextHtml(exercise, "picker-select-name");
-        const box = document.createElement("input");
-        box.type = "checkbox";
-        box.className = "picker-checkbox";
-        box.checked = draft.pendingExercises.some(e => e.id === exercise.id);
-        box.onchange = function() {
+        const tick = document.createElement("span");
+        tick.className = "cw-tick";
+        const at = draft.pendingExercises.findIndex(e => e.id === exercise.id) + 1;
+        tick.innerHTML = `<input type="checkbox" class="picker-checkbox"${at ? " checked" : ""}><span class="cw-tick-n" aria-hidden="true">${at || ""}</span>`;
+        tick.querySelector("input").onchange = function() {
             draft.pendingExercises = draft.pendingExercises.filter(e => e.id !== exercise.id);
-            if (box.checked) draft.pendingExercises.push(exercise);
-            updateSave();
+            if (this.checked) draft.pendingExercises.push(exercise);
+            updatePicked();
         };
-        row.appendChild(box);
+        row.appendChild(tick);
         return row;
     }
 
@@ -425,6 +444,80 @@ export function renderCreateWorkoutPage(initialState, options) {
         library = all;
         rerender();
     });
+    updatePicked();
+
+    /* The picked ones in a sheet (filterSheet.js openSheet), in workout
+       order, numbered as on the workout's page: hold a row to move it, ✕
+       to take it out (unticked in the library too), Clear all. Emptied, it
+       closes. */
+    function openPicked() {
+        if (draft.pendingExercises.length === 0) return;
+        let sheet;
+        function draw() {
+            const n = draft.pendingExercises.length;
+            if (n === 0) { sheet.close(); return; }
+            sheet.backdrop.querySelector("#cw-picked-title").textContent = `${n} picked`;
+            sheet.backdrop.querySelector("#cw-picked-sub").textContent = n > 1 ? "In workout order · hold to reorder" : "In workout order";
+            const list = sheet.backdrop.querySelector("#cw-picked-list");
+            list.innerHTML = "";
+            draft.pendingExercises.forEach(function(exercise, i) {
+                const item = document.createElement("li");
+                item.className = "exercise-row draggable-row";
+                const sub = [exercise.category ? formatCategoryLabel(exercise.category) : null,
+                    exercise.equipment && exercise.equipment !== "None" ? exercise.equipment : null].filter(Boolean).join(" · ");
+                item.innerHTML = `
+                    <span class="wd-num">${i + 1}</span>
+                    <span class="wd-row-text">
+                        <span class="wd-row-name">${escapeHtml(exercise.name)}</span>
+                        ${sub ? `<span class="wd-sub">${escapeHtml(sub)}</span>` : ""}
+                    </span>
+                    <button type="button" class="cw-picked-x" aria-label="Remove ${escapeHtml(exercise.name)}"><svg viewBox="0 0 7 7" aria-hidden="true" fill="currentColor">${[0, 1, 2, 3, 4, 5, 6].map(k => `<rect x="${k}" y="${k}" width="1" height="1"/><rect x="${6 - k}" y="${k}" width="1" height="1"/>`).join("")}</svg></button>`;
+                item.querySelector(".cw-picked-x").onclick = function() {
+                    draft.pendingExercises = draft.pendingExercises.filter(e => e.id !== exercise.id);
+                    updatePicked();
+                    draw();
+                };
+                if (n > 1) {
+                    attachLongPressDrag(item, {
+                        onReorder: function(from, to) {
+                            const [moved] = draft.pendingExercises.splice(from, 1);
+                            draft.pendingExercises.splice(to, 0, moved);
+                            updatePicked();
+                            draw();
+                        }
+                    });
+                }
+                list.appendChild(item);
+            });
+            sheet.refit();
+        }
+        sheet = openSheet({
+            label: "Picked exercises",
+            className: "cw-picked-sheet",
+            noDragFrom: "#cw-picked-list",
+            html: `
+                <div class="sheet-head cw-picked-head">
+                    <div>
+                        <h2 class="sheet-title" id="cw-picked-title"></h2>
+                        <p class="cw-picked-sub" id="cw-picked-sub"></p>
+                    </div>
+                    <button type="button" class="sheet-clear" id="cw-picked-clear">Clear all</button>
+                </div>
+                <div class="sheet-body"><ul id="cw-picked-list"></ul></div>
+                <button type="button" class="sheet-show" id="cw-picked-done">Done</button>`,
+            fill: function(b, close) {
+                b.querySelector("#cw-picked-clear").onclick = function() {
+                    draft.pendingExercises = [];
+                    updatePicked();
+                    close();
+                };
+                b.querySelector("#cw-picked-done").onclick = function() { close(); };
+            }
+        });
+        draw();
+    }
+    chips.onclick = openPicked;
+    document.getElementById("cw-up").onclick = openPicked;
 
     // Create Exercise is a page of its own; back here with the draft kept,
     // and the new exercise ticked.

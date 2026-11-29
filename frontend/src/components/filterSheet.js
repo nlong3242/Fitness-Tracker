@@ -30,82 +30,46 @@ export const FILTER_ICON = pixelArt([
     "......oo........",
 ], { o: "#3B2723" }, "filter-btn-icon");
 
-/* The Filters sheet, up from the bottom: a row of pills per section
-   (sections: [{ key, label, id, options: [[value, label]], small }]); one
-   pick in each section (picking the picked one unpicks it, back to
-   none[key]), the sections together. Every pick applies at once
-   (onChange), the list behind it following, and it stays open until it's
-   closed: "Show N <noun>", a tap outside, the handle, a drag down or Esc.
-   count(filters) is how many would show; ids start with idPrefix. */
-export function openFilterSheet({ sections, start, none, onChange, count, noun, idPrefix }) {
-    let filters = { ...start };
+/* A sheet up from the bottom over a dimmed page (library-list.css
+   .sheet): its handle, then html. It closes with the handle, a tap
+   outside, Esc, a drag down (from anywhere on it, except on parts matching
+   noDragFrom, e.g. rows that are dragged to reorder) or close().
+   fill(backdrop, close) fills it in before it's measured and shown;
+   onClose() runs as it goes. className is added to the sheet. Returns
+   { backdrop, sheet, close, refit } (refit: after its contents change
+   size, so a too-tall body scrolls). */
+export function openSheet({ label, html, className, fill, noDragFrom, onClose }) {
     const backdrop = document.createElement("div");
     backdrop.className = "sheet-backdrop";
     backdrop.innerHTML = `
-        <div class="sheet" role="dialog" aria-label="Filters">
-            <button type="button" class="sheet-handle" aria-label="Close filters"></button>
-            <div class="sheet-head">
-                <h2 class="sheet-title">Filters</h2>
-                <button type="button" class="sheet-clear" id="${idPrefix}-filter-clear">Clear</button>
-            </div>
-            <div class="sheet-body">
-                ${sections.map(s => `
-                <div class="section-label">${s.label}</div>
-                <div id="${s.id}" class="sheet-pills${s.small ? " small" : ""}" data-section="${s.key}"></div>`).join("")}
-            </div>
-            <button type="button" class="sheet-show" id="${idPrefix}-filter-show"></button>
+        <div class="sheet${className ? " " + className : ""}" role="dialog" aria-label="${label}">
+            <button type="button" class="sheet-handle" aria-label="Close ${label.toLowerCase()}"></button>
+            ${html}
         </div>
     `;
-    const options = Object.fromEntries(sections.map(s => [s.key, s.options]));
-    function draw() {
-        for (const row of backdrop.querySelectorAll("[data-section]")) {
-            const key = row.dataset.section;
-            row.innerHTML = "";
-            for (const [value, label] of options[key]) {
-                const pill = document.createElement("button");
-                pill.type = "button";
-                pill.className = "filter-pill" + (filters[key] === value ? " selected" : "");
-                pill.textContent = label;
-                pill.onclick = function() {
-                    filters = { ...filters, [key]: filters[key] === value ? none[key] : value };
-                    changed();
-                };
-                row.appendChild(pill);
-            }
-        }
-        backdrop.querySelector(`#${idPrefix}-filter-clear`).disabled = sections.every(s => filters[s.key] === none[s.key]);
-        const n = count(filters);
-        backdrop.querySelector(`#${idPrefix}-filter-show`).textContent =
-            n === 0 ? `No ${noun[1]} match` : `Show ${n} ${n === 1 ? noun[0] : noun[1]}`;
-    }
-    function changed() {
-        draw();
-        onChange(filters);
-    }
-    draw();
-    backdrop.querySelector(`#${idPrefix}-filter-clear`).onclick = function() {
-        filters = { ...none };
-        changed();
-    };
-    backdrop.querySelector(`#${idPrefix}-filter-show`).onclick = function() { close(); };
+    const sheet = backdrop.querySelector(".sheet");
+    if (fill) fill(backdrop, close);
     backdrop.querySelector(".sheet-handle").onclick = function() { close(); };
     backdrop.onclick = function(e) { if (e.target === backdrop) close(); };
     function onKey(e) { if (e.key === "Escape") close(); }
     document.addEventListener("keydown", onKey);
     document.body.appendChild(backdrop);
-    const sheet = backdrop.querySelector(".sheet");
-    const body = backdrop.querySelector(".sheet-body");
-    sheet.classList.toggle("scrolls", body.scrollHeight > body.clientHeight + 1);
+    function refit() {
+        const body = sheet.querySelector(".sheet-body");
+        sheet.classList.toggle("scrolls", !!body && body.scrollHeight > body.clientHeight + 1);
+    }
+    refit();
     requestAnimationFrame(function() { backdrop.classList.add("open"); });
 
     /* Dragged down from anywhere on it, it follows the finger; let go far
        enough down (or flicked down) and it closes as it was, else it
-       springs back. A drag never counts as a tap on a pill. */
+       springs back. A drag never counts as a tap on what's under it. */
     let drag = null;
     sheet.addEventListener("pointerdown", function(e) {
         if (closed || (e.pointerType === "mouse" && e.button !== 0)) return;
         // A body too tall to fit scrolls instead; then only the top drags.
         if (sheet.classList.contains("scrolls") && e.target.closest(".sheet-body")) return;
+        if (noDragFrom && e.target.closest(noDragFrom)) return;
         drag = { id: e.pointerId, y: e.clientY, moved: false, dy: 0, samples: [{ y: e.clientY, t: e.timeStamp }] };
     });
     sheet.addEventListener("pointermove", function(e) {
@@ -160,8 +124,71 @@ export function openFilterSheet({ sections, start, none, onChange, count, noun, 
         sheet.style.transition = "";
         sheet.style.transform = "";
         backdrop.classList.remove("open");
+        if (onClose) onClose();
         const done = function() { backdrop.remove(); };
         if (matchMedia("(prefers-reduced-motion: reduce)").matches) done();
         else setTimeout(done, 220);
     }
+    return { backdrop, sheet, close, refit };
+}
+
+/* The Filters sheet (openSheet): a row of pills per section
+   (sections: [{ key, label, id, options: [[value, label]], small }]); one
+   pick in each section (picking the picked one unpicks it, back to
+   none[key]), the sections together. Every pick applies at once
+   (onChange), the list behind it following, and it stays open until it's
+   closed: "Show N <noun>", a tap outside, the handle, a drag down or Esc.
+   count(filters) is how many would show; ids start with idPrefix. */
+export function openFilterSheet({ sections, start, none, onChange, count, noun, idPrefix }) {
+    let filters = { ...start };
+    const options = Object.fromEntries(sections.map(s => [s.key, s.options]));
+    let backdrop;
+    function draw() {
+        for (const row of backdrop.querySelectorAll("[data-section]")) {
+            const key = row.dataset.section;
+            row.innerHTML = "";
+            for (const [value, label] of options[key]) {
+                const pill = document.createElement("button");
+                pill.type = "button";
+                pill.className = "filter-pill" + (filters[key] === value ? " selected" : "");
+                pill.textContent = label;
+                pill.onclick = function() {
+                    filters = { ...filters, [key]: filters[key] === value ? none[key] : value };
+                    changed();
+                };
+                row.appendChild(pill);
+            }
+        }
+        backdrop.querySelector(`#${idPrefix}-filter-clear`).disabled = sections.every(s => filters[s.key] === none[s.key]);
+        const n = count(filters);
+        backdrop.querySelector(`#${idPrefix}-filter-show`).textContent =
+            n === 0 ? `No ${noun[1]} match` : `Show ${n} ${n === 1 ? noun[0] : noun[1]}`;
+    }
+    function changed() {
+        draw();
+        onChange(filters);
+    }
+    openSheet({
+        label: "Filters",
+        html: `
+            <div class="sheet-head">
+                <h2 class="sheet-title">Filters</h2>
+                <button type="button" class="sheet-clear" id="${idPrefix}-filter-clear">Clear</button>
+            </div>
+            <div class="sheet-body">
+                ${sections.map(s => `
+                <div class="section-label">${s.label}</div>
+                <div id="${s.id}" class="sheet-pills${s.small ? " small" : ""}" data-section="${s.key}"></div>`).join("")}
+            </div>
+            <button type="button" class="sheet-show" id="${idPrefix}-filter-show"></button>`,
+        fill: function(b, close) {
+            backdrop = b;
+            draw();
+            b.querySelector(`#${idPrefix}-filter-clear`).onclick = function() {
+                filters = { ...none };
+                changed();
+            };
+            b.querySelector(`#${idPrefix}-filter-show`).onclick = function() { close(); };
+        }
+    });
 }

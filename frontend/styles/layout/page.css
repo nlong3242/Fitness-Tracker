@@ -198,6 +198,19 @@
     background-size: var(--page-pattern-size);
 }
 
+/* Its edge: always a line in the outline colour, so the pinned part and
+   what scrolls read as separate; once something has gone under it
+   (utils/pageStrip.js alignPinnedHead) the cards' hard drop shadow too. */
+.pinned-head {
+    border-bottom: 2px solid var(--frame);
+    /* A gap under it, so it doesn't sit on the first card's own outline. */
+    margin-bottom: 10px;
+}
+
+.pinned-head.scrolled {
+    box-shadow: 0 3px 0 var(--shadow-hard);
+}
+
 /* + Create Exercise at the foot of a pinned top: the dashed + Add look,
    a little slimmer. */
 .pinned-create-btn {

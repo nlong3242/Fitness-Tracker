@@ -17,6 +17,7 @@ window.addEventListener("resize", alignPageStrips);
    distance from the left once, and again on a resize. Measured from
    layout, not the screen, so a page sliding in doesn't throw it off. */
 export function alignPinnedHead(head) {
+    const scroller = document.getElementById("app-scroll");
     function align() {
         if (!head.isConnected) {
             window.removeEventListener("resize", align);
@@ -26,6 +27,20 @@ export function alignPinnedHead(head) {
         for (let el = head; el && el.id !== "app-scroll"; el = el.offsetParent) left += el.offsetLeft;
         head.style.backgroundPosition = `${-left}px 0px`;
     }
+    /* Once something has gone under it, the top's line gets a hard shadow
+       (layout/page.css .pinned-head.scrolled), so the contents read as
+       passing under it rather than being cut off. */
+    function edge() {
+        if (!head.isConnected) {
+            scroller.removeEventListener("scroll", edge);
+            return;
+        }
+        head.classList.toggle("scrolled", scroller.scrollTop > 0);
+    }
     align();
     window.addEventListener("resize", align);
+    if (scroller) {
+        edge();
+        scroller.addEventListener("scroll", edge, { passive: true });
+    }
 }

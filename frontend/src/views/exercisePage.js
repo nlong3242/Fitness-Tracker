@@ -7,6 +7,7 @@ import { exerciseOverviewHtml, fillOverviewStats } from "../components/exerciseO
 import { showConfirmModal } from "../components/modals.js";
 import { escapeHtml } from "../utils/format.js";
 import { setRoute } from "../router.js";
+import { alignPinnedHead } from "../utils/pageStrip.js";
 import { editExercise } from "./exerciseEdit.js";
 import { editPastSession } from "./editSession.js";
 import { viewSessionSummary, sessionSummaryRoute } from "./summary.js";
@@ -31,7 +32,10 @@ export function renderExercisePage(exercise, opts) {
     let tab = opts.tab === "history" ? "history" : "overview";
     const container = document.getElementById("app-content");
     // No tab bar here (bottom-nav.css .task-flow): ‹ Back is the way out.
+    // Back, the name and the tabs stay put (layout/page.css .pinned-head);
+    // the tab's contents scroll under them.
     container.innerHTML = `
+        <div class="pinned-head exp-head">
         <div class="page-actions page-top task-flow">
             <button type="button" class="back-link" id="exp-back-btn"><svg class="back-glyph" viewBox="0 0 10 16" aria-hidden="true"><path d="M8 2 2 8l6 6"/></svg> Back</button>
         </div>
@@ -40,8 +44,10 @@ export function renderExercisePage(exercise, opts) {
             <button type="button" class="filter-pill" data-tab="overview" role="tab">Overview</button>
             <button type="button" class="filter-pill" data-tab="history" role="tab">History</button>
         </div>
+        </div>
         <div class="exh-page-panel" id="exp-body"></div>
     `;
+    alignPinnedHead(container.querySelector(".pinned-head"));
     document.getElementById("app-scroll").scrollTo(0, 0);
 
     function showTab(next) {

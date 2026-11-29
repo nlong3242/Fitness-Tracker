@@ -31,8 +31,8 @@ export const ICON = "icons/apple-touch-icon.png";
 const SLIDES = [
     { image: "images/onboarding/plan.webp", title: "Plan your week",
       text: "Make your workouts once, put them on the calendar, and set them to repeat. Today's shows up on Home." },
-    { image: "images/onboarding/block.webp", title: "Stay off your phone",
-      text: "Pick up to 5 apps to keep. The rest are blocked from Start until you finish, or for the time you choose." },
+    { image: "images/onboarding/block.webp", title: "Train without distraction",
+      text: "Every \"quick check\" stretches your rest and cools you down. Keep up to 5 apps; the rest wait until you finish." },
     { image: "images/onboarding/log.webp", title: "Log every set",
       text: "Last time's numbers are waiting in each row. Tap the set number to do the same again, or type what you did." },
     { image: "images/onboarding/rest.webp", title: "Rest, then go again",

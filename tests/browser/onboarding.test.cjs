@@ -42,7 +42,7 @@ run({ prefix: "onboard", workoutName: "Onboard Day" }, "#/home", async t => {
     await t.shot("onboarding-01-welcome");
 
     // 2. The slides
-    const titles = ["Plan your week", "Stay off your phone", "Log every set", "Rest, then go again", "See yourself improve"];
+    const titles = ["Plan your week", "Train without distraction", "Log every set", "Rest, then go again", "See yourself improve"];
     await page.click("#onb-start");
     for (let i = 0; i < titles.length; i++) {
         await page.waitForSelector(`.onb-slide[data-slide="${i}"]`);

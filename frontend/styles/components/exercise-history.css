@@ -301,3 +301,18 @@
 .chart-mark.chart-line-both {
     fill: var(--surface);
 }
+
+/* An exercise's page: its pinned top (exercisePage.js .exp-head) kept
+   slim, Back, the name and the tabs close together, as on a workout's
+   page (workout-detail.css .wd-head). */
+.exp-head .page-top {
+    margin-bottom: 6px;
+}
+
+.exp-head .exh-page-title {
+    margin: 0 0 8px;
+}
+
+.exp-head .exp-tabs {
+    margin: 0 0 10px;
+}

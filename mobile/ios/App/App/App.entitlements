@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyLists/PLIST-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- HealthKit: Home's Steps tile reads the day's steps (frontend/src/utils/health.js).
+	     The App ID com.tsu2track.app needs HealthKit ticked on developer.apple.com, and the
+	     App Store provisioning profile made again after, or signing fails. -->
+	<key>com.apple.developer.healthkit</key>
+	<true/>
+	<key>com.apple.developer.healthkit.access</key>
+	<array/>
+</dict>
+</plist>

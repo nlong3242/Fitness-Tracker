@@ -14,6 +14,7 @@ import { formatDuration, formatMetres, escapeHtml } from "../utils/format.js";
 import { pixelArt } from "../utils/pixelArt.js";
 import { setRoute } from "../router.js";
 import { bodyWeightInRange, BODY_WEIGHT_RANGE_SHORT } from "../config.js";
+import { healthAvailable, stepsAsked, askForSteps, recentDailySteps } from "../utils/health.js";
 
 // Bathroom scale: rose platform, readout window with a needle, feet.
 const SCALE = pixelArt([
@@ -141,10 +142,9 @@ function grid(w, h, paint) {
 // The tick on a done day's badge.
 const CHECK = `<svg class="home-check" viewBox="0 0 10 8" aria-hidden="true"><path d="M1 4l3 3 5-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square"/></svg>`;
 
-// Placeholder week of steps for the Steps tile (Mon..today) until step
-// tracking exists.
-const SAMPLE_STEPS = [5200, 6100, 7400, 11800, 5900, 4800, 6379];
+// The Steps tile: today against the goal, and the last 7 days.
 const STEP_GOAL = 10000;
+const STEP_DAYS = 7;
 
 /* Home starts on today (the Home tab, opening the app, a new day). Back
    from a page opened on Home (a summary, an exercise's History, the
@@ -184,7 +184,7 @@ export function renderHomePage(opts) {
         <!-- The selected day: what to start, resume or look back at. -->
         <section class="home-card" id="home-day-card" aria-live="polite"></section>
 
-        <!-- Bodyweight is filled by loadBodyWeight(); Steps is still sample data. -->
+        <!-- Bodyweight is filled by loadBodyWeight(), Steps by loadSteps(). -->
         <div class="home-tile-row">
             <div class="home-tile tappable" id="home-weight-tile" role="button" tabindex="0" aria-label="Bodyweight history">
                 <div class="home-tile-head">
@@ -201,10 +201,10 @@ export function renderHomePage(opts) {
                 <div class="home-tile-error static" id="home-weight-range" role="alert" hidden></div>
                 <button class="home-tile-btn" type="button" id="home-log-weight-btn">Log Weight</button>
             </div>
-            <div class="home-tile">
+            <div class="home-tile" id="home-steps-tile">
                 <div class="home-tile-head">
                     <span class="home-tile-title">Steps</span>
-                    <span class="home-tile-badge behind">Behind</span>
+                    <span class="home-tile-badge logged" id="home-steps-badge" hidden>Done</span>
                 </div>
                 ${stepsTileBody()}
             </div>
@@ -230,7 +230,6 @@ export function renderHomePage(opts) {
             <span class="home-chevron" aria-hidden="true">&#8250;</span>
         </button>
     `;
-    sizeStepsTile(container);
 
     document.getElementById("home-settings-btn").onclick = function() { renderSettingsPage(); };
     showGreeting();
@@ -251,6 +250,7 @@ export function renderHomePage(opts) {
     if (knownWeight) showBodyWeight(knownWeight);
     loadStats();
     loadBodyWeight();
+    loadSteps();
 }
 
 // "Hi, <name>" under the title once there's a profile. Exported so the
@@ -304,6 +304,7 @@ document.addEventListener("visibilitychange", function() {
 function refreshHome() {
     loadStats();
     loadBodyWeight();
+    loadSteps();
     // Another week on screen: its days too (this week's come with the stats).
     if (week.start !== thisMonday()) {
         const start = week.start;
@@ -992,35 +993,88 @@ function workoutName(workoutId) {
     return workout ? workout.name : "Workout";
 }
 
-// Steps tile: today's progress bar, today's count, and a 7-day bar chart
-// with a dashed line at the goal. Sample data for now. The sizes are set
-// afterwards (sizeStepsTile): the CSP allows no style="" in markup.
+/* Steps tile: today's count against the goal, a meter, and the last 7
+   days as bars (today last) with a dashed line at the goal; Done once
+   today reaches it. Filled by loadSteps() from Apple Health (utils/
+   health.js). Sizes are set afterwards: the CSP allows no style="" in
+   markup. */
 function stepsTileBody() {
-    const today = SAMPLE_STEPS[SAMPLE_STEPS.length - 1];
-    const bars = SAMPLE_STEPS.map(() => `<div class="home-steps-bar"></div>`).join("");
+    const bars = Array.from({ length: STEP_DAYS }, () => `<div class="home-steps-bar"></div>`).join("");
     return `
         <div class="home-tile-body">
             ${SNEAKER}
-            <div class="home-tile-value">${today.toLocaleString("en-NZ")}<span class="home-tile-unit"> / ${shortCount(STEP_GOAL)}</span></div>
+            <div class="home-tile-value"><span id="home-steps-value">–</span><span class="home-tile-unit"> / ${shortCount(STEP_GOAL)}</span></div>
         </div>
-        <div class="home-meter"><div class="home-meter-fill"></div></div>
-        <div class="home-steps-chart">
+        <div class="home-meter"><div class="home-meter-fill" id="home-steps-fill"></div></div>
+        <div class="home-steps-chart" id="home-steps-chart">
             <div class="home-steps-goal"></div>
             ${bars}
         </div>
+        <div class="home-tile-note" id="home-steps-note" hidden></div>
+        <button class="home-tile-btn" type="button" id="home-steps-connect" hidden>Connect Health</button>
     `;
 }
 
-// The Steps tile's meter fill, goal line and bar heights.
-function sizeStepsTile(container) {
-    const today = SAMPLE_STEPS[SAMPLE_STEPS.length - 1];
-    const top = Math.max(STEP_GOAL, ...SAMPLE_STEPS) * 1.05;
-    const fill = container.querySelector(".home-meter-fill");
-    if (fill) fill.style.width = `${Math.min(100, Math.round((today / STEP_GOAL) * 100))}%`;
-    const goal = container.querySelector(".home-steps-goal");
-    if (goal) goal.style.bottom = `${Math.round((STEP_GOAL / top) * 100)}%`;
-    container.querySelectorAll(".home-steps-bar").forEach((bar, i) => {
-        bar.style.height = `${Math.round((SAMPLE_STEPS[i] / top) * 100)}%`;
+/* The tile from Apple Health. In a browser: a note that steps come from
+   Health in the iPhone app. In the app before Health was asked: Connect
+   Health (Apple's own permission screen, steps only). After: the counts.
+   iOS doesn't say if reading was refused (it looks like no steps), so a
+   week of nothing gets a note saying so. */
+let stepsRequest = 0;
+async function loadSteps() {
+    const tile = document.getElementById("home-steps-tile");
+    if (!tile) return;
+    const chart = document.getElementById("home-steps-chart");
+    const note = document.getElementById("home-steps-note");
+    const connect = document.getElementById("home-steps-connect");
+    function show(state, text) {
+        chart.hidden = state !== "counts";
+        note.hidden = !text;
+        note.textContent = text || "";
+        connect.hidden = state !== "connect";
+    }
+    if (!healthAvailable()) {
+        show("note", "From Apple Health, in the iPhone app");
+        return;
+    }
+    if (!stepsAsked()) {
+        show("connect");
+        connect.onclick = async function() {
+            connect.disabled = true;
+            try {
+                await askForSteps();
+            } catch (e) {
+                connect.disabled = false;
+                return;
+            }
+            loadSteps();
+        };
+        return;
+    }
+    const request = ++stepsRequest;
+    let days;
+    try {
+        days = await recentDailySteps(STEP_DAYS);
+    } catch (e) {
+        if (request === stepsRequest && tile.isConnected) show("note", "Couldn't read Apple Health");
+        return;
+    }
+    if (request !== stepsRequest || !tile.isConnected) return;
+    drawSteps(days);
+    show("counts", days.every(n => n === 0) ? "None from Apple Health" : null);
+}
+
+// Today's count, the meter, the bars and the goal line.
+function drawSteps(days) {
+    const today = days[days.length - 1];
+    document.getElementById("home-steps-value").textContent = today.toLocaleString("en-NZ");
+    document.getElementById("home-steps-badge").hidden = today < STEP_GOAL;
+    document.getElementById("home-steps-fill").style.width = `${Math.min(100, Math.round((today / STEP_GOAL) * 100))}%`;
+    const top = Math.max(STEP_GOAL, ...days) * 1.05;
+    const goal = document.querySelector("#home-steps-chart .home-steps-goal");
+    goal.style.bottom = `${Math.round((STEP_GOAL / top) * 100)}%`;
+    document.querySelectorAll("#home-steps-chart .home-steps-bar").forEach((bar, i) => {
+        bar.style.height = `${Math.round((days[i] / top) * 100)}%`;
     });
 }
 

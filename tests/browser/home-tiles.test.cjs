@@ -45,7 +45,9 @@ run({ prefix: "hometiles", workoutName: "Tile Day", exercises: 1 }, "#/home", as
     check("no weigh-in: – and No log", s.value === "–" && s.badge === "No log", JSON.stringify(s));
     check("big numbers", parseFloat(s.valueFont) >= 28, s.valueFont);
     check("small badges", parseFloat(s.badgeFont) < 12.5, s.badgeFont);
-    check("steps: today's count over a short goal", s.stepsText === "6,379 / 10k", s.stepsText);
+    // In a browser there's no Apple Health: no count, a note instead (health-steps covers the app).
+    check("steps in a browser: – over the goal, and where they come from", s.stepsText === "– / 10k"
+        && await page.$eval("#home-steps-note", n => !n.hidden && n.textContent === "From Apple Health, in the iPhone app"), s.stepsText);
     check("the numbers fit inside their tiles", s.fits);
     await t.shot("home-tiles-01-no-log");
 

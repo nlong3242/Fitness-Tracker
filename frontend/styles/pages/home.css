@@ -737,6 +737,26 @@
     pointer-events: none;
 }
 
+/* No counts to chart (home.js loadSteps): in a browser, before Apple
+   Health is connected, or nothing from it. The note or Connect Health
+   sits at the foot instead. */
+.home-steps-chart[hidden] {
+    display: none;
+}
+
+/* Empty until there are counts (home.js drawSteps sets its width). */
+#home-steps-fill {
+    width: 0;
+}
+
+#home-steps-note {
+    margin-top: auto;
+}
+
+#home-steps-chart:not([hidden]) + #home-steps-note {
+    margin-top: 0;
+}
+
 /* --- Latest PR and Last session: one tappable row each --- */
 .home-row {
     width: 100%;

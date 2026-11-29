@@ -1,6 +1,7 @@
 import { state, clearCurrentSession, findWorkout } from "./state.js";
 import { showChoiceModal } from "./components/modals.js";
 import { createSession, deleteSession, ApiError } from "./api.js";
+import { syncFocus } from "./utils/focus.js";
 
 /* "Started" workout: opened with Start but nothing logged yet, so no
    server session exists (sessions are created lazily on the first set).
@@ -28,11 +29,13 @@ export function markWorkoutStarted(workoutId, startedAt, planId) {
     try {
         localStorage.setItem(STARTED_KEY, JSON.stringify(startedInMemory));
     } catch (e) { /* storage unavailable: the bar just won't survive a reload */ }
+    syncFocus(); // a workout in progress: apps blocked, if that's on
 }
 
 export function clearStartedWorkout() {
     startedInMemory = null;
     try { localStorage.removeItem(STARTED_KEY); } catch (e) { /* ignore */ }
+    syncFocus();
 }
 
 // The started workout ({ workoutId, startedOn, startedAt }), or null if

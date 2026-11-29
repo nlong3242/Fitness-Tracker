@@ -24,6 +24,13 @@
 
    dayIso(offset) and lastDays([...]) build the dates for `steps`.
 
+   focus: also answer as the WorkoutFocus plugin (Block apps, utils/focus.js),
+     starting from { authorized, allowedCount, grant } (grant: whether
+     Apple's permission sheet says yes; pickAllowedApps answers with
+     pickCount, 3 by default). Kept over a reload in
+     window.__focusStub, which also says whether apps are blocking.
+     Left out, WorkoutFocus calls fail, as in a build without it.
+
    window.__healthCalls lists every call: { plugin, method, options }.
    Like HealthKit, queryAggregated leaves out the days with none, and a
    sample starts at the day's local midnight. */
@@ -44,12 +51,24 @@ function stubInPage(key, now) {
     };
     window.__stubSteps = saved.fn ? new Function("return (" + saved.fn + ")")() : saved.map;
     window.__stubFailQuery = !!saved.failQuery;
+    window.__focusStub = saved.focus || null;
     if (!window.__healthCalls) window.__healthCalls = [];
     const install = () => {
         window.Capacitor = {
             isNativePlatform: () => true,
             nativePromise: async (plugin, method, options) => {
                 window.__healthCalls.push({ plugin, method, options });
+                if (plugin === "WorkoutFocus" && saved.focus) {
+                    const f = saved.focus;
+                    const keep = () => sessionStorage.setItem(key, JSON.stringify(saved));
+                    window.__focusStub = f;
+                    if (method === "status") return { available: true, authorized: !!f.authorized, allowedCount: f.allowedCount || 0, blocking: !!f.blocking };
+                    if (method === "authorize") { f.authorized = f.grant !== false; keep(); return { authorized: f.authorized }; }
+                    if (method === "pickAllowedApps") { f.allowedCount = f.pickCount ?? 3; keep(); return { allowedCount: f.allowedCount, saved: true }; }
+                    if (method === "block") { if (f.authorized) f.blocking = true; keep(); return { blocking: f.blocking }; }
+                    if (method === "unblock") { f.blocking = false; keep(); return { blocking: false }; }
+                    throw new Error("unexpected " + method);
+                }
                 if (plugin !== "Health") throw new Error("unexpected plugin " + plugin);
                 if (method === "requestAuthorization") {
                     return { readAuthorized: ["steps"], readDenied: [], writeAuthorized: [], writeDenied: [] };
@@ -84,7 +103,7 @@ function toSaved(steps) {
     return { fn: null, map: steps || {} };
 }
 
-async function installHealthStub(page, { steps, asked, failQuery = false } = {}) {
+async function installHealthStub(page, { steps, asked, failQuery = false, focus = null } = {}) {
     if (!registered.has(page)) {
         registered.add(page);
         await page.evaluateOnNewDocument(stubInPage, KEY, false);
@@ -96,7 +115,7 @@ async function installHealthStub(page, { steps, asked, failQuery = false } = {})
             if (asked === true) localStorage.setItem("fitness.healthStepsAsked", "1");
             if (asked === false) localStorage.removeItem("fitness.healthStepsAsked");
         } catch (e) { /* the app then asks */ }
-    }, KEY, { ...toSaved(steps), failQuery }, asked);
+    }, KEY, { ...toSaved(steps), failQuery, focus }, asked);
     await page.evaluate(stubInPage, KEY, true);
 }
 

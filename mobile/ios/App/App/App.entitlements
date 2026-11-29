@@ -9,5 +9,10 @@
 	<true/>
 	<key>com.apple.developer.healthkit.access</key>
 	<array/>
+	<!-- Screen Time: blocking apps during a workout (WorkoutFocus.swift). Family Controls
+	     (Distribution) was granted to the team on 2026-11-30; the App ID com.tsu2track.app needs
+	     Family Controls ticked and the App Store profile made again after, or signing fails. -->
+	<key>com.apple.developer.family-controls</key>
+	<true/>
 </dict>
 </plist>

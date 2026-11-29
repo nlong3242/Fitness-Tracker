@@ -5,6 +5,7 @@ import { liveWorkout } from "./components/liveWorkout.js";
 import { renderBodyWeightPage } from "./views/bodyweight.js";
 import { renderStepsPage } from "./views/steps.js";
 import { renderSettingsPage, renderChangePasswordPage, renderDeleteAccountPage, renderRestTimerPage } from "./views/settings.js";
+import { renderBlockAppsPage } from "./views/blockApps.js";
 import { renderProfilePage } from "./views/profile.js";
 import { startWorkout } from "./views/activeWorkout.js";
 import { viewWorkout } from "./views/workoutDetail.js";
@@ -26,7 +27,7 @@ import { renderExerciseEditPage } from "./views/exerciseEdit.js";
      #/steps                                 #/steps/trends
      #/settings                              #/settings/password
      #/settings/profile                      #/settings/rest
-     #/settings/delete-account
+     #/settings/delete-account               #/settings/focus  (Block apps)
      #/workouts                              #/workouts/12
      #/workouts/12/sessions                  #/workouts/12/sessions/345?date=2026-10-24
      #/workouts/12/sessions/345/edit?date=2026-10-24&exercise=7  (editing a finished workout)
@@ -114,6 +115,7 @@ async function openRoute(parts, params) {
             if (parts[1] === "password") renderChangePasswordPage();
             else if (parts[1] === "delete-account") renderDeleteAccountPage();
             else if (parts[1] === "rest") renderRestTimerPage();
+            else if (parts[1] === "focus") await renderBlockAppsPage();
             else if (parts[1] === "profile") await renderProfilePage();
             else await renderSettingsPage();
             return true;

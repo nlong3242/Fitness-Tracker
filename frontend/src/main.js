@@ -11,6 +11,7 @@ import { initRestTimer } from "./components/restTimer.js";
 import { startIdleWatch } from "./autoEnd.js";
 import { keepCaretAtEnd } from "./utils/caretAtEnd.js";
 import { initPageTransitions } from "./utils/pageTransition.js";
+import { initFocus } from "./utils/focus.js";
 
 // Pick up a workout left in progress (page reloaded, iOS closed the app...)
 // so the home page can offer to resume it. Best-effort: skipped if this fails.
@@ -97,6 +98,8 @@ async function bootstrap() {
     // sign-up steps from step 3 go over the app until it's saved.
     if (needsProfile) showSetupSteps();
     await restoreInProgressSession();
+    // Apps blocked if a workout is in progress (and that's on), else not.
+    initFocus();
     renderBottomNav();
     initLiveWorkout();
     initRestTimer();

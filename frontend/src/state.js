@@ -1,3 +1,5 @@
+import { syncFocus } from "./utils/focus.js";
+
 export const state = {
     workouts: [],
     // The in-progress (started, unfinished) session, if any. It outlives the
@@ -33,4 +35,5 @@ export function clearCurrentSession() {
     state.currentLastActivityAt = null;
     state.currentStartedAt = null;
     state.currentPlanId = null;
+    syncFocus(); // no workout in progress: apps unblocked
 }

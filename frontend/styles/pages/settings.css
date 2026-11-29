@@ -33,6 +33,10 @@
     box-shadow: none;
 }
 
+.settings-row[hidden] {
+    display: none;
+}
+
 .settings-row:last-child {
     border-bottom: none;
 }

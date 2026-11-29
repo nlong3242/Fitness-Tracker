@@ -11,13 +11,16 @@ import { state } from "../state.js";
 import { renderProfilePage } from "./profile.js";
 import { renderBodyWeightPage } from "./bodyweight.js";
 import { renderStepsPage } from "./steps.js";
+import { renderBlockAppsPage, blockAppsSummary } from "./blockApps.js";
+import { focusStatus } from "../utils/focus.js";
 import { healthAvailable, stepsAsked, recentSteps, loadStepGoals, currentStepGoal } from "../utils/steps.js";
 import { escapeHtml } from "../utils/format.js";
 import { alignPinnedHead } from "../utils/pageStrip.js";
 
 /* Settings — opened from the gear on Home: a card with who's logged in,
    then rows in sections, each with a line saying what's set:
-   You (Profile, Bodyweight, Steps), Workouts (Timers), Account (Change password,
+   You (Profile, Bodyweight, Steps), Workouts (Timers, and in the iPhone
+   app Block apps), Account (Change password,
    Privacy policy, Log out, Log out everywhere, Delete account).
    No tab bar (bottom-nav.css .task-flow): ‹ Home is the way out. Home,
    the title and who's logged in stay put (layout/page.css .pinned-head);
@@ -61,6 +64,7 @@ export async function renderSettingsPage(notice = "") {
         <div class="section-label">Workouts</div>
         <div class="settings-card settings-actions">
             ${row("settings-rest-btn", "Timers", timersSummary())}
+            ${row("settings-focus-btn", "Block apps", "", "")}
         </div>
         <div class="section-label">Account</div>
         <div class="settings-card settings-actions">
@@ -88,6 +92,8 @@ export async function renderSettingsPage(notice = "") {
     document.getElementById("settings-logout-all-btn").onclick = logOutEverywhere;
     document.getElementById("settings-delete-btn").onclick = function() { renderDeleteAccountPage(); };
     document.getElementById("settings-rest-btn").onclick = function() { renderRestTimerPage(); };
+    document.getElementById("settings-focus-btn").onclick = function() { renderBlockAppsPage(); };
+    showBlockAppsRow();
 
     try {
         const me = await fetchMe();
@@ -99,6 +105,17 @@ export async function renderSettingsPage(notice = "") {
         const email = document.getElementById("settings-email");
         if (email) email.textContent = "Unavailable";
     }
+}
+
+// Only where it can work (the iPhone app with the plugin, iOS 16+).
+async function showBlockAppsRow() {
+    const rowEl = document.getElementById("settings-focus-btn");
+    rowEl.hidden = true;
+    const status = await focusStatus();
+    if (!rowEl.isConnected) return;
+    if (!status) { rowEl.remove(); return; }   // so Timers is the last row
+    document.getElementById("settings-focus-btn-sub").textContent = blockAppsSummary(status);
+    rowEl.hidden = false;
 }
 
 // "Rest 3:00 · stopwatch on", under Timers.

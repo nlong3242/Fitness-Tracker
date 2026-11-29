@@ -95,7 +95,7 @@ run({ prefix: "stepspage", workoutName: "Step Page", exercises: 1 }, "#/home", a
     await installHealthStub(page, { steps, asked: false });
     await reloadOn("#/steps");
     check("not asked: Connect Health", !!(await page.$("#steps-connect")));
-    check("…Health not read yet", await page.evaluate(() => window.__healthCalls.length === 0), await page.evaluate(() => JSON.stringify(window.__healthCalls)));
+    check("…Health not read yet", await page.evaluate(() => window.__healthCalls.filter(c => c.plugin === "Health").length === 0), await page.evaluate(() => JSON.stringify(window.__healthCalls)));
     await t.shot("steps-page-connect");
     await page.click("#steps-connect");
     check("Connect: asked for steps, then the counts", await t.waitFor(() => {

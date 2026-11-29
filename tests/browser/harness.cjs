@@ -183,7 +183,10 @@ function run(seed, hash, body) {
         const { token, workout } = await seedAccount(seed);
         browser = await puppeteer.launch({ executablePath: findChrome(), headless: true });
         page = await browser.newPage();
-        await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 1 });
+        // SCALE=3 takes the screenshots at an iPhone's sharpness (3 device
+        // pixels per CSS pixel); 1 by default, as small files are enough for
+        // the checks. Layout and sizes in CSS px are the same either way.
+        await page.setViewport({ width: 390, height: 844, deviceScaleFactor: Number(process.env.SCALE) || 1 });
         // SLOW=4 makes the page's CPU 4× slower: a fast PC acting like CI.
         if (Number(process.env.SLOW) > 1) await page.emulateCPUThrottling(Number(process.env.SLOW));
         /* Pages slide in when opened (utils/pageTransition.js); a tap on a

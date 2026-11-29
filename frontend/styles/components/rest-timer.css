@@ -267,49 +267,49 @@ body.rest-timer-open #bottom-nav::after {
 
 /* "Rest over": on the right, just above the bottom bars (and the timer
    panel when it's open), over everything, on any page. */
-.rest-timer-popup {
+/* A slim green pill, centred just above whatever is at the bottom. */
+.rest-timer-popup,
+.rest-timer-popup:active {
     position: fixed;
     /* bottom: set by restTimer.js, and moved when the panel opens or closes. */
-    bottom: calc(var(--nav-height) + 12px);
-    right: calc(16px + env(safe-area-inset-right));
+    bottom: calc(var(--nav-height) + 24px);
+    left: 0;
+    right: 0;
+    margin: 0 auto;
     z-index: 2000;
     transition: bottom 0.2s ease-out;
     display: flex;
     align-items: center;
-    justify-content: center;
-    gap: 10px;
+    gap: 8px;
     width: max-content;
     max-width: calc(100vw - 32px);
-    padding: 10px 14px;
+    padding: 9px 18px 9px 14px;
     background-color: var(--action);
     color: var(--text-primary);
-    text-align: left;
+    white-space: nowrap;
+    border: none;
+    border-radius: 999px;
     box-shadow:
-        inset -2px -2px 0 var(--action-hover),
-        inset 2px 2px 0 var(--live-bright),
-        0 3px 0 var(--frame);
+        0 3px 0 rgba(74, 42, 34, 0.24),
+        0 8px 18px rgba(74, 42, 34, 0.18);
+    transform: none;
     animation: rest-timer-popup-in 0.2s ease-out;
 }
 
 .rest-timer-popup svg {
-    width: 28px;
-    height: 28px;
+    width: 20px;
+    height: 20px;
     flex-shrink: 0;
 }
 
-.rest-timer-popup-text {
-    display: flex;
-    flex-direction: column;
-    line-height: 1.1;
-}
-
-.rest-timer-popup-text strong {
-    font-size: 1.4em;
+.rest-timer-popup strong {
+    font-size: 1.15em;
     font-weight: 400;
 }
 
-.rest-timer-popup-text span {
+.rest-timer-popup-sub {
     font-size: 0.9em;
+    opacity: 0.75;
 }
 
 @media (hover: hover) {
@@ -393,16 +393,21 @@ body.rest-timer-open #bottom-nav::after {
     }
 }
 
+.rest-timer-panel { --rest-chosen: #D3E6C6; }
+
 /* ---------- The panel as a small card ----------
-   Floats just above the bar, inset from the edges, over a light dim. */
+   Floats just above the bar, inset from the edges, over a light dim: a
+   rounded card with a soft shadow, no outline. */
 .rest-timer-panel {
     left: 12px;
     right: 12px;
     bottom: calc(100% + 8px);
-    padding: 10px 12px 12px;
-    border: 2px solid var(--frame);
-    border-radius: 4px;
-    box-shadow: var(--panel-shadow);
+    padding: 12px 14px 14px;
+    border: none;
+    border-radius: 16px;
+    box-shadow:
+        0 3px 0 rgba(74, 42, 34, 0.18),
+        0 10px 24px rgba(74, 42, 34, 0.2);
 }
 
 /* Idle: REST FOR, − time +, the quick times, Start rest. */
@@ -430,18 +435,24 @@ body.rest-timer-open #bottom-nav::after {
     margin: 2px 0 10px;
 }
 
+/* −15s / +15s: pink words either side of the time. */
 .rest-timer-adjust .rest-timer-step,
 .rest-timer-adjust .rest-timer-step:active {
     width: auto;
     min-width: 64px;
     height: 42px;
     padding: 0 6px;
-    font-size: 0.95em;
-    color: var(--text-primary);
-    background: var(--surface);
-    border: 2px solid var(--frame);
-    border-radius: 3px;
-    box-shadow: 0 2px 0 var(--shadow-hard);
+    font-size: 1.05em;
+    color: var(--accent-pink-deep);
+    background: transparent;
+    border: none;
+    border-radius: 999px;
+    box-shadow: none;
+    transform: none;
+}
+
+.rest-timer-adjust .rest-timer-step:active {
+    background: var(--surface-sunk);
 }
 
 .rest-timer-adjust .rest-timer-step:disabled {
@@ -449,13 +460,18 @@ body.rest-timer-open #bottom-nav::after {
 }
 
 .rest-timer-value {
-    font-size: 2.2em;
+    font-size: 2.6em;
     line-height: 1;
     font-variant-numeric: tabular-nums;
 }
 
+/* The quick times: one sunk rounded track, like iOS's segmented
+   controls; the one matching the time chosen is a soft green pill. */
 .rest-timer-panel .rest-timer-chips {
-    gap: 6px;
+    gap: 4px;
+    padding: 4px;
+    background: var(--surface-sunk);
+    border-radius: 14px;
 }
 
 .rest-timer-panel .rest-timer-chip,
@@ -464,16 +480,17 @@ body.rest-timer-open #bottom-nav::after {
     padding: 0;
     font-size: 1em;
     color: var(--text-primary);
-    background: var(--surface);
-    border: 2px solid var(--frame);
-    border-radius: 3px;
-    box-shadow: 0 2px 0 var(--shadow-hard);
+    background: transparent;
+    border: none;
+    border-radius: 10px;
+    box-shadow: none;
+    transform: none;
 }
 
-/* The quick time that matches the time chosen. */
 .rest-timer-panel .rest-timer-chip.mine {
-    background: var(--accent-pink-light);
-    border-color: var(--accent-pink-deep);
+    background: var(--rest-chosen);
+    color: var(--action-text);
+    box-shadow: 0 1px 4px rgba(63, 110, 56, 0.25);
 }
 
 .rest-timer-start {
@@ -525,6 +542,7 @@ body.rest-timer-open #bottom-nav::after {
     gap: 6px;
 }
 
+/* Running: soft cream pills, Skip outlined in red. */
 .rest-timer-run-btns .rest-timer-step,
 .rest-timer-run-btns .rest-timer-step:active,
 .rest-timer-run-btns .rest-timer-stop,
@@ -537,15 +555,43 @@ body.rest-timer-open #bottom-nav::after {
     padding: 0 4px;
     font-size: 0.95em;
     color: var(--text-primary);
-    background: var(--surface);
-    border: 2px solid var(--frame);
-    border-radius: 3px;
-    box-shadow: 0 2px 0 var(--shadow-hard);
+    background: var(--surface-sunk);
+    border: none;
+    border-radius: 999px;
+    box-shadow: none;
+    transform: none;
 }
 
 .rest-timer-run-btns .rest-timer-stop,
 .rest-timer-run-btns .rest-timer-stop:active {
     flex: 1.2;
     color: var(--danger);
-    border-color: var(--danger);
+    background: transparent;
+    box-shadow: inset 0 0 0 2px var(--danger);
+}
+
+/* The press: each of the soft buttons above shrinks a little while held. */
+.rest-timer-adjust .rest-timer-step,
+.rest-timer-panel .rest-timer-chip,
+.rest-timer-run-btns .rest-timer-step,
+.rest-timer-run-btns .rest-timer-stop {
+    transition: transform 0.08s ease-out, background-color 0.15s;
+}
+
+.rest-timer-popup:active,
+.rest-timer-adjust .rest-timer-step:active:not(:disabled),
+.rest-timer-panel .rest-timer-chip:active,
+.rest-timer-run-btns .rest-timer-step:active:not(:disabled),
+.rest-timer-run-btns .rest-timer-stop:active {
+    transform: scale(0.93);
+}
+
+.rest-timer-popup,
+.rest-timer-popup:active {
+    transition: bottom 0.2s ease-out, transform 0.08s ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .rest-timer-popup,
+    .rest-timer-popup:active { transition: none; }
 }

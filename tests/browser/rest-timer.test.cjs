@@ -36,9 +36,9 @@ run({ prefix: "timer", workoutName: "Timer Test", exercises: 2 }, "#/workouts", 
         await page.click(`.rest-timer-step[data-step="${d}"]`);
     };
     /* Where the pop-up is, against the highest of the bottom elements: the
-       given bar and the timer panel when it's open. Gap 8â€“16 px, 12â€“20 px
-       from the right edge, and not on top of anything below. Waits out its
-       slide (and the panel's) first. */
+       given bar and the timer panel when it's open. Gap 20â€“28 px, centred,
+       and not on top of anything below. Waits out its slide (and the
+       panel's) first. */
     const popupPlace = async barId => { await t.waitFor(() =>
         ["rest-timer-popup", "rest-timer-panel"].every(id => !document.getElementById(id) || document.getElementById(id).getAnimations().length === 0));
     return page.evaluate(id => {
@@ -47,8 +47,8 @@ run({ prefix: "timer", workoutName: "Timer Test", exercises: 2 }, "#/workouts", 
         const panel = document.getElementById("rest-timer-panel");
         if (panel && panel.getBoundingClientRect().height > 0) top = Math.min(top, panel.getBoundingClientRect().top);
         const gap = Math.round(top - p.bottom);
-        const right = Math.round(innerWidth - p.right);
-        return { gap, right, above: gap >= 8 && gap <= 16, onRight: right >= 12 && right <= 20 && p.left > innerWidth / 3 };
+        const off = Math.round(p.left - (innerWidth - p.right));
+        return { gap, off, above: gap >= 20 && gap <= 28, centred: Math.abs(off) <= 2 };
     }, barId); };
     // Somewhere on the dimmed page, away from the panel and the bar.
     const tapOutside = () => page.mouse.click(195, 150);
@@ -199,14 +199,14 @@ run({ prefix: "timer", workoutName: "Timer Test", exercises: 2 }, "#/workouts", 
     check("rest over shows the pop-up", await popupUp());
     check("rest ended with the panel open", await panelShown());
     let place = await popupPlace("exercise-nav-row");
-    check("pop-up sits just above the open panel, on the right", place.above && place.onRight, JSON.stringify(place));
+    check("pop-up sits just above the open panel, centred", place.above && place.centred, JSON.stringify(place));
     await tapOutside();
     check("panel closed", !(await panelShown()));
     place = await popupPlace("exercise-nav-row");
-    check("closing the panel moves the pop-up down to the Prev/Next bar", place.above && place.onRight, JSON.stringify(place));
+    check("closing the panel moves the pop-up down to the Prev/Next bar", place.above && place.centred, JSON.stringify(place));
     await openPanel();
     place = await popupPlace("exercise-nav-row");
-    check("opening the panel moves it back up above the panel", place.above && place.onRight, JSON.stringify(place));
+    check("opening the panel moves it back up above the panel", place.above && place.centred, JSON.stringify(place));
     check("pop-up still showing", (await popup()) !== null);
     check("bar back to idle", (await btnTime()) === "");
     check("panel back to quick times, my time still 3:00",
@@ -234,7 +234,7 @@ run({ prefix: "timer", workoutName: "Timer Test", exercises: 2 }, "#/workouts", 
     await clock.tick(16000);
     check("pop-up shows on Home", await popupUp());
     place = await popupPlace("bottom-nav");
-    check("on Home it sits just above the tab bar, on the right", place.above && place.onRight, JSON.stringify(place));
+    check("on Home it sits just above the tab bar, centred", place.above && place.centred, JSON.stringify(place));
     await t.shot("timer-06-popup-home");
     await page.click("#rest-timer-popup");
 

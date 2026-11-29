@@ -411,7 +411,9 @@ function buildPanel(resting) {
     showChosen();
 }
 
-/* ---------- "Rest over" pop-up ---------- */
+/* ---------- "Rest's over" pop-up ----------
+   A slim green pill, centred just above the bottom bar; a tap or 10 s
+   closes it. (Off screen, the phone's notification says it instead.) */
 
 function showPopup() {
     hidePopup();
@@ -420,12 +422,11 @@ function showPopup() {
     popup.className = "rest-timer-popup";
     popup.id = "rest-timer-popup";
     popup.setAttribute("role", "status");
+    popup.setAttribute("aria-label", "Rest's over, next set. Tap to close");
     popup.innerHTML = `
         ${STOPWATCH_ICON}
-        <span class="rest-timer-popup-text">
-            <strong>Rest over</strong>
-            <span>Tap to close</span>
-        </span>`;
+        <strong>Rest's over</strong>
+        <span class="rest-timer-popup-sub">· next set</span>`;
     popup.onclick = hidePopup;
     document.body.appendChild(popup);
     placePopup();
@@ -438,7 +439,7 @@ function showPopup() {
 /* Just above whatever sits at the bottom of the screen: the tab bar, or
    in a live workout the Prev / ⏱ / Next bar (and its panel, if open), so
    the pop-up never covers them. */
-const POPUP_GAP = 12;
+const POPUP_GAP = 24;
 
 function placePopup() {
     const popup = document.getElementById("rest-timer-popup");

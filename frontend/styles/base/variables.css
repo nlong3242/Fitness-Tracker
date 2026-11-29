@@ -55,11 +55,8 @@
     --danger: #C4513F;
     --danger-hover: #A8402F;
 
-    /* Panel = 2px outline, 2px cream gap, 2px tan line, hard drop shadow. */
-    --panel-shadow:
-        inset 0 0 0 2px var(--surface),
-        inset 0 0 0 4px var(--frame-soft),
-        0 3px 0 var(--shadow-hard);
+    /* Panel = 2px outline and a hard drop shadow (no inner line). */
+    --panel-shadow: 0 3px 0 var(--shadow-hard);
     /* Rows and cells: outline + drop shadow only. */
     --row-shadow: 0 3px 0 var(--shadow-hard);
 

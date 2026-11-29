@@ -554,6 +554,10 @@
     margin-left: 6px;
 }
 
+.pinned-head .finish-stats .stat-unit {
+    margin-left: 2px;
+}
+
 /* ---------- The exercise on the page, not in a card ----------
    A number box and the name, then the sets in a box with + Add Set at its
    foot, and the notes in a box of their own. The two boxes reach a little

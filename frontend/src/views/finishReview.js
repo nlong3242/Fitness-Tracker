@@ -7,8 +7,10 @@ import { alignPageStrips } from "../utils/pageStrip.js";
    then a row per exercise with its sets and its best one; one with no
    sets is faded and says it's left out. A row goes back to its exercise;
    Finish Workout is fixed at the bottom. The page above it (activeWorkout)
-   keeps the title, the stopwatch and the menu. */
-export function renderFinishReview(target, workout, { onExerciseClick, onFinish }) {
+   keeps the title, the stopwatch and the menu, and pins them with the
+   totals (statsTarget, in its pinned top); without one the totals go
+   first in target. */
+export function renderFinishReview(target, workout, { onExerciseClick, onFinish, statsTarget = null }) {
     const exercises = workout.exercises;
     let sets = 0, reps = 0, volume = 0, withSets = 0;
     for (const exercise of exercises) {
@@ -25,13 +27,16 @@ export function renderFinishReview(target, workout, { onExerciseClick, onFinish 
             <div class="stat-value">${value}</div>
         </div>`;
 
-    target.innerHTML = `
+    const statsHtml = `
         <div class="summary-stats finish-stats">
             ${stat("Sets", sets)}
             ${stat("Reps", reps)}
             ${stat("Volume", `${Number(formatDecimal(volume)).toLocaleString("en-GB")}<span class="stat-unit">kg</span>`)}
             ${stat("Exercises", `${withSets}<span class="stat-unit">of ${exercises.length}</span>`)}
-        </div>
+        </div>`;
+    if (statsTarget) statsTarget.innerHTML = statsHtml;
+    target.innerHTML = `
+        ${statsTarget ? "" : statsHtml}
         <div class="section-label">Exercises</div>
         <div class="finish-rows" id="finish-rows">
             ${exercises.map((exercise, i) => {

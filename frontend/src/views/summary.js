@@ -17,7 +17,7 @@ import { createNotesPanel } from "../components/notesPanel.js";
 import { clearNavGuard } from "../components/bottomNav.js";
 import { viewWorkout } from "./workoutDetail.js";
 import { setRoute } from "../router.js";
-import { alignPageStrips } from "../utils/pageStrip.js";
+import { alignPageStrips, alignPinnedHead } from "../utils/pageStrip.js";
 import { editPastSession } from "./editSession.js";
 
 /* route: where the summary was opened from, as a hash route (router.js);
@@ -184,7 +184,11 @@ export async function renderWorkoutSummary(workout, sessionId, sessionDate, opti
                 <div class="stat-value" data-stat="${key}">${known ? statText(key, known[key]) : "–"}</div>
             </div>`;
 
+    // Back, the name, the date and the four boxes stay put on a page of its
+    // own (layout/page.css .pinned-head); the exercises scroll under them.
+    const pin = target.id === "app-content";
     target.innerHTML = `
+        <div class="${pin ? "pinned-head summary-pinned" : "summary-head"}">
         ${topBackHtml}
         <div class="summary-title-row">
             <h2 class="page-title summary-title">${headingPrefix}${escapeHtml(workout.name)}</h2>
@@ -199,11 +203,13 @@ export async function renderWorkoutSummary(workout, sessionId, sessionDate, opti
             ${statBox("Reps", "reps")}
             ${statBox("Volume", "volume")}
         </div>
+        </div>
         <div class="summary-vs" id="summary-vs" hidden></div>
         <div id="summary-exercises"></div>
         ${actionsHtml}
     `;
     const heading = target.querySelector(".page-title");
+    if (pin) alignPinnedHead(target.querySelector(".pinned-head"));
 
     if (mode === "preview") {
         alignPageStrips();

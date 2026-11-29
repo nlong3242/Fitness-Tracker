@@ -4,6 +4,39 @@
    row goes back to its exercise, and Back to the last one. */
 const { run } = require("./harness.cjs");
 
+// The pinned top: Back, the name and the four boxes in it, and they stay
+// put while the rest scrolls (a spacer makes it long enough to).
+const pinnedTop = (page, back) => page.evaluate(async back => {
+    const head = document.querySelector("#app-content .pinned-head");
+    if (!head) return { head: false };
+    const stats = head.querySelector(".summary-stats");
+    const inside = {
+        sticky: getComputedStyle(head).position === "sticky",
+        back: !!head.querySelector(back),
+        title: !!head.querySelector(".page-title"),
+        boxes: stats ? stats.querySelectorAll(".stat-box").length : 0
+    };
+    const spacer = document.createElement("div");
+    spacer.className = "test-spacer";
+    spacer.textContent = " ";
+    spacer.setAttribute("aria-hidden", "true");
+    document.getElementById("app-content").appendChild(spacer);
+    spacer.style.height = "2000px";
+    const scroller = document.getElementById("app-scroll");
+    scroller.scrollTop = 0;
+    await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+    const before = stats.getBoundingClientRect().top;
+    scroller.scrollTop = 600;
+    await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+    const after = stats.getBoundingClientRect().top;
+    const scrolled = head.classList.contains("scrolled");
+    const rest = document.querySelector("#app-content > :not(.pinned-head):not(.test-spacer):not(.page-strip):not([hidden])");
+    scroller.scrollTop = 0;
+    spacer.remove();
+    await new Promise(r => requestAnimationFrame(r));
+    return { head: true, ...inside, stays: Math.abs(after - before) < 1, scrolled, restScrolls: !!rest };
+}, back);
+
 run({ prefix: "finrev", workoutName: "Fin Day", exercises: 2 }, "#/workouts", async t => {
     const { page, check } = t;
     await t.startWorkout();
@@ -50,6 +83,9 @@ run({ prefix: "finrev", workoutName: "Fin Day", exercises: 2 }, "#/workouts", as
     check("no pills on the review", v.pills === "none");
     check("fits at 390px", v.fits);
     await t.shot("finish-review");
+    const pin = await pinnedTop(page, "#summary-top-back-btn");
+    check("pinned: Back, the name and the four boxes stay put, the rest scrolls",
+        pin.head && pin.sticky && pin.back && pin.title && pin.boxes === 4 && pin.stays && pin.scrolled, JSON.stringify(pin));
 
     // A row goes to its exercise; the page is the exercise page again
     await page.click(".finish-row:nth-child(1)");
@@ -61,6 +97,8 @@ run({ prefix: "finrev", workoutName: "Fin Day", exercises: 2 }, "#/workouts", as
     }));
     check("a row opens its exercise, with the name and ‹ Home back", back.title === "Fin Day" && back.active === names[0] && back.home,
         JSON.stringify(back));
+    check("an exercise: nothing pinned, no boxes left in the top",
+        !(await page.$("#app-content .pinned-head")) && (await page.$$eval("#review-stats .stat-box", b => b.length)) === 0);
 
     // Back on the review goes to the last exercise (the review stays in
     // the page, hidden, while an exercise shows)

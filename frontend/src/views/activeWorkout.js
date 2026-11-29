@@ -29,6 +29,7 @@ import { renderMultiSelectExercisePicker } from "./exercisePicker.js";
 import { renderWorkouts } from "./workouts.js";
 import { renderWorkoutSummary, sessionSummaryRoute, viewSessionSummary } from "./summary.js";
 import { renderFinishReview } from "./finishReview.js";
+import { alignPinnedHead } from "../utils/pageStrip.js";
 import { warmHome } from "./home.js";
 import { setRoute } from "../router.js";
 import { resetExercise } from "../components/resetExercise.js";
@@ -276,6 +277,7 @@ export async function startWorkout(workoutId, options) {
 
     const pageContainer = document.getElementById("app-content");
     pageContainer.innerHTML = `
+        <div class="live-head" id="live-head">
         <div class="page-actions page-top workout-top">
             <button type="button" class="back-link" id="workout-home-btn"><svg class="back-glyph" viewBox="0 0 10 16" aria-hidden="true"><path d="M8 2 2 8l6 6"/></svg> Home</button>
             <button type="button" class="back-link" id="summary-top-back-btn" hidden></button>
@@ -286,6 +288,8 @@ export async function startWorkout(workoutId, options) {
         </div>
         <div class="workout-meta">
             <span id="exercise-nav-counter"></span>
+        </div>
+        <div id="review-stats"></div>
         </div>
         <div id="exercise-pills"></div>
         <div id="exercise-nav-row">
@@ -321,6 +325,8 @@ export async function startWorkout(workoutId, options) {
 
     const cards = document.getElementById("exercise-cards");
     const previewArea = document.getElementById("preview-summary");
+    const liveHead = document.getElementById("live-head");
+    const reviewStats = document.getElementById("review-stats");
     const pillsRow = document.getElementById("exercise-pills");
     const navRow = document.getElementById("exercise-nav-row");
     const navCounter = document.getElementById("exercise-nav-counter");
@@ -363,7 +369,14 @@ export async function startWorkout(workoutId, options) {
             topBack.innerHTML = `<svg class="back-glyph" viewBox="0 0 10 16" aria-hidden="true"><path d="M8 2 2 8l6 6"/></svg> ${escapeHtml(workout.exercises[total - 1].name)}`;
             title.textContent = `Finish ${workout.name}?`;
             navCounter.hidden = true;
+            // Its top and totals stay put (layout/page.css .pinned-head).
+            liveHead.classList.add("pinned-head");
+            if (!liveHead.dataset.pinned) {
+                liveHead.dataset.pinned = "1";
+                alignPinnedHead(liveHead);
+            }
             renderFinishReview(previewArea, workout, {
+                statsTarget: reviewStats,
                 onFinish: function() { commitFinish(); },
                 onExerciseClick: function(exercise) {
                     const idx = workout.exercises.indexOf(exercise);
@@ -372,6 +385,8 @@ export async function startWorkout(workoutId, options) {
             });
         } else {
             previewArea.style.display = "none";
+            liveHead.classList.remove("pinned-head", "scrolled");
+            reviewStats.innerHTML = "";
             pillsRow.style.display = "";
             navRow.style.display = "";
             homeBtn.hidden = false;

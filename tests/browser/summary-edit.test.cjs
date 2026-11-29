@@ -4,6 +4,39 @@
    Past sessions, right after Finish, and from a calendar day. */
 const { run } = require("./harness.cjs");
 
+// The pinned top: Back, the name and the four boxes in it, and they stay
+// put while the rest scrolls (a spacer makes it long enough to).
+const pinnedTop = (page, back) => page.evaluate(async back => {
+    const head = document.querySelector("#app-content .pinned-head");
+    if (!head) return { head: false };
+    const stats = head.querySelector(".summary-stats");
+    const inside = {
+        sticky: getComputedStyle(head).position === "sticky",
+        back: !!head.querySelector(back),
+        title: !!head.querySelector(".page-title"),
+        boxes: stats ? stats.querySelectorAll(".stat-box").length : 0
+    };
+    const spacer = document.createElement("div");
+    spacer.className = "test-spacer";
+    spacer.textContent = " ";
+    spacer.setAttribute("aria-hidden", "true");
+    document.getElementById("app-content").appendChild(spacer);
+    spacer.style.height = "2000px";
+    const scroller = document.getElementById("app-scroll");
+    scroller.scrollTop = 0;
+    await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+    const before = stats.getBoundingClientRect().top;
+    scroller.scrollTop = 600;
+    await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+    const after = stats.getBoundingClientRect().top;
+    const scrolled = head.classList.contains("scrolled");
+    const rest = document.querySelector("#app-content > :not(.pinned-head):not(.test-spacer):not(.page-strip):not([hidden])");
+    scroller.scrollTop = 0;
+    spacer.remove();
+    await new Promise(r => requestAnimationFrame(r));
+    return { head: true, ...inside, stays: Math.abs(after - before) < 1, scrolled, restScrolls: !!rest };
+}, back);
+
 run({ prefix: "sumedit", workoutName: "Summary Edit", exercises: 1 }, "#/workouts", async t => {
     const { page, check, workout } = t;
     const [bench] = await t.api("GET", `/workouts/${workout.id}/exercises`);
@@ -39,6 +72,9 @@ run({ prefix: "sumedit", workoutName: "Summary Edit", exercises: 1 }, "#/workout
     // 1. From Past sessions: the name opens the details, not the editing page
     await openSummary(`#/workouts/${workout.id}/sessions/${s.id}?date=${s.date}`);
     check("the box looks tappable", await page.$eval(".summary-exercise-card", c => c.classList.contains("clickable")));
+    const pin = await pinnedTop(page, "#summary-back-btn");
+    check("pinned: Back, the name and the four boxes stay put, the rest scrolls",
+        pin.head && pin.sticky && pin.back && pin.title && pin.boxes === 4 && pin.stays && pin.scrolled, JSON.stringify(pin));
     await page.click(".summary-exercise-card .summary-exercise-name");
     await page.waitForSelector(".modal-overlay");
     check("the name opens the details", (await page.$eval(".modal-form-title", e => e.textContent)) === bench.name);

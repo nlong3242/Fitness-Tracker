@@ -109,8 +109,76 @@
     color: var(--text-on-bg-muted);
 }
 
-.summary-stats:has(+ .summary-vs[hidden]) {
+.summary-head:has(+ .summary-vs[hidden]) .summary-stats {
     margin-bottom: 16px;
+}
+
+/* Pinned (a summary page, the live review): the boxes end the pinned top,
+   just above its line; "Compared with..." and the exercises scroll. */
+/* Pinned, the four boxes are one slim row, so the top stays short and the
+   exercises keep the room. */
+.pinned-head .summary-stats {
+    /* Each column as wide as its number needs, the rest shared out. */
+    grid-template-columns: repeat(4, auto);
+    margin-bottom: 8px;
+}
+
+.pinned-head .stat-box {
+    padding: 5px 7px 4px;
+}
+
+/* The lines between them are drawn (not a dashed border), so Safari
+   shows each one whatever fraction of a pixel it lands on. */
+.pinned-head .stat-box:nth-child(n) {
+    border-top: none;
+    border-left: none;
+}
+
+.pinned-head .stat-box + .stat-box {
+    background-image: repeating-linear-gradient(to bottom, var(--frame-soft) 0 6px, transparent 6px 10px);
+    background-size: 2px 100%;
+    background-repeat: no-repeat;
+    background-position: left top;
+}
+
+.pinned-head .stat-label {
+    font-size: 0.74em;
+    letter-spacing: 0.01em;
+    overflow: hidden;
+    text-overflow: clip;
+    white-space: nowrap;
+}
+
+.pinned-head .stat-value {
+    font-size: 1.45em;
+    /* A change drops under its number only when there is no room beside it. */
+    white-space: normal;
+}
+
+.pinned-head .stat-value .stat-unit,
+.pinned-head .stat-value .delta {
+    white-space: nowrap;
+}
+
+/* The change from last time: next to its number (no line of its own, so
+   the row stays short), big enough to read at a glance. */
+.pinned-head .stat-value .delta {
+    display: inline;
+    margin-left: 4px;
+    font-size: 0.64em;
+}
+
+.pinned-head .stat-value::after {
+    display: none;
+}
+
+.pinned-head .stat-unit {
+    font-size: 0.62em;
+    margin-left: 2px;
+}
+
+.pinned-head + .summary-vs {
+    margin-top: 2px;
 }
 
 .summary-exercise-card {

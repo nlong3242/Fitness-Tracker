@@ -96,9 +96,13 @@ run({ prefix: "backscroll", workoutName: "Long Day", exercises: 3 }, "#/exercise
     check("the summary is long enough to scroll", max > 600, max);
     const target = Math.min(900, max);
     await scrollTo(target);
+    await t.shot("back-scroll-02-summary-pinned");
+    // A card on screen below the pinned top (Back, the name, the boxes).
     const box = await page.evaluate(() => {
+        const head = document.querySelector("#app-content .pinned-head");
+        const below = head ? head.getBoundingClientRect().bottom + 10 : 80;
         const c = [...document.querySelectorAll(".summary-exercise-card")].find(el => {
-            const r = el.getBoundingClientRect(); return r.top > 80 && r.top < 700;
+            const r = el.getBoundingClientRect(); return r.top > below && r.top < 700;
         });
         return c ? [...document.querySelectorAll(".summary-exercise-card")].indexOf(c) + 1 : 0;
     });

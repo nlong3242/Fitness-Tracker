@@ -87,7 +87,9 @@ run({ prefix: "past", workoutName: "Past Day", exercises: 1 }, "#/home", async t
         return {
             title: document.querySelector(".page-title").textContent.trim(),
             stats: [...document.querySelectorAll(".stat-value")].map(v => v.textContent.replace(/\s+/g, " ").trim()),
-            grid: boxes.length === 4 && boxes[0].top === boxes[1].top && boxes[2].top > boxes[0].bottom - 1 && boxes[0].left === boxes[2].left,
+            // one slim row while pinned, each number inside its box
+            grid: boxes.length === 4 && boxes.every(b => b.top === boxes[0].top)
+                && [...document.querySelectorAll(".stat-box")].every(b => b.scrollWidth <= b.clientWidth),
             vs: document.getElementById("summary-vs").textContent,
             head: document.querySelector(".summary-exercise-head").textContent.replace(/\s+/g, " ").trim(),
             setNum: document.querySelector(".summary-set-row .summary-set-num").textContent.trim(),
@@ -96,7 +98,7 @@ run({ prefix: "past", workoutName: "Past Day", exercises: 1 }, "#/home", async t
     });
     const today = new Date().toLocaleDateString("en-GB", { day: "numeric", month: "short" });
     check("summary: just the workout as the title", sum.title === "Past Day", sum.title);
-    check("summary: four numbers in a 2×2 card", sum.grid, JSON.stringify(sum.stats));
+    check("summary: four numbers in one row, each fits", sum.grid, JSON.stringify(sum.stats));
     check("summary: volume with kg and the change under it", /^1,000kg \(\+100\)$/.test(sum.stats[3]), sum.stats[3]);
     check("summary: what it compares with", sum.vs === `Compared with ${today}`, sum.vs);
     check("summary: name and count on one line, sets numbered", /1 set$/.test(sum.head) && sum.setNum === "1", `${sum.head} / ${sum.setNum}`);

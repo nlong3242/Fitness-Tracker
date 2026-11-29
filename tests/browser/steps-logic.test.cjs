@@ -143,9 +143,11 @@ run({ prefix: "stepslogic", workoutName: "Steps Logic", exercises: 1 }, "#/home"
     check("days across the clock change: each its own count, in one call",
         r.length === 15 && r.every(d => d.steps === want(d.date)) && r[7].date === "2026-09-27" && q.length === 1
         && q[0].dataType === "steps" && q[0].bucket === "day" && q[0].aggregation === "sum", JSON.stringify({ r, q }));
+    // Midnights in the page's zone (Auckland), not Node's: CI runs in UTC.
+    const pageMidnight = iso => page.evaluate(iso => { const [y, m, d] = iso.split("-").map(Number); return new Date(y, m - 1, d).getTime(); }, iso);
     check("…from that day's midnight to the midnight after the last",
-        q[0] && new Date(q[0].startDate).getTime() === new Date(2026, 8, 20).getTime()
-        && new Date(q[0].endDate).getTime() === new Date(2026, 9, 5).getTime(), JSON.stringify(q[0]));
+        q[0] && new Date(q[0].startDate).getTime() === await pageMidnight("2026-09-20")
+        && new Date(q[0].endDate).getTime() === await pageMidnight("2026-10-05"), JSON.stringify(q[0]));
 
     await clearCalls();
     const yearFrom = await S((S, t) => S.addDays(t, -364), today);
@@ -164,7 +166,7 @@ run({ prefix: "stepslogic", workoutName: "Steps Logic", exercises: 1 }, "#/home"
     r = await S((S, t) => S.dailySteps(S.addDays(t, -6), t), today);
     q = await calls();
     check("today is always read again (and only today)", r.length === 7 && r[6].steps === 4321 && r[5].steps === want(addIso(today, -1))
-        && q.length === 1 && new Date(q[0].startDate).getTime() === new Date(...today.split("-").map((n, i) => i === 1 ? n - 1 : +n)).getTime(),
+        && q.length === 1 && new Date(q[0].startDate).getTime() === await pageMidnight(today),
         JSON.stringify({ r, q }));
 
     await clearCalls();
@@ -225,12 +227,15 @@ run({ prefix: "stepslogic", workoutName: "Steps Logic", exercises: 1 }, "#/home"
     check("…a failed refetch keeps what's known", r.now === 12000 && r.goals.length === 2, JSON.stringify(r));
 
     await answerGoals(200, history);
-    r = await S(async (S, t) => {
+    // The page's own today: its zone is the machine's again (UTC on CI), so
+    // the Auckland `today` above may be a day ahead.
+    r = await S(async S => {
+        const t = S.todayIso();
         const profile = await S.setStepGoal(15500, t);
-        return { profile, now: S.currentStepGoal(), goals: await S.loadStepGoals() };
-    }, today);
+        return { t, profile, now: S.currentStepGoal(), goals: await S.loadStepGoals() };
+    });
     check("setStepGoal: saved, today's goal at once", r.profile.stepGoal === 15500 && r.now === 15500
-        && eq(r.goals[r.goals.length - 1], { from: today, steps: 15500 }), JSON.stringify(r));
+        && eq(r.goals[r.goals.length - 1], { from: r.t, steps: 15500 }), JSON.stringify(r));
 
     await page.evaluate(() => { window.fetch = window.__realFetch; });
 });

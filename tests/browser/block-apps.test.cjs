@@ -35,14 +35,14 @@ run({ prefix: "blockapps", workoutName: "Focus Day", exercises: 1 }, "#/home", a
     await page.waitForSelector("#focus-switch");
     await t.waitFor(() => document.getElementById("focus-apps-sub").textContent !== "…");
     check("page: off, no apps allowed", (await page.$eval("#focus-switch", e => e.getAttribute("aria-checked"))) === "false"
-        && (await page.$eval("#focus-apps-sub", e => e.textContent)) === "no apps allowed");
+        && (await page.$eval("#focus-apps-sub", e => e.textContent)) === "no apps allowed (up to 5)");
     await page.click("#focus-switch");
     await t.waitFor(() => document.getElementById("focus-switch").getAttribute("aria-checked") === "true");
     await t.settle();
     const asked = await calls();
     check("on: asked permission, then the picker",
         asked.indexOf("authorize") >= 0 && asked.indexOf("pickAllowedApps") > asked.indexOf("authorize"), asked.join(", "));
-    check("…3 apps allowed", (await page.$eval("#focus-apps-sub", e => e.textContent)) === "3 apps allowed");
+    check("…3 apps allowed (up to 5)", (await page.$eval("#focus-apps-sub", e => e.textContent)) === "3 apps allowed (up to 5)");
     check("…still nothing blocked (no workout)", !(await focus()).blocking);
     await t.shot("block-apps-01-on");
 

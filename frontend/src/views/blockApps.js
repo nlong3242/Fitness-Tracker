@@ -9,6 +9,9 @@ import {
    Apple's own picker. Turning it on asks for Screen Time permission first
    (once), and opens the picker if no apps are picked yet. */
 
+// As many as WorkoutFocus.swift's Apple picker lets through (its Done waits).
+export const MAX_ALLOWED_APPS = 5;
+
 // "On · 4 apps allowed" / "Off", under the row on Settings.
 export function blockAppsSummary(status) {
     if (!blockAppsOn()) return "Off";
@@ -52,7 +55,7 @@ export async function renderBlockAppsPage() {
                 <span class="home-chevron" aria-hidden="true">&#8250;</span>
             </button>
         </div>
-        <p class="settings-hint">Everything else is blocked until you finish. Phone always works. Pick the ones you need while training, like Messages, Clock, Camera and Health.</p>
+        <p class="settings-hint">Pick up to ${MAX_ALLOWED_APPS} apps to keep during a workout; everything else is blocked until you finish. Phone, Messages, Clock, Health and Settings always work.</p>
     `;
     const back = document.getElementById("focus-back-btn");
     back.onclick = async function() {
@@ -76,7 +79,7 @@ export async function renderBlockAppsPage() {
 
     function draw() {
         toggle.setAttribute("aria-checked", String(blockAppsOn()));
-        appsSub.textContent = allowedText(status.allowedCount);
+        appsSub.textContent = `${allowedText(status.allowedCount)} (up to ${MAX_ALLOWED_APPS})`;
     }
     function say(text, isError = false) {
         statusLine.textContent = text;

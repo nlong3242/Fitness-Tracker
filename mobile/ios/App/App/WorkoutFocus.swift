@@ -1,4 +1,5 @@
 import UIKit
+import CoreText
 import SwiftUI
 import Capacitor
 import FamilyControls
@@ -17,8 +18,16 @@ import ManagedSettings
    - status → { available, authorized, allowedCount, blocking }
    - authorize → { authorized }: Apple's permission sheet (once; after that
      it answers straight away).
-   - pickAllowedApps → { allowedCount, saved }: Apple's picker, as a sheet.
-     Cancel keeps the old list (saved false).
+   - pickAllowedApps → { allowedCount, saved }: the Allowed apps sheet
+     (AllowedAppsSheet): each allowed app's icon and name, drawn by iOS
+     (the app itself never learns which apps they are), "3 / 5", and
+     Add / Remove for Apple's picker, which takes at most
+     FocusStore.maxAllowed apps (its Done waits until it's that many or
+     fewer). Opens straight on the picker while none are picked. Resolves
+     when the sheet's Done closes it.
+   What iOS never blocks anyway (checked on a phone, 2026-11-30): Phone,
+   Messages, FaceTime, Settings, Clock, Health, Wallet, Maps, Safari, and
+   this app; they don't need picking.
    - block: shield everything but the allowed apps, until unblock.
    - unblock: lift it.
    The shield outlives the app (iOS keeps it after the app closes or is
@@ -83,18 +92,15 @@ public class WorkoutFocusPlugin: CAPPlugin, CAPBridgedPlugin {
                 return
             }
             var sheet: UIViewController?
-            let picker = AllowedAppsPicker(selection: FocusStore.selection()) { picked in
-                if let picked = picked {
-                    FocusStore.save(picked)
-                    // Changed mid-workout: the shield follows the new list.
-                    if FocusStore.blocking { FocusStore.block() }
-                }
+            let allowed = AllowedAppsSheet {
                 sheet?.dismiss(animated: true)
-                call.resolve(["allowedCount": FocusStore.selection().applicationTokens.count, "saved": picked != nil])
+                call.resolve(["allowedCount": FocusStore.selection().applicationTokens.count, "saved": true])
             }
-            let host = UIHostingController(rootView: picker)
-            // Only Cancel or Done close it, so the call always gets its answer.
+            let host = UIHostingController(rootView: allowed)
+            // Only Done closes it, so the call always gets its answer.
             host.isModalInPresentation = true
+            // The app's own colours, whatever the phone's dark mode.
+            host.overrideUserInterfaceStyle = .light
             sheet = host
             presenter.present(host, animated: true)
         }
@@ -125,6 +131,10 @@ public class WorkoutFocusPlugin: CAPPlugin, CAPBridgedPlugin {
 
 @available(iOS 16.0, *)
 enum FocusStore {
+    // The apps someone may keep during a workout, beyond what iOS never
+    // blocks: few, so they choose what really matters.
+    static let maxAllowed = 5
+
     // A store of its own, so lifting the shield never touches anything else.
     static let store = ManagedSettingsStore(named: ManagedSettingsStore.Name("workoutFocus"))
     private static let selectionKey = "workoutFocus.allowedApps"
@@ -164,6 +174,157 @@ enum FocusStore {
     }
 }
 
+// The app's colours and pixel font (frontend/styles/base/variables.css).
+private enum Theme {
+    /* Jersey 10 (SIL Open Font License, Google Fonts), the font all of the
+       app's pages use: Jersey10-Regular.ttf, made from the app's
+       fonts/jersey10-latin.woff2, bundled here and registered once. If it
+       couldn't be, Font.custom falls back to the system font. */
+    private static let registered: Bool = {
+        guard let url = Bundle.main.url(forResource: "Jersey10-Regular", withExtension: "ttf") else { return false }
+        return CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
+    }()
+
+    // Sizes as on the app's pages (18 px body text in Jersey 10).
+    static func pixel(_ size: CGFloat) -> Font {
+        _ = registered
+        return Font.custom("Jersey10-Regular", size: size)
+    }
+
+    static let bg = Color(hex: 0xF4E9D8)
+    static let surface = Color(hex: 0xFBF5EA)
+    static let text = Color(hex: 0x3B2723)
+    static let muted = Color(hex: 0x7E6359)
+    static let frame = Color(hex: 0x3B2723)
+    static let action = Color(hex: 0x8DB27A)
+}
+
+private extension Color {
+    init(hex: UInt32) {
+        self.init(red: Double((hex >> 16) & 0xFF) / 255,
+                  green: Double((hex >> 8) & 0xFF) / 255,
+                  blue: Double(hex & 0xFF) / 255)
+    }
+}
+
+// A green button with the app's dark outline; pressed, it dims.
+private struct ActionButtonStyle: ButtonStyle {
+    var compact = false
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(Theme.pixel(compact ? 20 : 24))
+            .foregroundColor(Theme.text)
+            .padding(.horizontal, compact ? 14 : 0)
+            .padding(.vertical, compact ? 8 : 14)
+            .frame(maxWidth: compact ? nil : .infinity)
+            .background(RoundedRectangle(cornerRadius: 10).fill(Theme.action))
+            .overlay(RoundedRectangle(cornerRadius: 10).stroke(Theme.frame, lineWidth: 2))
+            .opacity(configuration.isPressed ? 0.7 : 1)
+    }
+}
+
+/* What stays open during a workout: each allowed app as a card with its
+   icon and name (Label(token): iOS draws them), how many of the most,
+   Add / Remove for Apple's picker, and Done. */
+@available(iOS 16.0, *)
+struct AllowedAppsSheet: View {
+    @State private var selection = FocusStore.selection()
+    @State private var apps: [ApplicationToken] = Array(FocusStore.selection().applicationTokens)
+    @State private var picking = false
+    private let onDone: () -> Void
+
+    init(onDone: @escaping () -> Void) {
+        self.onDone = onDone
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            VStack(spacing: 6) {
+                Text("Allowed apps")
+                    .font(Theme.pixel(34))
+                    .foregroundColor(Theme.text)
+                Text("These stay open during a workout. Everything else is blocked until you finish.")
+                    .font(Theme.pixel(19))
+                    .foregroundColor(Theme.muted)
+                    .multilineTextAlignment(.center)
+            }
+            .padding(.top, 28)
+            .padding(.horizontal, 24)
+
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text("Apps allowed")
+                    .font(Theme.pixel(24))
+                    .foregroundColor(Theme.text)
+                Text("\(apps.count) / \(FocusStore.maxAllowed)")
+                    .font(Theme.pixel(19))
+                    .foregroundColor(Theme.muted)
+                Spacer()
+                Button("Add / Remove") { picking = true }
+                    .buttonStyle(ActionButtonStyle(compact: true))
+            }
+            .padding(.horizontal, 20)
+            .padding(.top, 22)
+            .padding(.bottom, 12)
+
+            ScrollView {
+                VStack(spacing: 10) {
+                    if apps.isEmpty {
+                        Text("None yet. Tap Add / Remove to pick up to \(FocusStore.maxAllowed).")
+                            .font(Theme.pixel(19))
+                            .foregroundColor(Theme.muted)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.vertical, 8)
+                    }
+                    ForEach(apps, id: \.self) { token in
+                        Label(token)
+                            .labelStyle(.titleAndIcon)
+                            .font(.body)
+                            .foregroundColor(Theme.text)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.horizontal, 16)
+                            .frame(minHeight: 56)
+                            .background(RoundedRectangle(cornerRadius: 10).fill(Theme.surface))
+                            .overlay(RoundedRectangle(cornerRadius: 10).stroke(Theme.frame, lineWidth: 2))
+                    }
+                    Text("Phone, Messages, Clock, Health and Settings always work.")
+                        .font(Theme.pixel(17))
+                        .foregroundColor(Theme.muted)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.top, 6)
+                }
+                .padding(.horizontal, 20)
+                .padding(.vertical, 2)
+            }
+
+            Button("Done", action: onDone)
+                .buttonStyle(ActionButtonStyle())
+                .padding(.horizontal, 20)
+                .padding(.top, 12)
+                .padding(.bottom, 20)
+        }
+        .background(Theme.bg.ignoresSafeArea())
+        .sheet(isPresented: $picking) {
+            AllowedAppsPicker(selection: selection) { picked in
+                if let picked = picked {
+                    FocusStore.save(picked)
+                    // Changed mid-workout: the shield follows the new list.
+                    if FocusStore.blocking { FocusStore.block() }
+                    selection = picked
+                    apps = Array(picked.applicationTokens)
+                }
+                picking = false
+            }
+            .interactiveDismissDisabled()
+        }
+        .onAppear {
+            // Nothing picked yet: straight to the picker, once this sheet is up.
+            if apps.isEmpty {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { picking = true }
+            }
+        }
+    }
+}
+
 // Apple's picker in a sheet with Cancel and Done.
 @available(iOS 16.0, *)
 struct AllowedAppsPicker: View {
@@ -175,21 +336,27 @@ struct AllowedAppsPicker: View {
         self.onDone = onDone
     }
 
+    private var count: Int { selection.applicationTokens.count }
+    private var tooMany: Bool { count > FocusStore.maxAllowed }
+
     var body: some View {
         NavigationView {
             FamilyActivityPicker(
-                headerText: "Tick the apps you want during a workout, like Messages, Clock, Camera and Health. Everything else is blocked until you finish.",
-                footerText: "Phone always works.",
+                headerText: "Pick up to \(FocusStore.maxAllowed) apps to keep during a workout. Everything else is blocked until you finish.",
+                footerText: "Phone, Messages, Clock, Health and Settings always work.",
                 selection: $selection
             )
-            .navigationTitle("Allowed apps")
+            .navigationTitle("Allowed apps \(count)/\(FocusStore.maxAllowed)")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { onDone(nil) }
                 }
                 ToolbarItem(placement: .confirmationAction) {
+                    // More than allowed (a whole category counts as all its
+                    // apps): untick some first.
                     Button("Done") { onDone(selection) }
+                        .disabled(tooMany)
                 }
             }
         }

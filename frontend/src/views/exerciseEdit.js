@@ -1,6 +1,6 @@
 import { CATEGORY_ORDER, EQUIPMENT, EXERCISE_TYPES, LOG_TYPES, MUSCLES, parseMuscles } from "../config.js";
 import { clearNavGuard, getNavGuard, setNavGuard } from "../components/bottomNav.js";
-import { showConfirmModal } from "../components/modals.js";
+import { showConfirmModal, showNoticeModal } from "../components/modals.js";
 import {
     copyExercise,
     createExercise,
@@ -28,7 +28,7 @@ export async function editExercise(exercise, opts) {
         try {
             target = await copyExercise(exercise.id);
         } catch (e) {
-            await showConfirmModal("Couldn't make the copy. Check your connection and try again.", "OK");
+            await showNoticeModal("Couldn't make the copy. Check your connection and try again.");
             return;
         }
     }

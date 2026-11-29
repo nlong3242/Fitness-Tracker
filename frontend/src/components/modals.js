@@ -31,6 +31,32 @@ export function showConfirmModal(message, confirmLabel) {
     });
 }
 
+/* Just telling the user something (it failed, or there was nothing to
+   do): the message and one pink OK, no Cancel. Resolves once it's
+   dismissed. The OK is a .modal-confirm, as in showConfirmModal, made
+   pink by .notice. */
+export function showNoticeModal(message, okLabel = "OK") {
+    return new Promise(function(resolve) {
+        const overlay = document.createElement("div");
+        overlay.className = "modal-overlay";
+        overlay.innerHTML = `
+            <div class="modal-box">
+                <div class="modal-message"></div>
+                <div class="modal-actions">
+                    <button class="big-btn modal-confirm notice"></button>
+                </div>
+            </div>
+        `;
+        overlay.querySelector(".modal-message").textContent = message;
+        overlay.querySelector(".modal-confirm").textContent = okLabel;
+        document.body.appendChild(overlay);
+        overlay.querySelector(".modal-confirm").onclick = function() {
+            document.body.removeChild(overlay);
+            resolve();
+        };
+    });
+}
+
 /* A question with several answers, none of them destructive: one wide
    button each, stacked, then Cancel. choices: [{ label, value }].
    Resolves the chosen value, or null for Cancel. */

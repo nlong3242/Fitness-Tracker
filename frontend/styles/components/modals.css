@@ -51,6 +51,18 @@
     justify-content: flex-end;
 }
 
+/* A notice's one OK (showNoticeModal): pink, not the red of a confirm. */
+.modal-confirm.notice {
+    background-color: var(--accent-pink);
+    color: var(--text-primary);
+}
+
+@media (hover: hover) {
+    .modal-confirm.notice:hover {
+        background-color: var(--accent-pink-hover);
+    }
+}
+
 .modal-cancel {
     background-color: var(--surface-sunk);
     color: var(--text-primary);

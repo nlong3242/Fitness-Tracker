@@ -1,5 +1,5 @@
 import { fetchExerciseHistoryCount, resetExerciseHistory } from "../api.js";
-import { showConfirmModal } from "./modals.js";
+import { showConfirmModal, showNoticeModal } from "./modals.js";
 
 /* Reset exercise, from the exercise page's ⋮ and a live workout card's ⋮:
    deletes every set logged for it in finished workouts, in every workout
@@ -14,11 +14,11 @@ export async function resetExercise(exercise, todaysSets = 0, keepSessionId = nu
     try {
         count = await fetchExerciseHistoryCount(exercise.id);
     } catch (e) {
-        await showConfirmModal("Couldn't reset. Check your connection and try again.", "OK");
+        await showNoticeModal("Couldn't reset. Check your connection and try again.");
         return false;
     }
     if (count.sets === 0) {
-        await showConfirmModal(`${exercise.name} has no history to reset.`, "OK");
+        await showNoticeModal(`${exercise.name} has no history to reset.`);
         return false;
     }
     const what = count.sets === 1
@@ -31,7 +31,7 @@ export async function resetExercise(exercise, todaysSets = 0, keepSessionId = nu
     try {
         await resetExerciseHistory(exercise.id, keepSessionId);
     } catch (e) {
-        await showConfirmModal("Couldn't reset. Check your connection and try again.", "OK");
+        await showNoticeModal("Couldn't reset. Check your connection and try again.");
         return false;
     }
     return true;

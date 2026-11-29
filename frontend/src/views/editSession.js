@@ -3,7 +3,7 @@ import { fetchSessionExercises, fetchSessionSets, fetchLastSets, fetchLastDone,
          addSessionExercises, removeSessionExercise, replaceSessionExercise, removeSessionIfEmpty, ApiError } from "../api.js";
 import { setHints, appendExerciseCard, loggedSetsGo } from "../components/exerciseCard.js";
 import { createMoreButton } from "../components/actionMenu.js";
-import { showConfirmModal } from "../components/modals.js";
+import { showConfirmModal, showNoticeModal } from "../components/modals.js";
 import { resetExercise } from "../components/resetExercise.js";
 import { renderMultiSelectExercisePicker } from "./exercisePicker.js";
 import { viewPastSessions } from "./pastSessions.js";
@@ -116,7 +116,7 @@ export async function editPastSession(workoutId, sessionId, sessionDate, options
         await settleSaves();
     }
     async function failed(exerciseId) {
-        await showConfirmModal("Couldn't change the workout. Check your connection and try again.", "OK");
+        await showNoticeModal("Couldn't change the workout. Check your connection and try again.");
         rebuild(exerciseId);
     }
 

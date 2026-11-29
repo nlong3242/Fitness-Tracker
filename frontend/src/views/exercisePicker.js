@@ -4,7 +4,7 @@ import {
     linkExerciseToWorkout,
     replaceWorkoutExercise
 } from "../api.js";
-import { showConfirmModal } from "../components/modals.js";
+import { showNoticeModal } from "../components/modals.js";
 import { findWorkout } from "../state.js";
 import { escapeHtml } from "../utils/format.js";
 import { renderExerciseCreatePage } from "./exerciseEdit.js";
@@ -263,7 +263,7 @@ export async function replaceExercise(workoutId, exercise) {
         onCancel: function() { viewWorkout(workoutId); },
         onConfirm: async function(selected) {
             const resp = await replaceWorkoutExercise(workout.id, exercise.id, selected[0].id);
-            if (!resp.ok) await showConfirmModal("Couldn't replace the exercise.", "OK");
+            if (!resp.ok) await showNoticeModal("Couldn't replace the exercise.");
             viewWorkout(workoutId);
         }
     });

@@ -1,8 +1,10 @@
-/* Rest timer (components/restTimer.js): the ⏱ button in the live workout's
-   Prev/Next bar, the panel above that bar, and the "Rest over" pop-up. */
+/* Rest timer (components/restTimer.js): the Rest pill in the live
+   workout's Prev/Next bar, the card above that bar, and the "Rest's over"
+   pop-up. The quick-time chips are shared with Settings › Rest timer and
+   Block apps' Unblock after (pages/settings.css restyles them there). */
 
-/* The bar's middle cell: the 2 / 5 counter on top, the ⏱ button under it,
-   centred between Prev and Next. */
+/* The bar's middle cell: the 2 / 5 counter on top, the Rest pill under
+   it, centred between Prev and Next. */
 .rest-timer-middle {
     display: flex;
     flex-direction: column;
@@ -16,74 +18,87 @@
     line-height: 1;
 }
 
-.rest-timer-btn[hidden] {
-    display: none;
-}
-
-.rest-timer-btn {
+/* ---------- The bar's Rest pill ----------
+   Idle: ⏱ Rest 3:00. Resting: a small ring with the time left beside it,
+   outlined green. Pink while its card is open. */
+.rest-timer-btn,
+.rest-timer-btn:active {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 4px;
-    /* The small ring's height, so the bar doesn't jump when rest starts. */
-    height: 46px;
+    gap: 8px;
+    height: 50px;
     min-width: 46px;
-    padding: 0 10px;
-    background: transparent;
-    border: 2px solid transparent;
-    box-shadow: none;
+    padding: 0 16px;
+    background: var(--surface);
+    border: 2px solid var(--frame);
+    border-radius: 25px;
+    box-shadow: 0 2px 0 var(--shadow-hard);
     color: var(--text-primary);
     font-size: 1.15em;
     line-height: 1;
 }
 
-.rest-timer-btn svg {
-    width: 24px;
-    height: 24px;
-    flex-shrink: 0;
+.rest-timer-btn[hidden] {
+    display: none;
 }
 
-.rest-timer-btn:active {
-    box-shadow: none;
+.rest-timer-btn svg {
+    width: 20px;
+    height: 20px;
+    flex-shrink: 0;
 }
 
 @media (hover: hover) {
     .rest-timer-btn:hover {
-        background: transparent;
-        color: var(--accent-pink-deep);
+        background: var(--surface);
+        color: var(--text-primary);
     }
 }
 
 .rest-timer-btn.open {
     background-color: var(--accent-pink-light);
-    border-color: var(--frame);
 }
 
 .rest-timer-icon {
     display: inline-flex;
 }
 
-/* Resting: the stopwatch gives way to a small ring with the time left,
-   glanceable from the bar. */
 .rest-timer-btn .rest-ring-small {
     display: none;
 }
 
 .rest-timer-btn.resting {
-    padding: 0 4px;
+    padding: 0 14px 0 10px;
+    border-color: var(--action);
 }
 
-.rest-timer-btn.resting .rest-timer-icon {
+.rest-timer-btn.resting .rest-timer-icon,
+.rest-timer-btn.resting .rest-timer-idle {
     display: none;
 }
 
 .rest-timer-btn.resting .rest-ring-small {
-    display: grid;
+    display: flex;
+    align-items: center;
+    gap: 8px;
 }
 
-/* ---------- Countdown rings ---------- */
+.rest-timer-btn .rest-ring-small svg {
+    width: 28px;
+    height: 28px;
+}
 
-/* SVG ring and the time stacked in the same grid cell. The arc starts at
+.rest-timer-btn .rest-ring-small circle {
+    stroke-width: 12;
+}
+
+.rest-timer-btn .rest-ring-small .rest-ring-time {
+    font-size: 1.15em;
+}
+
+/* ---------- Countdown rings ----------
+   SVG ring and the time stacked in the same grid cell. The arc starts at
    the top (rotated −90°) and empties clockwise as rest runs down. */
 .rest-ring {
     display: grid;
@@ -121,27 +136,15 @@
     line-height: 1;
 }
 
-.rest-ring-small {
-    width: 46px;
-    height: 46px;
-}
-
-.rest-ring-small circle {
-    stroke-width: 9;
-}
-
-.rest-ring-small .rest-ring-time {
-    font-size: 0.8em;
-}
-
+/* The card's ring, while resting. */
 .rest-ring-big {
-    width: min(58vw, 230px);
-    aspect-ratio: 1;
-    height: auto;
+    width: 92px;
+    height: 92px;
+    flex-shrink: 0;
 }
 
 .rest-ring-big circle {
-    stroke-width: 6;
+    stroke-width: 8;
 }
 
 .rest-ring-big .rest-ring-arc {
@@ -149,16 +152,17 @@
 }
 
 .rest-ring-big .rest-ring-time {
-    font-size: 3.6em;
+    font-size: 1.2em;
 }
 
 @media (prefers-reduced-motion: reduce) {
     .rest-ring-arc { transition: none; }
 }
 
-/* While the panel is open: the page and the tab bar (100) are dimmed under
-   a backdrop that catches every tap (a tap closes the panel), and the bar
-   with Prev / ⏱ / Next is lifted above it. */
+/* ---------- The dim behind the card ----------
+   While the card is open: the page and the tab bar (100) are dimmed under
+   a backdrop that catches every tap (a tap closes the card), and the bar
+   with Prev / Rest / Next is lifted above it. */
 .rest-timer-backdrop {
     position: fixed;
     inset: 0;
@@ -177,7 +181,7 @@
 
 /* The tab bar sits outside #app-scroll (a layer of its own), so the
    backdrop can't reach it: it gets the same dimming as a cover of its own.
-   A tap on the cover lands on the nav itself, which closes the panel
+   A tap on the cover lands on the nav itself, which closes the card
    (restTimer.js). */
 body.rest-timer-open #bottom-nav::after {
     content: "";
@@ -189,17 +193,23 @@ body.rest-timer-open #bottom-nav::after {
     touch-action: none;
 }
 
-/* Panel: hangs above the bar (the bar is position: fixed, so this sits on
-   top of the page without moving it). */
+/* ---------- The card ----------
+   Floats just above the bar (position: fixed, so this sits on top of the
+   page without moving it), inset from the edges: rounded, a soft shadow,
+   no outline. */
 .rest-timer-panel {
+    --rest-chosen: #D3E6C6;
     position: absolute;
-    left: 0;
-    right: 0;
-    bottom: 100%;
-    padding: 12px 16px 14px;
+    left: 12px;
+    right: 12px;
+    bottom: calc(100% + 8px);
+    padding: 12px 14px 14px;
     background-color: var(--surface);
-    border-top: 2px solid var(--frame);
-    box-shadow: 0 -3px 0 var(--shadow-hard);
+    border: none;
+    border-radius: 16px;
+    box-shadow:
+        0 3px 0 rgba(74, 42, 34, 0.18),
+        0 10px 24px rgba(74, 42, 34, 0.2);
     color: var(--text-primary);
 }
 
@@ -207,12 +217,63 @@ body.rest-timer-open #bottom-nav::after {
     display: none;
 }
 
-.rest-timer-label {
-    color: var(--text-muted);
-    font-size: 0.95em;
-    margin: 0 0 6px;
+/* Choosing: REST FOR, −15s time +15s, the quick times, Start rest. */
+.rest-timer-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 8px;
 }
 
+.rest-timer-label {
+    margin: 0;
+    font-size: 0.85em;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--text-muted);
+}
+
+.rest-timer-adjust {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin: 2px 0 10px;
+}
+
+/* −15s / +15s: pink words either side of the time. */
+.rest-timer-adjust .rest-timer-step,
+.rest-timer-adjust .rest-timer-step:active {
+    width: auto;
+    min-width: 64px;
+    height: 42px;
+    padding: 0 6px;
+    font-size: 1.05em;
+    line-height: 1;
+    color: var(--accent-pink-deep);
+    background: transparent;
+    border: none;
+    border-radius: 999px;
+    box-shadow: none;
+    transform: none;
+}
+
+.rest-timer-adjust .rest-timer-step:active {
+    background: var(--surface-sunk);
+}
+
+.rest-timer-adjust .rest-timer-step:disabled {
+    opacity: 0.4;
+}
+
+.rest-timer-value {
+    font-size: 2.6em;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+}
+
+/* The quick times, four to a row (Settings and Block apps size their own). */
 .rest-timer-chips {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -220,64 +281,118 @@ body.rest-timer-open #bottom-nav::after {
 }
 
 .rest-timer-chip {
-    min-height: 48px;
-    padding: 8px 0;
-    font-size: 1.3em;
     font-variant-numeric: tabular-nums;
-    background-color: var(--surface-sunk);
-    box-shadow:
-        inset -2px -2px 0 var(--frame-soft),
-        inset 2px 2px 0 var(--surface),
-        0 2px 0 var(--frame);
 }
 
-/* My time (picked last): what logging a set starts. */
-.rest-timer-chip.mine {
-    background-color: var(--action);
-    box-shadow:
-        inset -2px -2px 0 var(--action-hover),
-        inset 2px 2px 0 var(--live-bright),
-        0 2px 0 var(--frame);
+/* In the card: one sunk rounded track, like iOS's segmented controls;
+   the one matching the time chosen is a soft green pill. */
+.rest-timer-panel .rest-timer-chips {
+    gap: 4px;
+    padding: 4px;
+    background: var(--surface-sunk);
+    border-radius: 14px;
 }
 
-/* Running: − ring + on one row, Stop across the bottom. */
-.rest-timer-running {
-    display: grid;
-    grid-template-columns: 1fr auto 1fr;
-    align-items: center;
-    gap: 8px;
-    margin: 4px 0 14px;
-}
-
-.rest-timer-step {
-    justify-self: center;
-    width: 52px;
-    height: 52px;
+.rest-timer-panel .rest-timer-chip,
+.rest-timer-panel .rest-timer-chip:active {
+    min-height: 36px;
     padding: 0;
-    font-size: 1.8em;
+    font-size: 1em;
+    color: var(--text-primary);
+    background: transparent;
+    border: none;
+    border-radius: 10px;
+    box-shadow: none;
+    transform: none;
+}
+
+.rest-timer-panel .rest-timer-chip.mine {
+    background: var(--rest-chosen);
+    color: var(--action-text);
+    box-shadow: 0 1px 4px rgba(63, 110, 56, 0.25);
+}
+
+.rest-timer-start {
+    display: block;
+    width: 100%;
+    min-height: 46px;
+    margin-top: 10px;
+    font-size: 1.1em;
+}
+
+/* Resting: the ring on the left; how long the rest is, then −15s +15s
+   Skip, on the right. */
+.rest-timer-running {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.rest-timer-side {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.rest-timer-length {
+    font-size: 0.8em;
+    color: var(--text-muted);
+}
+
+.rest-timer-run-btns {
+    display: flex;
+    gap: 6px;
+}
+
+/* Soft cream pills, Skip outlined in red. */
+.rest-timer-run-btns .rest-timer-step,
+.rest-timer-run-btns .rest-timer-step:active,
+.rest-timer-run-btns .rest-timer-stop,
+.rest-timer-run-btns .rest-timer-stop:active {
+    flex: 1;
+    width: auto;
+    min-width: 0;
+    height: 40px;
+    min-height: 0;
+    padding: 0 4px;
+    font-size: 0.95em;
+    color: var(--text-primary);
+    background: var(--surface-sunk);
+    border: none;
+    border-radius: 999px;
+    box-shadow: none;
+    transform: none;
+}
+
+.rest-timer-run-btns .rest-timer-step,
+.rest-timer-run-btns .rest-timer-step:active {
     line-height: 1;
 }
 
-.rest-timer-stop {
-    display: block;
-    width: 100%;
-    min-height: 52px;
-    font-size: 1.3em;
+.rest-timer-run-btns .rest-timer-stop,
+.rest-timer-run-btns .rest-timer-stop:active {
+    flex: 1.2;
+    color: var(--danger);
+    background: transparent;
+    box-shadow: inset 0 0 0 2px var(--danger);
 }
 
-/* "Rest over": on the right, just above the bottom bars (and the timer
-   panel when it's open), over everything, on any page. */
-/* A slim green pill, centred just above whatever is at the bottom. */
+/* ---------- "Rest's over" ----------
+   A slim green pill, centred just above whatever is at the bottom (the
+   tab bar, the Prev/Next bar, or the card when it's open), over
+   everything, on any page. */
 .rest-timer-popup,
 .rest-timer-popup:active {
     position: fixed;
-    /* bottom: set by restTimer.js, and moved when the panel opens or closes. */
+    /* bottom: set by restTimer.js, and moved when the card opens or closes. */
     bottom: calc(var(--nav-height) + 24px);
     left: 0;
     right: 0;
     margin: 0 auto;
     z-index: 2000;
-    transition: bottom 0.2s ease-out;
+    transition: bottom 0.2s ease-out, transform 0.08s ease-out;
     display: flex;
     align-items: center;
     gap: 8px;
@@ -324,253 +439,12 @@ body.rest-timer-open #bottom-nav::after {
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .rest-timer-popup { animation: none; transition: none; }
+    .rest-timer-popup,
+    .rest-timer-popup:active { animation: none; transition: none; }
 }
 
-/* ---------- The bar's rest timer as a pill ----------
-   Idle: ⏱ Rest 3:00. Resting: a small ring with the time left beside it,
-   in green. */
-.rest-timer-btn,
-.rest-timer-btn:active {
-    height: 50px;
-    padding: 0 16px;
-    gap: 8px;
-    font-size: 1.15em;
-    background: var(--surface);
-    border: 2px solid var(--frame);
-    border-radius: 25px;
-    box-shadow: 0 2px 0 var(--shadow-hard);
-}
-
-.rest-timer-btn svg {
-    width: 20px;
-    height: 20px;
-}
-
-.rest-timer-btn.resting {
-    padding: 0 14px 0 10px;
-    border-color: var(--action);
-}
-
-.rest-timer-btn.resting .rest-timer-idle {
-    display: none;
-}
-
-.rest-timer-btn.resting .rest-ring-small {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    width: auto;
-    height: auto;
-}
-
-.rest-timer-btn .rest-ring-small svg {
-    width: 28px;
-    height: 28px;
-}
-
-.rest-timer-btn .rest-ring-small circle {
-    stroke-width: 12;
-}
-
-.rest-timer-btn .rest-ring-small .rest-ring-time {
-    font-size: 1.15em;
-}
-
-@media (hover: hover) {
-    .rest-timer-btn:hover {
-        background: var(--surface);
-    }
-}
-
-.rest-timer-btn.open {
-    background-color: var(--accent-pink-light);
-}
-
-@media (hover: hover) {
-    .rest-timer-btn:hover {
-        color: var(--text-primary);
-    }
-}
-
-.rest-timer-panel { --rest-chosen: #D3E6C6; }
-
-/* ---------- The panel as a small card ----------
-   Floats just above the bar, inset from the edges, over a light dim: a
-   rounded card with a soft shadow, no outline. */
-.rest-timer-panel {
-    left: 12px;
-    right: 12px;
-    bottom: calc(100% + 8px);
-    padding: 12px 14px 14px;
-    border: none;
-    border-radius: 16px;
-    box-shadow:
-        0 3px 0 rgba(74, 42, 34, 0.18),
-        0 10px 24px rgba(74, 42, 34, 0.2);
-}
-
-/* Idle: REST FOR, − time +, the quick times, Start rest. */
-.rest-timer-head {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 8px;
-    margin-bottom: 8px;
-}
-
-.rest-timer-panel .rest-timer-label {
-    margin: 0;
-    font-size: 0.85em;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-    color: var(--text-muted);
-}
-
-.rest-timer-adjust {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-    margin: 2px 0 10px;
-}
-
-/* −15s / +15s: pink words either side of the time. */
-.rest-timer-adjust .rest-timer-step,
-.rest-timer-adjust .rest-timer-step:active {
-    width: auto;
-    min-width: 64px;
-    height: 42px;
-    padding: 0 6px;
-    font-size: 1.05em;
-    color: var(--accent-pink-deep);
-    background: transparent;
-    border: none;
-    border-radius: 999px;
-    box-shadow: none;
-    transform: none;
-}
-
-.rest-timer-adjust .rest-timer-step:active {
-    background: var(--surface-sunk);
-}
-
-.rest-timer-adjust .rest-timer-step:disabled {
-    opacity: 0.4;
-}
-
-.rest-timer-value {
-    font-size: 2.6em;
-    line-height: 1;
-    font-variant-numeric: tabular-nums;
-}
-
-/* The quick times: one sunk rounded track, like iOS's segmented
-   controls; the one matching the time chosen is a soft green pill. */
-.rest-timer-panel .rest-timer-chips {
-    gap: 4px;
-    padding: 4px;
-    background: var(--surface-sunk);
-    border-radius: 14px;
-}
-
-.rest-timer-panel .rest-timer-chip,
-.rest-timer-panel .rest-timer-chip:active {
-    min-height: 36px;
-    padding: 0;
-    font-size: 1em;
-    color: var(--text-primary);
-    background: transparent;
-    border: none;
-    border-radius: 10px;
-    box-shadow: none;
-    transform: none;
-}
-
-.rest-timer-panel .rest-timer-chip.mine {
-    background: var(--rest-chosen);
-    color: var(--action-text);
-    box-shadow: 0 1px 4px rgba(63, 110, 56, 0.25);
-}
-
-.rest-timer-start {
-    display: block;
-    width: 100%;
-    min-height: 46px;
-    margin-top: 10px;
-    font-size: 1.1em;
-}
-
-/* Running: the ring on the left; how long the rest is, then −15s +15s
-   Skip, on the right. */
-.rest-timer-panel .rest-timer-running {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    margin: 0;
-}
-
-.rest-timer-panel .rest-ring-big {
-    width: 92px;
-    height: 92px;
-    flex-shrink: 0;
-}
-
-.rest-timer-panel .rest-ring-big circle {
-    stroke-width: 8;
-}
-
-.rest-timer-panel .rest-ring-big .rest-ring-time {
-    font-size: 1.2em;
-}
-
-.rest-timer-side {
-    flex: 1;
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-}
-
-.rest-timer-length {
-    font-size: 0.8em;
-    color: var(--text-muted);
-}
-
-.rest-timer-run-btns {
-    display: flex;
-    gap: 6px;
-}
-
-/* Running: soft cream pills, Skip outlined in red. */
-.rest-timer-run-btns .rest-timer-step,
-.rest-timer-run-btns .rest-timer-step:active,
-.rest-timer-run-btns .rest-timer-stop,
-.rest-timer-run-btns .rest-timer-stop:active {
-    flex: 1;
-    width: auto;
-    min-width: 0;
-    height: 40px;
-    min-height: 0;
-    padding: 0 4px;
-    font-size: 0.95em;
-    color: var(--text-primary);
-    background: var(--surface-sunk);
-    border: none;
-    border-radius: 999px;
-    box-shadow: none;
-    transform: none;
-}
-
-.rest-timer-run-btns .rest-timer-stop,
-.rest-timer-run-btns .rest-timer-stop:active {
-    flex: 1.2;
-    color: var(--danger);
-    background: transparent;
-    box-shadow: inset 0 0 0 2px var(--danger);
-}
-
-/* The press: each of the soft buttons above shrinks a little while held. */
+/* ---------- The press ----------
+   The card's soft buttons and the pop-up shrink a little while held. */
 .rest-timer-adjust .rest-timer-step,
 .rest-timer-panel .rest-timer-chip,
 .rest-timer-run-btns .rest-timer-step,
@@ -584,14 +458,4 @@ body.rest-timer-open #bottom-nav::after {
 .rest-timer-run-btns .rest-timer-step:active:not(:disabled),
 .rest-timer-run-btns .rest-timer-stop:active {
     transform: scale(0.93);
-}
-
-.rest-timer-popup,
-.rest-timer-popup:active {
-    transition: bottom 0.2s ease-out, transform 0.08s ease-out;
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .rest-timer-popup,
-    .rest-timer-popup:active { transition: none; }
 }

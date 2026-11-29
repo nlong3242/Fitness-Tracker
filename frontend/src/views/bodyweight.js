@@ -2,7 +2,7 @@ import { clearNavGuard } from "../components/bottomNav.js";
 import { setRoute } from "../router.js";
 import { backToHome } from "./home.js";
 import { fetchBodyWeightHistory, logBodyWeight, deleteBodyWeight } from "../api.js";
-import { showWeighInModal, showConfirmModal } from "../components/modals.js";
+import { showWeighInModal, showConfirmModal, showNoticeModal } from "../components/modals.js";
 import { lineChartHtml } from "../components/lineChart.js";
 import { createMoreButton } from "../components/actionMenu.js";
 import { alignPinnedHead } from "../utils/pageStrip.js";
@@ -112,7 +112,7 @@ export async function renderBodyWeightPage(options) {
         const confirmed = await showConfirmModal(`Delete the weigh-in from ${rowDate(entry.date)}?`, "Delete");
         if (!confirmed) return;
         try { await deleteBodyWeight(entry.date); } catch (e) {
-            await showConfirmModal("Couldn't delete it. Check your connection and try again.", "OK");
+            await showNoticeModal("Couldn't delete it. Check your connection and try again.");
             return;
         }
         renderBodyWeightPage();

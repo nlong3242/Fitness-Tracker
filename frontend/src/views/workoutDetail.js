@@ -15,10 +15,7 @@ import {
 import { attachTypeSelect, workoutTypeLabel, UNCATEGORISED } from "../components/workoutType.js";
 import { attachLongPressDrag } from "../utils/dragDrop.js";
 import { alignPinnedHead } from "../utils/pageStrip.js";
-import {
-    showConfirmModal,
-    showScheduleForWorkoutModal
-} from "../components/modals.js";
+import { showConfirmModal, showScheduleForWorkoutModal, showNoticeModal } from "../components/modals.js";
 import { clearNavGuard } from "../components/bottomNav.js";
 import { createMoreButton } from "../components/actionMenu.js";
 import { renderWorkouts, workoutMenu } from "./workouts.js";
@@ -118,7 +115,7 @@ export async function viewWorkout(workoutId) {
         if (!(await showConfirmModal(`Remove "${exercise.name}" from "${workout.name}"?`, "Remove"))) return;
         const resp = await removeWorkoutExercise(workout.id, exercise.id);
         if (!resp.ok) {
-            await showConfirmModal("Couldn't remove the exercise.", "OK");
+            await showNoticeModal("Couldn't remove the exercise.");
             return;
         }
         workout.exercises = workout.exercises.filter(e => e.id !== exercise.id);
@@ -180,7 +177,7 @@ export async function viewWorkout(workoutId) {
                             const [back] = workout.exercises.splice(to, 1);
                             workout.exercises.splice(from, 0, back);
                             rebuildExerciseList();
-                            await showConfirmModal("Couldn't save the new order.", "OK");
+                            await showNoticeModal("Couldn't save the new order.");
                         }
                     }
                 });
@@ -331,7 +328,7 @@ export function repeatMenuItems(workout, rule, today, after) {
             stopped = (await stopRepeat(workout.id, today)).ok;
         } catch (e) { /* says so below */ }
         if (!stopped) {
-            await showConfirmModal("Couldn't stop repeating. Check your connection and try again.", "OK");
+            await showNoticeModal("Couldn't stop repeating. Check your connection and try again.");
             return;
         }
         after();

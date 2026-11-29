@@ -2,7 +2,7 @@
    .big-btn and so looks the same wherever it is, rounded with no dark
    outline and no pixel bevel (no inset shadow). Checked on Home, the
    Workouts tab, a workout's page, the Exercises tab's Filters sheet, the
-   Add picker with its picked sheet, and a dialog. */
+   Add picker with its picked sheet, and a notice. */
 const { run } = require("./harness.cjs");
 
 run({ prefix: "bigbtn", workoutName: "Big Day", exercises: 2 }, "#/home", async t => {
@@ -72,7 +72,8 @@ run({ prefix: "bigbtn", workoutName: "Big Day", exercises: 2 }, "#/home", async 
     await page.click("#library-filter-show");
     await t.waitFor(() => !document.querySelector(".sheet-backdrop.open"));
 
-    // A dialog: the first red item on a workout's ⋮ (Reset) asks first.
+    // A notice: Reset on a workout with no history says there's nothing to
+    // reset, with one pink OK and no Cancel (modals.js showNoticeModal).
     await page.click('#bottom-nav [data-tab="workouts"]');
     await page.waitForSelector(".workout-row");
     await t.settle();
@@ -84,7 +85,16 @@ run({ prefix: "bigbtn", workoutName: "Big Day", exercises: 2 }, "#/home", async 
     await page.click(".action-menu-item.danger");
     await page.waitForSelector(".modal-confirm");
     await t.settle();
-    await soft("a dialog", 2);
-    await t.shot("big-buttons-dialog");
-    await page.click(".modal-cancel");
+    await soft("a notice", 2);
+    const notice = await page.evaluate(() => {
+        const ok = document.querySelector(".modal-confirm");
+        return { cancel: !!document.querySelector(".modal-overlay .modal-cancel"), label: ok.textContent,
+            pink: getComputedStyle(ok).backgroundColor === getComputedStyle(document.querySelector("#workout-start-btn")).backgroundColor,
+            message: document.querySelector(".modal-message").textContent };
+    });
+    check("…just OK, pink like Start, no Cancel", !notice.cancel && notice.label === "OK" && notice.pink
+        && /no history to reset/.test(notice.message), JSON.stringify(notice));
+    await t.shot("big-buttons-notice");
+    await page.click(".modal-confirm");
+    check("OK closes it", await t.waitFor(() => !document.querySelector(".modal-overlay")));
 });

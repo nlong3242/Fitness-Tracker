@@ -7,7 +7,7 @@ import {
     deleteSet,
     ApiError
 } from "../api.js";
-import { showConfirmModal, showChoiceModal } from "../components/modals.js";
+import { showConfirmModal, showChoiceModal, showNoticeModal } from "../components/modals.js";
 import { createMoreButton } from "../components/actionMenu.js";
 import { setHints, appendExerciseCard, loggedSetsGo } from "../components/exerciseCard.js";
 import {
@@ -89,7 +89,7 @@ async function prepareStart(workoutId, options) {
             try {
                 await withinStartLimit(abandonSession());
             } catch (e) {
-                await showConfirmModal("Couldn't discard the other workout. Check your connection and try again.", "OK");
+                await showNoticeModal("Couldn't discard the other workout. Check your connection and try again.");
                 return null;
             }
         }
@@ -114,7 +114,7 @@ async function prepareStart(workoutId, options) {
             scheduledWorkoutId = planId;
             data = startData;
         } catch (e) {
-            await showConfirmModal("Couldn't start this workout. Check your connection and try again.", "OK");
+            await showNoticeModal("Couldn't start this workout. Check your connection and try again.");
             return null;
         }
         // Typed-but-unsaved values belong to the workout in progress; opening
@@ -211,7 +211,7 @@ export async function startWorkout(workoutId, options) {
             }
             return true;
         } catch (e) {
-            await showConfirmModal("Couldn't delete the logged sets. Check your connection and try again.", "OK");
+            await showNoticeModal("Couldn't delete the logged sets. Check your connection and try again.");
             reopen(exercise.id);
             return false;
         }
@@ -490,7 +490,7 @@ export async function startWorkout(workoutId, options) {
             try {
                 await abandonSession();
             } catch (e) {
-                await showConfirmModal("Couldn't discard. Check your connection and try again.", "OK");
+                await showNoticeModal("Couldn't discard. Check your connection and try again.");
                 return;
             }
         }
@@ -633,7 +633,7 @@ export async function startWorkout(workoutId, options) {
            that failed. */
         await settleSaves();
         if (cards.querySelector(".set-input-row.save-failed")) {
-            await showConfirmModal("A set didn't save. Tap ↻ on it to try again, then finish.", "OK");
+            await showNoticeModal("A set didn't save. Tap ↻ on it to try again, then finish.");
             return;
         }
         const ids = workout.exercises.map(e => e.id);
@@ -647,7 +647,7 @@ export async function startWorkout(workoutId, options) {
                 try {
                     await setWorkoutExerciseList(workout.id, ids);
                 } catch (e) {
-                    await showConfirmModal(`Couldn't update ${workout.name}. Check your connection and try again.`, "OK");
+                    await showNoticeModal(`Couldn't update ${workout.name}. Check your connection and try again.`);
                     return;
                 }
             }
@@ -674,7 +674,7 @@ export async function startWorkout(workoutId, options) {
             await finishSession(sessionId, ids, undefined, exact, scheduledWorkoutId);
         } catch (e) {
             // Keep the session in progress (resumable) and stay on the preview.
-            await showConfirmModal("Couldn't finish the workout. Check your connection and try again.", "OK");
+            await showNoticeModal("Couldn't finish the workout. Check your connection and try again.");
             return;
         }
         clearCurrentSession();

@@ -296,6 +296,21 @@ export function setWorkoutExerciseList(workoutId, exerciseIds) {
     return requestOk("PUT", `/workouts/${workoutId}/exercise-list`, { exerciseIds });
 }
 
+/* What the live workout page needs to open, in one request:
+   { workoutExercises (the workout's own list), exercises (today's: ids in
+   order when exercises were added, replaced or removed during the workout,
+   one gone from the library left out; else the workout's own),
+   lastSets: { [exerciseId]: sets last time in this workout },
+   lastDone: { [exerciseId]: as fetchLastDone, or null } for those with no
+   lastSets, sessionSets: resuming (beforeSessionId), the sets logged }. */
+export function fetchStartData(workoutId, ids, beforeSessionId) {
+    const query = new URLSearchParams();
+    if (ids) query.set("ids", ids.join(","));
+    if (beforeSessionId) query.set("beforeSessionId", beforeSessionId);
+    const q = query.toString();
+    return requestJson("GET", `/workouts/${workoutId}/start-data${q ? "?" + q : ""}`);
+}
+
 export function fetchLastSets(workoutId, exerciseId, beforeSessionId) {
     const query = beforeSessionId ? `?beforeSessionId=${beforeSessionId}` : "";
     return requestJson("GET", `/workouts/${workoutId}/exercises/${exerciseId}/last-sets${query}`);
@@ -337,12 +352,17 @@ export function deleteSession(sessionId) {
 // given. Auto-end sends the last activity so the idle hours don't count.
 /* exact (optional): { exerciseIds, updateWorkout } once exercises were
    added, replaced or removed during the workout: history records exactly
-   exerciseIds, and updateWorkout makes the workout's own list match. */
-export function finishSession(sessionId, orderedExerciseIds, finishedAt, exact) {
+   exerciseIds, and updateWorkout makes the workout's own list match.
+   The server also ticks the workout off on the calendar, in the same
+   request (syncCalendar): the plan it was started from (scheduledWorkoutId,
+   or null), else that day's plan for it, else a new Done entry. */
+export function finishSession(sessionId, orderedExerciseIds, finishedAt, exact, scheduledWorkoutId = null) {
     const body = exact
         ? { exerciseIds: exact.exerciseIds, updateWorkout: !!exact.updateWorkout }
         : { orderedExerciseIds };
     if (finishedAt) body.finishedAt = new Date(finishedAt).toISOString();
+    body.syncCalendar = true;
+    if (scheduledWorkoutId !== null) body.scheduledWorkoutId = scheduledWorkoutId;
     return requestOk("POST", `/sessions/${sessionId}/finish`, body);
 }
 

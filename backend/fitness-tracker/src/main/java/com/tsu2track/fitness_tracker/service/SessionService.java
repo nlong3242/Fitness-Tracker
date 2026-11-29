@@ -269,15 +269,29 @@ public class SessionService {
         return sent;
     }
 
+    // The overloads carry @Transactional too: a call within the class skips
+    // the proxy, so the one they call would run without a transaction.
+    @Transactional
     public Session finishSession(Long sessionId, List<Long> orderedExerciseIds) {
-        return finishSession(sessionId, orderedExerciseIds, null);
+        return finishSession(sessionId, orderedExerciseIds, null, null);
     }
+
+    @Transactional
+    public Session finishSession(Long sessionId, List<Long> orderedExerciseIds, Instant finishedAt) {
+        return finishSession(sessionId, orderedExerciseIds, finishedAt, null);
+    }
+
+    /* Finish also ticks the workout off on the calendar (completeOnCalendar)
+       when the app asks: scheduledWorkoutId is the plan it was started from,
+       or null. Asked for, so an older app that still does it itself after
+       finishing doesn't get a second Done entry. */
+    public record FinishCalendar(Long scheduledWorkoutId) {}
 
     /* finishedAt: when the workout ended, if not now. Auto-end sends the
        last activity, so the hours it sat idle don't count. Kept between
-       the start and now. */
+       the start and now. calendar: null to leave the calendar alone. */
     @Transactional
-    public Session finishSession(Long sessionId, List<Long> orderedExerciseIds, Instant finishedAt) {
+    public Session finishSession(Long sessionId, List<Long> orderedExerciseIds, Instant finishedAt, FinishCalendar calendar) {
         Optional<Session> claimed = claimFinish(sessionId);
         if (claimed.isEmpty()) return ownedSession(sessionId);
         Session session = claimed.get();
@@ -303,7 +317,7 @@ public class SessionService {
         } else {
             exercisesById.putAll(currentById);
         }
-        return writeFinish(session, exercisesById, finishedAt);
+        return writeFinish(session, exercisesById, finishedAt, calendar);
     }
 
     /* Finish with exactly the exercises done today, in order: the live
@@ -313,6 +327,12 @@ public class SessionService {
        otherwise the workout is left as it was ("today only"). */
     @Transactional
     public Session finishWithExercises(Long sessionId, List<Long> exerciseIds, boolean updateWorkout, Instant finishedAt) {
+        return finishWithExercises(sessionId, exerciseIds, updateWorkout, finishedAt, null);
+    }
+
+    @Transactional
+    public Session finishWithExercises(Long sessionId, List<Long> exerciseIds, boolean updateWorkout, Instant finishedAt,
+                                       FinishCalendar calendar) {
         Optional<Session> claimed = claimFinish(sessionId);
         if (claimed.isEmpty()) return ownedSession(sessionId);
         Session session = claimed.get();
@@ -321,7 +341,7 @@ public class SessionService {
         if (updateWorkout && !exercisesById.isEmpty()) {
             setWorkoutExercises(session.getWorkout(), new ArrayList<>(exercisesById.values()));
         }
-        return writeFinish(session, exercisesById, finishedAt);
+        return writeFinish(session, exercisesById, finishedAt, calendar);
     }
 
     /* Marks the account's session finished with one statement that changes
@@ -401,7 +421,7 @@ public class SessionService {
 
     // The end of both finishes: the end time, the history snapshot (the
     // given exercises, then any other with a set logged today), finished.
-    private Session writeFinish(Session session, Map<Long, Exercise> exercisesById, Instant finishedAt) {
+    private Session writeFinish(Session session, Map<Long, Exercise> exercisesById, Instant finishedAt, FinishCalendar calendar) {
         Instant now = Instant.now();
         Instant end = finishedAt == null || finishedAt.isAfter(now) ? now : finishedAt;
         if (session.getStartedAt() != null && end.isBefore(session.getStartedAt())) end = session.getStartedAt();
@@ -429,7 +449,51 @@ public class SessionService {
         session.setFinished(true);
         Session saved = sessionRepository.save(session);
         applyPendingLogTypes();
+        if (calendar != null) completeOnCalendar(saved, calendar.scheduledWorkoutId());
         return saved;
+    }
+
+    /* The calendar after a finish, in the same transaction (the app did this
+       itself, a request at a time, until finishing became one request):
+       - started from a plan (scheduledWorkoutId): that entry becomes
+         COMPLETED, linked to the session. If it has gone since (the repeat
+         was stopped), as if started without one.
+       - the same workout PLANNED or SKIPPED that day and not yet done (the
+         plan): it becomes COMPLETED and linked, so the calendar shows what
+         happened instead of a plan next to a completion.
+       - a repeat rule's day nobody has saved (no id): a COMPLETED entry
+         with its repeatDate, so the rule stops drawing that day.
+       - otherwise a new COMPLETED entry. An existing COMPLETED one belongs
+         to another session (the same workout twice in a day). */
+    private void completeOnCalendar(Session session, Long scheduledWorkoutId) {
+        Workout workout = session.getWorkout();
+        if (workout == null || session.getDate() == null) return;
+        if (scheduledWorkoutId != null) {
+            Optional<ScheduledWorkout> plan = scheduledWorkoutRepository.findByIdAndUserId(scheduledWorkoutId, CurrentUser.id());
+            if (plan.isPresent()) {
+                markDone(plan.get(), session);
+                return;
+            }
+        }
+        ScheduledWorkout match = calendarPlans.on(session.getDate()).stream()
+            .filter(s -> workout.getId().equals(s.getWorkoutId())
+                && s.getStatus() != ScheduleStatus.COMPLETED && s.getSessionId() == null)
+            .findFirst().orElse(null);
+        if (match != null && match.getId() != null) {
+            markDone(match, session);
+            return;
+        }
+        ScheduledWorkout done = new ScheduledWorkout();
+        done.setDate(session.getDate());
+        done.setWorkout(workout);
+        done.setRepeatDate(match != null ? match.getRepeatDate() : null);
+        markDone(done, session);
+    }
+
+    private void markDone(ScheduledWorkout entry, Session session) {
+        entry.setStatus(ScheduleStatus.COMPLETED);
+        entry.setSession(session);
+        scheduledWorkoutRepository.save(entry);
     }
 
     // The exercise as it is now, as this session's record of it (its history snapshot).

@@ -1,16 +1,9 @@
 import { state, findWorkout, clearCurrentSession } from "../state.js";
 import {
-    fetchWorkoutExercises,
-    fetchLastSets,
-    fetchSessionSets,
+    fetchStartData,
     finishSession,
-    updateSchedule,
-    fetchSchedulesByDate,
-    createSchedule,
     saveRepeatDay,
     setWorkoutExerciseList,
-    fetchLastDone,
-    fetchExercise,
     deleteSet,
     ApiError
 } from "../api.js";
@@ -103,59 +96,44 @@ async function prepareStart(workoutId, options) {
         // Started from a plan: that one. Otherwise (Resume, a reload, the
         // workout list) the plan this workout in progress came from, if any.
         let scheduledWorkoutId = schedule ? schedule.id : workoutPlanId(workout.id);
-        let exercises;
+        // Otherwise the session is created lazily, when the first set is logged;
+        // until then the workout is only "started" (remembered on the device).
+        const resumeSessionId = state.currentSessionId;
+        // Exercises added, replaced or removed earlier in this workout.
+        const live = loadLiveExercises(workout.id);
+        /* One request for the page (and saving a repeat day's plan beside
+           it): the exercises, today's list, last time's sets, where the
+           others were last done, and when resuming the sets logged. */
+        let data;
         try {
-            if (schedule && scheduledWorkoutId === null) {
-                scheduledWorkoutId = await withinStartLimit(saveRepeatDay(schedule));
-            }
-            exercises = await withinStartLimit(fetchWorkoutExercises(workout.id));
+            const [planId, startData] = await withinStartLimit(Promise.all([
+                schedule && scheduledWorkoutId === null ? saveRepeatDay(schedule) : Promise.resolve(scheduledWorkoutId),
+                fetchStartData(workout.id, live ? live.ids : null, resumeSessionId)
+            ]));
+            scheduledWorkoutId = planId;
+            data = startData;
         } catch (e) {
             await showConfirmModal("Couldn't start this workout. Check your connection and try again.", "OK");
             return null;
         }
-
-        // Otherwise the session is created lazily, when the first set is logged;
-        // until then the workout is only "started" (remembered on the device).
-        const resumeSessionId = state.currentSessionId;
         // Typed-but-unsaved values belong to the workout in progress; opening
         // any other one (or this one afresh, e.g. the next day) drops them.
         if (resumeSessionId === null && getStartedWorkoutId() !== workout.id) clearDrafts();
         if (resumeSessionId === null) markWorkoutStarted(workout.id, undefined, scheduledWorkoutId);
         else clearStartedWorkout();
 
-        // Exercises added, replaced or removed earlier in this workout.
-        const workoutIds = exercises.map(e => e.id);
-        const live = loadLiveExercises(workout.id);
-        if (live) {
-            try {
-                exercises = await withinStartLimit(todaysExercises(exercises, live.ids));
-            } catch (e) {
-                await showConfirmModal("Couldn't start this workout. Check your connection and try again.", "OK");
-                return null;
-            }
-        }
-
+        const workoutIds = data.workoutExercises.map(e => e.id);
+        const exercises = data.exercises;
         exercises.forEach(ex => ex.sets = []);
         workout.exercises = exercises;
 
-        return { workout, scheduledWorkoutId, resumeSessionId, workoutIds };
+        return { workout, scheduledWorkoutId, resumeSessionId, workoutIds, data };
     } finally {
         if (button) {
             button.innerHTML = buttonHtml;
             button.disabled = false;
         }
     }
-}
-
-/* Today's list in order: the workout's own exercises where they're still in
-   it, the others (added or swapped in) fetched. One that's gone from the
-   library (404) is left out; anything else failing fails the start. */
-async function todaysExercises(workoutExercises, ids) {
-    const byId = new Map(workoutExercises.map(e => [e.id, e]));
-    const list = await Promise.all(ids.map(id => byId.has(id)
-        ? byId.get(id)
-        : fetchExercise(id).catch(e => { if (e instanceof ApiError && e.status === 404) return null; throw e; })));
-    return list.filter(Boolean);
 }
 
 /* options (optional):
@@ -194,7 +172,7 @@ export async function startWorkout(workoutId, options) {
     }
     if (prepared === null) return false;
 
-    const { workout, scheduledWorkoutId, resumeSessionId, workoutIds } = prepared;
+    const { workout, scheduledWorkoutId, resumeSessionId, workoutIds, data } = prepared;
     const onComplete = options && options.onComplete
         ? options.onComplete
         : renderWorkouts;
@@ -543,21 +521,15 @@ export async function startWorkout(workoutId, options) {
         }
     }
 
-    // One round-trip per exercise, so fetch them all at once rather than
-    // awaiting each in turn. When resuming, "last time" means before this
-    // session, and the session's own sets fill the rows.
-    const [lastSetsByExercise, resumedSets] = await Promise.all([
-        Promise.all(workout.exercises.map(ex =>
-            fetchLastSets(workout.id, ex.id, resumeSessionId ?? undefined))),
-        resumeSessionId !== null ? fetchSessionSets(resumeSessionId) : Promise.resolve([])
-    ]);
-    // Never done in this workout (added or swapped in today, or new to it):
-    // the hints come from the last time it was done in any workout, and the
-    // card says where. A failure here just means no hints.
-    const lastDoneElsewhere = await Promise.all(workout.exercises.map((ex, i) =>
-        lastSetsByExercise[i].length > 0
-            ? null
-            : fetchLastDone(ex.id, resumeSessionId ?? undefined).catch(() => null)));
+    // From the start's one request (prepareStart): last time's sets per
+    // exercise (when resuming, before this session), and the session's own
+    // sets to fill the rows. Never done in this workout (added or swapped
+    // in today, or new to it): the hints come from the last time it was
+    // done in any workout, and the card says where.
+    const lastSetsByExercise = workout.exercises.map(ex => data.lastSets[ex.id] || []);
+    const resumedSets = data.sessionSets || [];
+    const lastDoneElsewhere = workout.exercises.map((ex, i) =>
+        lastSetsByExercise[i].length > 0 ? null : (data.lastDone[ex.id] ?? null));
 
     for (let i = 0; i < workout.exercises.length; i++) {
         const exercise = workout.exercises[i];
@@ -682,7 +654,9 @@ export async function startWorkout(workoutId, options) {
             exact = { exerciseIds: ids, updateWorkout: false };
         }
         try {
-            await finishSession(sessionId, ids, undefined, exact);
+            // One request: the session and the calendar (the plan it was
+            // started from, the day's plan, or a new Done entry).
+            await finishSession(sessionId, ids, undefined, exact, scheduledWorkoutId);
         } catch (e) {
             // Keep the session in progress (resumable) and stay on the preview.
             await showConfirmModal("Couldn't finish the workout. Check your connection and try again.", "OK");
@@ -692,7 +666,6 @@ export async function startWorkout(workoutId, options) {
         clearDrafts();
         stopRest();
         setNavVisible(true);
-        await syncCalendarOnFinish(workout.id, sessionId, sessionDate, scheduledWorkoutId);
         // After the last change Finish makes: Home is ready by Back.
         warmHome();
         // done=1: a reload comes back to this same just-finished summary.
@@ -704,41 +677,4 @@ export async function startWorkout(workoutId, options) {
             reopen: function() { return viewSessionSummary(workout.id, sessionId, sessionDate, onComplete, route); }
         });
     }
-}
-
-/* Best-effort calendar sync on workout finish.
-   - Started-from-schedule: PATCH that row to COMPLETED + link sessionId. If it
-     has gone since (the repeat was stopped), carry on as ad-hoc.
-   - Ad-hoc, same workout PLANNED or SKIPPED on the session date (the plan,
-     not yet done): PATCH it to COMPLETED + link sessionId, so the calendar
-     shows what happened instead of a plan next to a completion.
-   - Ad-hoc on a repeat rule's unsaved day (id null, so nothing to PATCH): POST
-     a COMPLETED row with its repeatDate, so the rule stops drawing that day.
-   - Otherwise POST a new COMPLETED row carrying sessionId. In particular an
-     existing COMPLETED row belongs to another session (same workout twice in
-     a day) and must not be taken over.
-   The sessionId link lets the calendar's day modal open the session summary
-   when the user taps a COMPLETED row. Failures are swallowed — the workout
-   summary still renders. */
-export async function syncCalendarOnFinish(workoutId, sessionId, date, scheduledWorkoutId) {
-    try {
-        if (scheduledWorkoutId !== null) {
-            const resp = await updateSchedule(scheduledWorkoutId, { status: "COMPLETED", sessionId: sessionId });
-            if (resp.status !== 404) return;
-        }
-        const existing = await fetchSchedulesByDate(date);
-        const match = existing.find(s =>
-            s.workoutId === workoutId && s.status !== "COMPLETED" && s.sessionId == null);
-        if (match && match.id !== null) {
-            await updateSchedule(match.id, { status: "COMPLETED", sessionId: sessionId });
-        } else {
-            await createSchedule({
-                date: date,
-                workoutId: workoutId,
-                status: "COMPLETED",
-                sessionId: sessionId,
-                repeatDate: match ? match.repeatDate : null
-            });
-        }
-    } catch (e) { /* swallow */ }
 }

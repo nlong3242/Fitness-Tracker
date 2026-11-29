@@ -60,11 +60,14 @@ run({ prefix: "planlink", workoutName: "Linked Day", exercises: 1 }, "#/home", a
     await page.click("#summary-finish-btn");
     const choice = await page.waitForSelector(".modal-choice", { timeout: 1500 }).catch(() => null);
     if (choice) await choice.click();
-    await finished;
+    const finishBody = JSON.parse((await finished).request().postData() || "{}");
     await page.waitForSelector("#summary-back-btn", { visible: true });
     await t.settle();
-    check("Finish ticks off that plan by its id, without searching the day",
-        calendarCalls.join() === `PATCH /${plan.id}`, calendarCalls.join(" | "));
+    // The server ticks it off in the finish request itself (one round trip).
+    check("Finish ticks off that plan by its id, in the finish request",
+        finishBody.syncCalendar === true && finishBody.scheduledWorkoutId === plan.id, JSON.stringify(finishBody));
+    check("…without the app searching the day or patching the calendar itself",
+        calendarCalls.length === 0, calendarCalls.join(" | "));
     const rows = await t.api("GET", `/scheduled-workouts/by-date/${today}`);
     check("…so the plan is done and linked, with no second entry",
         rows.length === 1 && rows[0].id === plan.id && rows[0].status === "COMPLETED" && rows[0].sessionId === session.id, JSON.stringify(rows));

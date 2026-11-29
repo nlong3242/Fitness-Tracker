@@ -2,7 +2,6 @@ import { state, findWorkout, clearCurrentSession } from "./state.js";
 import { finishSession } from "./api.js";
 import { clearStartedWorkout } from "./session.js";
 import { clearDrafts, loadLiveExercises } from "./drafts.js";
-import { syncCalendarOnFinish } from "./views/activeWorkout.js";
 import { setActiveTab } from "./components/bottomNav.js";
 import { updateLiveIndicator } from "./components/liveWorkout.js";
 import { showConfirmModal } from "./components/modals.js";
@@ -25,7 +24,6 @@ export async function endIdleWorkout() {
 
     ending = true;
     const sessionId = state.currentSessionId;
-    const sessionDate = state.currentSessionDate;
     const workoutId = state.currentWorkoutId;
     try {
         // null order: the server uses the workout's own exercise order,
@@ -34,12 +32,12 @@ export async function endIdleWorkout() {
         // ended at the last set, not now: the idle hours aren't workout time.
         const live = loadLiveExercises(workoutId);
         const exact = live ? { exerciseIds: live.ids, updateWorkout: false } : null;
+        // The calendar is ticked off in the same request.
         await finishSession(sessionId, null, state.currentLastActivityAt, exact);
     } catch (e) {
         ending = false; // offline etc.: still in progress, try again next check
         return;
     }
-    await syncCalendarOnFinish(workoutId, sessionId, sessionDate, null);
     clearCurrentSession();
     clearStartedWorkout();
     clearDrafts();

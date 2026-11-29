@@ -1,0 +1,136 @@
+package com.tsu2track.fitness_tracker;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.util.List;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.transaction.annotation.Transactional;
+
+import com.jayway.jsonpath.JsonPath;
+
+/* GET /workouts/{id}/start-data: what the live workout page needs to open,
+   in one request (WorkoutStartController): the workout's exercises, today's
+   list, last time's sets, where the others were last done, and when
+   resuming the sets already logged. */
+@SpringBootTest
+@AutoConfigureMockMvc
+@Transactional
+class WorkoutStartWebTest {
+
+    @Autowired MockMvc mvc;
+
+    private String bearer;
+    private long upper;
+    private long other;
+    private long bench;
+    private long row;
+    private long curl;
+
+    @BeforeEach
+    void setUp() throws Exception {
+        bearer = signup("start-data@example.com");
+        upper = id(send(post("/workouts"), "{\"name\": \"Upper\"}"));
+        other = id(send(post("/workouts"), "{\"name\": \"Arms\"}"));
+        bench = id(send(post("/workouts/" + upper + "/exercises"), "{\"name\": \"Bench\", \"category\": \"CHEST\"}"));
+        row = id(send(post("/workouts/" + upper + "/exercises"), "{\"name\": \"Row\", \"category\": \"BACK\"}"));
+        curl = id(send(post("/workouts/" + other + "/exercises"), "{\"name\": \"Curl\", \"category\": \"ARMS\"}"));
+        // Bench done in Upper; Row never anywhere; Curl only in Arms.
+        done(upper, bench, 80);
+        done(other, curl, 15);
+    }
+
+    @Test
+    void theWorkoutsListWithLastTimesSetsAndWhereTheOthersWereDone() throws Exception {
+        String json = start(upper, "");
+
+        assertThat(ids(json, "$.workoutExercises[*].id")).containsExactly(bench, row);
+        assertThat(ids(json, "$.exercises[*].id")).containsExactly(bench, row);
+        List<Number> benchWeights = JsonPath.read(json, "$.lastSets." + bench + "[*].weight");
+        assertThat(benchWeights).extracting(Number::doubleValue).containsExactly(80.0);
+        List<Object> rowSets = JsonPath.read(json, "$.lastSets." + row);
+        assertThat(rowSets).isEmpty();
+        // Bench has last time's sets here, so no lastDone; Row was never done.
+        assertThat((Object) JsonPath.read(json, "$.lastDone")).asString().doesNotContain("\"" + bench + "\"");
+        assertThat((Object) JsonPath.read(json, "$.lastDone." + row)).isNull();
+        assertThat((List<?>) JsonPath.read(json, "$.sessionSets")).isEmpty();
+    }
+
+    @Test
+    void todaysListWithAnAddedExerciseDoneElsewhereAndAGoneOneLeftOut() throws Exception {
+        String json = start(upper, "?ids=" + row + "," + curl + ",999999");
+
+        assertThat(ids(json, "$.workoutExercises[*].id")).containsExactly(bench, row);
+        assertThat(ids(json, "$.exercises[*].id")).containsExactly(row, curl);
+        assertThat((String) JsonPath.read(json, "$.lastDone." + curl + ".workoutName")).isEqualTo("Arms");
+        List<Number> curlWeights = JsonPath.read(json, "$.lastDone." + curl + ".sets[*].weight");
+        assertThat(curlWeights).extracting(Number::doubleValue).containsExactly(15.0);
+    }
+
+    @Test
+    void resumingTheSetsAlreadyLoggedAndLastTimeBeforeThisSession() throws Exception {
+        long session = id(send(post("/workouts/" + upper + "/sessions"), "{}"));
+        send(post("/sessions/" + session + "/sets?exerciseId=" + bench), "{\"weight\": 90, \"reps\": 3}");
+
+        String json = start(upper, "?beforeSessionId=" + session);
+
+        List<Number> logged = JsonPath.read(json, "$.sessionSets[*].weight");
+        assertThat(logged).extracting(Number::doubleValue).containsExactly(90.0);
+        List<Number> last = JsonPath.read(json, "$.lastSets." + bench + "[*].weight");
+        assertThat(last).extracting(Number::doubleValue).containsExactly(80.0);
+    }
+
+    @Test
+    void anotherAccountsWorkoutIsNotFound() throws Exception {
+        String theirs = signup("start-data-other@example.com");
+        mvc.perform(get("/workouts/" + upper + "/start-data").header("Authorization", theirs))
+            .andExpect(status().isNotFound());
+    }
+
+    // --- helpers ---
+
+    private void done(long workout, long exercise, double weight) throws Exception {
+        long session = id(send(post("/workouts/" + workout + "/sessions"), "{}"));
+        send(post("/sessions/" + session + "/sets?exerciseId=" + exercise), "{\"weight\": " + weight + ", \"reps\": 5}");
+        send(post("/sessions/" + session + "/finish"), "{}");
+    }
+
+    private String start(long workout, String query) throws Exception {
+        return mvc.perform(get("/workouts/" + workout + "/start-data" + query).header("Authorization", bearer))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+    }
+
+    private static List<Long> ids(String json, String path) {
+        List<Number> found = JsonPath.read(json, path);
+        return found.stream().map(Number::longValue).toList();
+    }
+
+    private String send(MockHttpServletRequestBuilder request, String body) throws Exception {
+        return mvc.perform(request.header("Authorization", bearer)
+                .contentType(MediaType.APPLICATION_JSON).content(body))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+    }
+
+    private static long id(String json) {
+        return ((Number) JsonPath.read(json, "$.id")).longValue();
+    }
+
+    private String signup(String email) throws Exception {
+        String json = mvc.perform(post("/auth/signup").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\": \"" + email + "\", \"password\": \"password123\", \"inviteCode\": \""
+                    + TestAuth.INVITE_CODE + "\"}"))
+            .andExpect(status().isCreated())
+            .andReturn().getResponse().getContentAsString();
+        return "Bearer " + JsonPath.read(json, "$.token");
+    }
+}

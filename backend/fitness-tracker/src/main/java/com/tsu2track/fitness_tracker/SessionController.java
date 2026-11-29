@@ -198,6 +198,14 @@ public class SessionController {
         private List<Long> exerciseIds;
         private boolean updateWorkout;
         private Instant finishedAt;
+        // Tick it off on the calendar too (SessionService.completeOnCalendar):
+        // the app sends this; scheduledWorkoutId is the plan it was started from.
+        private boolean syncCalendar;
+        private Long scheduledWorkoutId;
+        public boolean isSyncCalendar() { return syncCalendar; }
+        public void setSyncCalendar(boolean syncCalendar) { this.syncCalendar = syncCalendar; }
+        public Long getScheduledWorkoutId() { return scheduledWorkoutId; }
+        public void setScheduledWorkoutId(Long scheduledWorkoutId) { this.scheduledWorkoutId = scheduledWorkoutId; }
         public List<Long> getOrderedExerciseIds() { return orderedExerciseIds; }
         public void setOrderedExerciseIds(List<Long> orderedExerciseIds) { this.orderedExerciseIds = orderedExerciseIds; }
         public List<Long> getExerciseIds() { return exerciseIds; }
@@ -211,11 +219,13 @@ public class SessionController {
     @PostMapping("/sessions/{sessionId}/finish")
     public Session finishSession(@PathVariable Long sessionId, @RequestBody(required = false) @Valid FinishBody body) {
         if (body == null) return sessionService.finishSession(sessionId, null, null);
+        SessionService.FinishCalendar calendar = body.isSyncCalendar()
+            ? new SessionService.FinishCalendar(body.getScheduledWorkoutId()) : null;
         if (body.getExerciseIds() != null) {
             return sessionService.finishWithExercises(sessionId, body.getExerciseIds(),
-                body.isUpdateWorkout(), body.getFinishedAt());
+                body.isUpdateWorkout(), body.getFinishedAt(), calendar);
         }
-        return sessionService.finishSession(sessionId, body.getOrderedExerciseIds(), body.getFinishedAt());
+        return sessionService.finishSession(sessionId, body.getOrderedExerciseIds(), body.getFinishedAt(), calendar);
     }
 
     public static class ExerciseListBody {

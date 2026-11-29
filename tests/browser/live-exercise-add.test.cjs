@@ -3,7 +3,7 @@
    without today's exercises. The new ones go at the end, today only, and
    survive a reload; Finish records them while the workout stays as it was. */
 const { run } = require("./harness.cjs");
-const { pickerStrip } = require("./pickerStrip.cjs");
+const { pickerDock } = require("./pickerDock.cjs");
 
 run({ prefix: "liveadd", workoutName: "Live Add", exercises: 2 }, "#/workouts", async t => {
     const { page, check, workout } = t;
@@ -92,11 +92,40 @@ run({ prefix: "liveadd", workoutName: "Live Add", exercises: 2 }, "#/workouts", 
     check("the button says Add 2 exercises",
         await t.waitFor(() => document.getElementById("picker-add-btn").textContent === "Add 2 exercises"),
         await page.$eval("#picker-add-btn", b => b.textContent));
-    // The Add bar slides up; measure it once it has stopped.
+    // The Add card slides up; measure it once it has stopped.
     await t.waitFor(() => document.getAnimations().every(a => a.playState !== "running" || a.effect.getTiming().iterations === Infinity));
-    const strip = await pickerStrip(page);
-    check("Add floats on a page-like strip from its top edge to the tab bar, grid lined up, nothing showing through",
-        strip.shown && strip.pageLike && strip.fromBarTop && strip.toNav && strip.gridOk && strip.covered, JSON.stringify(strip));
+    const dock = await pickerDock(page);
+    check("Add: Create Workout's card, rounded and on screen, with a soft button and ⌃",
+        dock.shown && dock.rounded && !dock.bare && dock.onScreen && dock.softButton && dock.up, JSON.stringify(dock));
+    check("numbered on from the 2 already in it: chips 3, 4 and the ticks the same",
+        dock.chips.join() === "3,4" && [...dock.ticks].sort().join() === "3,4", JSON.stringify(dock));
+
+    // ⌃: Create Workout's sheet, numbered on too; ✕ on a row unticks it
+    // (the numbers follow), and ticking it again puts it back at the end.
+    await page.click("#picker-up");
+    await page.waitForSelector(".sheet-backdrop.open #cw-picked-list li");
+    await t.settle();
+    const sheetRows = () => page.$$eval("#cw-picked-list li", r => r.map(li =>
+        li.querySelector(".wd-num").textContent + " " + li.querySelector(".wd-row-name").textContent));
+    let inSheet = await sheetRows();
+    check("⌃ opens the picked sheet: 3 and 4, in the order ticked",
+        inSheet.join("|") === `3 ${added[0]}|4 ${added[1]}` && (await page.$eval("#cw-picked-title", e => e.textContent)) === "2 picked",
+        JSON.stringify(inSheet));
+    await t.shot("live-add-03-picked-sheet");
+    await page.click("#cw-picked-list li:first-child .cw-picked-x");
+    await t.settle();
+    inSheet = await sheetRows();
+    const afterX = await pickerDock(page);
+    check("✕ on the first: the other moves up to 3, in the sheet, the chips and its tick",
+        inSheet.join("|") === `3 ${added[1]}` && afterX.chips.join() === "3" && afterX.ticks.join() === "3", JSON.stringify({ inSheet, afterX }));
+    await page.click("#cw-picked-done");
+    await t.waitFor(() => !document.querySelector(".sheet-backdrop.open"));
+    await rows[0].click();
+    const want = `3${added[1]}|4${added[0]}`;
+    check("ticked again, it goes at the end: 4",
+        await t.waitFor(w => [...document.querySelectorAll("#picker-chips .cw-chip")].map(c => c.textContent).join("|") === w, want),
+        await page.$$eval("#picker-chips .cw-chip", c => c.map(e => e.textContent).join("|")));
+    added.reverse();   // the order they'll be added in now
     await page.evaluate(() => document.getElementById("app-scroll").scrollBy(0, 300));
     await t.settle();
     await t.shot("live-add-02-picker");

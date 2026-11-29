@@ -13,7 +13,8 @@ import { renderLibraryList, libraryRowTextHtml } from "../components/libraryList
 import { SEARCH_ICON, FILTER_ICON } from "../components/filterSheet.js";
 import { NO_FILTERS, drawFilterChips, openExerciseFilters } from "../components/exerciseFilters.js";
 import { viewWorkout } from "./workoutDetail.js";
-import { alignPageStrips, alignPinnedHead } from "../utils/pageStrip.js";
+import { alignPinnedHead } from "../utils/pageStrip.js";
+import { openPickedSheet } from "../components/pickedSheet.js";
 
 const BACK_GLYPH = `<svg class="back-glyph" viewBox="0 0 10 16" aria-hidden="true"><path d="M8 2 2 8l6 6"/></svg>`;
 
@@ -21,8 +22,16 @@ const BACK_GLYPH = `<svg class="back-glyph" viewBox="0 0 10 16" aria-hidden="tru
    Laid out like the Exercises tab (views/library.js): a pinned top with
    ‹ Cancel, the title, the search with the Filters sheet and the eye and
    + Create Exercise, and the open list scrolling under it, each row with
-   a tick box. The Add / Replace bar
-   floats in once something is ticked.
+   a tick box. Once something is ticked a card floats in at the bottom,
+   like Create Workout's (workouts.css .cw-dock). Adding, each tick box
+   shows the place it'll take in the workout, carrying on from the ones
+   already there (3 in it: 4, 5, 6...), and the card shows them as
+   numbered chips with a ⌃, over Add; either opens the same sheet as
+   Create Workout's (components/pickedSheet.js) to reorder them, take one
+   out or Clear all. Replacing, a plain tick
+   and the card holds just Replace.
+   opts.startAt: how many are in the workout already (default the
+   excluded ones, which are those).
    kept: { selectedIds, filters, customOnly, query } to start from (back
    from Create Exercise). opts.single: only one can be ticked (Replace
    exercise); opts.confirmLabel(count) gives the button's text (default
@@ -47,21 +56,20 @@ export async function renderMultiSelectExercisePicker(opts, kept) {
         <button type="button" class="dashed-add-btn pinned-create-btn" id="picker-create-btn">+ Create Exercise</button>
         </div>
         <div id="picker-list" class="library-open picker-open"></div>
-        <div class="picker-action-footer page-strip">
-            <div class="picker-action-bar">
-                <button type="button" id="picker-clear-btn" aria-label="Clear selection">
-                    <svg viewBox="0 0 7 7" aria-hidden="true" fill="currentColor">
-                        ${[0, 1, 2, 3, 4, 5, 6].map(i => `<rect x="${i}" y="${i}" width="1" height="1"/><rect x="${6 - i}" y="${i}" width="1" height="1"/>`).join("")}
-                    </svg>
-                </button>
-                <button id="picker-add-btn" disabled>${escapeHtml(confirmLabel(0))}</button>
-            </div>
+        <div class="cw-dock picker-dock${opts.single ? " single" : ""}" id="picker-dock">
+            ${opts.single ? "" : `<div class="cw-tray">
+                <button type="button" class="cw-chips" id="picker-chips" aria-label="See the picked exercises"></button>
+                <button type="button" class="cw-up" id="picker-up" aria-label="See the picked exercises"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 8l4-4 4 4"/></svg></button>
+            </div>`}
+            <button type="button" id="picker-add-btn" disabled>${escapeHtml(confirmLabel(0))}</button>
         </div>
     `;
 
     const allExercises = await fetchExercises();
     const excludedIds = new Set(opts.excludedIds || []);
     const available = allExercises.filter(e => !excludedIds.has(e.id));
+    const startAt = opts.startAt ?? excludedIds.size;
+    const byId = new Map(available.map(e => [e.id, e]));
 
     const listContainer = document.getElementById("picker-list");
     // Left for another page while the list loaded.
@@ -77,16 +85,34 @@ export async function renderMultiSelectExercisePicker(opts, kept) {
     let customOnly = !!kept?.customOnly;
     const selectedIds = new Set(kept?.selectedIds || []);
 
-    // The button floats in only once something is ticked. Its text stays
-    // as it was while it slides away, rather than flashing "Add 0".
+    // The card floats in only once something is ticked. Its text and chips
+    // stay as they were while it slides away, rather than flashing "Add 0".
+    // Adding, the tick boxes show each one's place in the workout.
+    const dock = document.getElementById("picker-dock");
+    const chips = document.getElementById("picker-chips");
     function updateAddBtn() {
-        addBtn.disabled = selectedIds.size === 0;
-        addBtn.closest(".picker-action-footer").classList.toggle("shown", selectedIds.size > 0);
-        alignPageStrips();
-        if (selectedIds.size > 0) addBtn.textContent = confirmLabel(selectedIds.size);
+        const n = selectedIds.size;
+        addBtn.disabled = n === 0;
+        dock.classList.toggle("shown", n > 0);
+        if (n > 0) addBtn.textContent = confirmLabel(n);
+        if (opts.single) return;
+        const ticked = [...selectedIds].map(id => byId.get(id)).filter(Boolean);
+        if (n > 0) {
+            chips.innerHTML = ticked.map((e, i) =>
+                `<span class="cw-chip"><b>${startAt + i + 1}</b>${escapeHtml(e.name)}</span>`).join("");
+            chips.classList.toggle("overflows", chips.scrollWidth > chips.clientWidth + 1);
+        }
+        const place = new Map([...selectedIds].map((id, i) => [String(id), startAt + i + 1]));
+        for (const row of listContainer.querySelectorAll(".picker-select-row")) {
+            const at = place.get(row.dataset.id);
+            row.querySelector(".picker-checkbox").checked = !!at;
+            const num = row.querySelector(".cw-tick-n");
+            if (num) num.textContent = at || "";
+        }
     }
 
-    // A library row with a tick box where the › would be; the whole row ticks.
+    // A library row with a tick box where the › would be; the whole row
+    // ticks. Adding, the box is Create Workout's numbered one.
     function buildSelectableRow(exercise) {
         const row = document.createElement("label");
         row.className = "library-row picker-select-row";
@@ -96,6 +122,14 @@ export async function renderMultiSelectExercisePicker(opts, kept) {
         checkbox.type = "checkbox";
         checkbox.className = "picker-checkbox";
         checkbox.checked = selectedIds.has(exercise.id);
+        let box = checkbox;
+        if (!opts.single) {
+            box = document.createElement("span");
+            box.className = "cw-tick";
+            const at = [...selectedIds].indexOf(exercise.id) + 1;
+            box.appendChild(checkbox);
+            box.insertAdjacentHTML("beforeend", `<span class="cw-tick-n" aria-hidden="true">${at ? startAt + at : ""}</span>`);
+        }
         checkbox.onchange = function() {
             if (opts.single) {
                 selectedIds.clear();
@@ -107,7 +141,7 @@ export async function renderMultiSelectExercisePicker(opts, kept) {
             else selectedIds.delete(exercise.id);
             updateAddBtn();
         };
-        row.appendChild(checkbox);
+        row.appendChild(box);
         return row;
     }
 
@@ -163,12 +197,23 @@ export async function renderMultiSelectExercisePicker(opts, kept) {
         });
     };
 
-    // ✕ on the floating bar: untick everything (the bar then slides away).
-    document.getElementById("picker-clear-btn").onclick = function() {
-        selectedIds.clear();
-        for (const box of listContainer.querySelectorAll(".picker-checkbox")) box.checked = false;
-        updateAddBtn();
-    };
+    // ⌃ or the chips: the picked ones in a sheet, to reorder, take one
+    // out or Clear all (the card then slides away).
+    function openPicked() {
+        openPickedSheet({
+            get: () => [...selectedIds].map(id => byId.get(id)).filter(Boolean),
+            set: list => {
+                selectedIds.clear();
+                for (const e of list) selectedIds.add(e.id);
+            },
+            onChange: updateAddBtn,
+            startAt
+        });
+    }
+    if (!opts.single) {
+        chips.onclick = openPicked;
+        document.getElementById("picker-up").onclick = openPicked;
+    }
 
     document.getElementById("picker-cancel-btn").onclick = function() {
         opts.onCancel();
@@ -179,7 +224,6 @@ export async function renderMultiSelectExercisePicker(opts, kept) {
         addBtn.disabled = true;
         // In the order they were ticked (a Set keeps it), so the last one
         // picked ends up last in the workout, not wherever A-Z puts it.
-        const byId = new Map(available.map(e => [e.id, e]));
         const selected = [...selectedIds].map(id => byId.get(id)).filter(Boolean);
         await opts.onConfirm(selected);
     };

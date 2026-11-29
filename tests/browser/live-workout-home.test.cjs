@@ -33,7 +33,7 @@ run({ prefix: "livehome", workoutName: "Live Home", exercises: 2 }, "#/workouts"
     check("Prev / Next sits at the bottom edge", rowGap === 0, rowGap);
     await t.shot("live-home-01-exercise");
 
-    // 2. Picker from the workout: no tab bar, Add bar strip to the bottom edge
+    // 2. Picker from the workout: no tab bar, the Add card near the bottom edge
     await page.click(".workout-title-row .more-btn");
     await page.waitForSelector(".action-menu-item");
     await page.click(".action-menu-item:not(.danger)");
@@ -41,10 +41,10 @@ run({ prefix: "livehome", workoutName: "Live Home", exercises: 2 }, "#/workouts"
     check("no tab bar in the picker", !(await navShown()));
     await page.click("#picker-list .picker-select-row");
     await page.waitForSelector("#picker-add-btn:not([disabled])");
-    // The Add bar slides up; measure it once it has stopped.
+    // The Add card slides up; measure it once it has stopped.
     await t.waitFor(() => document.getAnimations().every(a => a.playState !== "running" || a.effect.getTiming().iterations === Infinity));
-    const stripGap = await page.$eval(".picker-action-footer", f => Math.round(window.innerHeight - f.getBoundingClientRect().bottom));
-    check("the picker's Add strip runs to the bottom edge", stripGap === 0, stripGap);
+    const dockGap = await page.$eval("#picker-dock", f => Math.round(window.innerHeight - f.getBoundingClientRect().bottom));
+    check("the picker's Add card floats just above the bottom edge", dockGap >= 8 && dockGap <= 20, dockGap);
     await t.shot("live-home-02-picker");
     await page.click("#picker-cancel-btn");
     await page.waitForSelector(".exercise-card.active");

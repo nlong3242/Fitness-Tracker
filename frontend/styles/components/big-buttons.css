@@ -25,7 +25,9 @@
     .notes-cancel,
     .steps-goal-save,
     .rest-timer-start,
-    .workout-card-add
+    .workout-card-add,
+    #save-workout-btn,
+    #picker-add-btn
 ) {
     border: none !important;
     border-radius: 12px !important;
@@ -48,7 +50,9 @@
     .notes-cancel,
     .steps-goal-save,
     .rest-timer-start,
-    .workout-card-add
+    .workout-card-add,
+    #save-workout-btn,
+    #picker-add-btn
 ):active:not(:disabled) {
     transform: translateY(3px) !important;
     box-shadow: none !important;
@@ -69,7 +73,9 @@
     .notes-cancel,
     .steps-goal-save,
     .rest-timer-start,
-    .workout-card-add
+    .workout-card-add,
+    #save-workout-btn,
+    #picker-add-btn
 ):disabled {
     box-shadow: none !important;
 }

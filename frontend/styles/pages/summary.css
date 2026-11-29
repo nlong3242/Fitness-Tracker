@@ -236,8 +236,7 @@
 }
 
 /* The review's Finish Workout floats at the bottom, in reach wherever the
-   page is scrolled: the same pink bar as the exercise picker's Add button
-   (.picker-action-bar), on a .page-strip (layout/page.css) that looks
+   page is scrolled, on a .page-strip (layout/page.css) that looks
    like empty page while hiding whatever scrolls under it. The tab bar is
    hidden here. */
 .summary-finish-footer {

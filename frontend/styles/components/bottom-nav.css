@@ -202,12 +202,3 @@ body:has(#app-content .task-flow) #exercise-nav-row {
     padding-bottom: max(4px, calc(env(safe-area-inset-bottom) - 18px));
 }
 
-body.nav-hidden .picker-action-footer,
-body:has(#app-content .task-flow) .picker-action-footer {
-    padding-bottom: calc(24px + env(safe-area-inset-bottom));
-}
-
-body.nav-hidden #app-content:has(.picker-action-footer),
-#app-content:has(.task-flow):has(.picker-action-footer) {
-    padding-bottom: calc(104px + env(safe-area-inset-bottom));
-}

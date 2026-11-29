@@ -4,7 +4,7 @@
    survives a reload, and Finish records exactly it while the workout
    itself stays as it was. */
 const { run } = require("./harness.cjs");
-const { pickerStrip } = require("./pickerStrip.cjs");
+const { pickerDock } = require("./pickerDock.cjs");
 
 run({ prefix: "livechg", workoutName: "Live Changes", exercises: 3 }, "#/workouts", async t => {
     const { page, check, workout } = t;
@@ -88,11 +88,12 @@ run({ prefix: "livechg", workoutName: "Live Changes", exercises: 3 }, "#/workout
     const newName = await pick.$eval(".picker-select-name", e => e.textContent.replace(/Custom$/, "").trim());
     await pick.click();
     await page.waitForSelector("#picker-add-btn:not([disabled])");
-    // The Replace bar slides up; measure it once it has stopped.
+    // The Replace card slides up; measure it once it has stopped.
     await t.waitFor(() => document.getAnimations().every(a => a.playState !== "running" || a.effect.getTiming().iterations === Infinity));
-    const strip = await pickerStrip(page);
-    check("Replace floats on a page-like strip from its top edge to the tab bar, grid lined up, nothing showing through",
-        strip.shown && strip.pageLike && strip.fromBarTop && strip.toNav && strip.gridOk && strip.covered, JSON.stringify(strip));
+    const dock = await pickerDock(page);
+    check("Replace: just the soft button floating, no card round it (no numbers, no chips, no ⌃)",
+        dock.shown && dock.bare && dock.onScreen && dock.softButton && !dock.up && dock.chips.length === 0
+        && dock.ticks.length === 1 && dock.ticks[0] === null, JSON.stringify(dock));
     await t.shot("live-changes-replace-bar");
     await page.click("#picker-add-btn");
     msg = await confirmText();

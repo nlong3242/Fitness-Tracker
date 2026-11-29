@@ -50,87 +50,47 @@
     cursor: pointer;
 }
 
-/* Add / Replace floats above the tab bar, over the list, so it's in reach
-   wherever the list is scrolled. Hidden until something is ticked, then
-   slides up (.shown, set in exercisePicker.js). It sits on a .page-strip
-   (layout/page.css) from its top border down to the tab bar, which looks
-   like empty page while hiding the rows scrolling under it. One pink bar:
-   ✕ (clear the ticks) on the left, the action filling the rest. */
-.picker-action-footer {
-    bottom: var(--nav-height);
-    padding: 0 max(16px, env(safe-area-inset-right)) 24px max(16px, env(safe-area-inset-left));
-    opacity: 0;
-    visibility: hidden;
-    transition: opacity 0.15s, visibility 0.15s;
-}
-
-.picker-action-footer.shown {
-    opacity: 1;
-    visibility: visible;
-}
-
-.picker-action-bar {
-    max-width: 468px;
-    margin: 0 auto;
-    display: flex;
-    align-items: stretch;
-    min-height: 58px;
-    background-color: var(--accent-pink);
-    border: 2px solid var(--frame);
-    border-radius: 3px;
-    box-shadow:
-        inset -2px -2px 0 var(--accent-pink-shade),
-        inset 2px 2px 0 var(--accent-pink-light),
-        0 3px 0 var(--frame),
-        0 6px 14px var(--shadow-hard);
-    overflow: hidden;
-    transform: translateY(16px);
-    transition: transform 0.15s;
-}
-
-.picker-action-footer.shown .picker-action-bar {
-    transform: none;
-}
-
-/* The two parts are flat; the bar carries the frame and bevel. */
-.picker-action-bar button,
-.picker-action-bar button:disabled {
-    background: none;
-    border: none;
-    border-radius: 0;
-    box-shadow: none;
-    color: var(--text-primary);
-    opacity: 1;
-    transform: none;
-}
-
-.picker-action-bar button:active {
-    background-color: var(--accent-pink-hover);
-}
-
-#picker-clear-btn {
-    flex: 0 0 58px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 0;
-}
-
-#picker-clear-btn svg {
-    display: block;
-    width: 21px;
-    height: 21px;
-}
-
-/* Label centred on the whole bar, not just the part right of the ✕. */
+/* Add / Replace: Create Workout's card (workouts.css .cw-dock), floating
+   in once something is ticked. Adding: the ticked ones as numbered chips
+   with a round ⌃ (the picked sheet), over Add. Replacing: just Replace. */
 #picker-add-btn {
-    flex: 1;
-    padding: 12px 58px 12px 0;
+    display: block;
+    width: 100%;
+    min-height: 52px;
+    padding: 12px;
     font-size: 1.2em;
     text-align: center;
+    border-radius: 12px;
 }
 
-/* Room for the last rows to scroll up clear of the floating button. */
-#app-content:has(.picker-action-footer) {
-    padding-bottom: calc(var(--nav-height) + 104px);
+#picker-add-btn:disabled {
+    background-color: var(--accent-pink);
+    color: var(--text-primary);
+}
+
+/* Replacing: no card round it, just the button floating on its own. */
+.picker-dock.single {
+    padding: 0;
+    background: none;
+    border: none;
+    box-shadow: none;
+}
+
+.picker-dock.single #picker-add-btn {
+    box-shadow:
+        0 3px 0 rgba(74, 42, 34, 0.24),
+        0 8px 18px rgba(74, 42, 34, 0.2) !important;
+}
+
+.picker-dock.single #picker-add-btn:active:not(:disabled) {
+    box-shadow: none !important;
+}
+
+/* Room for the last rows to scroll up clear of the card. */
+#app-content:has(.picker-dock) {
+    padding-bottom: calc(150px + env(safe-area-inset-bottom));
+}
+
+#app-content:has(.picker-dock.single) {
+    padding-bottom: calc(100px + env(safe-area-inset-bottom));
 }

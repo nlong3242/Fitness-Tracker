@@ -21,13 +21,13 @@ import { renderExerciseCreatePage } from "./exerciseEdit.js";
 import { renderLibraryList, libraryRowTextHtml } from "../components/libraryList.js";
 import { NO_FILTERS as NO_EXERCISE_FILTERS, drawFilterChips, openExerciseFilters } from "../components/exerciseFilters.js";
 import { alignPinnedHead } from "../utils/pageStrip.js";
-import { attachLongPressDrag } from "../utils/dragDrop.js";
 import { viewPastSessions } from "./pastSessions.js";
 import { startWorkout } from "./activeWorkout.js";
-import { escapeHtml, formatShortDate, formatCategoryLabel } from "../utils/format.js";
+import { escapeHtml, formatShortDate } from "../utils/format.js";
 import { pixelArt } from "../utils/pixelArt.js";
 import { workoutTypeTag, attachTypeSelect, workoutTypeLabel, UNCATEGORISED, WORKOUT_TYPES } from "../components/workoutType.js";
-import { SEARCH_ICON, FILTER_ICON, openFilterSheet, openSheet } from "../components/filterSheet.js";
+import { SEARCH_ICON, FILTER_ICON, openFilterSheet } from "../components/filterSheet.js";
+import { openPickedSheet } from "../components/pickedSheet.js";
 import { renderCustomToggle } from "../components/categoryPills.js";
 import { setRoute } from "../router.js";
 
@@ -451,75 +451,13 @@ export function renderCreateWorkoutPage(initialState, options) {
     });
     updatePicked();
 
-    /* The picked ones in a sheet (filterSheet.js openSheet), in workout
-       order, numbered as on the workout's page: hold a row to move it, ✕
-       to take it out (unticked in the library too), Clear all. Emptied, it
-       closes. */
+    // The picked ones in a sheet: reorder, remove, Clear all.
     function openPicked() {
-        if (draft.pendingExercises.length === 0) return;
-        let sheet;
-        function draw() {
-            const n = draft.pendingExercises.length;
-            if (n === 0) { sheet.close(); return; }
-            sheet.backdrop.querySelector("#cw-picked-title").textContent = `${n} picked`;
-            sheet.backdrop.querySelector("#cw-picked-sub").textContent = n > 1 ? "In workout order · hold to reorder" : "In workout order";
-            const list = sheet.backdrop.querySelector("#cw-picked-list");
-            list.innerHTML = "";
-            draft.pendingExercises.forEach(function(exercise, i) {
-                const item = document.createElement("li");
-                item.className = "exercise-row draggable-row";
-                const sub = [exercise.category ? formatCategoryLabel(exercise.category) : null,
-                    exercise.equipment && exercise.equipment !== "None" ? exercise.equipment : null].filter(Boolean).join(" · ");
-                item.innerHTML = `
-                    <span class="wd-num">${i + 1}</span>
-                    <span class="wd-row-text">
-                        <span class="wd-row-name">${escapeHtml(exercise.name)}</span>
-                        ${sub ? `<span class="wd-sub">${escapeHtml(sub)}</span>` : ""}
-                    </span>
-                    <button type="button" class="cw-picked-x" aria-label="Remove ${escapeHtml(exercise.name)}"><svg viewBox="0 0 7 7" aria-hidden="true" fill="currentColor">${[0, 1, 2, 3, 4, 5, 6].map(k => `<rect x="${k}" y="${k}" width="1" height="1"/><rect x="${6 - k}" y="${k}" width="1" height="1"/>`).join("")}</svg></button>`;
-                item.querySelector(".cw-picked-x").onclick = function() {
-                    draft.pendingExercises = draft.pendingExercises.filter(e => e.id !== exercise.id);
-                    updatePicked();
-                    draw();
-                };
-                if (n > 1) {
-                    attachLongPressDrag(item, {
-                        onReorder: function(from, to) {
-                            const [moved] = draft.pendingExercises.splice(from, 1);
-                            draft.pendingExercises.splice(to, 0, moved);
-                            updatePicked();
-                            draw();
-                        }
-                    });
-                }
-                list.appendChild(item);
-            });
-            sheet.refit();
-        }
-        sheet = openSheet({
-            label: "Picked exercises",
-            className: "cw-picked-sheet",
-            noDragFrom: "#cw-picked-list",
-            html: `
-                <div class="sheet-head cw-picked-head">
-                    <div>
-                        <h2 class="sheet-title" id="cw-picked-title"></h2>
-                        <p class="cw-picked-sub" id="cw-picked-sub"></p>
-                    </div>
-                    <button type="button" class="sheet-clear" id="cw-picked-clear">Clear all</button>
-                </div>
-                <div class="sheet-body"><ul id="cw-picked-list"></ul></div>
-                <button type="button" class="sheet-show" id="cw-picked-done">Done</button>`,
-            fill: function(b, close) {
-                b.querySelector("#cw-picked-clear").onclick = function() {
-                    draft.pendingExercises = [];
-                    updatePicked();
-                    close();
-                };
-                b.querySelector("#cw-picked-done").onclick = function() { close(); };
-            }
+        openPickedSheet({
+            get: () => draft.pendingExercises,
+            set: list => { draft.pendingExercises = list; },
+            onChange: updatePicked
         });
-        draw();
     }
     chips.onclick = openPicked;
     document.getElementById("cw-up").onclick = openPicked;

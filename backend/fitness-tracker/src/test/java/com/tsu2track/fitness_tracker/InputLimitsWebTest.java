@@ -5,6 +5,7 @@ import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -87,6 +88,42 @@ class InputLimitsWebTest {
         long set = id(call(post(url), "{\"weight\": 50, \"reps\": 5}"));
         call(put("/sets/" + set), "{\"weight\": 1e9, \"reps\": 5}").andExpect(status().isBadRequest());
         call(put("/sets/" + set), "{\"weight\": 50, \"reps\": 99999}").andExpect(status().isBadRequest());
+    }
+
+    // --- whole numbers stay whole: 5.5 reps was cut to 5, 150.5 cm taken ---
+
+    @Test
+    void aDecimalInAWholeNumberFieldIsRejected() throws Exception {
+        long session = id(call(post("/workouts/" + workout + "/sessions"), "{}"));
+        String url = "/sessions/" + session + "/sets?exerciseId=" + exercise;
+
+        expectInvalid(call(post(url), "{\"weight\": 50, \"reps\": 5.5}"), "reps");
+        long set = id(call(post(url), "{\"weight\": 50.5, \"reps\": 5}"));   // weight may be a decimal
+        expectInvalid(call(put("/sets/" + set), "{\"weight\": 50, \"reps\": 6.5}"), "reps");
+        call(get("/sessions/" + session + "/sets"), null).andExpect(status().isOk())
+            .andExpect(jsonPath("$", hasSize(1)))
+            .andExpect(jsonPath("$[0].reps").value(5));
+
+        expectInvalid(call(put("/profile"), "{\"name\": \"P\", \"heightCm\": 150.5}"), "heightCm");
+        expectInvalid(call(put("/profile"), "{\"name\": \"P\", \"weeklyGoal\": 3.5}"), "weeklyGoal");
+        call(put("/profile"), "{\"name\": \"P\", \"heightCm\": 150, \"weeklyGoal\": 3}").andExpect(status().isOk())
+            .andExpect(jsonPath("$.heightCm").value(150));
+        expectInvalid(call(put("/profile/rest-seconds"), "{\"seconds\": 90.5}"), "seconds");
+        call(put("/profile/rest-seconds"), "{\"seconds\": 90}").andExpect(status().isOk());
+        expectInvalid(call(put("/workouts/" + workout + "/repeat"), "{\"everyDays\": 2.5}"), "everyDays");
+        // Ids too (Long), in a body and in a list.
+        expectInvalid(call(post("/scheduled-workouts"),
+            "{\"workoutId\": " + workout + ".5, \"date\": \"2026-03-03\"}"), "workoutId");
+        expectInvalid(call(patch("/workouts/" + workout + "/exercises/order"),
+            "{\"orderedExerciseIds\": [" + exercise + ".5]}"), "orderedExerciseIds[0]");
+    }
+
+    private static void expectInvalid(ResultActions result, String field) throws Exception {
+        result.andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.status").value(400))
+            .andExpect(jsonPath("$.error").value("Validation failed"))
+            .andExpect(jsonPath("$.errors[0].field").value(field))
+            .andExpect(jsonPath("$.errors[0].message").value("invalid value"));
     }
 
     // --- 3-10: body weight, checked after rounding ---
@@ -203,6 +240,9 @@ class InputLimitsWebTest {
         call(get("/exercises/" + exercise + "/history?page=2147483647&size=50"), null).andExpect(status().isOk())
             .andExpect(jsonPath("$.sessions", hasSize(0)))
             .andExpect(jsonPath("$.hasMore").value(false));
+        // A workout's past sessions page the same way (it was a 500, found on staging).
+        call(get("/workouts/" + workout + "/sessions?page=2147483647&size=50"), null).andExpect(status().isOk())
+            .andExpect(jsonPath("$.content", hasSize(0)));
     }
 
     // --- M13: Home's next plan doesn't expand rules up to a far plan ---

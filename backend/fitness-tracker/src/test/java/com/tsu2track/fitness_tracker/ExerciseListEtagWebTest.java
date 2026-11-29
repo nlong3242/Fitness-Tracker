@@ -53,7 +53,7 @@ class ExerciseListEtagWebTest {
         MockHttpServletResponse first = list(bearer, null);
         assertThat(first.getStatus()).isEqualTo(200);
         String tag = first.getHeader("ETag");
-        assertThat(tag).isNotBlank();
+        assertThat(tag).startsWith("W/\"");  // weak, so Tomcat still gzips it
         assertThat(first.getContentAsString()).startsWith("[");
 
         // Same list: empty 304, same tag.

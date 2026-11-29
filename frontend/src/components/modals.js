@@ -3,6 +3,7 @@ import { WEEKDAY_NAMES, firstRepeatDay, repeatLabel } from "../utils/repeat.js";
 import { attachLongPressDrag } from "../utils/dragDrop.js";
 import { renderExerciseHistory } from "./exerciseHistory.js";
 import { exerciseOverviewHtml } from "./exerciseOverview.js";
+import { bodyWeightInRange, BODY_WEIGHT_RANGE_MESSAGE } from "../config.js";
 
 export function showConfirmModal(message, confirmLabel) {
     return new Promise(function(resolve) {
@@ -718,8 +719,15 @@ export function showWeighInModal(options) {
 
         overlay.querySelector(".modal-cancel").onclick = function() { close(null); };
 
+        // Out of range says so here, as the profile form does; the server
+        // checks the same (20 to 500 kg once rounded to one decimal).
         saveBtn.onclick = function() {
             if (saveBtn.disabled) return;
+            if (!bodyWeightInRange(chosenKg())) {
+                errorEl.textContent = BODY_WEIGHT_RANGE_MESSAGE;
+                errorEl.hidden = false;
+                return;
+            }
             run(saveBtn, "Saving…", function() { return options.onSave(chosenDate(), chosenKg()); });
         };
 

@@ -691,6 +691,11 @@
     transform: none;
 }
 
+/* A weight out of range (home.js): the same red line, but just a note. */
+.home-tile-error.static {
+    text-decoration: none;
+}
+
 /* "Last logged 24th Oct" — replaces the badge once the weigh-in is 4+ days old. */
 .home-tile-note {
     font-size: 0.8em;

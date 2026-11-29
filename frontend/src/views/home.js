@@ -13,6 +13,7 @@ import { renderExercisePage } from "./exercisePage.js";
 import { formatDuration, formatMetres, escapeHtml } from "../utils/format.js";
 import { pixelArt } from "../utils/pixelArt.js";
 import { setRoute } from "../router.js";
+import { bodyWeightInRange, BODY_WEIGHT_RANGE_SHORT } from "../config.js";
 
 // Bathroom scale: rose platform, readout window with a needle, feet.
 const SCALE = pixelArt([
@@ -197,6 +198,7 @@ export function renderHomePage(opts) {
                 <div class="home-tile-trend" id="home-weight-trend" hidden></div>
                 <div class="home-tile-note" id="home-weight-note" hidden></div>
                 <button class="home-tile-error" type="button" id="home-weight-error" hidden>Not saved — tap to retry</button>
+                <div class="home-tile-error static" id="home-weight-range" role="alert" hidden></div>
                 <button class="home-tile-btn" type="button" id="home-log-weight-btn">Log Weight</button>
             </div>
             <div class="home-tile">
@@ -495,12 +497,14 @@ function wireWeightLogging() {
     const input = document.getElementById("home-weight-input");
     const btn = document.getElementById("home-log-weight-btn");
     const errorBtn = document.getElementById("home-weight-error");
+    const rangeEl = document.getElementById("home-weight-range");
     let editing = false;
     let endedAt = 0;   // when editing last ended (see btn.onclick)
     let pendingKg = null;
 
     function startEditing() {
         editing = true;
+        rangeEl.hidden = true;
         const last = weightSummary && weightSummary.latest;
         input.value = "";
         input.placeholder = last ? last.weightKg.toFixed(1) : "0.0";
@@ -551,11 +555,19 @@ function wireWeightLogging() {
         if (e.key === "Escape") { input.value = ""; input.blur(); }
     };
 
+    /* A number out of the server's range (20 to 500 kg once rounded) isn't
+       saved: the tile keeps its weight and says why until the next try. */
     input.onblur = function() {
         if (!editing) return;
         const kg = Number(input.value.trim().replace(",", "."));
         stopEditing();
-        if (input.value.trim() && Number.isFinite(kg) && kg > 0) save(kg);
+        if (!(input.value.trim() && Number.isFinite(kg) && kg > 0)) return;
+        if (!bodyWeightInRange(kg)) {
+            rangeEl.textContent = BODY_WEIGHT_RANGE_SHORT;
+            rangeEl.hidden = false;
+            return;
+        }
+        save(kg);
     };
 
     errorBtn.onclick = function() {

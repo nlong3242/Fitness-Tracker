@@ -174,7 +174,10 @@
     box-shadow: none;
 }
 
-.set-input-row.save-failed .set-input-error {
+/* A number over the server's limit (setInputRow.js keepNumber): the box
+   keeps the last allowed value and the same error line says why. */
+.set-input-row.save-failed .set-input-error,
+.set-input-row.limit-hit .set-input-error {
     display: block;
     flex-basis: 100%;
     color: var(--danger);

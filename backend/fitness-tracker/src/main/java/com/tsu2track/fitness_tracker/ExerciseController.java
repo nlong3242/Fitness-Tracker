@@ -46,11 +46,13 @@ public class ExerciseController {
         return all;
     }
 
-    // Records print every field, with enums by name, so equal lists give the same tag across restarts.
+    /* Records print every field, with enums by name, so equal lists give the
+       same tag across restarts. Weak (W/), as Tomcat won't gzip an answer
+       with a strong tag, and the list is 65 KB unzipped. */
     static String etagOf(List<ExerciseService.ListItem> items) {
         try {
             byte[] hash = MessageDigest.getInstance("SHA-256").digest(items.toString().getBytes(StandardCharsets.UTF_8));
-            return "\"" + Base64.getUrlEncoder().withoutPadding().encodeToString(hash) + "\"";
+            return "W/\"" + Base64.getUrlEncoder().withoutPadding().encodeToString(hash) + "\"";
         } catch (NoSuchAlgorithmException e) {
             throw new IllegalStateException(e);
         }

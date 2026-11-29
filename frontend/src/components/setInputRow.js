@@ -3,7 +3,7 @@ import { createSet, updateSet, deleteSet, ApiError } from "../api.js";
 import { startRest, restTimerOn } from "./restTimer.js";
 import { ensureCurrentSession, maybeCleanupOrphanSession, touchActivity, markWorkoutStarted } from "../session.js";
 import { saveExerciseDrafts } from "../drafts.js";
-import { logColumns, optionalColumns } from "../config.js";
+import { logColumns, optionalColumns, MAX_SET_WEIGHT_KG, MAX_SET_DISTANCE_KM } from "../config.js";
 import { formatMetres } from "../utils/format.js";
 
 // A row's boxes are its exercise's logColumns; time's headings are min, sec.
@@ -159,10 +159,10 @@ export function createInputRow(workout, exercise, exerciseIndex, side, savedSet)
         return n;
     }
     function isValid(n) {
-        if ("weight" in n && !(n.weight >= 0)) return false;
+        if ("weight" in n && !(n.weight >= 0 && n.weight <= MAX_SET_WEIGHT_KG)) return false;
         if ("reps" in n && !(Number.isInteger(n.reps) && n.reps > 0)) return false;
         if ("durationSeconds" in n && n.durationSeconds !== null && !(n.durationSeconds > 0)) return false;
-        if ("distanceKm" in n && n.distanceKm !== null && !(n.distanceKm > 0 && n.distanceKm <= 1000)) return false;
+        if ("distanceKm" in n && n.distanceKm !== null && !(n.distanceKm > 0 && n.distanceKm <= MAX_SET_DISTANCE_KM)) return false;
         return true;
     }
     function matchesSaved(n) {
@@ -182,12 +182,13 @@ export function createInputRow(workout, exercise, exerciseIndex, side, savedSet)
     /* A failed save/delete must be obvious mid-set: the row turns red with
        a message and a retry button. retry is what the button re-runs. */
     function setFailed(message, retry) {
+        row.classList.remove("limit-hit");
         row.classList.add("save-failed");
         errorEl.textContent = `${message} — tap ↻ to retry`;
         retryBtn.onclick = retry;
     }
     function clearFailed() {
-        row.classList.remove("save-failed");
+        row.classList.remove("save-failed", "limit-hit");
         errorEl.textContent = "";
         retryBtn.onclick = null;
     }
@@ -338,8 +339,14 @@ export function createInputRow(workout, exercise, exerciseIndex, side, savedSet)
     /* Plain text boxes (so tapping in puts the cursor at the end, see
        utils/caretAtEnd.js), kept to numbers: weight and km take one decimal
        point, and a comma counts as one (some iPhone regions type "72,5");
-       the rest take digits only, and seconds stop at 59. */
-    function keepNumber(input, decimal) {
+       the rest take digits only, and seconds stop at 59. Weight and km
+       stop at the server's limit the same way (2000 kg, 1000 km), and the
+       row says why on its error line until the next change. */
+    const LIMITS = {
+        w: [MAX_SET_WEIGHT_KG, `Weight can be at most ${MAX_SET_WEIGHT_KG} kg`],
+        km: [MAX_SET_DISTANCE_KM, `Distance can be at most ${MAX_SET_DISTANCE_KM} km`]
+    };
+    function keepNumber(input, key, decimal) {
         let v = input.value;
         if (decimal) {
             v = v.replace(/,/g, ".").replace(/[^\d.]/g, "");
@@ -349,12 +356,25 @@ export function createInputRow(workout, exercise, exerciseIndex, side, savedSet)
             v = v.replace(/\D/g, "");
         }
         if (input === boxes.s && Number(v) > 59) v = v.slice(0, -1);
+        let limitHit = null;
+        if (LIMITS[key]) {
+            const [max, message] = LIMITS[key];
+            while (v !== "" && parseFloat(v) > max) { v = v.slice(0, -1); limitHit = message; }
+        }
         if (v !== input.value) input.value = v;
+        showLimit(limitHit);
+    }
+    // A failed save's message stays: it matters more, and has the retry.
+    function showLimit(message) {
+        if (row.classList.contains("save-failed")) return;
+        if (message === null && !row.classList.contains("limit-hit")) return;
+        row.classList.toggle("limit-hit", message !== null);
+        errorEl.textContent = message ?? "";
     }
 
     for (const [key, box] of Object.entries(boxes)) {
         const decimal = key === "w" || key === "km" || key === "mt";
-        box.oninput = function() { keepNumber(box, decimal); onInputChange(); };
+        box.oninput = function() { keepNumber(box, key, decimal); onInputChange(); };
     }
 
     /* A saved set exists only while every needed field is filled: emptying

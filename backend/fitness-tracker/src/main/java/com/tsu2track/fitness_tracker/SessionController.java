@@ -52,7 +52,7 @@ public class SessionController {
     ) {
         // Clamp instead of rejecting: PageRequest.of throws on a negative page
         // or a size below 1, and an uncapped size returns the whole history.
-        int safePage = Math.max(page, 0);
+        int safePage = Math.clamp(page, 0, ExerciseHistoryController.MAX_PAGE);
         int safeSize = Math.clamp(size, 1, MAX_PAGE_SIZE);
         return sessionService.findSessions(workoutId, PageRequest.of(safePage, safeSize));
     }

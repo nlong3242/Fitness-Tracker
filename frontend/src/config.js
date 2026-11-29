@@ -132,3 +132,24 @@ export function parseMuscles(text) {
     }
     return out;
 }
+
+/* The largest numbers the server takes (CreateSetRequest, 3-04): a set's
+   weight up to 2000 kg and distance up to 1000 km. Reps (up to 9999 there)
+   are kept under that by their box's 3 digits. The app is kg only. */
+export const MAX_SET_WEIGHT_KG = 2000;
+export const MAX_SET_DISTANCE_KM = 1000;
+
+/* A weigh-in: 20 to 500 kg once rounded to one decimal, as the server
+   does it (BodyWeightService): 19.96 is 20.0 and fine, 19.94 is not. */
+export const MIN_BODY_WEIGHT_KG = 20;
+export const MAX_BODY_WEIGHT_KG = 500;
+// The tile on Home has room for the short one.
+export const BODY_WEIGHT_RANGE_SHORT = `Must be ${MIN_BODY_WEIGHT_KG}–${MAX_BODY_WEIGHT_KG} kg`;
+export const BODY_WEIGHT_RANGE_MESSAGE =
+    `Weight must be between ${MIN_BODY_WEIGHT_KG} and ${MAX_BODY_WEIGHT_KG} kg.`;
+
+export function bodyWeightInRange(kg) {
+    if (!Number.isFinite(kg)) return false;
+    const rounded = Math.round(kg * 10) / 10;
+    return rounded >= MIN_BODY_WEIGHT_KG && rounded <= MAX_BODY_WEIGHT_KG;
+}

@@ -1,5 +1,5 @@
 /* Welcome, intro slides and Log in (views/login.js). A phone never logged
-   in here opens on Welcome: Get started → 4 slides (Next, ‹ Back, Skip,
+   in here opens on Welcome: Get started → 5 slides (Next, ‹ Back, Skip,
    the last one's "Let's set you up") → Create account; "Log in" ↔ the Log
    in page both ways. Every page fits a 390 × 844 screen. Log in checks
    what's missing, then logs in; Log out, and a login the server turned
@@ -42,9 +42,9 @@ run({ prefix: "onboard", workoutName: "Onboard Day" }, "#/home", async t => {
     await t.shot("onboarding-01-welcome");
 
     // 2. The slides
-    const titles = ["Plan your week", "Log every set", "Rest, then go again", "See yourself improve"];
+    const titles = ["Plan your week", "Stay off your phone", "Log every set", "Rest, then go again", "See yourself improve"];
     await page.click("#onb-start");
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < titles.length; i++) {
         await page.waitForSelector(`.onb-slide[data-slide="${i}"]`);
         await page.waitForFunction(() => { const i = document.querySelector(".onb-phone img"); return i.complete && i.naturalWidth > 0; }, { timeout: 5000 }).catch(() => {});
         const s = await page.evaluate(() => ({
@@ -53,17 +53,17 @@ run({ prefix: "onboard", workoutName: "Onboard Day" }, "#/home", async t => {
             next: document.getElementById("onb-next").textContent,
             image: (i => i.complete && i.naturalWidth === 390)(document.querySelector(".onb-phone img"))
         }));
-        check(`slide ${i + 1}: "${titles[i]}", dot ${i + 1} of 4 lit, its screen shows`,
-            s.title === titles[i] && s.on.length === 4 && s.on.every((on, k) => on === (k === i)) && s.image, JSON.stringify(s));
-        check(`slide ${i + 1}: button says ${i === 3 ? "Let's set you up" : "Next"}`, s.next === (i === 3 ? "Let's set you up" : "Next"), s.next);
+        check(`slide ${i + 1}: "${titles[i]}", dot ${i + 1} of ${titles.length} lit, its screen shows`,
+            s.title === titles[i] && s.on.length === titles.length && s.on.every((on, k) => on === (k === i)) && s.image, JSON.stringify(s));
+        check(`slide ${i + 1}: button says ${i === titles.length - 1 ? "Let's set you up" : "Next"}`, s.next === (i === titles.length - 1 ? "Let's set you up" : "Next"), s.next);
         check(`slide ${i + 1} fits the screen`, await fits());
         await t.shot(`onboarding-0${i + 2}-slide-${i + 1}`);
-        if (i < 3) await page.click("#onb-next");
+        if (i < titles.length - 1) await page.click("#onb-next");
     }
     await page.click("#onb-back");
-    check("Back: the slide before", !!(await page.waitForSelector('.onb-slide[data-slide="2"]', { timeout: 3000 }).catch(() => null)));
+    check("Back: the slide before", !!(await page.waitForSelector(`.onb-slide[data-slide="${titles.length - 2}"]`, { timeout: 3000 }).catch(() => null)));
     await page.click("#onb-next");
-    await page.waitForSelector('.onb-slide[data-slide="3"]');
+    await page.waitForSelector(`.onb-slide[data-slide="${titles.length - 1}"]`);
     await page.click("#onb-next");
     check("Let's set you up: the privacy page", await pageIs("privacy"));
     const privacyPage = () => page.evaluate(() => ({
@@ -106,8 +106,8 @@ run({ prefix: "onboard", workoutName: "Onboard Day" }, "#/home", async t => {
     await page.click("#onb-back");
     check("step 1's Back: the privacy page, still ticked", await pageIs("privacy") && (await privacyPage()).ticked);
     await page.click("#onb-back");
-    check("its Back: the last slide", !!(await page.waitForSelector('.onb-slide[data-slide="3"]', { timeout: 3000 }).catch(() => null)));
-    for (let i = 0; i < 3; i++) await page.click("#onb-back");
+    check("its Back: the last slide", !!(await page.waitForSelector(`.onb-slide[data-slide="${titles.length - 1}"]`, { timeout: 3000 }).catch(() => null)));
+    for (let i = 0; i < titles.length - 1; i++) await page.click("#onb-back");
     await page.waitForSelector('.onb-slide[data-slide="0"]');
     await page.click("#onb-skip");
     check("Skip: the privacy page, the tick kept", await pageIs("privacy") && (await privacyPage()).ticked);
@@ -247,10 +247,10 @@ run({ prefix: "onboard", workoutName: "Onboard Day" }, "#/home", async t => {
     await page.setViewport({ width: 375, height: 667, deviceScaleFactor: 1 });
     check("small phone: Welcome fits", await fits());
     await page.click("#onb-start");
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < titles.length; i++) {
         await page.waitForSelector(`.onb-slide[data-slide="${i}"]`);
         check(`small phone: slide ${i + 1} fits`, await fits());
-        if (i === 3) await t.shot("onboarding-07-small-phone");
+        if (i === titles.length - 1) await t.shot("onboarding-07-small-phone");
         else await page.click("#onb-next");
     }
     await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 1 });

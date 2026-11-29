@@ -709,38 +709,45 @@
     font-size: 0.95em;
 }
 
-/* 7-day steps chart: bars grow from the bottom, dashed line at the goal. */
-.home-steps-chart {
-    position: relative;
-    flex: 1 1 auto;
-    min-height: 36px;
+/* The current streak under the meter: the flame and the number, big
+   enough to read at a glance (the pixel font blurs when small). Rose with
+   a streak, sunk beige with none, like the Steps page's tiles. It sits at
+   the foot, so the tile keeps its height. */
+.home-steps-streak {
+    margin-top: auto;
     display: flex;
-    align-items: flex-end;
-    gap: 3px;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    padding: 4px 8px;
+    background-color: var(--accent-pink-light);
+    border: 2px solid var(--accent-pink-deep);
+    border-radius: 4px;
+    box-shadow: 0 2px 0 var(--accent-pink-deep);
 }
 
-.home-steps-bar {
-    flex: 1 1 0;
-    background-color: #A9826F;
-    border-radius: 1px 1px 0 0;
+.home-steps-streak.none {
+    background-color: var(--surface-sunk);
+    border-color: var(--frame);
+    box-shadow: 0 2px 0 var(--frame);
 }
 
-.home-steps-bar:last-child {
-    background-color: var(--accent-pink-deep);
+.home-steps-streak-flame {
+    flex: 0 0 auto;
+    height: 27px;
+    width: auto;
 }
 
-.home-steps-goal {
-    position: absolute;
-    left: 0;
-    right: 0;
-    border-top: 2px dashed var(--text-muted);
-    pointer-events: none;
+.home-steps-streak-num {
+    font-size: 1.6em;
+    line-height: 1;
+    color: var(--text-primary);
 }
 
-/* No counts to chart (home.js loadSteps): in a browser, before Apple
-   Health is connected, or nothing from it. The note or Connect Health
-   sits at the foot instead. */
-.home-steps-chart[hidden] {
+/* No counts (home.js loadSteps): in a browser, before Apple Health is
+   connected, or nothing from it. The note or Connect Health sits at the
+   foot instead. */
+.home-steps-streak[hidden] {
     display: none;
 }
 
@@ -753,7 +760,7 @@
     margin-top: auto;
 }
 
-#home-steps-chart:not([hidden]) + #home-steps-note {
+#home-steps-streak:not([hidden]) + #home-steps-note {
     margin-top: 0;
 }
 

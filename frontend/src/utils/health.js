@@ -43,21 +43,35 @@ function startOfDay(d) {
     return new Date(d.getFullYear(), d.getMonth(), d.getDate());
 }
 
-/* The step totals of the last `days` days, today last: whole local days,
-   0 for a day with none. HealthKit's own daily sums, so an iPhone and a
-   Watch counting the same walk count it once, as in the Health app. */
-export async function recentDailySteps(days) {
+// Local midnight of a "YYYY-MM-DD".
+function dayStart(iso) {
+    const [y, m, d] = iso.split("-").map(Number);
+    return new Date(y, m - 1, d);
+}
+
+/* The step totals of whole local days from fromIso to toIso ("YYYY-MM-DD",
+   both included), oldest first: 0 for a day with none. HealthKit's own
+   daily sums, so an iPhone and a Watch counting the same walk count it
+   once, as in the Health app. One call however long the range (steps.js
+   keeps it to a year); a range running into today ends now. */
+export async function dailyStepTotals(fromIso, toIso) {
+    const first = dayStart(fromIso);
+    const last = dayStart(toIso);
+    // Rounded: a range across a clock change is an hour short or over.
+    const days = Math.round((last - first) / 86400000) + 1;
+    if (!(days > 0)) return [];
     const now = new Date();
-    const first = startOfDay(now);
-    first.setDate(first.getDate() - (days - 1));
+    const after = new Date(last.getFullYear(), last.getMonth(), last.getDate() + 1);
+    const end = after < now ? after : now;
+    const totals = new Array(days).fill(0);
+    if (end <= first) return totals;   // all still to come
     const { samples } = await call("queryAggregated", {
         dataType: "steps",
         startDate: first.toISOString(),
-        endDate: now.toISOString(),
+        endDate: end.toISOString(),
         bucket: "day",
         aggregation: "sum"
     });
-    const totals = new Array(days).fill(0);
     for (const s of samples || []) {
         const day = startOfDay(new Date(s.startDate));
         // Rounded: a day across a clock change is 23 or 25 hours long.
@@ -65,4 +79,13 @@ export async function recentDailySteps(days) {
         if (i >= 0 && i < days) totals[i] = Math.round(s.value || 0);
     }
     return totals;
+}
+
+/* The step totals of the last `days` days, today last (as
+   dailyStepTotals, from midnight days - 1 ago until now). */
+export async function recentDailySteps(days) {
+    const now = new Date();
+    const first = startOfDay(now);
+    first.setDate(first.getDate() - (days - 1));
+    return dailyStepTotals(first.toLocaleDateString("en-CA"), now.toLocaleDateString("en-CA"));
 }

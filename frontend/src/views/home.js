@@ -5,6 +5,7 @@ import { state, findWorkout } from "../state.js";
 import { startWorkout } from "./activeWorkout.js";
 import { liveWorkout } from "../components/liveWorkout.js";
 import { renderBodyWeightPage } from "./bodyweight.js";
+import { renderStepsPage } from "./steps.js";
 import { renderSettingsPage } from "./settings.js";
 import { navigateToCalendarDay } from "./calendar.js";
 import { viewSessionSummary, sessionSummaryRoute } from "./summary.js";
@@ -14,7 +15,7 @@ import { formatDuration, formatMetres, escapeHtml } from "../utils/format.js";
 import { pixelArt } from "../utils/pixelArt.js";
 import { setRoute } from "../router.js";
 import { bodyWeightInRange, BODY_WEIGHT_RANGE_SHORT } from "../config.js";
-import { healthAvailable, stepsAsked, askForSteps, recentDailySteps } from "../utils/health.js";
+import { healthAvailable, stepsAsked, askForSteps, recentSteps, loadStepGoals, currentStepGoal } from "../utils/steps.js";
 
 // Bathroom scale: rose platform, readout window with a needle, feet.
 const SCALE = pixelArt([
@@ -143,7 +144,6 @@ function grid(w, h, paint) {
 const CHECK = `<svg class="home-check" viewBox="0 0 10 8" aria-hidden="true"><path d="M1 4l3 3 5-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square"/></svg>`;
 
 // The Steps tile: today against the goal, and the last 7 days.
-const STEP_GOAL = 10000;
 const STEP_DAYS = 7;
 
 /* Home starts on today (the Home tab, opening the app, a new day). Back
@@ -201,10 +201,10 @@ export function renderHomePage(opts) {
                 <div class="home-tile-error static" id="home-weight-range" role="alert" hidden></div>
                 <button class="home-tile-btn" type="button" id="home-log-weight-btn">Log Weight</button>
             </div>
-            <div class="home-tile" id="home-steps-tile">
+            <div class="home-tile tappable" id="home-steps-tile" role="button" tabindex="0" aria-label="Steps">
                 <div class="home-tile-head">
                     <span class="home-tile-title">Steps</span>
-                    <span class="home-tile-badge logged" id="home-steps-badge" hidden>Done</span>
+                    <span class="home-tile-badge" id="home-steps-badge" hidden></span>
                 </div>
                 ${stepsTileBody()}
             </div>
@@ -240,6 +240,7 @@ export function renderHomePage(opts) {
     // A kept day in another week: fetch that week's days.
     if (week.start !== thisMonday()) goToWeek(week.start, selected);
     wireWeightLogging();
+    wireStepsTile();
     /* Filled at once with what was last loaded this session, if nothing has
        changed since (api.js keeps answers until a change is sent), then
        refreshed: no "–" on every card each time Home is opened. */
@@ -993,46 +994,72 @@ function workoutName(workoutId) {
     return workout ? workout.name : "Workout";
 }
 
-/* Steps tile: today's count against the goal, a meter, and the last 7
-   days as bars (today last) with a dashed line at the goal; Done once
-   today reaches it. Filled by loadSteps() from Apple Health (utils/
-   health.js). Sizes are set afterwards: the CSP allows no style="" in
-   markup. */
+/* Steps tile: today's count against the goal (saved with the account,
+   utils/steps.js), a meter, and under it the current streak: the flame
+   and the number, big and clear (rose with a streak, sunk with none; the
+   words are in its label for screen readers). The badge: Done once today
+   reaches the goal. Tapping it
+   opens the Steps page; Connect Health keeps its job. Filled by
+   loadSteps() from Apple Health. Sizes are set afterwards: the CSP allows
+   no style="" in markup. */
 function stepsTileBody() {
-    const bars = Array.from({ length: STEP_DAYS }, () => `<div class="home-steps-bar"></div>`).join("");
     return `
         <div class="home-tile-body">
             ${SNEAKER}
-            <div class="home-tile-value"><span id="home-steps-value">–</span><span class="home-tile-unit"> / ${shortCount(STEP_GOAL)}</span></div>
+            <div class="home-tile-value"><span id="home-steps-value">–</span><span class="home-tile-unit" id="home-steps-goal"> / ${shortCount(currentStepGoal())}</span></div>
         </div>
         <div class="home-meter"><div class="home-meter-fill" id="home-steps-fill"></div></div>
-        <div class="home-steps-chart" id="home-steps-chart">
-            <div class="home-steps-goal"></div>
-            ${bars}
+        <div class="home-steps-streak" id="home-steps-streak" role="img" hidden>
+            ${STREAK_FLAME}
+            <span class="home-steps-streak-num" id="home-steps-streak-num" aria-hidden="true">–</span>
         </div>
         <div class="home-tile-note" id="home-steps-note" hidden></div>
         <button class="home-tile-btn" type="button" id="home-steps-connect" hidden>Connect Health</button>
     `;
 }
 
+// The tile opens the Steps page; its Connect Health button doesn't.
+function wireStepsTile() {
+    const tile = document.getElementById("home-steps-tile");
+    tile.onclick = function(e) {
+        if (e.target.closest("button")) return;
+        renderStepsPage({ from: "home" });
+    };
+    tile.onkeydown = function(e) {
+        if (e.target === tile && e.key === "Enter") renderStepsPage({ from: "home" });
+    };
+}
+
 /* The tile from Apple Health. In a browser: a note that steps come from
    Health in the iPhone app. In the app before Health was asked: Connect
    Health (Apple's own permission screen, steps only). After: the counts.
    iOS doesn't say if reading was refused (it looks like no steps), so a
-   week of nothing gets a note saying so. */
+   week of nothing gets a note saying so. The last 7 days are read first;
+   only a streak running back past them reads further (up to a year, kept
+   for the session by utils/steps.js). */
 let stepsRequest = 0;
 async function loadSteps() {
     const tile = document.getElementById("home-steps-tile");
     if (!tile) return;
-    const chart = document.getElementById("home-steps-chart");
+    const streakBox = document.getElementById("home-steps-streak");
     const note = document.getElementById("home-steps-note");
     const connect = document.getElementById("home-steps-connect");
+    const badge = document.getElementById("home-steps-badge");
     function show(state, text) {
-        chart.hidden = state !== "counts";
+        // A week of nothing from Health: just the note (a streak of 0 says nothing).
+        streakBox.hidden = state !== "counts" || !!text;
         note.hidden = !text;
         note.textContent = text || "";
         connect.hidden = state !== "connect";
+        if (state !== "counts") badge.hidden = true;
     }
+    const request = ++stepsRequest;
+    const current = () => request === stepsRequest && tile.isConnected;
+    // The goal: as known at once, then as saved with the account.
+    const goalsLoaded = loadStepGoals().catch(function() { return null; });
+    goalsLoaded.then(function() {
+        if (current()) document.getElementById("home-steps-goal").textContent = ` / ${shortCount(currentStepGoal())}`;
+    });
     if (!healthAvailable()) {
         show("note", "From Apple Health, in the iPhone app");
         return;
@@ -1051,32 +1078,40 @@ async function loadSteps() {
         };
         return;
     }
-    const request = ++stepsRequest;
-    let days;
+    let days, streak;
     try {
-        days = await recentDailySteps(STEP_DAYS);
+        ({ days, streak } = await recentSteps((await goalsLoaded) || [], STEP_DAYS));
     } catch (e) {
-        if (request === stepsRequest && tile.isConnected) show("note", "Couldn't read Apple Health");
+        if (current()) show("note", "Couldn't read Apple Health");
         return;
     }
-    if (request !== stepsRequest || !tile.isConnected) return;
-    drawSteps(days);
-    show("counts", days.every(n => n === 0) ? "None from Apple Health" : null);
+    if (!current()) return;
+    drawSteps(days.map(d => d.steps), streak);
+    show("counts", days.every(d => d.steps === 0) ? "None from Apple Health" : null);
 }
 
-// Today's count, the meter, the bars and the goal line.
-function drawSteps(days) {
+// Today's count, the badge, the meter and the streak.
+function drawSteps(days, streak) {
+    const goal = currentStepGoal();
     const today = days[days.length - 1];
     document.getElementById("home-steps-value").textContent = today.toLocaleString("en-NZ");
-    document.getElementById("home-steps-badge").hidden = today < STEP_GOAL;
-    document.getElementById("home-steps-fill").style.width = `${Math.min(100, Math.round((today / STEP_GOAL) * 100))}%`;
-    const top = Math.max(STEP_GOAL, ...days) * 1.05;
-    const goal = document.querySelector("#home-steps-chart .home-steps-goal");
-    goal.style.bottom = `${Math.round((STEP_GOAL / top) * 100)}%`;
-    document.querySelectorAll("#home-steps-chart .home-steps-bar").forEach((bar, i) => {
-        bar.style.height = `${Math.round((days[i] / top) * 100)}%`;
-    });
+    document.getElementById("home-steps-goal").textContent = ` / ${shortCount(goal)}`;
+    const done = today >= goal;
+    const badge = document.getElementById("home-steps-badge");
+    badge.className = "home-tile-badge logged";
+    badge.textContent = "Done";
+    badge.hidden = !done;
+    document.getElementById("home-steps-fill").style.width = `${Math.min(100, Math.round((today / goal) * 100))}%`;
+    const n = streak.current;
+    const box = document.getElementById("home-steps-streak");
+    box.classList.toggle("none", n === 0);
+    box.setAttribute("aria-label", n === 0 ? "No streak yet"
+        : `${n}-day streak${streak.todayDone ? "" : ", today to go"}`);
+    document.getElementById("home-steps-streak-num").textContent = String(n);
 }
+
+// The streak's flame, sized for the tile.
+const STREAK_FLAME = FLAME.replace('class="home-flame"', 'class="home-flame home-steps-streak-flame"');
 
 // "10k" for a round thousand, else "8,500": keeps the goal short beside
 // today's count.

@@ -2,8 +2,11 @@
    bodyweight.js): Settings is a card with who's logged in, then rows in
    You / Workouts / Account, each saying what's set; Bodyweight opens from
    there too, with the latest weight, the range's change, the chart and
-   the weigh-ins by month, each with a ⋮. */
+   the weigh-ins by month, each with a ⋮. Steps (under Bodyweight) says
+   the goal, and the streak with Apple Health (the stub), and opens the
+   Steps page with Back to Settings. */
 const { run } = require("./harness.cjs");
+const { installHealthStub, lastDays } = require("./healthStub.cjs");
 
 run({ prefix: "setpages", workoutName: "Set Day", exercises: 1 }, "#/home", async t => {
     const { page, check } = t;
@@ -26,6 +29,7 @@ run({ prefix: "setpages", workoutName: "Set Day", exercises: 1 }, "#/home", asyn
         sections: [...document.querySelectorAll(".section-label")].map(l => l.textContent.trim()),
         rows: [...document.querySelectorAll(".settings-row")].map(r => r.querySelector(".settings-row-label").textContent),
         bw: document.getElementById("settings-bodyweight-btn-sub").textContent,
+        steps: document.getElementById("settings-steps-btn-sub").textContent,
         timers: document.getElementById("settings-rest-btn-sub").textContent,
         danger: [...document.querySelectorAll(".settings-row.danger")].map(r => r.textContent.trim()),
         fits: document.documentElement.scrollWidth <= 390
@@ -33,7 +37,7 @@ run({ prefix: "setpages", workoutName: "Set Day", exercises: 1 }, "#/home", asyn
     check("Back says Home", s.back === "Home", s.back);
     check("who's logged in: a letter and the name", s.avatar === "T" && s.name === "Tester", JSON.stringify(s));
     check("You, Workouts, Account", s.sections.join() === "You,Workouts,Account", s.sections.join());
-    check("rows in order", s.rows.join() === "Profile,Bodyweight,Timers,Change password,Privacy policy,Log out,Log out everywhere,Delete account", s.rows.join());
+    check("rows in order", s.rows.join() === "Profile,Bodyweight,Steps,Timers,Change password,Privacy policy,Log out,Log out everywhere,Delete account", s.rows.join());
     const privacy = await page.$eval("#settings-privacy-link", a => {
         const r = a.getBoundingClientRect(), pw = document.getElementById("settings-password-btn").getBoundingClientRect();
         return { href: a.getAttribute("href"), target: a.target, underline: getComputedStyle(a).textDecorationLine,
@@ -42,6 +46,7 @@ run({ prefix: "setpages", workoutName: "Set Day", exercises: 1 }, "#/home", asyn
     check("Privacy policy: a link to privacy.html, drawn like the rows around it",
         privacy.href === "privacy.html" && privacy.target === "_blank" && privacy.underline === "none" && privacy.sameSize, JSON.stringify(privacy));
     check("Bodyweight says the latest", s.bw === "72.6 kg · 2 days ago", s.bw);
+    check("Steps in a browser: just the goal", s.steps === "Goal 10,000", s.steps);
     check("Timers says what's set", /^Rest \d+:\d\d · stopwatch (on|off)$/.test(s.timers), s.timers);
     check("Log out and Delete account rows in red", s.danger.join() === "Log out,Log out everywhere,Delete account");
     check("fits at 390px", s.fits);
@@ -132,4 +137,23 @@ run({ prefix: "setpages", workoutName: "Set Day", exercises: 1 }, "#/home", asyn
     await t.tap("#bw-back-btn");
     await page.waitForSelector("#home-weight-tile");
     check("Back goes to Home", await page.evaluate(() => location.hash) === "#/home");
+
+    // Steps from Settings: Back says Settings and goes there
+    await page.click("#home-settings-btn");
+    await t.tap("#settings-steps-btn");
+    check("Steps opens the Steps page", await t.waitFor(() => location.hash.startsWith("#/steps") && !!document.getElementById("steps-back-btn")), page.url());
+    check("…Back says Settings", await page.$eval("#steps-back-btn", b => b.textContent.trim()) === "Settings");
+    await t.tap("#steps-back-btn");
+    check("…and goes to Settings", await t.waitFor(() => location.hash === "#/settings" && !!document.getElementById("settings-steps-btn")), page.url());
+
+    // With Apple Health: the streak too (3 days to yesterday, today to go)
+    await installHealthStub(page, { steps: lastDays([1000, 10500, 12000, 10000, 3000]), asked: true });
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await t.appStarted();
+    await page.waitForSelector("#settings-steps-btn");
+    check("Steps with Health: the goal and the streak", await t.waitFor(() =>
+        document.getElementById("settings-steps-btn-sub").textContent === "Goal 10,000 · 3-day streak"),
+        await page.$eval("#settings-steps-btn-sub", e => e.textContent));
+    await t.settle();
+    await t.shot("settings-steps-streak");
 });

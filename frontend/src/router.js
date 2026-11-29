@@ -3,6 +3,7 @@ import { fetchExercise } from "./api.js";
 import { setActiveTab, highlightTab } from "./components/bottomNav.js";
 import { liveWorkout } from "./components/liveWorkout.js";
 import { renderBodyWeightPage } from "./views/bodyweight.js";
+import { renderStepsPage } from "./views/steps.js";
 import { renderSettingsPage, renderChangePasswordPage, renderDeleteAccountPage, renderRestTimerPage } from "./views/settings.js";
 import { renderProfilePage } from "./views/profile.js";
 import { startWorkout } from "./views/activeWorkout.js";
@@ -22,6 +23,7 @@ import { renderExerciseEditPage } from "./views/exerciseEdit.js";
    entries pile up, and the in-app Back buttons keep working as before.
 
      #/home                                  #/bodyweight
+     #/steps                                 #/steps/trends
      #/settings                              #/settings/password
      #/settings/profile                      #/settings/rest
      #/settings/delete-account
@@ -102,6 +104,10 @@ async function openRoute(parts, params) {
         case "bodyweight":
             highlightTab("home");
             await renderBodyWeightPage();
+            return true;
+        case "steps":
+            highlightTab("home");
+            await renderStepsPage({ tab: parts[1] === "trends" ? "trends" : "overview" });
             return true;
         case "settings":
             highlightTab("home");

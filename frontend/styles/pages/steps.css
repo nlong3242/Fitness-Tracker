@@ -1,0 +1,494 @@
+/* Steps — views/steps.js. A pinned top (Back, the title, the Overview /
+   Trends switch from components/tab-switch.css); Overview: today's card,
+   this week's card with the streaks, the recent days; Trends: one card
+   with the range (.bw-ranges), the average, the bar chart
+   (components/barChart.js, styled at the end here) and three stats.
+   Approved mock: design-mocks/steps/. */
+
+/* The pinned top: Back and the title close together, as on Settings. */
+.steps-head .page-top {
+    margin-bottom: 4px;
+}
+
+.steps-head .page-title {
+    margin: 0 0 10px;
+}
+
+.steps-head .steps-tabs {
+    margin: 0 0 10px;
+}
+
+.steps-card {
+    margin-bottom: 12px;
+    padding: 12px;
+    background-color: var(--surface);
+    border: 2px solid var(--frame);
+    border-radius: 4px;
+    box-shadow: var(--panel-shadow);
+    color: var(--text-primary);
+}
+
+.steps-label {
+    display: block;
+    font-size: 0.66em;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--text-muted);
+}
+
+.steps-muted {
+    font-size: 0.85em;
+    color: var(--text-muted);
+}
+
+/* "Edit goal": a link, not a button. */
+.steps-link,
+.steps-link:hover,
+.steps-link:active {
+    display: inline;
+    padding: 0;
+    margin: 0;
+    background: none;
+    border: none;
+    box-shadow: none;
+    transform: none;
+    font: inherit;
+    color: var(--accent-pink-deep);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+
+/* --- Today --- */
+
+.steps-today {
+    text-align: center;
+    padding: 16px 12px 14px;
+}
+
+.steps-sneaker {
+    display: block;
+    height: 40px;
+    width: auto;
+    margin: 0 auto;
+}
+
+.steps-today-count {
+    margin-top: 8px;
+    font-size: 3.2em;
+    line-height: 1;
+}
+
+.steps-meter {
+    height: 12px;
+    margin: 12px 0 8px;
+    background-color: var(--input-bg);
+    border: 2px solid var(--frame);
+    border-radius: 2px;
+}
+
+.steps-meter-fill {
+    height: 100%;
+    width: 0;
+    background-color: var(--accent-pink-shade);
+}
+
+.steps-note {
+    margin: 12px 0 0;
+    font-size: 0.9em;
+    color: var(--text-muted);
+}
+
+.steps-connect {
+    width: 100%;
+    margin-top: 10px;
+    padding: 10px 6px;
+}
+
+/* --- This week: Home's week strip look, a count in each box --- */
+
+.steps-week-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 10px;
+}
+
+.steps-week-days {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 6px;
+    margin-top: 4px;
+}
+
+.steps-wd {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+    min-width: 0;
+    font-size: 0.8em;
+    color: var(--text-muted);
+}
+
+.steps-wd-letter {
+    padding: 1px 6px;
+    border-radius: 3px;
+}
+
+.steps-wd.today .steps-wd-letter {
+    background-color: var(--frame);
+    color: var(--surface);
+}
+
+.steps-wd-box {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    border: 2px solid var(--frame-soft);
+    border-radius: 3px;
+    background-color: var(--input-bg);
+    color: var(--text-primary);
+    font-size: 0.95em;
+    white-space: nowrap;
+}
+
+/* Today, not reached yet: dashed rose. At goal: green with the tick. */
+.steps-wd.today .steps-wd-box {
+    border: 2px dashed var(--accent-pink-deep);
+    background-color: var(--accent-pink-light);
+}
+
+.steps-wd.done .steps-wd-box {
+    border: 2px solid #5E8A50;
+    background-color: var(--action);
+}
+
+.steps-wd-badge {
+    position: absolute;
+    top: -6px;
+    right: -6px;
+    z-index: 1;
+    width: 15px;
+    height: 15px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    background-color: var(--surface);
+    border: 2px solid var(--frame);
+    border-radius: 2px;
+    color: var(--action-text);
+}
+
+.steps-check {
+    width: 9px;
+    height: 8px;
+}
+
+/* The streaks, side by side under a dashed rule. */
+.steps-streaks {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 2px dashed var(--frame-soft);
+}
+
+.steps-streak {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    padding: 7px 10px;
+    border: 2px solid var(--frame);
+    border-radius: 4px;
+    box-shadow: 0 2px 0 var(--frame);
+}
+
+.steps-streak.now {
+    background-color: var(--accent-pink-light);
+    border-color: var(--accent-pink-deep);
+    box-shadow: 0 2px 0 var(--accent-pink-deep);
+}
+
+.steps-streak.best {
+    background-color: var(--surface-sunk);
+}
+
+.steps-streak-icon {
+    flex: 0 0 auto;
+    height: 24px;
+    width: auto;
+}
+
+.steps-streak-num {
+    font-size: 1.6em;
+    line-height: 0.9;
+    color: var(--text-primary);
+}
+
+.steps-streak-num small {
+    font-size: 0.45em;
+    margin-left: 3px;
+    color: var(--text-muted);
+}
+
+.steps-streak-cap {
+    display: block;
+    margin-top: 2px;
+    font-size: 0.72em;
+    color: var(--text-muted);
+}
+
+/* --- Recent days --- */
+
+.steps-days {
+    padding: 2px 12px;
+}
+
+.steps-day {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 9px 0;
+    border-bottom: 2px dashed var(--frame-soft);
+}
+
+.steps-day:last-child {
+    border-bottom: none;
+}
+
+.steps-day-date {
+    flex: 0 0 92px;
+}
+
+.steps-mini {
+    flex: 0 0 90px;
+    height: 8px;
+    background-color: var(--input-bg);
+    border: 2px solid var(--frame);
+    border-radius: 2px;
+}
+
+.steps-mini-fill {
+    display: block;
+    height: 100%;
+    width: 0;
+    background-color: var(--accent-pink-shade);
+}
+
+.steps-mini.hit .steps-mini-fill {
+    background-color: #7FA86F;
+}
+
+.steps-day-count {
+    margin-left: auto;
+    font-variant-numeric: tabular-nums;
+}
+
+.steps-more,
+.steps-more:hover,
+.steps-more:active {
+    display: block;
+    width: 100%;
+    margin: 4px 0 2px;
+    padding: 10px;
+    background: none;
+    border: none;
+    box-shadow: none;
+    transform: none;
+    color: var(--accent-pink-deep);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    font-size: 0.95em;
+}
+
+/* --- Trends --- */
+
+.steps-ranges {
+    margin: 0 0 12px;
+}
+
+.steps-avg-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 10px;
+}
+
+.steps-avg {
+    display: block;
+    font-size: 1.8em;
+    line-height: 1;
+}
+
+.steps-unit {
+    margin-left: 4px;
+    font-size: 0.45em;
+    color: var(--text-muted);
+}
+
+.steps-range-label {
+    text-align: right;
+}
+
+.steps-stats {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    margin-top: 12px;
+    padding-top: 10px;
+    border-top: 2px dashed var(--frame-soft);
+}
+
+.steps-stats b {
+    display: block;
+    margin-top: 2px;
+    font-weight: 400;
+    font-size: 1.15em;
+}
+
+.steps-stats small {
+    display: block;
+    font-size: 0.75em;
+    color: var(--text-muted);
+}
+
+.steps-of {
+    font-size: 0.85em;
+    color: var(--text-muted);
+}
+
+/* --- The goal sheet (openSheet), rounder like Create Workout's --- */
+
+.sheet.steps-goal-sheet {
+    border-radius: 20px 20px 0 0;
+}
+
+.steps-sheet-sub {
+    margin: 0;
+    text-align: center;
+    font-size: 0.85em;
+    color: var(--text-muted);
+}
+
+.steps-goal-step {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 26px;
+    margin: 10px 0 6px;
+}
+
+.steps-goal-btn {
+    width: 54px;
+    height: 54px;
+    padding: 0;
+    font-size: 1.5em;
+}
+
+.steps-goal-value {
+    min-width: 5ch;
+    text-align: center;
+    font-size: 2.6em;
+    color: var(--text-primary);
+}
+
+.steps-goal-picks {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 6px;
+    margin: 12px 0 16px;
+}
+
+/* A failed save, between the picks and Save; nothing there otherwise. */
+.steps-goal-status {
+    margin: -6px 0 10px;
+    text-align: center;
+    font-size: 0.9em;
+    color: var(--danger);
+}
+
+.steps-goal-status:empty {
+    display: none;
+}
+
+.steps-goal-save {
+    width: 100%;
+    min-height: 52px;
+    font-size: 1.15em;
+}
+
+/* --- Bar chart (components/barChart.js) --- */
+
+.bar-chart {
+    position: relative;
+    height: 130px;
+    display: flex;
+    align-items: flex-end;
+    gap: 2px;
+    margin: 12px 0 4px;
+    border-bottom: 2px solid var(--frame);
+}
+
+.bar-chart.dense {
+    gap: 1px;
+}
+
+.bar-chart-bar {
+    flex: 1 1 0;
+    min-width: 0;
+    background-color: #C9A796;
+    border-radius: 1px 1px 0 0;
+}
+
+.bar-chart-bar.hit {
+    background-color: #A9826F;
+}
+
+.bar-chart-bar.current {
+    background-color: var(--accent-pink-deep);
+}
+
+.bar-chart-goal {
+    position: absolute;
+    left: 0;
+    right: 0;
+    z-index: 1;
+    border-top: 2px dashed var(--text-muted);
+    pointer-events: none;
+}
+
+.bar-chart-goal-label {
+    position: absolute;
+    right: 0;
+    top: -17px;
+    padding: 0 2px;
+    font-size: 0.7em;
+    color: var(--text-muted);
+    background-color: var(--surface);
+}
+
+.bar-chart-axis {
+    position: relative;
+    height: 1.2em;
+    font-size: 0.72em;
+    color: var(--text-muted);
+}
+
+.bar-chart-tick {
+    position: absolute;
+    top: 0;
+    white-space: nowrap;
+}
+
+.bar-chart-tick.centred {
+    transform: translateX(-50%);
+}

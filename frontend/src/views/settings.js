@@ -10,12 +10,14 @@ import { clearAccountAndReload } from "../auth.js";
 import { state } from "../state.js";
 import { renderProfilePage } from "./profile.js";
 import { renderBodyWeightPage } from "./bodyweight.js";
+import { renderStepsPage } from "./steps.js";
+import { healthAvailable, stepsAsked, recentSteps, loadStepGoals, currentStepGoal } from "../utils/steps.js";
 import { escapeHtml } from "../utils/format.js";
 import { alignPinnedHead } from "../utils/pageStrip.js";
 
 /* Settings — opened from the gear on Home: a card with who's logged in,
    then rows in sections, each with a line saying what's set:
-   You (Profile, Bodyweight), Workouts (Timers), Account (Change password,
+   You (Profile, Bodyweight, Steps), Workouts (Timers), Account (Change password,
    Privacy policy, Log out, Log out everywhere, Delete account).
    No tab bar (bottom-nav.css .task-flow): ‹ Home is the way out. Home,
    the title and who's logged in stay put (layout/page.css .pinned-head);
@@ -54,6 +56,7 @@ export async function renderSettingsPage(notice = "") {
         <div class="settings-card settings-actions">
             ${row("settings-profile-btn", "Profile", "Name, weekly goal")}
             ${row("settings-bodyweight-btn", "Bodyweight", "")}
+            ${row("settings-steps-btn", "Steps", stepsSummary(null))}
         </div>
         <div class="section-label">Workouts</div>
         <div class="settings-card settings-actions">
@@ -78,6 +81,8 @@ export async function renderSettingsPage(notice = "") {
     document.getElementById("settings-profile-btn").onclick = function() { renderProfilePage(); };
     document.getElementById("settings-bodyweight-btn").onclick = function() { renderBodyWeightPage({ from: "settings" }); };
     showBodyweightSummary();
+    document.getElementById("settings-steps-btn").onclick = function() { renderStepsPage({ from: "settings" }); };
+    showStepsSummary();
     document.getElementById("settings-password-btn").onclick = function() { renderChangePasswordPage(); };
     document.getElementById("settings-logout-btn").onclick = logOut;
     document.getElementById("settings-logout-all-btn").onclick = logOutEverywhere;
@@ -114,6 +119,30 @@ async function showBodyweightSummary() {
     };
     draw(keptBodyWeightSummary(today));
     try { draw(await fetchBodyWeightSummary(today)); } catch (e) { /* the line stays as it was */ }
+}
+
+/* "Goal 10,000 · 3-day streak" under Steps: the goal saved with the
+   account, and a streak from Apple Health when there is one (none in a
+   browser or before Health is connected: just the goal). Like Home's
+   tile, the last 7 days first, further back only for a longer run. */
+
+function stepsSummary(streak) {
+    const goal = `Goal ${currentStepGoal().toLocaleString("en-NZ")}`;
+    return streak > 0 ? `${goal} · ${streak}-day streak` : goal;
+}
+
+async function showStepsSummary() {
+    const draw = function(streak) {
+        const sub = document.getElementById("settings-steps-btn-sub");
+        if (sub) sub.textContent = stepsSummary(streak);
+    };
+    let goals = [];
+    try { goals = await loadStepGoals(); } catch (e) { /* the goal as known */ }
+    draw(null);
+    if (!healthAvailable() || !stepsAsked()) return;
+    try {
+        draw((await recentSteps(goals)).streak.current);
+    } catch (e) { /* just the goal */ }
 }
 
 function daysAgoText(iso, today) {

@@ -1,0 +1,127 @@
+/* A stand-in for the iPhone app's native bridge (window.Capacitor with
+   nativePromise), answering like @capgo/capacitor-health on iOS, so the
+   Steps parts of the app (utils/health.js, utils/steps.js) can be tested in
+   Chrome.
+
+     const { installHealthStub, setStubSteps } = require("./healthStub.cjs");
+     await installHealthStub(page, { steps: { "2026-11-28": 12000 }, asked: true });
+     await setStubSteps(page, iso => iso.endsWith("-01") ? 0 : 8000);
+
+   steps: the day's total for a local "YYYY-MM-DD", as an object (days not
+     in it have none) or a function (iso) => n. A function is sent to the
+     page as its source, so it can only use its argument (no variables from
+     the test). Default: none on any day.
+   asked: true says Apple's permission screen was shown before (the app's
+     localStorage flag), false says not yet; left out, the flag is left as
+     it is.
+   failQuery: true makes queryAggregated fail (Health couldn't be read),
+     until installed again without it.
+
+   Installed once the app has started: the app picks its API address at
+   start from whether it runs in the native shell, and must keep talking to
+   the test server. A reload keeps the stub (put back once the app's modules
+   have loaded, before it draws a page), with the latest steps.
+
+   dayIso(offset) and lastDays([...]) build the dates for `steps`.
+
+   window.__healthCalls lists every call: { plugin, method, options }.
+   Like HealthKit, queryAggregated leaves out the days with none, and a
+   sample starts at the day's local midnight. */
+
+const KEY = "__healthStub";
+
+// Runs in the page: at the start of every load (put back after a reload)
+// and once when installed.
+function stubInPage(key, now) {
+    let saved;
+    try { saved = JSON.parse(sessionStorage.getItem(key)); } catch (e) { return; }
+    if (!saved) return;
+    const iso = d => d.toLocaleDateString("en-CA");
+    const stepsFor = day => {
+        const s = window.__stubSteps;
+        const n = typeof s === "function" ? s(day) : (s || {})[day];
+        return Math.round(Number(n) || 0);
+    };
+    window.__stubSteps = saved.fn ? new Function("return (" + saved.fn + ")")() : saved.map;
+    window.__stubFailQuery = !!saved.failQuery;
+    if (!window.__healthCalls) window.__healthCalls = [];
+    const install = () => {
+        window.Capacitor = {
+            isNativePlatform: () => true,
+            nativePromise: async (plugin, method, options) => {
+                window.__healthCalls.push({ plugin, method, options });
+                if (plugin !== "Health") throw new Error("unexpected plugin " + plugin);
+                if (method === "requestAuthorization") {
+                    return { readAuthorized: ["steps"], readDenied: [], writeAuthorized: [], writeDenied: [] };
+                }
+                if (method === "queryAggregated") {
+                    if (window.__stubFailQuery) throw new Error("Health couldn't be read");
+                    const start = new Date(options.startDate), end = new Date(options.endDate);
+                    const samples = [];
+                    for (let d = new Date(start.getFullYear(), start.getMonth(), start.getDate()); d < end;
+                        d = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1)) {
+                        const n = stepsFor(iso(d));
+                        if (!n) continue;   // like HealthKit: a day with none isn't listed
+                        const next = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1);
+                        samples.push({ startDate: d.toISOString(), endDate: next.toISOString(), value: n, unit: "count" });
+                    }
+                    return { samples };
+                }
+                throw new Error("unexpected " + method);
+            }
+        };
+    };
+    if (now || document.readyState !== "loading") install();
+    // After the app's modules have run (they're deferred), so it keeps the
+    // test server's address; before it draws (that waits on the server).
+    else document.addEventListener("DOMContentLoaded", install, { once: true });
+}
+
+const registered = new WeakSet();
+
+function toSaved(steps) {
+    if (typeof steps === "function") return { fn: steps.toString(), map: null };
+    return { fn: null, map: steps || {} };
+}
+
+async function installHealthStub(page, { steps, asked, failQuery = false } = {}) {
+    if (!registered.has(page)) {
+        registered.add(page);
+        await page.evaluateOnNewDocument(stubInPage, KEY, false);
+    }
+    await page.evaluate((key, saved, asked) => {
+        sessionStorage.setItem(key, JSON.stringify(saved));
+        window.__healthCalls = [];
+        try {
+            if (asked === true) localStorage.setItem("fitness.healthStepsAsked", "1");
+            if (asked === false) localStorage.removeItem("fitness.healthStepsAsked");
+        } catch (e) { /* the app then asks */ }
+    }, KEY, { ...toSaved(steps), failQuery }, asked);
+    await page.evaluate(stubInPage, KEY, true);
+}
+
+// The local "YYYY-MM-DD" of `offset` days from today (-1 yesterday), as the
+// page sees it (the test and Chrome share the machine's time zone).
+function dayIso(offset = 0) {
+    const now = new Date();
+    return new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset).toLocaleDateString("en-CA");
+}
+
+// Steps for the last days, today last: lastDays([3000, 0, 7421]) is
+// { <2 days ago>: 3000, <yesterday>: 0, <today>: 7421 }.
+function lastDays(counts) {
+    const map = {};
+    counts.forEach((n, i) => { map[dayIso(i - (counts.length - 1))] = n; });
+    return map;
+}
+
+// New step totals for the installed stub (same forms as installHealthStub's).
+async function setStubSteps(page, steps) {
+    await page.evaluate((key, saved) => {
+        const was = JSON.parse(sessionStorage.getItem(key) || "{}");
+        sessionStorage.setItem(key, JSON.stringify({ ...was, ...saved }));
+        window.__stubSteps = saved.fn ? new Function("return (" + saved.fn + ")")() : saved.map;
+    }, KEY, toSaved(steps));
+}
+
+module.exports = { installHealthStub, setStubSteps, dayIso, lastDays };

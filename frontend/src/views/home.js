@@ -170,7 +170,7 @@ export function renderHomePage(opts) {
             <span class="home-greeting" id="home-greeting"></span>
             <span class="home-sel">
                 <span class="home-sel-date" id="home-sel-date"></span>
-                <button type="button" class="home-today-btn here" id="home-today-btn">Today</button>
+                <button type="button" class="today-btn home-today-btn here" id="home-today-btn">Today</button>
             </span>
         </div>
 

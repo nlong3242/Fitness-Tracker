@@ -98,21 +98,6 @@
 
 /* Boxed like a key; faded while today is already shown (still tappable).
    Big enough for a thumb: 34px tall. */
-.home-today-btn {
-    min-height: 34px;
-    padding: 5px 13px;
-    font-size: 0.9em;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-    background-color: var(--accent-pink-light);
-    box-shadow: none;
-}
-
-.home-today-btn.here {
-    background-color: transparent;
-    border-color: var(--frame-soft);
-    color: var(--text-muted);
-}
 
 /* --- Week strip: arrows at both ends, seven day buttons between --- */
 .home-week {
@@ -316,13 +301,6 @@
         background-color: var(--surface-hover);
     }
 
-    .home-today-btn:hover {
-        background-color: var(--accent-pink);
-    }
-
-    .home-today-btn.here:hover {
-        background-color: transparent;
-    }
 }
 
 /* --- The selected day's card: one height whatever it shows, the button

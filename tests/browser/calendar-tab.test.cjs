@@ -61,6 +61,7 @@ run({ prefix: "caltab", workoutName: "Cal Plan", exercises: 1 }, "#/home", async
     check("Start is pink, like the Workouts tab's", startLook.bg !== "rgba(0, 0, 0, 0)" && !/141|143/.test(startLook.bg), JSON.stringify(startLook));
     check("+ Plan a workout, fits at 390px", m.add && m.fits);
     check("today's plan opens its workout", await page.$eval("#cal-agenda .schedule-row.status-planned", r => r.dataset.clickTarget === "workout"));
+    check("Today faded on this month with today picked", await page.$eval("#cal-today", b => b.classList.contains("here")));
     await t.shot("calendar-month");
 
     // Tomorrow: picked, its plan, no Start (a later day), still the month.
@@ -74,6 +75,7 @@ run({ prefix: "caltab", workoutName: "Cal Plan", exercises: 1 }, "#/home", async
         check("a day tapped: picked, its plans under the grid", m.selected.join() === tomorrow && m.label === tomorrowLabel && m.rows.length === 1, JSON.stringify(m));
     }
     check("a later day: no Start", m.rows[0] && m.rows[0].start === null);
+    check("another day picked: Today not faded", !(await page.$eval("#cal-today", b => b.classList.contains("here"))));
     // …and tapping it doesn't open the workout (its page has its own Start).
     check("a later day: the row doesn't open the workout",
         await page.$eval("#cal-agenda .schedule-row", r => !r.classList.contains("clickable")));

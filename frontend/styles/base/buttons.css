@@ -156,3 +156,38 @@ button:disabled {
 .calendar-cell:active {
     transform: translateY(2px);
 }
+
+/* Today (Home's date row, the Calendar): back to today. A pink outline on
+   cream, like Home's + Log today; faded (.here) while it would change
+   nothing. */
+.today-btn,
+.today-btn:active {
+    min-height: 34px;
+    padding: 4px 14px;
+    font-size: 0.9em;
+    color: var(--accent-pink-deep);
+    background-color: var(--surface);
+    border: 2px solid var(--accent-pink);
+    border-radius: 10px;
+    box-shadow: none;
+    transform: none;
+}
+
+.today-btn:active {
+    background-color: var(--accent-pink-light);
+}
+
+.today-btn.here {
+    color: var(--text-muted);
+    background-color: transparent;
+    border-color: var(--frame-soft);
+}
+
+@media (hover: hover) {
+    .today-btn:hover {
+        background-color: var(--accent-pink-light);
+    }
+    .today-btn.here:hover {
+        background-color: transparent;
+    }
+}

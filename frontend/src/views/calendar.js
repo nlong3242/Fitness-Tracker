@@ -117,7 +117,7 @@ async function renderMonth() {
 
             <div class="tab-head">
                 <h1 class="tab-title">Calendar</h1>
-                <button type="button" class="calendar-today-btn" id="cal-today">Today</button>
+                <button type="button" class="today-btn calendar-today-btn" id="cal-today">Today</button>
             </div>
 
             <div class="calendar-card">
@@ -147,7 +147,15 @@ async function renderMonth() {
 
     document.getElementById("cal-prev").onclick = function() { stepMonth(-1); renderMonth(); };
     document.getElementById("cal-next").onclick = function() { stepMonth(1); renderMonth(); };
-    document.getElementById("cal-today").onclick = function() {
+    // Today fades while it would change nothing: this month, today picked
+    // (or nothing picked yet).
+    const todayBtn = document.getElementById("cal-today");
+    const markToday = () => {
+        const thisMonth = viewYear === new Date().getFullYear() && viewMonth === new Date().getMonth();
+        todayBtn.classList.toggle("here", thisMonth && (!selectedIso || selectedIso === todayIso));
+    };
+    markToday();
+    todayBtn.onclick = function() {
         const t = new Date();
         viewYear = t.getFullYear();
         viewMonth = t.getMonth();
@@ -171,6 +179,7 @@ async function renderMonth() {
         }
         container.querySelectorAll(".calendar-cell.selected").forEach(c => c.classList.remove("selected"));
         cell.classList.add("selected");
+        markToday();
         renderAgenda(iso);
     };
 

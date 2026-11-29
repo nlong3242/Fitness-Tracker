@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyLists/PLIST-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- Screen Time, to lift the workout block (FocusMonitor.swift). The App ID
+	     com.tsu2track.app.FocusMonitor needs Family Controls (Distribution) ticked, and its own
+	     App Store profile in Codemagic, or signing fails. -->
+	<key>com.apple.developer.family-controls</key>
+	<true/>
+</dict>
+</plist>

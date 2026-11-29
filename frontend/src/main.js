@@ -4,6 +4,7 @@ import { getToken, rememberLoggedInHere } from "./auth.js";
 import { renderBottomNav } from "./components/bottomNav.js";
 import { renderLoginPage } from "./views/login.js";
 import { showSetupSteps } from "./views/setup.js";
+import { showPermissionsIntro } from "./views/permissions.js";
 import { restoreRoute } from "./router.js";
 import { tidyLeftSessions } from "./views/editSession.js";
 import { initLiveWorkout } from "./components/liveWorkout.js";
@@ -12,6 +13,7 @@ import { startIdleWatch } from "./autoEnd.js";
 import { keepCaretAtEnd } from "./utils/caretAtEnd.js";
 import { initPageTransitions } from "./utils/pageTransition.js";
 import { initFocus } from "./utils/focus.js";
+import { remindIdle } from "./utils/reminders.js";
 
 // Pick up a workout left in progress (page reloaded, iOS closed the app...)
 // so the home page can offer to resume it. Best-effort: skipped if this fails.
@@ -100,10 +102,14 @@ async function bootstrap() {
     await restoreInProgressSession();
     // Apps blocked if a workout is in progress (and that's on), else not.
     initFocus();
+    remindIdle(); // the workout in progress may end itself while closed
     renderBottomNav();
     initLiveWorkout();
     initRestTimer();
     await restoreRoute();
+    // The iPhone app's first start: its permissions, all at once. A new
+    // account gets them after the sign-up steps (views/setup.js).
+    if (!needsProfile) showPermissionsIntro();
     // A past workout emptied on its editing page while the app closed there.
     tidyLeftSessions();
     startIdleWatch();

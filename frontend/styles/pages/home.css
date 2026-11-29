@@ -617,10 +617,19 @@
 
 /* The number is what a glance is for: as big as "6,379 / 10k" still fits
    beside the icon at 390px wide. */
+/* A row, so while typing the box gives way and "kg" stays inside the tile. */
 .home-tile-value {
+    display: flex;
+    align-items: baseline;
+    min-width: 0;
     font-size: 1.6em;
     line-height: 1;
     white-space: nowrap;
+}
+
+.home-tile-unit {
+    flex: none;
+    white-space: pre;
 }
 
 .home-tile-unit {
@@ -654,7 +663,9 @@
 /* Inline weight entry (home.js wireWeightLogging): sits where the number
    was, same size. 1.6em of 18px stays well above the 16px that makes iOS zoom. */
 .home-weight-input {
+    flex: 0 1 3.2em;
     width: 3.2em;
+    min-width: 0;
     box-sizing: border-box;
     padding: 2px 6px;
     font-size: 1em;
@@ -702,11 +713,55 @@
     color: var(--text-muted);
 }
 
-.home-tile-btn {
+/* The tile's action (+ Log today, Connect Health): a footer under a dashed
+   line, light rather than a block. A thin rounded pink outline, so it
+   still reads as something to tap; ✓ Save in green while typing. */
+.home-tile-btn,
+.home-tile-btn:active {
+    position: relative;
     margin-top: auto;
     width: 100%;
-    padding: 8px 6px;
+    min-height: 34px;
+    padding: 4px 6px;
     font-size: 0.95em;
+    color: var(--accent-pink-deep);
+    background: transparent;
+    border: 2px solid var(--accent-pink);
+    border-radius: 17px;
+    box-shadow: none;
+    transform: none;
+}
+
+.home-tile-btn::before {
+    content: "";
+    position: absolute;
+    left: -2px;
+    right: -2px;
+    top: -10px;
+    border-top: 2px dashed var(--frame-soft);
+}
+
+.home-tile-btn:active {
+    background-color: var(--accent-pink-light);
+}
+
+.home-tile-btn.save {
+    color: var(--action);
+    border-color: var(--action);
+}
+
+.home-tile-btn.save:active {
+    background-color: transparent;
+}
+
+@media (hover: hover) {
+    .home-tile-btn:hover {
+        background-color: var(--accent-pink-light);
+    }
+    .home-tile-btn.save:hover {
+        background-color: transparent;
+        opacity: 0.8;
+    }
 }
 
 /* The current streak under the meter: the flame and the number, big

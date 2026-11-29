@@ -2,6 +2,7 @@ import { state, clearCurrentSession, findWorkout } from "./state.js";
 import { showChoiceModal } from "./components/modals.js";
 import { createSession, deleteSession, ApiError } from "./api.js";
 import { syncFocus } from "./utils/focus.js";
+import { remindIdle } from "./utils/reminders.js";
 
 /* "Started" workout: opened with Start but nothing logged yet, so no
    server session exists (sessions are created lazily on the first set).
@@ -86,6 +87,7 @@ export function workoutPlanId(workoutId) {
 // A set was logged, edited or deleted (the server records the same).
 export function touchActivity() {
     if (state.currentSessionId !== null) state.currentLastActivityAt = Date.now();
+    remindIdle();
 }
 
 /* Two set rows can save at nearly the same moment (e.g. on a slow phone
@@ -113,6 +115,7 @@ export async function ensureCurrentSession(workout) {
                 state.currentLastActivityAt = Date.now();
                 state.currentStartedAt = session.startedAt ? Date.parse(session.startedAt) : startedAt;
                 state.currentPlanId = session.scheduledWorkoutId ?? planId;
+                remindIdle();
                 clearStartedWorkout(); // a real session supersedes it
                 return session.id;
             })

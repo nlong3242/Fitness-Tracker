@@ -305,11 +305,18 @@ a.settings-row {
     font-size: 1.7em;
 }
 
-#rest-settings .rest-timer-chips {
+#rest-settings .rest-timer-chips,
+#focus-time .rest-timer-chips {
     gap: 6px;
 }
 
-#rest-settings .rest-timer-chip {
+/* Block apps › Unblock after: five times on one line. */
+#focus-time .rest-timer-chips {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+#rest-settings .rest-timer-chip,
+#focus-time .rest-timer-chip {
     min-height: 34px;
     padding: 4px 0;
     font-size: 0.95em;
@@ -320,13 +327,15 @@ a.settings-row {
     box-shadow: 0 2px 0 var(--shadow-hard);
 }
 
-#rest-settings .rest-timer-chip.mine {
+#rest-settings .rest-timer-chip.mine,
+#focus-time .rest-timer-chip.mine {
     background-color: var(--accent-pink);
     box-shadow: inset -2px -2px 0 var(--accent-pink-shade), inset 2px 2px 0 var(--accent-pink-light);
 }
 
 #rest-settings .rest-settings-status:empty,
-#stopwatch-settings .rest-settings-status:empty {
+#stopwatch-settings .rest-settings-status:empty,
+#focus-settings .rest-settings-status:empty {
     display: none;
 }
 
@@ -355,4 +364,70 @@ a.settings-row {
 
 .settings-head .settings-me {
     margin-bottom: 12px;
+}
+
+/* Permissions (views/permissions.js): Settings rows, each with its state
+   on the right (a green tick for On, pink Allow, else muted). Also on the
+   first-launch page, over the app, with an icon each. */
+.perm-list {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 420px;
+    margin: 22px auto 0;
+    text-align: left;
+}
+
+#perm-list {
+    max-width: none;
+    margin: 0 0 14px;
+}
+
+div.perm-row:active {
+    transform: none;
+}
+
+.perm-state {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 0.95em;
+    color: var(--text-on-bg-muted);
+}
+
+.perm-state.on {
+    color: var(--action);
+}
+
+.perm-state.allow {
+    color: var(--accent-pink-deep);
+}
+
+.perm-tick {
+    width: 13px;
+    height: 13px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.5;
+}
+
+.perm-icon {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 38px;
+    height: 38px;
+    box-sizing: border-box;
+    border: 2px solid var(--frame);
+    border-radius: 8px;
+    background-color: var(--surface-sunk);
+}
+
+.perm-icon svg {
+    width: 20px;
+    height: 20px;
+    fill: none;
+    stroke: var(--text-primary);
+    stroke-width: 2;
+    stroke-linejoin: round;
 }

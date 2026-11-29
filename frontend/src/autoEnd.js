@@ -6,6 +6,7 @@ import { setActiveTab } from "./components/bottomNav.js";
 import { updateLiveIndicator } from "./components/liveWorkout.js";
 import { showConfirmModal } from "./components/modals.js";
 import { renderHomePage, warmHome } from "./views/home.js";
+import { IDLE_END_MS } from "./utils/reminders.js";
 
 /* Idle auto-end: a workout with no set logged, edited or deleted for
    IDLE_LIMIT is finished exactly as the Finish button would (same calendar
@@ -13,7 +14,7 @@ import { renderHomePage, warmHome } from "./views/home.js";
    this runs when the app opens, every minute while it's open, and whenever
    it comes back to the foreground; the user is told when it happens. */
 
-const IDLE_LIMIT_MS = 5 * 60 * 60 * 1000;
+const IDLE_LIMIT_MS = IDLE_END_MS; // utils/reminders.js warns before it
 const CHECK_EVERY_MS = 60 * 1000;
 
 let ending = false;

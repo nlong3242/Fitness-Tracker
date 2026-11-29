@@ -1,4 +1,5 @@
 import { syncFocus } from "./utils/focus.js";
+import { forget } from "./utils/reminders.js";
 
 export const state = {
     workouts: [],
@@ -36,4 +37,5 @@ export function clearCurrentSession() {
     state.currentStartedAt = null;
     state.currentPlanId = null;
     syncFocus(); // no workout in progress: apps unblocked
+    forget("idle"); // nothing left to end itself
 }

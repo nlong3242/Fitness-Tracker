@@ -199,7 +199,7 @@ export function renderHomePage(opts) {
                 <div class="home-tile-note" id="home-weight-note" hidden></div>
                 <button class="home-tile-error" type="button" id="home-weight-error" hidden>Not saved — tap to retry</button>
                 <div class="home-tile-error static" id="home-weight-range" role="alert" hidden></div>
-                <button class="home-tile-btn" type="button" id="home-log-weight-btn">Log Weight</button>
+                <button class="home-tile-btn" type="button" id="home-log-weight-btn">+ Log today</button>
             </div>
             <div class="home-tile tappable" id="home-steps-tile" role="button" tabindex="0" aria-label="Steps">
                 <div class="home-tile-head">
@@ -512,7 +512,8 @@ function wireWeightLogging() {
         input.placeholder = last ? last.weightKg.toFixed(1) : "0.0";
         valueEl.hidden = true;
         input.hidden = false;
-        btn.textContent = "Save";
+        btn.textContent = "✓ Save";
+        btn.classList.add("save");
         input.focus();   // inside the tap, so iOS opens the keyboard
     }
 
@@ -521,7 +522,8 @@ function wireWeightLogging() {
         endedAt = Date.now();
         input.hidden = true;
         valueEl.hidden = false;
-        btn.textContent = "Log Weight";
+        btn.textContent = "+ Log today";
+        btn.classList.remove("save");
     }
 
     async function save(kg) {

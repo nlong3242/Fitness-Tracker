@@ -60,6 +60,20 @@
       </array>
     </dict>
 	</dict>
+	<key>UIApplicationShortcutItems</key>
+	<array>
+		<!-- Long-press the app icon: lifts the workout block until the workout ends (SceneDelegate.swift). -->
+		<dict>
+			<key>UIApplicationShortcutItemType</key>
+			<string>com.tsu2track.app.unblock</string>
+			<key>UIApplicationShortcutItemTitle</key>
+			<string>Unblock all apps now</string>
+			<key>UIApplicationShortcutItemSubtitle</key>
+			<string>Until this workout ends</string>
+			<key>UIApplicationShortcutItemIconSymbolName</key>
+			<string>lock.open</string>
+		</dict>
+	</array>
 	<key>UILaunchStoryboardName</key>
 	<string>LaunchScreen</string>
 	<key>UIMainStoryboardFile</key>

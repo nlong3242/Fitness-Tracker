@@ -65,6 +65,7 @@ export async function renderSettingsPage(notice = "") {
         <div class="settings-card settings-actions">
             ${row("settings-rest-btn", "Timers", timersSummary())}
             ${row("settings-focus-btn", "Block apps", "", "")}
+            ${healthAvailable() ? row("settings-perm-btn", "Permissions", "Steps, notifications, Screen Time") : ""}
         </div>
         <div class="section-label">Account</div>
         <div class="settings-card settings-actions">
@@ -93,6 +94,11 @@ export async function renderSettingsPage(notice = "") {
     document.getElementById("settings-delete-btn").onclick = function() { renderDeleteAccountPage(); };
     document.getElementById("settings-rest-btn").onclick = function() { renderRestTimerPage(); };
     document.getElementById("settings-focus-btn").onclick = function() { renderBlockAppsPage(); };
+    const permBtn = document.getElementById("settings-perm-btn");
+    if (permBtn) permBtn.onclick = async function() {
+        const { renderPermissionsPage } = await import("./permissions.js");
+        renderPermissionsPage();
+    };
     showBlockAppsRow();
 
     try {

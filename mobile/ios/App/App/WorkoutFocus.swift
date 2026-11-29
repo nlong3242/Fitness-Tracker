@@ -4,6 +4,8 @@ import SwiftUI
 import Capacitor
 import FamilyControls
 import ManagedSettings
+import DeviceActivity
+import UserNotifications
 
 /* Block apps during workouts (frontend/src/utils/focus.js calls it as the
    "WorkoutFocus" plugin through Capacitor.nativePromise).
@@ -15,7 +17,8 @@ import ManagedSettings
    and given back to the shield. Phone stays usable whatever is shielded.
 
    Methods (all resolve; failures come back as authorized false etc.):
-   - status → { available, authorized, allowedCount, blocking }
+   - status → { available, authorized, denied, allowedCount, blocking, paused }
+     (denied: Screen Time permission refused, as opposed to not asked)
    - authorize → { authorized }: Apple's permission sheet (once; after that
      it answers straight away).
    - pickAllowedApps → { allowedCount, saved }: the Allowed apps sheet
@@ -28,12 +31,18 @@ import ManagedSettings
    What iOS never blocks anyway (checked on a phone, 2026-11-30): Phone,
    Messages, FaceTime, Settings, Clock, Health, Wallet, Maps, Safari, and
    this app; they don't need picking.
-   - block: shield everything but the allowed apps, until unblock.
-   - unblock: lift it.
+   - block { endsAt (ms) }: shield everything but the allowed apps, until
+     unblock, or endsAt: iOS then runs the FocusMonitor extension, which
+     lifts it with the app closed. Not while paused.
+   - unblock: lift it (and end a pause).
+   - pause: lift it until the workout ends: the next unblock, which the
+     app sends when no workout is in progress. Also the Home Screen quick
+     action "Unblock all apps now" (SceneDelegate.swift), the way out
+     without opening the app.
    The shield outlives the app (iOS keeps it after the app closes or is
    killed), which is the point; focus.js lifts it whenever the app is
-   open with no workout in progress, so opening the app always gets
-   someone out.
+   open with no workout in progress, or once its time is up, so opening
+   the app always gets someone out too.
 
    iOS 16+ (FamilyControls for oneself); on 15, available is false. Needs
    the com.apple.developer.family-controls entitlement (App.entitlements)
@@ -48,20 +57,23 @@ public class WorkoutFocusPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "authorize", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "pickAllowedApps", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "block", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "unblock", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "unblock", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "pause", returnType: CAPPluginReturnPromise)
     ]
 
     @objc func status(_ call: CAPPluginCall) {
         guard #available(iOS 16.0, *) else {
-            call.resolve(["available": false, "authorized": false, "allowedCount": 0, "blocking": false])
+            call.resolve(["available": false, "authorized": false, "denied": false, "allowedCount": 0, "blocking": false, "paused": false])
             return
         }
         DispatchQueue.main.async {
             call.resolve([
                 "available": true,
                 "authorized": FocusStore.authorized,
+                "denied": AuthorizationCenter.shared.authorizationStatus == .denied,
                 "allowedCount": FocusStore.selection().applicationTokens.count,
-                "blocking": FocusStore.blocking
+                "blocking": FocusStore.blocking,
+                "paused": FocusStore.paused
             ])
         }
     }
@@ -111,8 +123,9 @@ public class WorkoutFocusPlugin: CAPPlugin, CAPBridgedPlugin {
             call.resolve()
             return
         }
+        let endsAt = call.getDouble("endsAt").map { Date(timeIntervalSince1970: $0 / 1000) }
         DispatchQueue.main.async {
-            if FocusStore.authorized { FocusStore.block() }
+            if FocusStore.authorized { FocusStore.block(endsAt: endsAt) }
             call.resolve(["blocking": FocusStore.blocking])
         }
     }
@@ -127,6 +140,17 @@ public class WorkoutFocusPlugin: CAPPlugin, CAPBridgedPlugin {
             call.resolve(["blocking": false])
         }
     }
+
+    @objc func pause(_ call: CAPPluginCall) {
+        guard #available(iOS 16.0, *) else {
+            call.resolve()
+            return
+        }
+        DispatchQueue.main.async {
+            FocusStore.pause()
+            call.resolve(["blocking": false, "paused": true])
+        }
+    }
 }
 
 @available(iOS 16.0, *)
@@ -139,6 +163,13 @@ enum FocusStore {
     static let store = ManagedSettingsStore(named: ManagedSettingsStore.Name("workoutFocus"))
     private static let selectionKey = "workoutFocus.allowedApps"
     private static let blockingKey = "workoutFocus.blocking"
+    private static let pausedKey = "workoutFocus.paused"
+    private static let endsAtKey = "workoutFocus.endsAt"
+    // Watched by the FocusMonitor extension, which lifts the block when it ends.
+    static let activity = DeviceActivityName("workoutFocus")
+    // The app's "Apps unblocked" notification (utils/focus.js), not to come
+    // once the block was lifted early.
+    static let endNotification = "focus-end"
 
     static var authorized: Bool {
         AuthorizationCenter.shared.authorizationStatus == .approved
@@ -146,6 +177,10 @@ enum FocusStore {
 
     static var blocking: Bool {
         UserDefaults.standard.bool(forKey: blockingKey)
+    }
+
+    static var paused: Bool {
+        UserDefaults.standard.bool(forKey: pausedKey)
     }
 
     static func selection() -> FamilyActivitySelection {
@@ -163,14 +198,54 @@ enum FocusStore {
         }
     }
 
-    static func block() {
+    /* endsAt: when iOS lifts it by itself (nil: keep the one set before).
+       Sent again on every sync, so the watch is only set again when the
+       end changes. */
+    static func block(endsAt: Date? = nil) {
+        if paused { return }
         store.shield.applicationCategories = .all(except: selection().applicationTokens)
         UserDefaults.standard.set(true, forKey: blockingKey)
+        guard let endsAt = endsAt else { return }
+        let ms = endsAt.timeIntervalSince1970 * 1000
+        if UserDefaults.standard.double(forKey: endsAtKey) == ms { return }
+        UserDefaults.standard.set(ms, forKey: endsAtKey)
+        watchUntil(endsAt)
     }
 
     static func unblock() {
+        clear()
+        UserDefaults.standard.set(false, forKey: pausedKey)
+    }
+
+    // Lifted until the workout ends (the app's next unblock).
+    static func pause() {
+        clear()
+        UserDefaults.standard.set(true, forKey: pausedKey)
+        UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [endNotification])
+    }
+
+    private static func clear() {
         store.clearAllSettings()
         UserDefaults.standard.set(false, forKey: blockingKey)
+        UserDefaults.standard.removeObject(forKey: endsAtKey)
+        DeviceActivityCenter().stopMonitoring([activity])
+    }
+
+    /* iOS's watch from now until endsAt; when it ends, FocusMonitor lifts
+       the block. A watch is at least 15 minutes long, so a nearer end
+       starts it earlier (already begun). If iOS refuses, the app still
+       lifts the block when it next opens past the end. */
+    private static func watchUntil(_ endsAt: Date) {
+        let center = DeviceActivityCenter()
+        center.stopMonitoring([activity])
+        let start = min(Date(), endsAt.addingTimeInterval(-16 * 60))
+        let parts: Set<Calendar.Component> = [.year, .month, .day, .hour, .minute, .second]
+        let schedule = DeviceActivitySchedule(
+            intervalStart: Calendar.current.dateComponents(parts, from: start),
+            intervalEnd: Calendar.current.dateComponents(parts, from: endsAt),
+            repeats: false
+        )
+        try? center.startMonitoring(activity, during: schedule)
     }
 }
 
@@ -369,5 +444,6 @@ struct AllowedAppsPicker: View {
 class AppViewController: CAPBridgeViewController {
     override open func capacitorDidLoad() {
         bridge?.registerPluginInstance(WorkoutFocusPlugin())
+        bridge?.registerPluginInstance(RemindersPlugin())
     }
 }

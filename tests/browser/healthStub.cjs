@@ -29,7 +29,16 @@
      Apple's permission sheet says yes; pickAllowedApps answers with
      pickCount, 3 by default). Kept over a reload in
      window.__focusStub, which also says whether apps are blocking.
-     Left out, WorkoutFocus calls fail, as in a build without it.
+     Left out, WorkoutFocus calls fail, as in a build without it. block
+     keeps endsAt; pause lifts it until the next unblock, and block is
+     refused meanwhile (paused), as on the phone.
+   With focus, Reminders answers too (the app's local notifications):
+     window.__reminders holds those scheduled and not yet cancelled, by id:
+     { at, title, body }. focus.notify: the permission, "granted" (default),
+     "prompt" or "denied"; request turns "prompt" into "granted".
+     focus.denied: Screen Time permission refused.
+   permissionsIntro: true leaves the first-launch Permissions page to
+     show; left out, it's marked seen, so it doesn't cover other tests.
 
    window.__healthCalls lists every call: { plugin, method, options }.
    Like HealthKit, queryAggregated leaves out the days with none, and a
@@ -62,11 +71,31 @@ function stubInPage(key, now) {
                     const f = saved.focus;
                     const keep = () => sessionStorage.setItem(key, JSON.stringify(saved));
                     window.__focusStub = f;
-                    if (method === "status") return { available: true, authorized: !!f.authorized, allowedCount: f.allowedCount || 0, blocking: !!f.blocking };
+                    if (method === "status") return { available: true, authorized: !!f.authorized, denied: !f.authorized && !!f.denied, allowedCount: f.allowedCount || 0, blocking: !!f.blocking, paused: !!f.paused };
                     if (method === "authorize") { f.authorized = f.grant !== false; keep(); return { authorized: f.authorized }; }
                     if (method === "pickAllowedApps") { f.allowedCount = f.pickCount ?? 3; keep(); return { allowedCount: f.allowedCount, saved: true }; }
-                    if (method === "block") { if (f.authorized) f.blocking = true; keep(); return { blocking: f.blocking }; }
-                    if (method === "unblock") { f.blocking = false; keep(); return { blocking: false }; }
+                    if (method === "block") {
+                        if (f.authorized && !f.paused) { f.blocking = true; f.endsAt = options.endsAt; }
+                        keep();
+                        return { blocking: !!f.blocking };
+                    }
+                    if (method === "unblock") { f.blocking = false; f.paused = false; f.endsAt = null; keep(); return { blocking: false }; }
+                    if (method === "pause") { f.blocking = false; f.paused = true; f.endsAt = null; keep(); return { blocking: false, paused: true }; }
+                    throw new Error("unexpected " + method);
+                }
+                if (plugin === "Reminders" && saved.focus) {
+                    if (!window.__reminders) window.__reminders = {};
+                    const f = saved.focus;
+                    const keep = () => sessionStorage.setItem(key, JSON.stringify(saved));
+                    if (method === "status") return { status: f.notify || "granted" };
+                    if (method === "request") {
+                        if (!f.notify || f.notify === "prompt") f.notify = "granted";
+                        keep();
+                        return { granted: f.notify === "granted" };
+                    }
+                    if (method === "openSettings") { window.__openedSettings = (window.__openedSettings || 0) + 1; return {}; }
+                    if (method === "schedule") { window.__reminders[options.id] = { at: options.at, title: options.title, body: options.body }; return {}; }
+                    if (method === "cancel") { for (const id of options.ids) delete window.__reminders[id]; return {}; }
                     throw new Error("unexpected " + method);
                 }
                 if (plugin !== "Health") throw new Error("unexpected plugin " + plugin);
@@ -103,19 +132,21 @@ function toSaved(steps) {
     return { fn: null, map: steps || {} };
 }
 
-async function installHealthStub(page, { steps, asked, failQuery = false, focus = null } = {}) {
+async function installHealthStub(page, { steps, asked, failQuery = false, focus = null, permissionsIntro = false } = {}) {
     if (!registered.has(page)) {
         registered.add(page);
         await page.evaluateOnNewDocument(stubInPage, KEY, false);
     }
-    await page.evaluate((key, saved, asked) => {
+    await page.evaluate((key, saved, asked, intro) => {
         sessionStorage.setItem(key, JSON.stringify(saved));
         window.__healthCalls = [];
         try {
+            if (intro) localStorage.removeItem("fitness.permissionsIntroSeen");
+            else localStorage.setItem("fitness.permissionsIntroSeen", "1");
             if (asked === true) localStorage.setItem("fitness.healthStepsAsked", "1");
             if (asked === false) localStorage.removeItem("fitness.healthStepsAsked");
         } catch (e) { /* the app then asks */ }
-    }, KEY, { ...toSaved(steps), failQuery, focus }, asked);
+    }, KEY, { ...toSaved(steps), failQuery, focus }, asked, permissionsIntro);
     await page.evaluate(stubInPage, KEY, true);
 }
 

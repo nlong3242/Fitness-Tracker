@@ -6,6 +6,7 @@ import { birthText, localIso, thisMonday, MAX_GOAL } from "./profile.js";
 import { renderHomePage } from "./home.js";
 import { renderCreateWorkoutPage } from "./workouts.js";
 import { setActiveTab } from "../components/bottomNav.js";
+import { showPermissionsIntro } from "./permissions.js";
 
 /* Sign-up steps 3–5 and Done, for an account with no profile yet: right
    after Create account (the app restarts logged in), or any later start
@@ -149,11 +150,13 @@ export function showSetupSteps() {
             screen.remove();
             await setActiveTab("workouts");
             renderCreateWorkoutPage();
+            showPermissionsIntro();
         };
         $("#setup-look-around").onclick = function() {
             screen.remove();
             // Home again, now with the name and the goal.
             renderHomePage();
+            showPermissionsIntro();
         };
     }
 

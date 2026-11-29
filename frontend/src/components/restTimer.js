@@ -22,6 +22,7 @@
      (and the panel when open, moving as it opens or closes), says so on
      whatever page is showing. It goes after 10 s, or at once when tapped. */
 
+import { remind, forget } from "../utils/reminders.js";
 import { state } from "../state.js";
 
 const ENDS_AT_KEY = "restTimerEndsAt";
@@ -121,6 +122,7 @@ export function startRest(seconds) {
     endsAt = Date.now() + totalMs;
     write(ENDS_AT_KEY, endsAt);
     write(TOTAL_KEY, totalMs);
+    remindRestOver();
     hidePopup();
     startTicking();
     render();
@@ -133,6 +135,7 @@ export function adjustRest(deltaSeconds) {
     totalMs = Math.max(1, totalMs + deltaSeconds * 1000);
     write(ENDS_AT_KEY, endsAt);
     write(TOTAL_KEY, totalMs);
+    remindRestOver();
     tick();
 }
 
@@ -149,7 +152,13 @@ export function turnRestTimerOff() {
     render();
 }
 
+// A notification when the rest ends, for when the app isn't on screen.
+function remindRestOver() {
+    remind("rest", endsAt, "Rest's over", "Time for your next set.");
+}
+
 function clear() {
+    forget("rest");
     endsAt = null;
     totalMs = null;
     write(ENDS_AT_KEY, null);

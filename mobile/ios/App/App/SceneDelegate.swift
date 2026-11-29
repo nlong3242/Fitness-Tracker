@@ -13,6 +13,24 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         window?.makeKeyAndVisible()
 
         SceneDelegateProxy.shared.scene(scene, willConnectTo: session, options: connectionOptions)
+
+        // Opened from a Home Screen quick action.
+        if let item = connectionOptions.shortcutItem { _ = handleShortcut(item) }
+    }
+
+    func windowScene(_ windowScene: UIWindowScene, performActionFor shortcutItem: UIApplicationShortcutItem,
+                     completionHandler: @escaping (Bool) -> Void) {
+        completionHandler(handleShortcut(shortcutItem))
+    }
+
+    /* Long-press the app icon › "Unblock all apps now" (Info.plist
+       UIApplicationShortcutItems): the workout block is lifted until the
+       workout ends (WorkoutFocus.swift FocusStore.pause). The app opens
+       as well, as quick actions do. */
+    private func handleShortcut(_ item: UIApplicationShortcutItem) -> Bool {
+        guard item.type == "com.tsu2track.app.unblock" else { return false }
+        if #available(iOS 16.0, *) { FocusStore.pause() }
+        return true
     }
 
     func scene(_ scene: UIScene, openURLContexts URLContexts: Set<UIOpenURLContext>) {

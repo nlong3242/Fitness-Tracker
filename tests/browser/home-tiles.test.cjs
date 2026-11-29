@@ -1,7 +1,7 @@
 /* Home's Bodyweight and Steps tiles (views/home.js, pages/home.css): side
    by side, 168px tall in every Bodyweight state (no log, typing, today,
    days ago, an old weigh-in's note, a week's change), titles in full.
-   Inline logging still works: Log Weight, type, Return saves; empty cancels;
+   Inline logging still works: + Log today, type, Return saves; empty cancels;
    the rest of the tile opens the history page. The Steps tile (with the
    Health stub): tapping it opens the Steps page (Back comes Home), the
    current streak sits under the meter (the flame and the number; its label "3-day streak, today to go" while a run
@@ -70,6 +70,12 @@ run({ prefix: "hometiles", workoutName: "Tile Day", exercises: 1 }, "#/home", as
     s = await tiles();
     heights.push(s.weight.h);
     await t.shot("home-tiles-02-typing");
+    check("typing: kg stays inside the tile", await page.evaluate(() => {
+        const unit = document.querySelector("#home-weight-tile .home-tile-unit").getBoundingClientRect();
+        const body = document.querySelector("#home-weight-tile .home-tile-body").getBoundingClientRect();
+        return unit.right <= body.right + 0.5;
+    }));
+    check("typing: the button says Save", (await page.$eval("#home-log-weight-btn", b => b.textContent)) === "✓ Save");
     await page.keyboard.press("Enter");
     check("empty Return cancels", await t.waitFor(() =>
         document.getElementById("home-weight-input").hidden && document.getElementById("home-weight-value").textContent === "–"));

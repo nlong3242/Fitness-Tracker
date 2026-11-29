@@ -65,6 +65,8 @@ class DataIsolationTest {
         planned = id(send(a, post("/scheduled-workouts"),
             "{\"date\": \"" + DAY + "\", \"workoutId\": " + workout + "}"));
         send(a, put("/bodyweight/" + DAY), "{\"weightKg\": 80}");
+        send(a, put("/profile"), "{\"name\": \"A\"}").andExpect(status().isOk());
+        send(a, put("/profile/step-goal"), "{\"steps\": 12000}").andExpect(status().isOk());
     }
 
     @Test
@@ -84,6 +86,8 @@ class DataIsolationTest {
         call(b, get("/scheduled-workouts/by-date/" + DAY)).andExpect(jsonPath("$", hasSize(0)));
         call(b, get("/bodyweight")).andExpect(jsonPath("$", hasSize(0)));
         call(b, get("/bodyweight/summary?today=" + DAY)).andExpect(jsonPath("$.latest").isEmpty());
+        call(b, get("/profile")).andExpect(status().isNoContent());
+        call(b, get("/profile/step-goals")).andExpect(jsonPath("$", hasSize(0)));
     }
 
     @Test
@@ -137,6 +141,8 @@ class DataIsolationTest {
         call(b, delete("/bodyweight/" + DAY)).andExpect(status().isNotFound());
         call(b, delete("/sessions/" + finished)).andExpect(status().isNotFound());
         call(b, delete("/workouts/" + workout)).andExpect(status().isNotFound());
+        // B has no profile yet: its step goal can't land on A's.
+        send(b, put("/profile/step-goal"), "{\"steps\": 5000}").andExpect(status().isNotFound());
 
         // A's data is exactly as it was.
         call(a, get("/workouts"))
@@ -155,6 +161,25 @@ class DataIsolationTest {
             .andExpect(jsonPath("$", hasSize(1)))
             .andExpect(jsonPath("$[0].status").value("PLANNED"));
         call(a, get("/bodyweight")).andExpect(jsonPath("$", hasSize(1)));
+        call(a, get("/profile")).andExpect(jsonPath("$.stepGoal").value(12000));
+        call(a, get("/profile/step-goals"))
+            .andExpect(jsonPath("$", hasSize(1)))
+            .andExpect(jsonPath("$[0].steps").value(12000));
+    }
+
+    @Test
+    void eachAccountHasItsOwnStepGoal() throws Exception {
+        send(b, put("/profile"), "{\"name\": \"B\"}").andExpect(status().isOk());
+        send(b, put("/profile/step-goal"), "{\"steps\": 6000}")
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.name").value("B"))
+            .andExpect(jsonPath("$.stepGoal").value(6000));
+
+        call(a, get("/profile")).andExpect(jsonPath("$.stepGoal").value(12000));
+        call(a, get("/profile/step-goals")).andExpect(jsonPath("$[0].steps").value(12000));
+        call(b, get("/profile/step-goals"))
+            .andExpect(jsonPath("$", hasSize(1)))
+            .andExpect(jsonPath("$[0].steps").value(6000));
     }
 
     @Test

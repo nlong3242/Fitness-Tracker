@@ -142,6 +142,18 @@ export function saveRestSeconds(seconds) {
     return requestJson("PUT", "/profile/rest-seconds", { seconds });
 }
 
+// The daily step goals, oldest first: [{ from: "YYYY-MM-DD", steps }]. An
+// empty list means 10,000 always. Only the goal is saved; steps stay on the phone.
+export function fetchStepGoals() {
+    return requestJson("GET", "/profile/step-goals");
+}
+
+// A new daily step goal (1,000–50,000, multiple of 500) counting from fromIso
+// (local YYYY-MM-DD, today). Answers the whole profile.
+export function saveStepGoal(steps, fromIso) {
+    return requestJson("PUT", "/profile/step-goal", { steps, from: fromIso });
+}
+
 // Show the live workout's stopwatch or not (Settings). Answers the whole profile.
 export function saveShowWorkoutTimer(show) {
     return requestJson("PUT", "/profile/workout-timer", { show });

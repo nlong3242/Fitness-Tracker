@@ -5,6 +5,7 @@ import static org.hamcrest.Matchers.hasItem;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -19,6 +20,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
+import org.springframework.test.json.JsonCompareMode;
 import org.springframework.test.context.bean.override.convention.TestBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
@@ -204,6 +206,143 @@ class ProfileWebTest {
         saveRest(friend, "{\"seconds\": 60}");
         mvc.perform(get("/profile").header("Authorization", bearer))
             .andExpect(jsonPath("$.restSeconds").value(180));
+    }
+
+    // ----- Daily step goal (the Steps page) -----
+
+    private static final LocalDate STEP_DAY = LocalDate.of(2026, 10, 21);
+
+    @Test
+    void stepGoalIsTenThousandUntilSet() throws Exception {
+        save(bearer, "{\"name\": \"Long\"}").andExpect(jsonPath("$.stepGoal").value(10000));
+        mvc.perform(get("/profile").header("Authorization", bearer))
+            .andExpect(jsonPath("$.stepGoal").value(10000));
+        stepGoals(bearer).andExpect(status().isOk()).andExpect(content().json("[]", JsonCompareMode.STRICT));
+    }
+
+    @Test
+    void stepGoalIsSavedForItsDay() throws Exception {
+        save(bearer, "{\"name\": \"Long\"}");
+        saveSteps(bearer, 12000, STEP_DAY)
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.stepGoal").value(12000))
+            .andExpect(jsonPath("$.name").value("Long"))
+            .andExpect(jsonPath("$.restSeconds").value(180));
+        mvc.perform(get("/profile").header("Authorization", bearer))
+            .andExpect(jsonPath("$.stepGoal").value(12000));
+        stepGoals(bearer).andExpect(content().json(
+            "[{\"from\": \"" + STEP_DAY + "\", \"steps\": 12000}]", JsonCompareMode.STRICT));
+    }
+
+    @Test
+    void stepGoalHistoryIsOldestFirstAndADaysSecondChangeReplacesIt() throws Exception {
+        save(bearer, "{\"name\": \"Long\"}");
+        saveSteps(bearer, 12000, STEP_DAY).andExpect(status().isOk());
+        saveSteps(bearer, 8000, STEP_DAY.plusDays(5)).andExpect(status().isOk());
+        saveSteps(bearer, 9500, STEP_DAY.plusDays(5)).andExpect(status().isOk());   // same day: replaces it
+        saveSteps(bearer, 15000, STEP_DAY.plusDays(9)).andExpect(jsonPath("$.stepGoal").value(15000));
+        stepGoals(bearer).andExpect(content().json("["
+            + "{\"from\": \"" + STEP_DAY + "\", \"steps\": 12000},"
+            + "{\"from\": \"" + STEP_DAY.plusDays(5) + "\", \"steps\": 9500},"
+            + "{\"from\": \"" + STEP_DAY.plusDays(9) + "\", \"steps\": 15000}]", JsonCompareMode.STRICT));
+    }
+
+    @Test
+    void aStepGoalChangeCantBeBackdatedAndReplacesOnesDatedLater() throws Exception {
+        save(bearer, "{\"name\": \"Long\"}");
+        TestClock.on(clock, STEP_DAY);
+        // Tomorrow is the furthest ahead the app's today can be; then
+        // today's change, which counts from today on, so tomorrow's goes.
+        saveStepsRaw(bearer, "{\"steps\": 12000, \"from\": \"" + STEP_DAY.plusDays(1) + "\"}").andExpect(status().isOk());
+        saveStepsRaw(bearer, "{\"steps\": 9000, \"from\": \"" + STEP_DAY + "\"}").andExpect(status().isOk());
+        // A month back is kept to yesterday; no date is the server's today.
+        saveStepsRaw(bearer, "{\"steps\": 7000, \"from\": \"" + STEP_DAY.minusMonths(1) + "\"}").andExpect(status().isOk());
+        stepGoals(bearer).andExpect(content().json(
+            "[{\"from\": \"" + STEP_DAY.minusDays(1) + "\", \"steps\": 7000}]", JsonCompareMode.STRICT));
+        saveStepsRaw(bearer, "{\"steps\": 6000}").andExpect(jsonPath("$.stepGoal").value(6000));
+        stepGoals(bearer).andExpect(content().json("["
+            + "{\"from\": \"" + STEP_DAY.minusDays(1) + "\", \"steps\": 7000},"
+            + "{\"from\": \"" + STEP_DAY + "\", \"steps\": 6000}]", JsonCompareMode.STRICT));
+    }
+
+    @Test
+    void stepGoalIsAThousandToFiftyThousandInFiveHundreds() throws Exception {
+        save(bearer, "{\"name\": \"Long\"}");
+        TestClock.on(clock, STEP_DAY);
+        for (String steps : new String[] { "999", "500", "0", "-500", "50001", "50500", "10250", "1001" }) {
+            saveStepsRaw(bearer, "{\"steps\": " + steps + ", \"from\": \"" + STEP_DAY + "\"}")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[0].field").value("steps"))
+                .andExpect(jsonPath("$.errors[0].message")
+                    .value("Step goal must be between 1,000 and 50,000, in steps of 500."));
+        }
+        saveStepsRaw(bearer, "{\"from\": \"" + STEP_DAY + "\"}")
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.errors[0].message").value("Step goal is required."));
+        saveStepsRaw(bearer, "{\"steps\": 10000, \"from\": \"1899-12-31\"}")
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.errors[0].field").value("from"));
+        saveStepsRaw(bearer, "{\"steps\": 10000, \"from\": \"" + STEP_DAY.plusYears(11) + "\"}")
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.errors[0].field").value("from"));
+        stepGoals(bearer).andExpect(content().json("[]", JsonCompareMode.STRICT));
+        mvc.perform(get("/profile").header("Authorization", bearer)).andExpect(jsonPath("$.stepGoal").value(10000));
+
+        saveSteps(bearer, 1000, STEP_DAY).andExpect(status().isOk());
+        saveSteps(bearer, 50000, STEP_DAY).andExpect(status().isOk());
+        saveSteps(bearer, 10500, STEP_DAY).andExpect(jsonPath("$.stepGoal").value(10500));
+    }
+
+    @Test
+    void savingTheProfileKeepsTheStepGoal() throws Exception {
+        save(bearer, "{\"name\": \"Long\"}");
+        saveSteps(bearer, 8500, STEP_DAY);
+        save(bearer, "{\"name\": \"Longy\", \"weeklyGoal\": 3}")
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.stepGoal").value(8500));
+    }
+
+    @Test
+    void stepGoalNeedsAProfile() throws Exception {
+        saveSteps(bearer, 12000, STEP_DAY)
+            .andExpect(status().isNotFound())
+            .andExpect(jsonPath("$.errors[0].field").value("profile"));
+        stepGoals(bearer).andExpect(content().json("[]", JsonCompareMode.STRICT));
+        mvc.perform(get("/profile").header("Authorization", bearer)).andExpect(status().isNoContent());
+    }
+
+    @Test
+    void eachAccountHasItsOwnStepGoal() throws Exception {
+        save(bearer, "{\"name\": \"Long\"}");
+        String friend = signup("friend@example.com");
+        save(friend, "{\"name\": \"Sam\"}");
+        saveSteps(friend, 6000, STEP_DAY);
+        mvc.perform(get("/profile").header("Authorization", bearer)).andExpect(jsonPath("$.stepGoal").value(10000));
+        stepGoals(bearer).andExpect(content().json("[]", JsonCompareMode.STRICT));
+        stepGoals(friend).andExpect(jsonPath("$[0].steps").value(6000));
+    }
+
+    @Test
+    void stepGoalNeedsALogin() throws Exception {
+        mvc.perform(get("/profile/step-goals")).andExpect(status().isUnauthorized());
+        mvc.perform(put("/profile/step-goal").contentType(MediaType.APPLICATION_JSON).content("{\"steps\": 12000}"))
+            .andExpect(status().isUnauthorized());
+    }
+
+    // On `day` (the server moved there first, as the app's today must be
+    // within a day of the server's).
+    private ResultActions saveSteps(String bearer, int steps, LocalDate day) throws Exception {
+        TestClock.on(clock, day);
+        return saveStepsRaw(bearer, "{\"steps\": " + steps + ", \"from\": \"" + day + "\"}");
+    }
+
+    private ResultActions saveStepsRaw(String bearer, String body) throws Exception {
+        return mvc.perform(put("/profile/step-goal").header("Authorization", bearer)
+            .contentType(MediaType.APPLICATION_JSON).content(body));
+    }
+
+    private ResultActions stepGoals(String bearer) throws Exception {
+        return mvc.perform(get("/profile/step-goals").header("Authorization", bearer));
     }
 
     private ResultActions saveRest(String bearer, String body) throws Exception {

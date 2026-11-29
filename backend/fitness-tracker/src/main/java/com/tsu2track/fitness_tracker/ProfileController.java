@@ -1,6 +1,7 @@
 package com.tsu2track.fitness_tracker;
 
 import java.time.LocalDate;
+import java.util.List;
 
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.format.annotation.DateTimeFormat.ISO;
@@ -15,6 +16,7 @@ import org.springframework.web.bind.annotation.RestController;
 import com.tsu2track.fitness_tracker.dto.ProfileRequest;
 import com.tsu2track.fitness_tracker.dto.RestSecondsRequest;
 import com.tsu2track.fitness_tracker.dto.RestTimerRequest;
+import com.tsu2track.fitness_tracker.dto.StepGoalRequest;
 import com.tsu2track.fitness_tracker.dto.WorkoutTimerRequest;
 import com.tsu2track.fitness_tracker.service.ProfileService;
 import com.tsu2track.fitness_tracker.validation.DateWindow;
@@ -60,6 +62,20 @@ public class ProfileController {
     @PutMapping("/workout-timer")
     public UserProfile saveShowWorkoutTimer(@Valid @RequestBody WorkoutTimerRequest body) {
         return profileService.saveShowWorkoutTimer(body.show());
+    }
+
+    // The daily step goal (the Steps page), counting from `from` (the app's
+    // today, kept within a day of the server's, so it can't be backdated).
+    @PutMapping("/step-goal")
+    public UserProfile saveStepGoal(@Valid @RequestBody StepGoalRequest body) {
+        return profileService.saveStepGoal(body.steps(), dateWindow.clientToday(body.from()));
+    }
+
+    // The step goal's changes, [{from, steps}] oldest first; an empty list
+    // means 10,000 throughout. Each past day uses the latest at or before it.
+    @GetMapping("/step-goals")
+    public List<StepGoalChange> stepGoals() {
+        return profileService.stepGoals();
     }
 
     // Start a rest after each set or not (Settings); on by default.

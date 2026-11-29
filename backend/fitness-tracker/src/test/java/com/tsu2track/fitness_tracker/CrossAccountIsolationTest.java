@@ -3,6 +3,10 @@ package com.tsu2track.fitness_tracker;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request;
 
+import java.time.DayOfWeek;
+import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
+import java.time.temporal.TemporalAdjusters;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -36,8 +40,18 @@ import com.jayway.jsonpath.JsonPath;
 @Transactional
 class CrossAccountIsolationTest {
 
-    private static final String TODAY = "2026-11-28";
-    private static final String WEEK_START = "2026-11-23";
+    /* Sessions are dated by the server's real date (the phone's may be a
+       day off at most), so the week this test looks at is the real one:
+       every date below is written for the week of Monday 2026-11-23 and
+       moved by whole weeks to today's (d()), so weekdays stay put. */
+    private static final LocalDate REAL_MONDAY = LocalDate.now().with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
+    private static final long WEEKS_ON = ChronoUnit.WEEKS.between(LocalDate.of(2026, 11, 23), REAL_MONDAY);
+    private static final String TODAY = LocalDate.now().toString();
+    private static final String WEEK_START = REAL_MONDAY.toString();
+
+    private static String d(String date) {
+        return LocalDate.parse(date).plusWeeks(WEEKS_ON).toString();
+    }
     private static final String PASSWORD = "password123";
     private static final String EMAIL_A = "iso-a@example.com";
     private static final String EMAIL_B = "iso-b@example.com";
@@ -66,7 +80,8 @@ class CrossAccountIsolationTest {
         must(call(tA, "PUT", "/profile/rest-seconds", "{\"seconds\": 123}"));
         must(call(tA, "PUT", "/profile/workout-timer", "{\"show\": false}"));
         must(call(tA, "PUT", "/profile/rest-timer", "{\"on\": false}"));
-        must(call(tA, "PUT", "/bodyweight/2026-01-10", "{\"weightKg\": 77.7}"));
+        must(call(tA, "PUT", "/profile/step-goal", "{\"steps\": 13500}"));
+        must(call(tA, "PUT", "/bodyweight/" + d("2026-01-10") + "", "{\"weightKg\": 77.7}"));
         long wa = id(call(tA, "POST", "/workouts", "{\"name\": \"A-SECRET-WORKOUT\"}"));
         long wa2 = id(call(tA, "POST", "/workouts", "{\"name\": \"A-SECRET-WORKOUT-2\"}"));
         long ea = id(call(tA, "POST", "/exercises",
@@ -84,10 +99,10 @@ class CrossAccountIsolationTest {
         long setA1 = id(call(tA, "POST", "/sessions/" + sa + "/sets?exerciseId=" + bi, "{\"weight\": 100, \"reps\": 5}"));
         long setA2 = id(call(tA, "POST", "/sessions/" + sa + "/sets?exerciseId=" + ea2, "{\"weight\": 60, \"reps\": 8}"));
         must(call(tA, "POST", "/sessions/" + sa + "/finish", "{}"));
-        must(call(tA, "PUT", "/workouts/" + wa + "/repeat?today=" + TODAY, "{\"weekdays\": 1, \"startDate\": \"2026-12-07\"}"));
+        must(call(tA, "PUT", "/workouts/" + wa + "/repeat?today=" + TODAY, "{\"weekdays\": 1, \"startDate\": \"" + d("2026-12-07") + "\"}"));
         long swa = id(call(tA, "POST", "/scheduled-workouts",
-            "{\"date\": \"2026-12-15\", \"workoutId\": " + wa + ", \"notes\": \"A-SECRET-PLAN\"}"));
-        long swa2 = id(call(tA, "POST", "/scheduled-workouts", "{\"date\": \"2026-12-16\", \"workoutId\": " + wa2 + "}"));
+            "{\"date\": \"" + d("2026-12-15") + "\", \"workoutId\": " + wa + ", \"notes\": \"A-SECRET-PLAN\"}"));
+        long swa2 = id(call(tA, "POST", "/scheduled-workouts", "{\"date\": \"" + d("2026-12-16") + "\", \"workoutId\": " + wa2 + "}"));
         long sa2 = id(call(tA, "POST", "/workouts/" + wa + "/sessions", "{}"));
         long setA3 = id(call(tA, "POST", "/sessions/" + sa2 + "/sets?exerciseId=" + ea2, "{\"weight\": 61, \"reps\": 8}"));
 
@@ -97,8 +112,8 @@ class CrossAccountIsolationTest {
             "/workouts/" + wa + "/exercises", "/workouts/" + wa + "/sessions?size=100", "/workouts/" + wa + "/history/count",
             "/sessions/" + sa, "/sessions/" + sa + "/sets", "/sessions/" + sa + "/exercises", "/sessions/" + sa2,
             "/sessions/" + sa2 + "/sets", "/sessions/unfinished", "/workouts/" + wa + "/repeat?today=" + TODAY,
-            "/scheduled-workouts?from=2026-01-01&to=2027-01-31", "/bodyweight", "/bodyweight/summary?today=" + TODAY,
-            "/profile", "/exercises/" + bi + "/history", "/exercises/" + ea2 + "/history",
+            "/scheduled-workouts?from=" + d("2026-01-01") + "&to=" + d("2027-01-31") + "", "/bodyweight", "/bodyweight/summary?today=" + TODAY,
+            "/profile", "/profile/step-goals", "/exercises/" + bi + "/history", "/exercises/" + ea2 + "/history",
             "/exercises/" + bi + "/history/count", "/exercises/" + bi + "/last-done",
             "/workouts/" + wa + "/exercises/" + bi + "/last-sets",
             "/sessions/overview?weekStart=" + WEEK_START + "&today=" + TODAY, "/sessions/week?weekStart=" + WEEK_START);
@@ -113,7 +128,7 @@ class CrossAccountIsolationTest {
         long sb = id(call(tB, "POST", "/workouts/" + wb + "/sessions", "{}"));
         must(call(tB, "POST", "/sessions/" + sb + "/sets?exerciseId=" + bi, "{\"weight\": 40, \"reps\": 5}"));
         must(call(tB, "POST", "/sessions/" + sb + "/finish", "{}"));
-        long swb = id(call(tB, "POST", "/scheduled-workouts", "{\"date\": \"2026-12-20\", \"workoutId\": " + wb + "}"));
+        long swb = id(call(tB, "POST", "/scheduled-workouts", "{\"date\": \"" + d("2026-12-20") + "\", \"workoutId\": " + wb + "}"));
 
         // ---------- B reads A's ids ----------
         deny("read A custom exercise", "GET", "/exercises/" + ea);
@@ -152,10 +167,10 @@ class CrossAccountIsolationTest {
             r -> ((List<?>) JsonPath.read(r.body(), "$[?(@.id == " + ea + " || @.id == " + ea2 + ")]")).isEmpty());
         own("workouts as B", "GET", "/workouts", null,
             r -> ((List<?>) r.json("$")).size() == 1 && num(r.json("$[0].id")) == wb);
-        own("calendar as B", "GET", "/scheduled-workouts?from=2026-01-01&to=2027-01-31", null,
+        own("calendar as B", "GET", "/scheduled-workouts?from=" + d("2026-01-01") + "&to=" + d("2027-01-31") + "", null,
             r -> ((List<?>) JsonPath.read(r.body(), "$[?(@.workoutId != " + wb + ")]")).isEmpty());
-        own("calendar by-date A day", "GET", "/scheduled-workouts/by-date/2026-12-15", null, r -> r.body().equals("[]"));
-        own("calendar by-date A repeat day", "GET", "/scheduled-workouts/by-date/2026-12-07", null, r -> r.body().equals("[]"));
+        own("calendar by-date A day", "GET", "/scheduled-workouts/by-date/" + d("2026-12-15") + "", null, r -> r.body().equals("[]"));
+        own("calendar by-date A repeat day", "GET", "/scheduled-workouts/by-date/" + d("2026-12-07") + "", null, r -> r.body().equals("[]"));
         own("overview as B", "GET", "/sessions/overview?weekStart=" + WEEK_START + "&today=" + TODAY, null,
             r -> num(r.json("$.sessionsThisWeek")) == 1 && num(r.json("$.lastSession.id")) == sb
                 && (r.json("$.nextPlanned") == null || num(r.json("$.nextPlanned.workoutId")) == wb));
@@ -192,6 +207,15 @@ class CrossAccountIsolationTest {
         own("B rest-seconds", "PUT", "/profile/rest-seconds", "{\"seconds\": 300}", r -> r.status() == 200);
         own("B workout-timer", "PUT", "/profile/workout-timer", "{\"show\": true}", r -> r.status() == 200);
         own("B rest-timer", "PUT", "/profile/rest-timer", "{\"on\": true}", r -> r.status() == 200);
+        own("B step goals, none yet", "GET", "/profile/step-goals", null,
+            r -> r.status() == 200 && r.body().equals("[]"));
+        own("B step goal", "PUT", "/profile/step-goal", "{\"steps\": 4000}",
+            r -> r.status() == 200 && num(r.json("$.stepGoal")) == 4000 && "B".equals(r.json("$.name")));
+        own("B step goals, its own", "GET", "/profile/step-goals", null,
+            r -> r.status() == 200 && ((List<?>) r.json("$")).size() == 1 && num(r.json("$[0].steps")) == 4000);
+        own("mass-assign step goal", "PUT", "/profile/step-goal",
+            "{\"steps\": 4500, \"userId\": " + meA + ", \"id\": 1}",
+            r -> r.status() == 200 && num(r.json("$.stepGoal")) == 4500);
         own("B weekly goal", "PUT", "/profile?weekStart=" + WEEK_START, "{\"name\": \"B\", \"weeklyGoal\": 7}",
             r -> r.status() == 200);
         deny("set A repeat", "PUT", "/workouts/" + wa + "/repeat?today=" + TODAY, "{\"everyDays\": 2}");
@@ -223,16 +247,16 @@ class CrossAccountIsolationTest {
         deny("remove-if-empty A session", "POST", "/sessions/" + sa + "/remove-if-empty", null);
         deny("delete A session", "DELETE", "/sessions/" + sa, null);
         deny("delete A open session", "DELETE", "/sessions/" + sa2, null);
-        deny("schedule on A workout", "POST", "/scheduled-workouts", "{\"date\": \"2026-12-21\", \"workoutId\": " + wa + "}");
+        deny("schedule on A workout", "POST", "/scheduled-workouts", "{\"date\": \"" + d("2026-12-21") + "\", \"workoutId\": " + wa + "}");
         deny("schedule B workout w/ A session", "POST", "/scheduled-workouts",
-            "{\"date\": \"2026-12-22\", \"workoutId\": " + wb + ", \"sessionId\": " + sa + ", \"status\": \"COMPLETED\"}");
+            "{\"date\": \"" + d("2026-12-22") + "\", \"workoutId\": " + wb + ", \"sessionId\": " + sa + ", \"status\": \"COMPLETED\"}");
         deny("schedule B workout on A repeat day", "POST", "/scheduled-workouts",
-            "{\"date\": \"2026-12-07\", \"workoutId\": " + wb + ", \"repeatDate\": \"2026-12-07\"}");
+            "{\"date\": \"" + d("2026-12-07") + "\", \"workoutId\": " + wb + ", \"repeatDate\": \"" + d("2026-12-07") + "\"}");
         deny("patch A plan", "PATCH", "/scheduled-workouts/" + swa, "{\"notes\": \"HACKED\", \"status\": \"SKIPPED\"}");
         deny("patch B plan w/ A session", "PATCH", "/scheduled-workouts/" + swb, "{\"sessionId\": " + sa + "}");
         deny("delete A plan", "DELETE", "/scheduled-workouts/" + swa2, null);
-        deny("delete A weigh-in date (B has none)", "DELETE", "/bodyweight/2026-01-10", null);
-        own("B weigh-in on A's date", "PUT", "/bodyweight/2026-01-10", "{\"weightKg\": 50, \"userId\": " + meA + ", \"id\": 1}",
+        deny("delete A weigh-in date (B has none)", "DELETE", "/bodyweight/" + d("2026-01-10") + "", null);
+        own("B weigh-in on A's date", "PUT", "/bodyweight/" + d("2026-01-10") + "", "{\"weightKg\": 50, \"userId\": " + meA + ", \"id\": 1}",
             r -> r.status() == 200 && num(r.json("$.weightKg")) == 50);
         own("mass-assign exercise", "POST", "/exercises", "{\"name\": \"B-MASS\", \"category\": \"CHEST\", \"id\": " + ea
                 + ", \"userId\": " + meA + ", \"builtIn\": true, \"deleted\": false, \"pendingLogType\": \"REPS\", \"sourceId\": \"x\"}",
@@ -243,7 +267,7 @@ class CrossAccountIsolationTest {
         own("mass-assign profile", "PUT", "/profile", "{\"name\": \"B2\", \"userId\": " + meA + "}",
             r -> r.status() == 200 && "B2".equals(r.json("$.name")));
         own("mass-assign plan", "POST", "/scheduled-workouts",
-            "{\"date\": \"2026-12-23\", \"workoutId\": " + wb + ", \"id\": " + swa + ", \"userId\": " + meA + "}",
+            "{\"date\": \"" + d("2026-12-23") + "\", \"workoutId\": " + wb + ", \"id\": " + swa + ", \"userId\": " + meA + "}",
             r -> r.status() == 200 && num(r.json("$.id")) != swa);
         own("finish B session w/ A exercises in list", "POST", "/sessions/" + sb2 + "/finish",
             "{\"exerciseIds\": [" + ea + ", " + ea2 + ", " + eb + "], \"updateWorkout\": true}", r -> r.status() == 200);

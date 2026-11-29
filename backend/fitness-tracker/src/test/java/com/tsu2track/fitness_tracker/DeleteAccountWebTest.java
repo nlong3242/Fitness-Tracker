@@ -53,8 +53,11 @@ class DeleteAccountWebTest {
     }
 
     // One of most things: a workout with a custom exercise, a finished and
-    // an open session with sets, a plan, a weigh-in, a note on a built-in.
+    // an open session with sets, a plan, a weigh-in, a note on a built-in,
+    // a profile with a weekly and a step goal.
     private void fill(String bearer) throws Exception {
+        send(bearer, put("/profile"), "{\"name\": \"Long\", \"weeklyGoal\": 3}").andExpect(status().isOk());
+        send(bearer, put("/profile/step-goal"), "{\"steps\": 12000}").andExpect(status().isOk());
         long workout = id(send(bearer, post("/workouts"), "{\"name\": \"Upper\"}"));
         long exercise = id(send(bearer, post("/workouts/" + workout + "/exercises"),
             "{\"name\": \"Bench\", \"category\": \"CHEST\"}"));
@@ -73,10 +76,13 @@ class DeleteAccountWebTest {
     void deletesTheAccountAndEverythingItOwns() throws Exception {
         long builtIns = jdbc.queryForObject("select count(*) from exercise where built_in = true", Long.class);
         assertThat(ownedRows(aId)).isPositive();
+        assertThat(stepGoalRows(aId)).isEqualTo(1);
 
         send(a, post("/auth/delete-account"), "{\"password\": \"password123\"}").andExpect(status().isNoContent());
 
         assertThat(ownedRows(aId)).isZero();
+        assertThat(stepGoalRows(aId)).isZero();
+        assertThat(stepGoalRows(bId)).isEqualTo(1);
         assertThat(jdbc.queryForObject("select count(*) from app_user where id = ?", Long.class, aId)).isZero();
         // Its token no longer works, and the email can't log in.
         call(a, get("/auth/me")).andExpect(status().isUnauthorized());
@@ -131,6 +137,10 @@ class DeleteAccountWebTest {
             total += jdbc.queryForObject("select count(*) from " + table + " where user_id = ?", Long.class, userId);
         }
         return total;
+    }
+
+    private long stepGoalRows(long userId) {
+        return jdbc.queryForObject("select count(*) from step_goal_change where user_id = ?", Long.class, userId);
     }
 
     private long userId(String bearer) throws Exception {

@@ -445,8 +445,8 @@ function policyHtml() {
 }
 
 /* The policy's own page (privacy.html, bundled with the app), minus its
-   links back to the app. */
-async function policyContent() {
+   links back to the app. Also Settings › Privacy policy's. */
+export async function policyContent() {
     const response = await fetch("privacy.html", { cache: "no-cache" });
     if (!response.ok) throw new Error(String(response.status));
     const doc = new DOMParser().parseFromString(await response.text(), "text/html");

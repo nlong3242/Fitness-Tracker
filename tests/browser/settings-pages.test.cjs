@@ -38,13 +38,11 @@ run({ prefix: "setpages", workoutName: "Set Day", exercises: 1 }, "#/home", asyn
     check("who's logged in: a letter and the name", s.avatar === "T" && s.name === "Tester", JSON.stringify(s));
     check("You, Workouts, Account", s.sections.join() === "You,Workouts,Account", s.sections.join());
     check("rows in order", s.rows.join() === "Profile,Bodyweight,Steps,Timers,Change password,Privacy policy,Log out,Log out everywhere,Delete account", s.rows.join());
-    const privacy = await page.$eval("#settings-privacy-link", a => {
+    const privacy = await page.$eval("#settings-privacy-btn", a => {
         const r = a.getBoundingClientRect(), pw = document.getElementById("settings-password-btn").getBoundingClientRect();
-        return { href: a.getAttribute("href"), target: a.target, underline: getComputedStyle(a).textDecorationLine,
-            sameSize: Math.abs(r.height - pw.height) < 1 && Math.abs(r.width - pw.width) < 1 };
+        return { tag: a.tagName, sameSize: Math.abs(r.height - pw.height) < 1 && Math.abs(r.width - pw.width) < 1 };
     });
-    check("Privacy policy: a link to privacy.html, drawn like the rows around it",
-        privacy.href === "privacy.html" && privacy.target === "_blank" && privacy.underline === "none" && privacy.sameSize, JSON.stringify(privacy));
+    check("Privacy policy: a row like the ones around it", privacy.tag === "BUTTON" && privacy.sameSize, JSON.stringify(privacy));
     check("Bodyweight says the latest", s.bw === "72.6 kg · 2 days ago", s.bw);
     check("Steps in a browser: just the goal", s.steps === "Goal 10,000", s.steps);
     check("Timers says what's set", /^Rest \d+:\d\d · stopwatch (on|off)$/.test(s.timers), s.timers);
@@ -66,6 +64,29 @@ run({ prefix: "setpages", workoutName: "Set Day", exercises: 1 }, "#/home", asyn
     await page.waitForFunction(() => !document.querySelector(".modal-overlay"));
     check("Cancel stays logged in", await page.evaluate(() => location.hash === "#/settings"
         && !document.getElementById("settings-logout-btn").disabled));
+
+    // Privacy policy: its own page inside the app (a new-window link does
+    // nothing in the iPhone app), with the policy's text, and Back returns.
+    await t.tap("#settings-privacy-btn");
+    await page.waitForSelector("#settings-policy section");
+    await t.settle();
+    const policy = await page.evaluate(() => ({
+        hash: location.hash, back: document.getElementById("privacy-back-btn").textContent.trim(),
+        title: document.querySelector("#settings-policy h1")?.textContent.trim(),
+        sections: document.querySelectorAll("#settings-policy section").length,
+        nav: (() => { const n = document.getElementById("bottom-nav"); return !!n && n.getClientRects().length > 0
+            && getComputedStyle(n).visibility !== "hidden" && getComputedStyle(n).opacity !== "0"; })()
+    }));
+    check("Privacy policy opens in the app with the policy in it",
+        policy.hash === "#/settings/privacy" && policy.back === "Settings" && /privacy/i.test(policy.title || "") && policy.sections > 3, JSON.stringify(policy));
+    check("…with no tab bar", !policy.nav, JSON.stringify(policy));
+    await t.shot("settings-privacy");
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await t.appStarted();
+    check("…and comes back after a reload", await t.waitFor(() => !!document.querySelector("#settings-policy section")));
+    await t.tap("#privacy-back-btn");
+    await page.waitForSelector("#settings-bodyweight-btn");
+    await t.settle();
 
     // Bodyweight from Settings
     await t.tap("#settings-bodyweight-btn");

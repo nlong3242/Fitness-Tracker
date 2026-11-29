@@ -16,6 +16,7 @@ import { focusStatus } from "../utils/focus.js";
 import { healthAvailable, stepsAsked, recentSteps, loadStepGoals, currentStepGoal } from "../utils/steps.js";
 import { escapeHtml } from "../utils/format.js";
 import { alignPinnedHead } from "../utils/pageStrip.js";
+import { policyContent } from "./login.js";
 
 /* Settings — opened from the gear on Home: a card with who's logged in,
    then rows in sections, each with a line saying what's set:
@@ -70,10 +71,7 @@ export async function renderSettingsPage(notice = "") {
         <div class="section-label">Account</div>
         <div class="settings-card settings-actions">
             ${row("settings-password-btn", "Change password", null)}
-            <a class="settings-row" id="settings-privacy-link" href="privacy.html" target="_blank" rel="noopener">
-                <span class="settings-row-text"><span class="settings-row-label">Privacy policy</span></span>
-                <span class="home-chevron" aria-hidden="true">&#8250;</span>
-            </a>
+            ${row("settings-privacy-btn", "Privacy policy", null)}
             ${row("settings-logout-btn", "Log out", null, " danger")}
             ${row("settings-logout-all-btn", "Log out everywhere", null, " danger")}
             ${row("settings-delete-btn", "Delete account", null, " danger")}
@@ -89,6 +87,7 @@ export async function renderSettingsPage(notice = "") {
     document.getElementById("settings-steps-btn").onclick = function() { renderStepsPage({ from: "settings" }); };
     showStepsSummary();
     document.getElementById("settings-password-btn").onclick = function() { renderChangePasswordPage(); };
+    document.getElementById("settings-privacy-btn").onclick = function() { renderPrivacyPage(); };
     document.getElementById("settings-logout-btn").onclick = logOut;
     document.getElementById("settings-logout-all-btn").onclick = logOutEverywhere;
     document.getElementById("settings-delete-btn").onclick = function() { renderDeleteAccountPage(); };
@@ -499,6 +498,30 @@ export function renderDeleteAccountPage() {
 /* Current password, then the new one twice, each with a Show/Hide (the
    same parts as the login page, styles/pages/auth.css). On success
    other devices are logged out and this one carries on. */
+/* Settings › Privacy policy: privacy.html's content inside the app, as on
+   sign-up (the policy brings its own title). No tab bar while reading
+   (.task-flow), like Settings itself; ‹ Settings is the way out. */
+export async function renderPrivacyPage() {
+    clearNavGuard();
+    setRoute("#/settings/privacy");
+    const container = document.getElementById("app-content");
+    container.innerHTML = `
+        <div class="page-actions page-top task-flow">
+            <button type="button" class="back-link" id="privacy-back-btn"><svg class="back-glyph" viewBox="0 0 10 16" aria-hidden="true"><path d="M8 2 2 8l6 6"/></svg> Settings</button>
+        </div>
+        <div class="onb-policy" id="settings-policy">Loading…</div>
+    `;
+    document.getElementById("app-scroll").scrollTo(0, 0);
+    document.getElementById("privacy-back-btn").onclick = function() { renderSettingsPage(); };
+    const box = document.getElementById("settings-policy");
+    try {
+        const content = await policyContent();
+        if (box.isConnected) box.replaceChildren(...content);
+    } catch (e) {
+        if (box.isConnected) box.textContent = "Couldn't load the privacy policy. Check your connection and try again.";
+    }
+}
+
 export function renderChangePasswordPage() {
     clearNavGuard();
     setRoute("#/settings/password");

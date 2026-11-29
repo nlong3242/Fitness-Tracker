@@ -181,8 +181,10 @@
     opacity: 0.8;
 }
 
-/* The exercises: one card, a row each, dashed lines between. */
-ul#exercise-list {
+/* The exercises: one card, a row each, dashed lines between. Create
+   Workout lists what it will add the same way (#pending-exercises-list). */
+ul#exercise-list,
+ul#pending-exercises-list {
     list-style: none;
     margin: 0 0 10px;
     padding: 2px 12px;
@@ -192,11 +194,13 @@ ul#exercise-list {
     box-shadow: var(--panel-shadow);
 }
 
-ul#exercise-list[hidden] {
+ul#exercise-list[hidden],
+ul#pending-exercises-list[hidden] {
     display: none;
 }
 
-#exercise-list li.exercise-row {
+#exercise-list li.exercise-row,
+#pending-exercises-list li.exercise-row {
     display: flex;
     align-items: center;
     gap: 12px;
@@ -211,7 +215,8 @@ ul#exercise-list[hidden] {
     font-weight: normal;
 }
 
-#exercise-list li.exercise-row:last-child {
+#exercise-list li.exercise-row:last-child,
+#pending-exercises-list li.exercise-row:last-child {
     border-bottom: none;
 }
 
@@ -245,7 +250,8 @@ ul#exercise-list[hidden] {
     color: var(--text-muted);
 }
 
-#exercise-list .more-btn.plain {
+#exercise-list .more-btn.plain,
+#pending-exercises-list .more-btn.plain {
     flex-shrink: 0;
     margin-right: -10px;
 }
@@ -274,14 +280,76 @@ ul#exercise-list[hidden] {
 }
 
 /* See-through rows, so the card's inner frame shows down its sides. */
-#exercise-list li.exercise-row {
+#exercise-list li.exercise-row,
+#pending-exercises-list li.exercise-row {
     background: transparent;
 }
 
 @media (hover: hover) {
-    #exercise-list li.exercise-row:hover {
+    #exercise-list li.exercise-row:hover,
+    #pending-exercises-list li.exercise-row:hover {
         background: transparent;
         transform: none;
         opacity: 0.8;
     }
+}
+
+/* The pinned top (.wd-head, layout/page.css .pinned-head) kept slim, so the
+   list under it keeps most of the screen: the type beside the name, a
+   one-line-high stats card, a shorter Start and small gaps. */
+.wd-head .wd-top {
+    margin-bottom: 6px;
+}
+
+.wd-title-row {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px 12px;
+    margin-bottom: 10px;
+}
+
+.wd-title-row .wd-title {
+    flex: 1 1 auto;
+    min-width: 0;
+    margin: 0;
+}
+
+.wd-title-row .wd-tags {
+    flex: 0 1 auto;
+    margin: 0;
+    font-size: 0.8em;
+}
+
+.wd-title-row .wd-tags .type-chip {
+    padding: 3px 10px;
+}
+
+.wd-head .wd-stats {
+    margin-bottom: 8px;
+}
+
+.wd-head .wd-stats > div {
+    gap: 1px;
+    padding: 6px 10px;
+}
+
+.wd-head .wd-big {
+    font-size: 1.25em;
+}
+
+.wd-head .wd-mid {
+    font-size: 0.95em;
+    line-height: 1.3;
+}
+
+.wd-head .wd-start-btn {
+    min-height: 46px;
+    margin-bottom: 10px;
+    font-size: 1.1em;
+}
+
+.wd-head .wd-section {
+    margin-top: 0;
+    margin-bottom: 6px;
 }

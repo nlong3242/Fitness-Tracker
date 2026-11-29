@@ -177,7 +177,10 @@ export async function renderMultiSelectExercisePicker(opts, kept) {
     addBtn.onclick = async function() {
         if (selectedIds.size === 0) return;
         addBtn.disabled = true;
-        const selected = available.filter(e => selectedIds.has(e.id));
+        // In the order they were ticked (a Set keeps it), so the last one
+        // picked ends up last in the workout, not wherever A-Z puts it.
+        const byId = new Map(available.map(e => [e.id, e]));
+        const selected = [...selectedIds].map(id => byId.get(id)).filter(Boolean);
         await opts.onConfirm(selected);
     };
 }

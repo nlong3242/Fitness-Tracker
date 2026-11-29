@@ -177,7 +177,12 @@ function fadeOut(oldParts, content, scroller, kind) {
     if (ghost) ghost.remove();
     if (oldParts.length === 0) return;
     const box = content.getBoundingClientRect();
-    const topInScroller = box.top + scroller.scrollTop;
+    /* Where the page's content starts inside the scroller: its padding,
+       not content's own top, which the NEW page can pull up (a pinned
+       head's negative margin collapses through #app-content). The copy is
+       absolutely placed, so the old page's first margin applies inside it
+       just as it did on the page. */
+    const topInScroller = parseFloat(getComputedStyle(scroller).paddingTop) || 0;
 
     const styles = appStyles();
     if (!styles || !document.body.attachShadow) return;

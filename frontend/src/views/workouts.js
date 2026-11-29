@@ -19,7 +19,7 @@ import { viewWorkout, scheduleWorkout, repeatMenuItems, isoToday } from "./worko
 import { renderMultiSelectExercisePicker, addExercise } from "./exercisePicker.js";
 import { viewPastSessions } from "./pastSessions.js";
 import { startWorkout } from "./activeWorkout.js";
-import { escapeHtml, formatShortDate } from "../utils/format.js";
+import { escapeHtml, formatShortDate, formatCategoryLabel } from "../utils/format.js";
 import { pixelArt } from "../utils/pixelArt.js";
 import { workoutTypeTag, attachTypeSelect, workoutTypeLabel, UNCATEGORISED, WORKOUT_TYPES } from "../components/workoutType.js";
 import { SEARCH_ICON, FILTER_ICON, openFilterSheet } from "../components/filterSheet.js";
@@ -321,25 +321,37 @@ export function renderCreateWorkoutPage(initialState, options) {
         return await showConfirmModal("Discard this workout?", "Discard");
     });
 
-    // Same look as the workout page: numbered rows with a ⋮ (Remove), long
-    // press to reorder. Nothing is saved until Save Workout, so Remove
-    // doesn't ask.
+    // Same look as the workout page (workoutDetail.js): one card, a row
+    // each with its number in a box, the name over its category and
+    // equipment, and a plain ⋮ (Remove); long press to reorder. Nothing is
+    // saved until Save Workout, so Remove doesn't ask.
     function renderPendingList() {
         list.innerHTML = "";
-        document.getElementById("pending-exercises-empty").hidden = draft.pendingExercises.length > 0;
-        document.getElementById("pending-exercises-label").innerHTML = draft.pendingExercises.length > 0
+        const empty = draft.pendingExercises.length === 0;
+        document.getElementById("pending-exercises-empty").hidden = !empty;
+        list.hidden = empty;
+        document.getElementById("pending-exercises-label").innerHTML = !empty
             ? `Exercises <span class="section-count">${draft.pendingExercises.length}</span>` : "Exercises";
         for (let i = 0; i < draft.pendingExercises.length; i++) {
             const exercise = draft.pendingExercises[i];
             const item = document.createElement("li");
-            item.className = "draggable-row";
-            item.appendChild(document.createTextNode(`${i + 1}. ${exercise.name}`));
-            item.appendChild(createMoreButton(`Options for ${exercise.name}`, function() {
+            item.className = "exercise-row draggable-row";
+            const sub = [exercise.category ? formatCategoryLabel(exercise.category) : null,
+                exercise.equipment && exercise.equipment !== "None" ? exercise.equipment : null].filter(Boolean).join(" · ");
+            item.innerHTML = `
+                <span class="wd-num">${i + 1}</span>
+                <span class="wd-row-text">
+                    <span class="wd-row-name">${escapeHtml(exercise.name)}</span>
+                    ${sub ? `<span class="wd-sub">${escapeHtml(sub)}</span>` : ""}
+                </span>`;
+            const more = createMoreButton(`Options for ${exercise.name}`, function() {
                 return [{ label: "Remove exercise", danger: true, onSelect: function() {
                     draft.pendingExercises.splice(i, 1);
                     renderPendingList();
                 } }];
-            }));
+            });
+            more.classList.add("plain");
+            item.appendChild(more);
             list.appendChild(item);
             if (draft.pendingExercises.length > 1) {
                 attachLongPressDrag(item, {

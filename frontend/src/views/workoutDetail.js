@@ -14,6 +14,7 @@ import {
 } from "../api.js";
 import { attachTypeSelect, workoutTypeLabel, UNCATEGORISED } from "../components/workoutType.js";
 import { attachLongPressDrag } from "../utils/dragDrop.js";
+import { alignPinnedHead } from "../utils/pageStrip.js";
 import {
     showConfirmModal,
     showScheduleForWorkoutModal
@@ -44,14 +45,19 @@ export async function viewWorkout(workoutId) {
     if (loaded) workout.exercises = kept;
 
     const container = document.getElementById("app-content");
+    // Everything down to the Exercises heading stays put (layout/page.css
+    // .pinned-head) and only the list scrolls under it.
     container.innerHTML = `
+        <div class="pinned-head wd-head">
         <div class="page-actions page-top wd-top">
             <button type="button" class="back-link" id="workout-back-btn"><svg class="back-glyph" viewBox="0 0 10 16" aria-hidden="true"><path d="M8 2 2 8l6 6"/></svg> Workouts</button>
         </div>
-        <h2 class="page-title wd-title">${escapeHtml(workout.name)}</h2>
-        <div class="wd-tags">
-            <button type="button" class="type-chip" id="workout-type-btn" aria-label="Workout type"></button>
-            <div class="wd-repeat" id="workout-repeat" hidden></div>
+        <div class="wd-title-row">
+            <h2 class="page-title wd-title">${escapeHtml(workout.name)}</h2>
+            <div class="wd-tags">
+                <button type="button" class="type-chip" id="workout-type-btn" aria-label="Workout type"></button>
+                <div class="wd-repeat" id="workout-repeat" hidden></div>
+            </div>
         </div>
         <div class="wd-stats" id="wd-stats">
             <div><span class="wd-label">Exercises</span><span class="wd-big" id="wd-count">${workout.exerciseCount ?? "–"}</span></div>
@@ -60,10 +66,12 @@ export async function viewWorkout(workoutId) {
         </div>
         <button class="wd-start-btn" id="workout-start-btn">Start Workout &#8250;</button>
         <div class="section-label wd-section" id="wd-exercises-label">Exercises</div>
+        </div>
         <ul id="exercise-list"></ul>
         <div id="exercise-list-empty" class="wd-empty" hidden></div>
         <button type="button" class="dashed-add-btn" id="workout-add-exercise-btn">+ Add Exercise</button>
     `;
+    alignPinnedHead(container.querySelector(".pinned-head"));
     showTook(workout);
 
     document.getElementById("workout-add-exercise-btn").onclick = function() { addExercise(workoutId); };

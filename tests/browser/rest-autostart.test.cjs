@@ -1,6 +1,7 @@
 /* Logging a set starts the rest timer (components/setInputRow.js): with the
-   account's rest time, in the small ring only. Editing a saved set and a
-   failed save don't start or restart it. */
+   account's rest time, in the small ring only, the moment the set is
+   logged (before the server answers, so a save that then fails has still
+   started it: the set was done). Editing a saved set doesn't restart it. */
 const { run } = require("./harness.cjs");
 
 run({ prefix: "autorest", workoutName: "Auto Rest", restSeconds: 45 }, "#/workouts", async t => {
@@ -87,7 +88,7 @@ run({ prefix: "autorest", workoutName: "Auto Rest", restSeconds: 45 }, "#/workou
     check("the next set starts rest again", await barReads("00:45"), await btnTime());
     await stopRest();
 
-    // 5. A failed save doesn't start rest
+    // 5. A failed save: the row says so; rest started at the tap stays
     await addSet();
     failNextSetPost = true;
     await fillRow(2, 20, 5);
@@ -97,5 +98,5 @@ run({ prefix: "autorest", workoutName: "Auto Rest", restSeconds: 45 }, "#/workou
     const third = (await rows())[2];
     check("failed save: row not saved", !(await third.evaluate(r => r.classList.contains("saved"))));
     check("failed save: row shows the retry", retryShown);
-    check("failed save doesn't start rest", (await btnTime()) === "", await btnTime());
+    check("failed save: rest started at the tap keeps going", (await btnTime()) === "00:45", await btnTime());
 });

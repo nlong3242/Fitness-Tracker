@@ -381,11 +381,28 @@ export function createInputRow(workout, exercise, exerciseIndex, side, savedSet)
        one deletes it (the rest stays on screen, unsaved), and filling them
        again saves a new set. Without this, persist ignored the incomplete
        row, so the set stayed logged and came back on reload. */
+    /* Logging is instant: the row shows logged, the set joins exercise.sets
+       (pending: true, no id yet) and rest starts at once; the server's
+       answer fills in the id. A failed save takes it all back and flags
+       the row (↻). A change made while a save is on its way is saved
+       after it (rerun), against the id it brings back. row._saving is the
+       save on its way, so a delete can wait for the set's id. */
+    let rerun = false;
     function persist() {
-        return track(persistNow());
+        // Already saving (leaving a row fires change and focusout): that
+        // save runs again afterwards, and its promise stays the one to wait on.
+        if (persisting && row._saving) {
+            rerun = true;
+            return row._saving;
+        }
+        row._saving = track(persistNow());
+        return row._saving;
     }
     async function persistNow() {
-        if (persisting) return;
+        if (persisting) {
+            rerun = true;
+            return;
+        }
         if (row._savedSet && !isComplete()) {
             await unlogSavedSet();
             return;
@@ -401,37 +418,56 @@ export function createInputRow(workout, exercise, exerciseIndex, side, savedSet)
         }
         if (row._savedSet && matchesSaved(n)) return;
         persisting = true;
+        rerun = false;
         let again = false;
+        let failed = false;
+        const FIELDS = ["weight", "reps", "durationSeconds", "distanceKm"];
+        const saved = row._savedSet;
+        const before = saved ? Object.fromEntries(FIELDS.map(k => [k, saved[k]])) : null;
+        let pending = null;
+        // Shown at once, before the server answers.
+        if (saved) {
+            Object.assign(saved, n);
+        } else {
+            pending = { ...n, pending: true };
+            if (side) pending.side = side;
+            row._savedSet = pending;
+            exercise.sets.push(pending);
+            // A set just logged: rest starts with my time, in the bar's
+            // small ring (the big one only opens when it's tapped).
+            // Editing a saved set doesn't restart it; nor does a set
+            // when the rest timer is off in Settings.
+            if (!isPast && restTimerOn()) startRest();
+        }
+        row.classList.add("saved");
+        clearFailed();
+        refreshKmBox();
+        refreshTimeBoxes();
+        if (!isPast) touchActivity();
         try {
-            if (row._savedSet) {
-                const updated = await updateSet(row._savedSet.id, n);
-                Object.assign(row._savedSet, {
-                    weight: updated.weight,
-                    reps: updated.reps,
-                    durationSeconds: updated.durationSeconds,
-                    distanceKm: updated.distanceKm
-                });
-                row.classList.add("saved");
+            if (saved) {
+                const updated = await updateSet(saved.id, n);
+                for (const k of FIELDS) saved[k] = updated[k];
             } else {
                 if (!isPast) await ensureCurrentSession(workout);
                 const body = { ...n };
                 if (side) body.side = side;
-                row._savedSet = await createSet(isPast ? pastSessionId : state.currentSessionId, exercise.id, body);
-                exercise.sets.push(row._savedSet);
-                row.classList.add("saved");
-                // A set just logged: rest starts with my time, in the bar's
-                // small ring (the big one only opens when it's tapped).
-                // Editing a saved set doesn't restart it; nor does a set
-                // when the rest timer is off in Settings.
-                if (!isPast && restTimerOn()) startRest();
+                // The same object stays in exercise.sets, now with its id.
+                Object.assign(pending, await createSet(isPast ? pastSessionId : state.currentSessionId, exercise.id, body));
+                delete pending.pending;
             }
-            clearFailed();
-            refreshKmBox();
-            refreshTimeBoxes();
             saveDraft();
-            if (!isPast) touchActivity();
             goneRetried = false;
         } catch (e) {
+            failed = true;
+            // Back to what was saved before: the old values, or no set.
+            if (saved) {
+                Object.assign(saved, before);
+            } else {
+                const idx = exercise.sets.indexOf(pending);
+                if (idx >= 0) exercise.sets.splice(idx, 1);
+                if (row._savedSet === pending) row._savedSet = null;
+            }
             if (e instanceof ApiError && e.status === 404 && !goneRetried) {
                 // Gone on the server (another device deleted it, or
                 // discarded the workout): save the row afresh, once.
@@ -441,11 +477,20 @@ export function createInputRow(workout, exercise, exerciseIndex, side, savedSet)
             if (!again) {
                 row.classList.remove("saved");
                 setFailed("Not saved", persist);
+                refreshKmBox();
+                refreshTimeBoxes();
+                saveDraft();
             }
         } finally {
             persisting = false;
         }
         if (again) return persistNow();
+        // Changed while saving: save what's on screen now.
+        if (rerun && !failed) {
+            rerun = false;
+            return persistNow();
+        }
+        rerun = false;
     }
 
     /* After a 404: a saved set that's gone becomes an unsaved row, so the
@@ -518,6 +563,8 @@ export function createInputRow(workout, exercise, exerciseIndex, side, savedSet)
     };
 
     async function deleteRowSet(r) {
+        // A set still on its way: wait for its id (or its failure).
+        if (r._saving) await r._saving.catch(() => {});
         if (r._savedSet) {
             await deleteSet(r._savedSet.id);
             if (!isPast) touchActivity();

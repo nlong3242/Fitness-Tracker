@@ -32,7 +32,9 @@ export function sideKey(side) {
 export function saveExerciseDrafts(workoutId, exerciseId, setsContainer) {
     const lists = {};
     for (const row of setsContainer.querySelectorAll(".set-input-row")) {
-        if (row._savedSet) continue;
+        // Kept until the server has it: a set still on its way is kept as
+        // a draft, so closing the app meanwhile doesn't lose it.
+        if (row._savedSet && !row._savedSet.pending) continue;
         const values = row._draftValues();
         if (!values) continue;
         const key = sideKey(row.dataset.side);

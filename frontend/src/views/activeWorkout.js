@@ -20,7 +20,8 @@ import { setHints, appendExerciseCard, loggedSetsGo } from "../components/exerci
 import {
     createInputRow,
     updateHeaderVisibility,
-    renumberSetRows
+    renumberSetRows,
+    settleSaves
 } from "../components/setInputRow.js";
 import { attachLongPressDrag } from "../utils/dragDrop.js";
 import { clearNavGuard, setNavVisible, highlightTab, setActiveTab } from "../components/bottomNav.js";
@@ -217,6 +218,8 @@ export async function startWorkout(workoutId, options) {
     // Deletes the sets logged today for an exercise. False (after saying so)
     // if one couldn't be deleted; the page is then rebuilt to show what's left.
     async function deleteLoggedSets(exercise) {
+        // Sets still on their way first: they need their ids to go.
+        await settleSaves();
         try {
             for (const set of exercise.sets.slice()) {
                 try {
@@ -638,6 +641,14 @@ export async function startWorkout(workoutId, options) {
     }
 
     async function commitFinish() {
+        /* Sets show logged before the server has them (setInputRow.js):
+           wait for any still on their way, and don't finish without one
+           that failed. */
+        await settleSaves();
+        if (cards.querySelector(".set-input-row.save-failed")) {
+            await showConfirmModal("A set didn't save. Tap ↻ on it to try again, then finish.", "OK");
+            return;
+        }
         const ids = workout.exercises.map(e => e.id);
         // Either answer finishes; Cancel stays on the review.
         const choice = await askAboutChanges(ids);

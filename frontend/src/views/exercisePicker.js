@@ -31,7 +31,7 @@ export async function renderMultiSelectExercisePicker(opts, kept) {
     const confirmLabel = opts.confirmLabel || (n => `Add ${n} to "${opts.workoutLabel}"`);
     const container = document.getElementById("app-content");
     container.innerHTML = `
-        <div class="pinned-head">
+        <div class="pinned-head picker-head">
         <div class="page-actions page-top task-flow">
             <button type="button" class="back-link" id="picker-cancel-btn" data-nav="back">${BACK_GLYPH} Cancel</button>
         </div>

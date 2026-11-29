@@ -3,8 +3,15 @@
    dashed lines, each a <label> so the whole row ticks, with a tick box
    where the library has its ›. A ticked row is tinted. */
 
+/* Its pinned top kept slim: ‹ Cancel and the title close together, as
+   on an exercise's page (exercise-history.css .exp-head). */
+.picker-head .page-top {
+    margin-bottom: 6px;
+}
+
 .picker-title {
-    margin-bottom: 12px;
+    margin-top: 0;
+    margin-bottom: 10px;
 }
 
 .picker-open .picker-select-row {

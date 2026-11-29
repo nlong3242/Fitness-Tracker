@@ -49,12 +49,6 @@
     display: none;
 }
 
-.auth-label {
-    display: block;
-    color: var(--text-primary);
-    margin-bottom: 6px;
-}
-
 /* 16px or more, or iOS zooms in when the field is focused. */
 .auth-field input {
     display: block;
@@ -77,8 +71,9 @@
     padding: 8px 10px;
 }
 
-/* Password box with Show/Hide sitting inside its right end; the input's
-   right padding keeps typed text clear of the button. */
+/* Password box with Show/Hide inside its right end (onboarding.css
+   .onb-show, a pink word); the input's right padding keeps typed text
+   clear of it. */
 .auth-password-row {
     position: relative;
 }
@@ -91,18 +86,6 @@
     padding: 8px 82px 8px 10px;
 }
 
-.auth-show {
-    position: absolute;
-    top: 0;
-    bottom: 0;
-    right: 8px;
-    margin: auto 0;
-    height: 32px;
-    min-width: 64px;
-    padding: 0 10px;
-    font-size: 0.9em;
-}
-
 .auth-hint {
     display: block;
     color: var(--text-muted);
@@ -112,6 +95,11 @@
 
 .auth-hint[hidden] {
     display: none;
+}
+
+/* Change password: what happens after, just above its button. */
+.password-note {
+    margin: 0 0 12px;
 }
 
 .auth-error {

@@ -22,6 +22,14 @@ run({ prefix: "delacct", workoutName: "Delete Day", exercises: 1 }, "#/home", as
     await t.settle();
     check("its own page, on its own route", await page.evaluate(() => location.hash) === "#/settings/delete-account");
     check("says what goes", /can't be undone/.test(await page.$eval(".delete-account-warning", p => p.textContent)));
+    check("the field like Log in: a small capital label, Show as a word inside the box", await page.evaluate(() => {
+        const label = document.querySelector("#delete-form .onb-label");
+        const show = document.getElementById("delete-show");
+        const box = document.getElementById("delete-password").getBoundingClientRect(), r = show.getBoundingClientRect();
+        return !!label && getComputedStyle(label).textTransform === "uppercase" && show.classList.contains("onb-show")
+            && !show.classList.contains("btn-secondary") && r.left >= box.left && r.right <= box.right;
+    }));
+    await t.shot("delete-account-page");
 
     // Reload keeps the page.
     await page.reload({ waitUntil: "domcontentloaded" });

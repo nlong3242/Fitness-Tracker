@@ -430,10 +430,10 @@ export function renderDeleteAccountPage() {
             <p class="delete-account-warning">This deletes your account and everything in it for good: workouts, history, records, plans, bodyweight and your profile. It can't be undone.</p>
             <input type="email" id="delete-username" autocomplete="username" hidden>
             <div class="auth-field">
-                <label class="auth-label" for="delete-password">Password</label>
-                <div class="auth-password-row">
+                <label class="onb-label" for="delete-password">Password</label>
+                <div class="auth-password-row onb-password-row">
                     <input id="delete-password" type="password" autocomplete="current-password">
-                    <button type="button" class="btn-secondary auth-show" id="delete-show"
+                    <button type="button" class="onb-show" id="delete-show"
                             aria-controls="delete-password"></button>
                 </div>
             </div>
@@ -508,30 +508,33 @@ export function renderChangePasswordPage() {
             <button type="button" class="back-link" id="password-back-btn"><svg class="back-glyph" viewBox="0 0 10 16" aria-hidden="true"><path d="M8 2 2 8l6 6"/></svg> Settings</button>
         </div>
         <h2 class="page-title">Change password</h2>
+        <!-- Laid out like the Log in card (views/login.js): small capital
+             labels, Show / Hide as a pink word inside the box. -->
         <form class="auth-panel" id="password-form" novalidate>
             <input type="email" id="password-username" autocomplete="username" hidden>
             <div class="auth-field">
-                <label class="auth-label" for="password-current">Current password</label>
-                <div class="auth-password-row">
+                <label class="onb-label" for="password-current">Current password</label>
+                <div class="auth-password-row onb-password-row">
                     <input id="password-current" type="password" autocomplete="current-password">
-                    <button type="button" class="btn-secondary auth-show" id="password-show"
+                    <button type="button" class="onb-show" id="password-show"
                             aria-controls="password-current"></button>
                 </div>
             </div>
             <div class="auth-field">
-                <label class="auth-label" for="password-new">New password</label>
-                <div class="auth-password-row">
+                <label class="onb-label" for="password-new">New password</label>
+                <div class="auth-password-row onb-password-row">
                     <input id="password-new" type="password" autocomplete="new-password">
-                    <button type="button" class="btn-secondary auth-show" id="password-show-new"
+                    <button type="button" class="onb-show" id="password-show-new"
                             aria-controls="password-new password-confirm"></button>
                 </div>
-                <span class="auth-hint">At least 8 characters. Other devices will be logged out.</span>
+                <span class="auth-hint">At least 8 characters.</span>
             </div>
             <div class="auth-field">
-                <label class="auth-label" for="password-confirm">Confirm new password</label>
+                <label class="onb-label" for="password-confirm">Confirm new password</label>
                 <input id="password-confirm" type="password" autocomplete="new-password">
             </div>
             <p class="auth-error" id="password-error" role="alert" hidden></p>
+            <p class="auth-hint password-note">Your other devices will be logged out.</p>
             <button type="submit" class="auth-submit" id="password-submit">Change password</button>
         </form>
     `;

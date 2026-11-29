@@ -70,7 +70,7 @@
 	<key>UIViewControllerBasedStatusBarAppearance</key>
 	<true/>
 	<key>NSHealthShareUsageDescription</key>
-	<string>Tsu2Track reads your step count to show today's steps and the last week on Home.</string>
+	<string>Tsu2Track reads your step count to show your steps, goal and streaks. Steps stay on your phone.</string>
 	<key>NSHealthUpdateUsageDescription</key>
 	<string>Tsu2Track doesn't add anything to Apple Health; it only reads your steps.</string>
 </dict>

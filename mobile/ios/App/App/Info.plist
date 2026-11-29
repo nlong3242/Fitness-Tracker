@@ -73,5 +73,9 @@
 	<string>Tsu2Track reads your step count to show your steps, goal and streaks. Steps stay on your phone.</string>
 	<key>NSHealthUpdateUsageDescription</key>
 	<string>Tsu2Track doesn't add anything to Apple Health; it only reads your steps.</string>
+	<!-- Export compliance: only the encryption built into iOS (HTTPS), so TestFlight
+	     builds don't stop at "Missing Compliance" waiting for the question to be answered. -->
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 </dict>
 </plist>

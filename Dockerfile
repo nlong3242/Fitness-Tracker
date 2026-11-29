@@ -47,5 +47,10 @@ EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=3 \
   CMD ["bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/${PORT:-8080} && printf 'GET /health HTTP/1.0\\r\\nHost: localhost\\r\\n\\r\\n' >&3 && head -n 1 <&3 | grep -q ' 200 '"]
 
-# The JVM may use up to 75% of the container's memory limit.
-ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75", "-jar", "/app/app.jar"]
+# Memory is most of what Railway charges for (about $10 per GB a month),
+# and a JVM keeps whatever heap it is allowed: with 75% of the container's
+# limit it sat at 1-1.5 GB for one person's use. A fixed 256 MB heap is
+# plenty for this app (the whole process is then about 350-400 MB); the
+# serial collector suits one small heap and adds no threads of its own;
+# 512 KB thread stacks are ample for Spring.
+ENTRYPOINT ["java", "-Xmx256m", "-XX:+UseSerialGC", "-Xss512k", "-jar", "/app/app.jar"]

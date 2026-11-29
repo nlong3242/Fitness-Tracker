@@ -129,13 +129,6 @@ td:first-child {
     font-weight: 600;
 }
 
-/* Placeholders the owner must fill in before the page goes live. */
-.fill {
-    background-color: var(--accent-pink-light);
-    outline: 1px dashed var(--accent-pink-deep);
-    padding: 0 3px;
-}
-
 a {
     color: var(--accent-pink-deep);
 }

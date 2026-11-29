@@ -67,48 +67,6 @@ li .workout-row-start.live {
     }
 }
 
-/* Create Workout: + Add Exercise under the list (cream) and Save Workout
-   below it, both full width like the workout page's buttons. */
-.cw-wide-btn {
-    flex: 1;
-}
-
-.cw-save-btn {
-    min-height: 56px;
-    font-size: 1.25em;
-}
-
-.create-workout-form {
-    margin: 0 0 18px;
-}
-
-/* Labels as on Profile (auth.css .auth-label). */
-.create-workout-form label {
-    display: block;
-    color: var(--text-primary);
-    margin-bottom: 6px;
-}
-
-.create-workout-form input[type="text"] {
-    background-color: var(--input-bg);
-    color: var(--text-primary);
-    border: 2px solid var(--frame);
-    border-radius: 3px;
-    padding: 10px 12px;
-    font-size: 1em;
-    box-sizing: border-box;
-    width: 100%;
-    font-family: inherit;
-    transition: border-color 0.15s;
-}
-
-.create-workout-form input[type="text"]:focus {
-    outline: none;
-    border-color: var(--accent-pink-deep);
-    border-width: 4px;
-    padding: 8px 10px;
-}
-
 /* --- The Workouts tab: a card per workout (views/workouts.js) --- */
 
 ul.workout-cards {
@@ -202,36 +160,6 @@ li.workouts-empty {
     text-align: center;
 }
 
-/* Create Workout's Type: looks like the name field, opens the picker. */
-.create-workout-form label + .type-field {
-    margin-bottom: 0;
-}
-
-.create-workout-form input[type="text"] {
-    margin-bottom: 14px;
-}
-
-.type-field {
-    width: 100%;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 10px 12px;
-    background-color: var(--input-bg);
-    color: var(--text-primary);
-    border: 2px solid var(--frame);
-    border-radius: 3px;
-    box-shadow: none;
-    font-size: 1em;
-    font-weight: 400;
-    text-align: left;
-}
-
-.type-field.unset {
-    color: var(--text-muted);
-}
-
-.type-field-caret,
 .type-chip-caret {
     font-size: 0.8em;
     color: var(--text-muted);
@@ -255,15 +183,6 @@ li.workouts-empty {
     display: inline-flex;
 }
 
-.create-workout-form .type-select-wrap {
-    display: flex;
-    margin-bottom: 0;
-}
-
-.create-workout-form .type-select-wrap .type-field {
-    flex: 1;
-}
-
 .type-select {
     position: absolute;
     inset: 0;
@@ -284,4 +203,90 @@ li.workouts-empty {
 .type-select-wrap:has(.type-select:focus-visible) > :first-child {
     outline: 2px solid var(--accent-pink-deep);
     outline-offset: 2px;
+}
+
+/* Create Workout (workouts.js renderCreateWorkoutPage), kept slim: the
+   page's name sits centred in the Back row; the workout's name is typed
+   straight into a title-sized field (a dashed line under it shows it's a
+   field) with the type chip beside it. */
+.cw-head .wd-top {
+    position: relative;
+    margin-bottom: 8px;
+}
+
+.cw-title-label {
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+    margin: 0;
+    font-size: 1.05em;
+    white-space: nowrap;
+    pointer-events: none;
+}
+
+.cw-name-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.cw-name {
+    display: block;
+    flex: 1 1 auto;
+    min-width: 0;
+    box-sizing: border-box;
+    margin: 0;
+    padding: 2px 0 4px;
+    font-family: inherit;
+    font-size: 1.45em;
+    letter-spacing: 0.03em;
+    color: var(--text-on-bg);
+    background: transparent;
+    border: 0;
+    border-bottom: 2px dashed var(--frame-soft);
+    border-radius: 0;
+    outline: none;
+}
+
+.cw-name::placeholder {
+    color: var(--text-on-bg-muted);
+    opacity: 0.6;
+}
+
+.cw-name:focus {
+    border-bottom-color: var(--accent-pink-deep);
+}
+
+/* Save pressed with no name: the line and a note in red. */
+.cw-name.needs-name {
+    border-bottom-color: var(--danger);
+    border-bottom-style: solid;
+}
+
+.cw-name-note {
+    margin: 4px 0 0;
+    font-size: 0.9em;
+    color: var(--danger);
+}
+
+.cw-name-note[hidden] {
+    display: none;
+}
+
+.cw-head .cw-tags {
+    flex: 0 0 auto;
+    margin: 0;
+    font-size: 0.8em;
+}
+
+.cw-head .library-searchbar {
+    margin-top: 12px;
+}
+
+/* Save Workout: the picker's floating bar, one button filling it. */
+#save-workout-btn {
+    flex: 1;
+    padding: 12px;
+    font-size: 1.2em;
+    text-align: center;
 }

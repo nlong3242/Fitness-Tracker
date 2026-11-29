@@ -211,11 +211,13 @@
     box-shadow: 0 3px 0 var(--shadow-hard);
 }
 
-/* + Create Exercise at the foot of a pinned top: the dashed + Add look,
-   a little slimmer. */
-.pinned-create-btn {
+/* + Create Exercise at the foot of a pinned top (the Exercises tab, the
+   picker, Create Workout): the dashed + Add look, slim, so the list under
+   it keeps the room. */
+.dashed-add-btn.pinned-create-btn {
     margin: 2px 0 10px;
-    padding: 11px;
+    padding: 10px;
+    font-size: 0.95em;
 }
 
 /* A form's fields in one card, as on Profile (auth.css .auth-panel). */

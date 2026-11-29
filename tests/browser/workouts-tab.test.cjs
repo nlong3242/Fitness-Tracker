@@ -117,6 +117,14 @@ run({ prefix: "wtab", workoutName: "Push Day", exercises: 2 }, "#/home", async t
     await page.select("#new-workout-type-select", "ARMS");
     check("the field shows it", (await page.$eval("#new-workout-type", b => b.textContent.trim())).startsWith("Arms"));
     await t.shot("workouts-create");
+    // Save shows once an exercise is ticked in the library under the list.
+    await page.waitForSelector("#cw-library .picker-select-row");
+    await page.evaluate(() => document.querySelector("#cw-library .picker-select-row").click());
+    await page.waitForSelector(".cw-save-footer.shown #save-workout-btn:not([disabled])");
+    // The Save bar slides up: press it once it has stopped, or the press
+    // lands on the row under where it's heading.
+    await t.waitFor(() => getComputedStyle(document.querySelector(".cw-save-footer .picker-action-bar")).transform === "none");
+    await t.settle();
     const created = page.waitForResponse(r => r.request().method() === "POST" && /\/workouts$/.test(r.url()));
     await page.click("#save-workout-btn");
     await created;

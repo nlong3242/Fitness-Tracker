@@ -181,10 +181,8 @@
     opacity: 0.8;
 }
 
-/* The exercises: one card, a row each, dashed lines between. Create
-   Workout lists what it will add the same way (#pending-exercises-list). */
-ul#exercise-list,
-ul#pending-exercises-list {
+/* The exercises: one card, a row each, dashed lines between. */
+ul#exercise-list {
     list-style: none;
     margin: 0 0 10px;
     padding: 2px 12px;
@@ -194,13 +192,11 @@ ul#pending-exercises-list {
     box-shadow: var(--panel-shadow);
 }
 
-ul#exercise-list[hidden],
-ul#pending-exercises-list[hidden] {
+ul#exercise-list[hidden] {
     display: none;
 }
 
-#exercise-list li.exercise-row,
-#pending-exercises-list li.exercise-row {
+#exercise-list li.exercise-row {
     display: flex;
     align-items: center;
     gap: 12px;
@@ -215,8 +211,7 @@ ul#pending-exercises-list[hidden] {
     font-weight: normal;
 }
 
-#exercise-list li.exercise-row:last-child,
-#pending-exercises-list li.exercise-row:last-child {
+#exercise-list li.exercise-row:last-child {
     border-bottom: none;
 }
 
@@ -250,8 +245,7 @@ ul#pending-exercises-list[hidden] {
     color: var(--text-muted);
 }
 
-#exercise-list .more-btn.plain,
-#pending-exercises-list .more-btn.plain {
+#exercise-list .more-btn.plain {
     flex-shrink: 0;
     margin-right: -10px;
 }
@@ -280,14 +274,12 @@ ul#pending-exercises-list[hidden] {
 }
 
 /* See-through rows, so the card's inner frame shows down its sides. */
-#exercise-list li.exercise-row,
-#pending-exercises-list li.exercise-row {
+#exercise-list li.exercise-row {
     background: transparent;
 }
 
 @media (hover: hover) {
-    #exercise-list li.exercise-row:hover,
-    #pending-exercises-list li.exercise-row:hover {
+    #exercise-list li.exercise-row:hover {
         background: transparent;
         transform: none;
         opacity: 0.8;

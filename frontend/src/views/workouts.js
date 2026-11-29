@@ -7,19 +7,23 @@ import {
     fetchWorkouts,
     fetchRepeat,
     keptRepeat,
-    linkExerciseToWorkout
+    linkExerciseToWorkout,
+    fetchExercises
 } from "../api.js";
-import { attachLongPressDrag } from "../utils/dragDrop.js";
 import { showConfirmModal } from "../components/modals.js";
 import { resetWorkout } from "../components/resetWorkout.js";
 import { createMoreButton } from "../components/actionMenu.js";
 import { liveWorkout } from "../components/liveWorkout.js";
 import { setNavGuard, clearNavGuard } from "../components/bottomNav.js";
 import { viewWorkout, scheduleWorkout, repeatMenuItems, isoToday } from "./workoutDetail.js";
-import { renderMultiSelectExercisePicker, addExercise } from "./exercisePicker.js";
+import { addExercise } from "./exercisePicker.js";
+import { renderExerciseCreatePage } from "./exerciseEdit.js";
+import { renderLibraryList, libraryRowTextHtml } from "../components/libraryList.js";
+import { NO_FILTERS as NO_EXERCISE_FILTERS, drawFilterChips, openExerciseFilters } from "../components/exerciseFilters.js";
+import { alignPageStrips, alignPinnedHead } from "../utils/pageStrip.js";
 import { viewPastSessions } from "./pastSessions.js";
 import { startWorkout } from "./activeWorkout.js";
-import { escapeHtml, formatShortDate, formatCategoryLabel } from "../utils/format.js";
+import { escapeHtml, formatShortDate } from "../utils/format.js";
 import { pixelArt } from "../utils/pixelArt.js";
 import { workoutTypeTag, attachTypeSelect, workoutTypeLabel, UNCATEGORISED, WORKOUT_TYPES } from "../components/workoutType.js";
 import { SEARCH_ICON, FILTER_ICON, openFilterSheet } from "../components/filterSheet.js";
@@ -262,7 +266,17 @@ async function removeWorkout(workout) {
     renderWorkouts();
 }
 
-/* options (optional):
+/* Create Workout: the name typed straight into the title, the type chip,
+   and the library's search, filters and + Create Exercise stay put (a
+   .pinned-head, as on a workout's page and the Exercises tab), with the
+   library scrolling under them, each row with a tick box. The workout
+   gets them in the order ticked (reordered on its page afterwards), so
+   there's no going to a picker and back. Save Workout floats in at the
+   bottom once something is ticked, with how many; with no name yet it
+   asks for one.
+
+   initialState: the draft to start from (back from Create Exercise).
+   options (optional):
    - onBack(): called instead of renderWorkouts() when Back is tapped (after
      the discard-confirm). Used by callers like the calendar schedule modal
      that want to route back to themselves instead of the workout list.
@@ -270,46 +284,63 @@ async function removeWorkout(workout) {
      successful save. Receives the newly-persisted workout. The default
      behaviour (navigate into the workout detail) only fires when this is
      absent.
-   options is forwarded through the exercise-picker round-trip so the
-   callbacks survive if the user opens Add Exercise mid-flow. */
+   options is forwarded through Create Exercise so the callbacks survive. */
 export function renderCreateWorkoutPage(initialState, options) {
     const draft = initialState || { name: "", type: UNCATEGORISED, pendingExercises: [] };
+    const chooser = draft.chooser || { filters: { ...NO_EXERCISE_FILTERS }, customOnly: false, query: "" };
+    draft.chooser = chooser;
     const container = document.getElementById("app-content");
     container.innerHTML = `
-        <div class="page-actions page-top task-flow">
-            <button type="button" class="back-link" id="back-btn"><svg class="back-glyph" viewBox="0 0 10 16" aria-hidden="true"><path d="M8 2 2 8l6 6"/></svg> Back</button>
+        <div class="pinned-head wd-head cw-head">
+            <div class="page-actions page-top wd-top task-flow">
+                <button type="button" class="back-link" id="back-btn"><svg class="back-glyph" viewBox="0 0 10 16" aria-hidden="true"><path d="M8 2 2 8l6 6"/></svg> Back</button>
+                <h2 class="page-title cw-title-label">Create Workout</h2>
+            </div>
+            <div class="cw-name-row">
+                <input type="text" id="new-workout-name" class="cw-name" placeholder="Workout name"
+                       aria-label="Workout name" autocomplete="off" enterkeyhint="done">
+                <div class="wd-tags cw-tags">
+                    <button type="button" class="type-chip" id="new-workout-type"></button>
+                </div>
+            </div>
+            <p class="cw-name-note" id="cw-name-note" hidden>Give it a name to save it.</p>
+            <div class="library-searchbar">
+                <label class="search-box">${SEARCH_ICON}<input type="search" id="cw-search" class="search-box-input" placeholder="Search exercises"
+                       autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search"></label>
+                <button type="button" class="filter-btn" id="cw-filter-btn" aria-label="Filters" aria-haspopup="dialog">${FILTER_ICON}<span class="filter-btn-dot" hidden></span></button>
+                <button type="button" class="btn-secondary eye-btn" id="cw-eye-btn" aria-label="Hide built-in exercises"></button>
+            </div>
+            <p class="custom-only-note" id="cw-custom-note" hidden>Showing your Custom exercises only.</p>
+            <div class="active-filters" id="cw-active-filters" hidden></div>
+            <button type="button" class="dashed-add-btn pinned-create-btn" id="cw-create-btn">+ Create Exercise</button>
         </div>
-        <h2 class="page-title">Create Workout</h2>
-        <div class="create-workout-form form-card">
-            <label for="new-workout-name">Name</label>
-            <input type="text" id="new-workout-name" placeholder="e.g. Push Day">
-            <label for="new-workout-type">Type</label>
-            <button type="button" class="type-field" id="new-workout-type"></button>
-        </div>
-        <div class="section-label" id="pending-exercises-label">Exercises</div>
-        <ul id="pending-exercises-list"></ul>
-        <div id="pending-exercises-empty" class="empty-sessions" hidden>No exercises yet.</div>
-        <button type="button" class="dashed-add-btn" id="add-exercise-btn">+ Add Exercise</button>
-        <div class="page-actions">
-            <button class="cw-wide-btn cw-save-btn" id="save-workout-btn" disabled>Save Workout</button>
+        <div id="cw-library" class="library-open picker-open"></div>
+
+        <div class="picker-action-footer page-strip cw-save-footer">
+            <div class="picker-action-bar">
+                <button type="button" id="save-workout-btn">Save Workout</button>
+            </div>
         </div>
     `;
 
     const nameInput = document.getElementById("new-workout-name");
-    const addExerciseBtn = document.getElementById("add-exercise-btn");
+    const nameNote = document.getElementById("cw-name-note");
     const saveBtn = document.getElementById("save-workout-btn");
     const backBtn = document.getElementById("back-btn");
-    const list = document.getElementById("pending-exercises-list");
+    const scroller = document.getElementById("app-scroll");
+    alignPinnedHead(container.querySelector(".pinned-head"));
 
     nameInput.value = draft.name;
+    nameInput.onkeydown = function(e) { if (e.key === "Enter") nameInput.blur(); };
     const typeBtn = document.getElementById("new-workout-type");
     function showType() {
-        typeBtn.innerHTML = `<span>${workoutTypeLabel(draft.type)}</span><span class="type-field-caret" aria-hidden="true">&#9662;</span>`;
-        typeBtn.classList.toggle("unset", (draft.type || UNCATEGORISED) === UNCATEGORISED);
+        // "Type" until one is chosen: shorter than "Uncategorised", beside the name.
+        const unset = (draft.type || UNCATEGORISED) === UNCATEGORISED;
+        typeBtn.innerHTML = `<span>${unset ? "Type" : workoutTypeLabel(draft.type)}</span><span class="type-chip-caret" aria-hidden="true">&#9662;</span>`;
+        typeBtn.classList.toggle("unset", unset);
     }
     showType();
     attachTypeSelect(typeBtn, draft.type, function(chosen) { draft.type = chosen; showType(); });
-    saveBtn.disabled = draft.name.trim() === "";
 
     function hasUnsavedChanges() {
         return draft.name.trim() !== "" || draft.pendingExercises.length > 0
@@ -321,61 +352,89 @@ export function renderCreateWorkoutPage(initialState, options) {
         return await showConfirmModal("Discard this workout?", "Discard");
     });
 
-    // Same look as the workout page (workoutDetail.js): one card, a row
-    // each with its number in a box, the name over its category and
-    // equipment, and a plain ⋮ (Remove); long press to reorder. Nothing is
-    // saved until Save Workout, so Remove doesn't ask.
-    function renderPendingList() {
-        list.innerHTML = "";
-        const empty = draft.pendingExercises.length === 0;
-        document.getElementById("pending-exercises-empty").hidden = !empty;
-        list.hidden = empty;
-        document.getElementById("pending-exercises-label").innerHTML = !empty
-            ? `Exercises <span class="section-count">${draft.pendingExercises.length}</span>` : "Exercises";
-        for (let i = 0; i < draft.pendingExercises.length; i++) {
-            const exercise = draft.pendingExercises[i];
-            const item = document.createElement("li");
-            item.className = "exercise-row draggable-row";
-            const sub = [exercise.category ? formatCategoryLabel(exercise.category) : null,
-                exercise.equipment && exercise.equipment !== "None" ? exercise.equipment : null].filter(Boolean).join(" · ");
-            item.innerHTML = `
-                <span class="wd-num">${i + 1}</span>
-                <span class="wd-row-text">
-                    <span class="wd-row-name">${escapeHtml(exercise.name)}</span>
-                    ${sub ? `<span class="wd-sub">${escapeHtml(sub)}</span>` : ""}
-                </span>`;
-            const more = createMoreButton(`Options for ${exercise.name}`, function() {
-                return [{ label: "Remove exercise", danger: true, onSelect: function() {
-                    draft.pendingExercises.splice(i, 1);
-                    renderPendingList();
-                } }];
-            });
-            more.classList.add("plain");
-            item.appendChild(more);
-            list.appendChild(item);
-            if (draft.pendingExercises.length > 1) {
-                attachLongPressDrag(item, {
-                    onReorder: function(from, to) {
-                        const [moved] = draft.pendingExercises.splice(from, 1);
-                        draft.pendingExercises.splice(to, 0, moved);
-                        renderPendingList();
-                    }
-                });
-            }
-        }
+    // Save floats in once something is ticked, saying how many.
+    function updateSave() {
+        const n = draft.pendingExercises.length;
+        saveBtn.disabled = n === 0;
+        saveBtn.closest(".picker-action-footer").classList.toggle("shown", n > 0);
+        alignPageStrips();
+        // Its text stays as it was while it slides away.
+        if (n > 0) saveBtn.textContent = `Save Workout · ${n} exercise${n === 1 ? "" : "s"}`;
     }
-    renderPendingList();
+    updateSave();
 
-    addExerciseBtn.onclick = async function() {
+    // The library: rows as in the picker, ticked if picked.
+    const libraryEl = document.getElementById("cw-library");
+    const search = document.getElementById("cw-search");
+    const filterBtn = document.getElementById("cw-filter-btn");
+    const activeFilters = document.getElementById("cw-active-filters");
+    const eyeBtn = document.getElementById("cw-eye-btn");
+    const customNote = document.getElementById("cw-custom-note");
+    search.value = chooser.query;
+    let library = [];
+
+    function buildSelectableRow(exercise) {
+        const row = document.createElement("label");
+        row.className = "library-row picker-select-row";
+        row.dataset.id = exercise.id;
+        row.innerHTML = libraryRowTextHtml(exercise, "picker-select-name");
+        const box = document.createElement("input");
+        box.type = "checkbox";
+        box.className = "picker-checkbox";
+        box.checked = draft.pendingExercises.some(e => e.id === exercise.id);
+        box.onchange = function() {
+            draft.pendingExercises = draft.pendingExercises.filter(e => e.id !== exercise.id);
+            if (box.checked) draft.pendingExercises.push(exercise);
+            updateSave();
+        };
+        row.appendChild(box);
+        return row;
+    }
+
+    function renderLibrary() {
+        chooser.query = search.value;
+        search.placeholder = `Search ${library.length} exercises`;
+        if (library.length === 0) {
+            libraryEl.innerHTML = `<div class="empty-sessions">No exercises in your library yet. Tap + Create Exercise to add one.</div>`;
+            return;
+        }
+        renderLibraryList(libraryEl, library, chooser.filters.category, null, search.value, chooser.customOnly, chooser.filters, buildSelectableRow);
+    }
+    search.oninput = renderLibrary;
+    search.onkeydown = function(e) { if (e.key === "Enter") search.blur(); };
+
+    function rerender() {
+        drawFilterChips(filterBtn, activeFilters, chooser.filters, pickFilters);
+        filterBtn.onclick = function() {
+            openExerciseFilters({ idPrefix: "cw", filters: chooser.filters, exercises: library, query: search.value,
+                customOnly: chooser.customOnly, onChange: pickFilters });
+        };
+        renderCustomToggle(eyeBtn, customNote, chooser.customOnly, function(on) {
+            chooser.customOnly = on;
+            rerender();
+        });
+        renderLibrary();
+    }
+    function pickFilters(next) {
+        chooser.filters = next;
+        rerender();
+    }
+
+    fetchExercises().then(function(all) {
+        if (!libraryEl.isConnected) return;   // left meanwhile
+        library = all;
+        rerender();
+    });
+
+    // Create Exercise is a page of its own; back here with the draft kept,
+    // and the new exercise ticked.
+    document.getElementById("cw-create-btn").onclick = function() {
         draft.name = nameInput.value;
-        const workoutLabel = draft.name.trim() || "new workout";
-        await renderMultiSelectExercisePicker({
-            title: `Add to ${workoutLabel}`,
-            workoutLabel: workoutLabel,
-            excludedIds: draft.pendingExercises.map(e => e.id),
+        renderExerciseCreatePage({
+            category: chooser.filters.category,
             onCancel: function() { renderCreateWorkoutPage(draft, options); },
-            onConfirm: function(selected) {
-                draft.pendingExercises.push(...selected);
+            onCreated: function(created) {
+                draft.pendingExercises.push(created);
                 renderCreateWorkoutPage(draft, options);
             }
         });
@@ -383,12 +442,22 @@ export function renderCreateWorkoutPage(initialState, options) {
 
     nameInput.oninput = function() {
         draft.name = nameInput.value;
-        saveBtn.disabled = nameInput.value.trim() === "";
+        if (draft.name.trim()) {
+            nameNote.hidden = true;
+            nameInput.classList.remove("needs-name");
+        }
     };
 
     saveBtn.onclick = async function() {
+        if (draft.pendingExercises.length === 0) return;
         const name = nameInput.value.trim();
-        if (!name) return;
+        if (!name) {
+            nameNote.hidden = false;
+            nameInput.classList.add("needs-name");
+            scroller.scrollTop = 0;
+            nameInput.focus();
+            return;
+        }
         saveBtn.disabled = true;
         const newWorkout = await createWorkout({ name: name, type: draft.type || UNCATEGORISED });
         for (const exercise of draft.pendingExercises) {

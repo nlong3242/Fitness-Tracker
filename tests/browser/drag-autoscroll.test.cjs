@@ -39,8 +39,8 @@ run({ prefix: "dragscroll", workoutName: "Long Drag", exercises: 12 }, "#/workou
     // Hold the first exercise, then take it to the bottom edge and keep it there.
     const a = await rowCenter(1);
     await pressAndStart(a, 1);
-    for (let i = 1; i <= 10; i++) await page.mouse.move(a.x, a.y + (height - 15 - a.y) * i / 10);
     const start = await scrollTop();
+    for (let i = 1; i <= 10; i++) await page.mouse.move(a.x, a.y + (height - 15 - a.y) * i / 10);
     for (let i = 0; i < 40; i++) {
         await page.mouse.move(a.x + (i % 2), height - 15);
         await new Promise(r => setTimeout(r, 40));
@@ -60,8 +60,8 @@ run({ prefix: "dragscroll", workoutName: "Long Drag", exercises: 12 }, "#/workou
     const headBottom = await page.$eval(".pinned-head", h => h.getBoundingClientRect().bottom);
     const b = await rowCenter(12);
     await pressAndStart(b, -1);
-    for (let i = 1; i <= 10; i++) await page.mouse.move(b.x, b.y + (headBottom + 10 - b.y) * i / 10);
     const low = await scrollTop();
+    for (let i = 1; i <= 10; i++) await page.mouse.move(b.x, b.y + (headBottom + 10 - b.y) * i / 10);
     for (let i = 0; i < 40; i++) {
         await page.mouse.move(b.x + (i % 2), headBottom + 10);
         await new Promise(r => setTimeout(r, 40));

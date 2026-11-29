@@ -51,8 +51,11 @@ export function renderWorkouts() {
     setRoute("#/workouts");
     const container = document.getElementById("app-content");
     // A main tab: no Back (the tab bar is the way out), Create as a + in
-    // the corner (a floating button would sit over the cards' Start).
+    // the corner (a floating button would sit over the cards' Start). The
+    // title, search and filters are pinned (layout/page.css .pinned-head),
+    // as on the Exercises tab; the cards scroll under them.
     container.innerHTML = `
+        <div class="pinned-head">
         <header class="tab-head">
             <h1 class="tab-title">Workouts</h1>
             <button type="button" class="tab-head-btn" id="workouts-create-btn" aria-label="Create workout">${PLUS_ICON}</button>
@@ -65,10 +68,12 @@ export function renderWorkouts() {
         </div>
         <p class="custom-only-note" id="workouts-mine-note" hidden>Showing your own workouts only.</p>
         <div class="active-filters" id="workouts-active-filters" hidden></div>
+        </div>
         <div class="section-label" id="workouts-label"></div>
         <ul id="workout-list" class="workout-cards"></ul>
     `;
 
+    alignPinnedHead(container.querySelector(".pinned-head"));
     document.getElementById("workouts-create-btn").onclick = function() { renderCreateWorkoutPage(); };
 
     const list = document.getElementById("workout-list");

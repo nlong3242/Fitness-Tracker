@@ -1,0 +1,51 @@
+/* The app's switch between a few views: a sunk track, the chosen one
+   raised. Tabs (an exercise's Overview / History, on its page and in the
+   live workout's popup) and ranges (Bodyweight's 1W / 1M / 3M / All).
+   .tab-switch / .tab-switch-btn; the Bodyweight range keeps its own
+   .bw-ranges / .bw-range names. */
+.tab-switch,
+.bw-ranges {
+    display: flex;
+    gap: 4px;
+    padding: 3px;
+    background: var(--surface-sunk);
+    border-radius: 4px;
+}
+
+.tab-switch-btn,
+.tab-switch-btn:active,
+.bw-range,
+.bw-range:active {
+    flex: 1;
+    min-height: 32px;
+    padding: 4px 0;
+    font-size: 0.85em;
+    color: var(--text-muted);
+    background: none;
+    border: 2px solid transparent;
+    box-shadow: none;
+    transform: none;
+}
+
+/* Tabs are bigger than a range: an easy tap on a phone. */
+.tab-switch-btn,
+.tab-switch-btn:active {
+    min-height: 40px;
+    padding: 6px 0;
+    font-size: 1em;
+}
+
+.tab-switch-btn.selected,
+.bw-range.selected {
+    color: var(--text-primary);
+    background: var(--surface);
+    border-color: var(--frame);
+}
+
+@media (hover: hover) {
+    .tab-switch-btn:not(.selected):hover,
+    .bw-range:not(.selected):hover {
+        background: none;
+        color: var(--text-primary);
+    }
+}

@@ -12,6 +12,16 @@
     margin: 0;
 }
 
+/* The pinned top (bodyweight.js): Back and the title close together, as
+   on Settings. */
+.bw-pinned .page-top {
+    margin-bottom: 4px;
+}
+
+.bw-pinned .bw-head {
+    margin: 0 0 10px;
+}
+
 .bw-add {
     font-size: 1.9em;
     line-height: 1;
@@ -74,40 +84,9 @@
     color: var(--action-text);
 }
 
-/* The range: a sunk track, the picked one raised. */
+/* The range: the app's switch (components/tab-switch.css). */
 .bw-ranges {
-    display: flex;
-    gap: 4px;
     margin: 12px 0 8px;
-    padding: 3px;
-    background: var(--surface-sunk);
-    border-radius: 4px;
-}
-
-.bw-range,
-.bw-range:active {
-    flex: 1;
-    min-height: 32px;
-    padding: 4px 0;
-    font-size: 0.85em;
-    color: var(--text-muted);
-    background: none;
-    border: 2px solid transparent;
-    box-shadow: none;
-    transform: none;
-}
-
-.bw-range.selected {
-    color: var(--text-primary);
-    background: var(--surface);
-    border-color: var(--frame);
-}
-
-@media (hover: hover) {
-    .bw-range:not(.selected):hover {
-        background: none;
-        color: var(--text-primary);
-    }
 }
 
 .bw-empty {

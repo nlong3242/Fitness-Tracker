@@ -5,13 +5,15 @@ import { fetchBodyWeightHistory, logBodyWeight, deleteBodyWeight } from "../api.
 import { showWeighInModal, showConfirmModal } from "../components/modals.js";
 import { lineChartHtml } from "../components/lineChart.js";
 import { createMoreButton } from "../components/actionMenu.js";
+import { alignPinnedHead } from "../utils/pageStrip.js";
 
 /* Bodyweight history — opened from the Bodyweight tile on Home or from
    Settings. A card with the latest weight, the change over the chosen
    range (1W / 1M / 3M / All) and its chart; then every weigh-in by month,
    newest first, a card each, with the change since the one before. Tap a
    row (or its ⋮ → Edit) to fix it, ⋮ → Delete to remove it; the + in the
-   corner fills in a missed day. */
+   corner fills in a missed day. Back and the title with its + stay
+   pinned (layout/page.css .pinned-head, with its line); the rest scrolls. */
 
 const RANGES = [
     { key: "1W", days: 7 },
@@ -39,12 +41,14 @@ export async function renderBodyWeightPage(options) {
     setRoute("#/bodyweight");
     const container = document.getElementById("app-content");
     container.innerHTML = `
+        <div class="pinned-head bw-pinned">
         <div class="page-actions page-top">
             <button type="button" class="back-link" id="bw-back-btn"><svg class="back-glyph" viewBox="0 0 10 16" aria-hidden="true"><path d="M8 2 2 8l6 6"/></svg> ${from === "settings" ? "Settings" : "Home"}</button>
         </div>
         <div class="tab-head bw-head">
             <h2 class="page-title">Bodyweight</h2>
             <button type="button" class="tab-head-btn bw-add" id="bw-add-btn" aria-label="Add a weigh-in">+</button>
+        </div>
         </div>
         <div class="bw-chart-panel">
             <div class="bw-now">
@@ -64,6 +68,8 @@ export async function renderBodyWeightPage(options) {
         </div>
         <div id="bw-list"><p class="bw-empty">Loading…</p></div>
     `;
+    alignPinnedHead(container.querySelector(".pinned-head"));
+    document.getElementById("app-scroll").scrollTo(0, 0);
     document.getElementById("bw-back-btn").onclick = async function() {
         if (from === "settings") {
             const { renderSettingsPage } = await import("./settings.js");

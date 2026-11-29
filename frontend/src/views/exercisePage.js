@@ -40,9 +40,9 @@ export function renderExercisePage(exercise, opts) {
             <button type="button" class="back-link" id="exp-back-btn"><svg class="back-glyph" viewBox="0 0 10 16" aria-hidden="true"><path d="M8 2 2 8l6 6"/></svg> Back</button>
         </div>
         <h2 class="exh-page-title">${escapeHtml(exercise.name)}</h2>
-        <div class="exp-tabs" role="tablist">
-            <button type="button" class="filter-pill" data-tab="overview" role="tab">Overview</button>
-            <button type="button" class="filter-pill" data-tab="history" role="tab">History</button>
+        <div class="exp-tabs tab-switch" role="tablist">
+            <button type="button" class="tab-switch-btn" data-tab="overview" role="tab">Overview</button>
+            <button type="button" class="tab-switch-btn" data-tab="history" role="tab">History</button>
         </div>
         </div>
         <div class="exh-page-panel" id="exp-body"></div>
@@ -53,7 +53,7 @@ export function renderExercisePage(exercise, opts) {
     function showTab(next) {
         tab = next;
         setRoute(opts.routeFor(exercise.id) + (tab === "history" ? "/history" : ""));
-        for (const b of container.querySelectorAll(".exp-tabs .filter-pill")) {
+        for (const b of container.querySelectorAll(".exp-tabs .tab-switch-btn")) {
             const on = b.dataset.tab === tab;
             b.classList.toggle("selected", on);
             b.setAttribute("aria-selected", String(on));
@@ -70,7 +70,7 @@ export function renderExercisePage(exercise, opts) {
             fillOverviewStats(body, exercise.id);
         }
     }
-    for (const b of container.querySelectorAll(".exp-tabs .filter-pill")) {
+    for (const b of container.querySelectorAll(".exp-tabs .tab-switch-btn")) {
         b.onclick = function() { showTab(b.dataset.tab); };
     }
     showTab(tab);

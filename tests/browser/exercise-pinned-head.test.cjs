@@ -25,7 +25,7 @@ run({ prefix: "exppin", workoutName: "Pin Day", exercises: 1 }, "#/home", async 
 
     const where = () => page.evaluate(() => {
         const top = sel => Math.round(document.querySelector(sel).getBoundingClientRect().top);
-        const tabs = document.querySelector(".exp-tabs .filter-pill").getBoundingClientRect();
+        const tabs = document.querySelector(".exp-tabs .tab-switch-btn").getBoundingClientRect();
         const hit = document.elementFromPoint(tabs.left + tabs.width / 2, tabs.top + tabs.height / 2);
         const s = document.getElementById("app-scroll");
         return { back: top("#exp-back-btn"), title: top(".exh-page-title"), tabs: Math.round(tabs.top),

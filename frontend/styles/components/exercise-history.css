@@ -5,9 +5,8 @@
 
 /* Popup tabs (History / Details). The body scrolls on its own so the
    Close button stays on screen however long the history gets. */
+/* The popup's History / Overview switch (components/tab-switch.css). */
 .modal-tab-row {
-    display: flex;
-    gap: 6px;
     margin: -6px 0 10px;
 }
 
@@ -198,17 +197,10 @@
     margin-bottom: 20px;
 }
 
-/* Exercise page (views/exercisePage.js): Overview / History tabs side by
-   side. Its top is .page-top (Back and the ⋮). */
+/* Exercise page (views/exercisePage.js): the Overview / History switch
+   (components/tab-switch.css). Its top is .page-top (Back and the ⋮). */
 .exp-tabs {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 8px;
     margin: 4px 0 14px;
-}
-
-.exp-tabs .filter-pill {
-    padding: 8px 0;
 }
 
 /* Under Logged as: the change waits for the open workout to end. */

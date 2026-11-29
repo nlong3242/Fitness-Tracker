@@ -626,14 +626,20 @@ async function deleteScheduleAction(schedule, dayIso) {
     if (!confirmed) return;
     try {
         if (deletesSession) {
+            // The server undoes the calendar entry with the session (a
+            // repeating plan's day back to planned, any other entry gone),
+            // so there's nothing more to delete here.
             const sessionResp = await deleteSession(schedule.sessionId);
             if (!sessionResp.ok) {
                 showErrorBanner("Couldn't delete this session. Please try again.");
                 return;
             }
+            redraw(dayIso);
+            return;
         }
         const resp = await deleteSchedule(schedule.id);
-        if (!resp.ok) {
+        // 404: already gone (deleted on another device, say): that's done too.
+        if (!resp.ok && resp.status !== 404) {
             showErrorBanner("Couldn't delete this schedule. Please try again.");
             return;
         }

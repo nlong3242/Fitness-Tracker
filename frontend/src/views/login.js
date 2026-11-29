@@ -282,7 +282,7 @@ function welcomeHtml() {
                 <p class="onb-about">Your gym notebook, made smarter: plan your week, log your sets in a tap, and watch yourself get stronger.</p>
             </div>
             <div class="onb-bottom">
-                <button type="button" class="onb-main" id="onb-start">Get started</button>
+                <button type="button" class="big-btn onb-main" id="onb-start">Get started</button>
                 <p class="onb-switch">Already have an account? <button type="button" class="onb-link" id="onb-to-login">Log in</button></p>
             </div>
         </div>`;
@@ -302,7 +302,7 @@ function slideHtml(n) {
             </div>
             <div class="onb-bottom">
                 <div class="onb-dots" role="img" aria-label="Page ${n + 1} of ${SLIDES.length}">${dots}</div>
-                <button type="button" class="onb-main" id="onb-next">${last ? "Let's set you up" : "Next"}</button>
+                <button type="button" class="big-btn onb-main" id="onb-next">${last ? "Let's set you up" : "Next"}</button>
             </div>
         </div>`;
 }
@@ -340,7 +340,7 @@ function loginHtml() {
                 ${EMAIL_FIELD}
                 ${passwordField("current-password")}
                 <p class="auth-error" id="auth-error" role="alert" hidden></p>
-                <button type="submit" class="auth-submit onb-submit" id="auth-submit">Log in</button>
+                <button type="submit" class="big-btn auth-submit onb-submit" id="auth-submit">Log in</button>
             </form>
             <p class="onb-switch">New here? <button type="button" class="onb-link" id="onb-to-signup">Create an account</button></p>
         </div>`;
@@ -363,7 +363,7 @@ export function stepHtml(n, title, text, fields, button, after = "") {
                 <p class="auth-error" id="auth-error" role="alert" hidden></p>
             </div>
             <div class="onb-bottom">
-                <button type="submit" class="onb-main" id="auth-submit">${button}</button>${after}
+                <button type="submit" class="big-btn onb-main" id="auth-submit">${button}</button>${after}
             </div>
         </form>`;
 }
@@ -429,7 +429,7 @@ function privacyHtml() {
                     <span class="onb-agree-box" aria-hidden="true"><svg viewBox="0 0 12 10"><path d="M1.5 5l3 3 6-6.5"/></svg></span>
                     <span>I agree to the <button type="button" class="onb-link" id="onb-read-policy">Privacy Policy</button></span>
                 </label>
-                <button type="submit" class="onb-main" id="auth-submit">Continue</button>
+                <button type="submit" class="big-btn onb-main" id="auth-submit">Continue</button>
             </div>
         </form>`;
 }

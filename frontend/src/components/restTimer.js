@@ -383,7 +383,7 @@ function buildPanel(resting) {
                     aria-label="15 seconds more">+${STEP_SECONDS}s</button>
         </div>
         <div class="rest-timer-chips">${chips}</div>
-        <button type="button" class="rest-timer-start" id="rest-timer-start">Start rest &#8250;</button>`;
+        <button type="button" class="big-btn rest-timer-start" id="rest-timer-start">Start rest &#8250;</button>`;
     // − / + and the quick times set the time; Start rest starts it.
     function showChosen() {
         panel.querySelector("#rest-choose-value").textContent = formatRest(chosenSeconds);

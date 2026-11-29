@@ -208,7 +208,7 @@ function drawWorkoutRows(list, view) {
         const button = document.createElement("button");
         button.type = "button";
         if (count > 0 || isLive) {
-            button.className = "workout-row-start" + (isLive ? " live" : "");
+            button.className = "big-btn workout-row-start" + (isLive ? " live" : "");
             button.innerHTML = `<svg class="play-glyph" viewBox="0 0 10 12" aria-hidden="true"><path d="M0 0v12l10-6z"/></svg>${isLive ? "Resume Workout" : "Start Workout"}`;
             button.setAttribute("aria-label", `${isLive ? "Resume" : "Start"} ${workout.name}`);
             button.onclick = function(e) {
@@ -216,7 +216,7 @@ function drawWorkoutRows(list, view) {
                 startWorkout(workout.id, { button: button });
             };
         } else {
-            button.className = "btn-secondary workout-card-add";
+            button.className = "big-btn quiet btn-secondary workout-card-add";
             button.textContent = "+ Add exercises";
             button.onclick = function(e) {
                 e.stopPropagation();
@@ -329,7 +329,7 @@ export function renderCreateWorkoutPage(initialState, options) {
                 <button type="button" class="cw-chips" id="cw-chips" aria-label="See the picked exercises"></button>
                 <button type="button" class="cw-up" id="cw-up" aria-label="See the picked exercises"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 8l4-4 4 4"/></svg></button>
             </div>
-            <button type="button" id="save-workout-btn">Save Workout</button>
+            <button type="button" class="big-btn full" id="save-workout-btn">Save Workout</button>
         </div>
     `;
 

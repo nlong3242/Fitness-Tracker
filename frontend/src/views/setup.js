@@ -211,7 +211,7 @@ function doneHtml(name) {
                 <p class="onb-slide-text">Start by making your first workout: give it a name and pick its exercises from the library.</p>
             </div>
             <div class="onb-bottom">
-                <button type="button" class="onb-main" id="setup-first-workout">Make my first workout</button>
+                <button type="button" class="big-btn onb-main" id="setup-first-workout">Make my first workout</button>
                 <p class="onb-switch">or <button type="button" class="onb-link" id="setup-look-around">look around first</button></p>
             </div>
         </div>`;

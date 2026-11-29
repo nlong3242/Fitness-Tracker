@@ -28,10 +28,6 @@ li .workout-row-start {
     font-size: 1em;
     background-color: var(--accent-pink);
     color: var(--text-primary);
-    box-shadow:
-        inset -2px -2px 0 var(--accent-pink-shade),
-        inset 2px 2px 0 var(--accent-pink-light),
-        0 2px 0 var(--frame);
 }
 
 @media (hover: hover) {
@@ -40,11 +36,6 @@ li .workout-row-start {
     }
 }
 
-li .workout-row-start:active {
-    box-shadow:
-        inset -2px -2px 0 var(--accent-pink-shade),
-        inset 2px 2px 0 var(--accent-pink-light);
-}
 
 li .workout-row-start svg {
     display: block;
@@ -55,10 +46,6 @@ li .workout-row-start svg {
 /* The workout that's open: green, like the live light. */
 li .workout-row-start.live {
     background-color: var(--action);
-    box-shadow:
-        inset -2px -2px 0 rgba(0, 0, 0, 0.18),
-        inset 2px 2px 0 rgba(255, 255, 255, 0.3),
-        0 2px 0 var(--frame);
 }
 
 @media (hover: hover) {
@@ -138,10 +125,6 @@ li.workout-card .workout-card-add {
 li.workout-card .workout-card-add {
     background-color: var(--surface-sunk);
     color: var(--text-primary);
-    box-shadow:
-        inset -2px -2px 0 var(--border),
-        inset 2px 2px 0 var(--surface-hover),
-        0 2px 0 var(--frame);
 }
 
 .workout-card-arrow {
@@ -452,15 +435,6 @@ li.workouts-empty {
     stroke-width: 2;
 }
 
-#save-workout-btn {
-    display: block;
-    width: 100%;
-    min-height: 52px;
-    padding: 12px;
-    font-size: 1.2em;
-    text-align: center;
-    border-radius: 12px;
-}
 
 /* The picked ones' sheet (workouts.js openPicked): rounder than the
    Filters one, to go with the card; the list as on a workout's page. */
@@ -534,6 +508,3 @@ li.workouts-empty {
     height: 14px;
 }
 
-.cw-picked-sheet .sheet-show {
-    border-radius: 12px;
-}

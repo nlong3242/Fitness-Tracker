@@ -210,7 +210,7 @@ function renderExerciseForm(cfg) {
             <p class="auth-error" id="exe-error" role="alert" hidden></p>
         </form>
         <div class="exe-save-footer page-strip">
-            <button type="button" class="auth-submit form-save-btn" id="exe-save-btn" disabled>${escapeHtml(cfg.saveLabel)}</button>
+            <button type="button" class="big-btn auth-submit form-save-btn" id="exe-save-btn" disabled>${escapeHtml(cfg.saveLabel)}</button>
         </div>
     `;
     document.getElementById("app-scroll").scrollTo(0, 0);

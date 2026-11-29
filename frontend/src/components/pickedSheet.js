@@ -71,7 +71,7 @@ export function openPickedSheet({ get, set, onChange, startAt = 0 }) {
                 <button type="button" class="sheet-clear" id="cw-picked-clear">Clear all</button>
             </div>
             <div class="sheet-body"><ul id="cw-picked-list"></ul></div>
-            <button type="button" class="sheet-show" id="cw-picked-done">Done</button>`,
+            <button type="button" class="big-btn full sheet-show" id="cw-picked-done">Done</button>`,
         fill: function(b, close) {
             b.querySelector("#cw-picked-clear").onclick = function() {
                 change([]);

@@ -1,90 +1,54 @@
 /* The big buttons: the main action on a card or page (Start, Resume,
-   Finish, Save, Allow all, a dialog's choices...). Rounded, with no dark
-   outline and a soft shadow under them instead of the pixel bevel; a press
-   sinks onto the shadow. Their colours stay their own (pink, green for a
+   Finish, Save, Allow all, a dialog's choices, a sheet's Done...). Each
+   carries the class .big-btn: rounded, with no dark outline and a soft
+   shadow under it instead of the pixel bevel; a press sinks onto the
+   shadow. Their colours and sizes stay their own (pink, green for a
    workout in progress, rust for Delete, cream for the quieter ones).
 
-   Only the shape lives here, loaded after the pages so it wins over each
-   button's own bevel (hence !important: those rules are more specific).
-   Small buttons (set rows, chips, steppers) keep the pixel look.
+   .quiet: a cream one, with a thin soft edge so it doesn't melt into the
+   card behind it. .floating: over the page, not on a card, so a longer
+   soft shadow too. .full: across its card or sheet.
+
+   Loaded after the pages so the shape wins over the base button bevel
+   (base/buttons.css; hence !important). Small buttons (set rows, chips,
+   steppers) keep the pixel look.
 
    A Start button has a ▶ before its label (.play-glyph). */
 
-:is(
-    .home-card-btn,
-    .workout-row-start,
-    .schedule-start,
-    .wd-start-btn,
-    .onb-main,
-    .auth-submit,
-    .modal-confirm,
-    .modal-add,
-    .modal-delete,
-    .modal-cancel,
-    .notes-save,
-    .notes-cancel,
-    .steps-goal-save,
-    .rest-timer-start,
-    .workout-card-add,
-    #save-workout-btn,
-    #picker-add-btn
-) {
+.big-btn {
     border: none !important;
     border-radius: 12px !important;
     box-shadow: 0 3px 0 var(--big-btn-shadow, rgba(74, 42, 34, 0.24)) !important;
     background-image: none !important;
 }
 
-:is(
-    .home-card-btn,
-    .workout-row-start,
-    .schedule-start,
-    .wd-start-btn,
-    .onb-main,
-    .auth-submit,
-    .modal-confirm,
-    .modal-add,
-    .modal-delete,
-    .modal-cancel,
-    .notes-save,
-    .notes-cancel,
-    .steps-goal-save,
-    .rest-timer-start,
-    .workout-card-add,
-    #save-workout-btn,
-    #picker-add-btn
-):active:not(:disabled) {
+.big-btn:active:not(:disabled) {
     transform: translateY(3px) !important;
     box-shadow: none !important;
 }
 
-:is(
-    .home-card-btn,
-    .workout-row-start,
-    .schedule-start,
-    .wd-start-btn,
-    .onb-main,
-    .auth-submit,
-    .modal-confirm,
-    .modal-add,
-    .modal-delete,
-    .modal-cancel,
-    .notes-save,
-    .notes-cancel,
-    .steps-goal-save,
-    .rest-timer-start,
-    .workout-card-add,
-    #save-workout-btn,
-    #picker-add-btn
-):disabled {
+.big-btn:disabled {
     box-shadow: none !important;
 }
 
-/* The quieter ones (cream): a thin soft edge, so they don't melt into the
-   card behind them. */
-:is(.home-card-btn.secondary, .modal-cancel, .notes-cancel, .workout-card-add) {
+.big-btn.quiet {
     border: 2px solid var(--frame-soft) !important;
     box-shadow: 0 2px 0 var(--frame-soft) !important;
+}
+
+.big-btn.floating {
+    box-shadow:
+        0 3px 0 rgba(74, 42, 34, 0.24),
+        0 8px 18px rgba(74, 42, 34, 0.2) !important;
+}
+
+.big-btn.full {
+    display: block;
+    width: 100%;
+    min-height: 52px;
+    padding: 12px;
+    font-size: 1.2em;
+    text-align: center;
 }
 
 /* The ▶ on a Start button. */
@@ -105,14 +69,4 @@
 li .workout-row-start .play-glyph {
     width: 10px;
     height: 12px;
-}
-
-/* Finish Workout: its bar carries the shape (the button inside is flat),
-   floating over the page, so it keeps a soft drop shadow too. */
-.summary-finish-bar {
-    border: none !important;
-    border-radius: 12px !important;
-    box-shadow:
-        0 3px 0 rgba(74, 42, 34, 0.24),
-        0 6px 14px var(--shadow-hard) !important;
 }

@@ -88,10 +88,6 @@
 .notes-cancel {
     background-color: var(--surface-sunk);
     color: var(--text-primary);
-    box-shadow:
-        inset -2px -2px 0 var(--frame-soft),
-        inset 2px 2px 0 var(--surface),
-        0 2px 0 var(--frame);
 }
 
 @media (hover: hover) {

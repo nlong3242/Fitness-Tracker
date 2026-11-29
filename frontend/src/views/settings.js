@@ -438,7 +438,7 @@ export function renderDeleteAccountPage() {
                 </div>
             </div>
             <p class="auth-error" id="delete-error" role="alert" hidden></p>
-            <button type="submit" class="auth-submit btn-danger" id="delete-submit">Delete my account</button>
+            <button type="submit" class="big-btn auth-submit btn-danger" id="delete-submit">Delete my account</button>
         </form>
     `;
     const form = document.getElementById("delete-form");
@@ -535,7 +535,7 @@ export function renderChangePasswordPage() {
             </div>
             <p class="auth-error" id="password-error" role="alert" hidden></p>
             <p class="auth-hint password-note">Your other devices will be logged out.</p>
-            <button type="submit" class="auth-submit" id="password-submit">Change password</button>
+            <button type="submit" class="big-btn auth-submit" id="password-submit">Change password</button>
         </form>
     `;
     const form = document.getElementById("password-form");

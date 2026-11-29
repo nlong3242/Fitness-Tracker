@@ -799,7 +799,7 @@ function renderDayCard() {
 
     if (live) {
         c = { badge: "In progress", badgeClass: "logged", name: live.name, sub: "In progress",
-            foot: `<button type="button" class="home-card-btn live" data-action="resume">Resume ${escapeHtml(live.name)}</button>` };
+            foot: `<button type="button" class="big-btn home-card-btn live" data-action="resume">Resume ${escapeHtml(live.name)}</button>` };
     } else if (!info) {
         // Still loading: nothing to say yet, and Start waits (today may have
         // a plan to link it to). Failed: today can still start something.
@@ -809,7 +809,7 @@ function renderDayCard() {
     } else if (sessions.length === 1) {
         const one = sessions[0];
         c = { badge: "Done", badgeClass: "logged", name: one.workoutName, sub: sessionStats(one),
-            foot: `<button type="button" class="home-card-btn secondary" data-action="summary" ${sessionData(one)}>View Summary</button>` };
+            foot: `<button type="button" class="big-btn quiet home-card-btn secondary" data-action="summary" ${sessionData(one)}>View Summary</button>` };
     } else if (sessions.length > 1) {
         c = { badge: "Done", badgeClass: "logged", lines: sessions.map(function(one) {
             return `<button type="button" class="home-card-line" data-action="summary" ${sessionData(one)}>
@@ -822,7 +822,7 @@ function renderDayCard() {
         c = { badge: "Skipped", badgeClass: "skipped", name: skipped[0].workoutName,
             sub: (isToday ? "Skipped for today" : "Not done") + moreLink(skipped.length - 1),
             foot: isToday ? startAnyButton()
-                : `<button type="button" class="home-card-btn secondary" data-action="calendar">View in Calendar</button>` };
+                : `<button type="button" class="big-btn quiet home-card-btn secondary" data-action="calendar">View in Calendar</button>` };
     } else if (isToday) {
         const next = overview && overview.nextPlanned;
         const upcoming = next && next.date > today;
@@ -834,7 +834,7 @@ function renderDayCard() {
         const plan = plans[0];
         c = { badge: "Planned", badgeClass: "planned", name: plan.workoutName,
             sub: exerciseCount(plan.workoutId) + moreLink(plans.length - 1),
-            foot: `<button type="button" class="home-card-btn secondary" data-action="calendar">View in Calendar</button>` };
+            foot: `<button type="button" class="big-btn quiet home-card-btn secondary" data-action="calendar">View in Calendar</button>` };
     } else {
         c = { muted: true, name: selected < today ? "Nothing logged" : "Nothing planned",
             sub: selected < today ? "No workout done this day" : "No workout planned this day" };
@@ -879,13 +879,13 @@ function todayPlanCard(plans, sessions, today) {
     const canStart = workout && workout.exerciseCount > 0;
     return { badge: "Planned", badgeClass: "planned", name, sub,
         foot: canStart
-            ? `<button type="button" class="home-card-btn" data-action="start" data-workout="${workoutId}">${PLAY}Start ${escapeHtml(name)}</button>`
-            : `<button type="button" class="home-card-btn secondary" data-action="calendar">View in Calendar</button>` };
+            ? `<button type="button" class="big-btn home-card-btn" data-action="start" data-workout="${workoutId}">${PLAY}Start ${escapeHtml(name)}</button>`
+            : `<button type="button" class="big-btn quiet home-card-btn secondary" data-action="calendar">View in Calendar</button>` };
 }
 
 // waiting: shown but not pressable yet (the card keeps its height).
 function startAnyButton(waiting) {
-    return `<button type="button" class="home-card-btn" data-action="workouts"${waiting ? " disabled" : ""}>${PLAY}Start a Workout</button>`;
+    return `<button type="button" class="big-btn home-card-btn" data-action="workouts"${waiting ? " disabled" : ""}>${PLAY}Start a Workout</button>`;
 }
 
 // The card's buttons, wired once: the card is redrawn on every change.

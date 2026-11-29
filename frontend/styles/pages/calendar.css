@@ -371,7 +371,7 @@
     color: var(--action-text);
 }
 
-/* Start: the Workouts tab's button, smaller: pink with its bevel and a ›;
+/* Start: the Workouts tab's button, smaller: pink with a ▶;
    green Resume when this workout is the one open. */
 .schedule-start {
     flex-shrink: 0;
@@ -383,10 +383,6 @@
     font-size: 0.95em;
     background-color: var(--accent-pink);
     color: var(--text-primary);
-    box-shadow:
-        inset -2px -2px 0 var(--accent-pink-shade),
-        inset 2px 2px 0 var(--accent-pink-light),
-        0 2px 0 var(--frame);
 }
 
 @media (hover: hover) {
@@ -395,18 +391,9 @@
     }
 }
 
-.schedule-start:active {
-    box-shadow:
-        inset -2px -2px 0 var(--accent-pink-shade),
-        inset 2px 2px 0 var(--accent-pink-light);
-}
 
 .schedule-start.live {
     background-color: var(--action);
-    box-shadow:
-        inset -2px -2px 0 rgba(0, 0, 0, 0.18),
-        inset 2px 2px 0 rgba(255, 255, 255, 0.3),
-        0 2px 0 var(--frame);
 }
 
 .schedule-row .more-btn {

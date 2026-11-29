@@ -180,7 +180,7 @@ export function openFilterSheet({ sections, start, none, onChange, count, noun, 
                 <div class="section-label">${s.label}</div>
                 <div id="${s.id}" class="sheet-pills${s.small ? " small" : ""}" data-section="${s.key}"></div>`).join("")}
             </div>
-            <button type="button" class="sheet-show" id="${idPrefix}-filter-show"></button>`,
+            <button type="button" class="big-btn full sheet-show" id="${idPrefix}-filter-show"></button>`,
         fill: function(b, close) {
             backdrop = b;
             draw();

@@ -53,7 +53,7 @@ export function renderFinishReview(target, workout, { onExerciseClick, onFinish,
         </div>
         <div class="summary-finish-footer page-strip">
             <div class="summary-finish-bar">
-                <button id="summary-finish-btn">Finish Workout</button>
+                <button class="big-btn floating" id="summary-finish-btn">Finish Workout</button>
             </div>
         </div>
     `;

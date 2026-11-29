@@ -466,7 +466,7 @@ function renderScheduleRow(s, index, todayIso) {
     const live = isStartable && state.currentWorkoutId === s.workoutId && state.currentSessionId != null;
     // Start like the Workouts tab's (pink, ›); Done / Skipped as a word.
     const right = isStartable
-        ? `<button type="button" class="schedule-start${live ? " live" : ""}" data-action="start"><svg class="play-glyph" viewBox="0 0 10 12" aria-hidden="true"><path d="M0 0v12l10-6z"/></svg>${live ? "Resume" : "Start"}</button>`
+        ? `<button type="button" class="big-btn schedule-start${live ? " live" : ""}" data-action="start"><svg class="play-glyph" viewBox="0 0 10 12" aria-hidden="true"><path d="M0 0v12l10-6z"/></svg>${live ? "Resume" : "Start"}</button>`
         : displayStatus === "PLANNED" ? "" : `<span class="schedule-status status-${statusLower}">${displayStatus === "COMPLETED" ? "Done" : "Skipped"}</span>`;
     return `
         <div class="schedule-row status-${statusLower}${clickTarget ? " clickable" : ""}" data-schedule-index="${index}"${clickTarget ? ` data-click-target="${clickTarget}"` : ""}>

@@ -17,8 +17,8 @@ export function createNotesPanel(exercise) {
     panel.innerHTML = `
         <textarea class="notes-textarea" placeholder="Type notes here..."></textarea>
         <div class="notes-actions">
-            <button class="notes-cancel">Cancel</button>
-            <button class="notes-save">Save</button>
+            <button class="big-btn quiet notes-cancel">Cancel</button>
+            <button class="big-btn notes-save">Save</button>
         </div>
     `;
     const textarea = panel.querySelector(".notes-textarea");

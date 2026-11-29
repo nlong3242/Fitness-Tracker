@@ -61,7 +61,7 @@ export async function renderMultiSelectExercisePicker(opts, kept) {
                 <button type="button" class="cw-chips" id="picker-chips" aria-label="See the picked exercises"></button>
                 <button type="button" class="cw-up" id="picker-up" aria-label="See the picked exercises"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 8l4-4 4 4"/></svg></button>
             </div>`}
-            <button type="button" id="picker-add-btn" disabled>${escapeHtml(confirmLabel(0))}</button>
+            <button type="button" class="big-btn full${opts.single ? " floating" : ""}" id="picker-add-btn" disabled>${escapeHtml(confirmLabel(0))}</button>
         </div>
     `;
 

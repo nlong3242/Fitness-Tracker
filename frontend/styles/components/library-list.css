@@ -410,13 +410,10 @@
     margin-top: 14px;
 }
 
-/* Closes the sheet; says how many the picks leave. */
+/* Closes the sheet; says how many the picks leave (a .big-btn.full). */
 .sheet-show {
     flex-shrink: 0;
-    width: 100%;
     margin-top: 16px;
-    padding: 12px;
-    font-size: 1.1em;
 }
 
 /* The 16 muscles: smaller pills, so the sheet stays calm. */

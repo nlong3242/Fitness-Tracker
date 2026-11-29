@@ -13,8 +13,8 @@ export function showConfirmModal(message, confirmLabel) {
             <div class="modal-box">
                 <div class="modal-message"></div>
                 <div class="modal-actions">
-                    <button class="modal-cancel">Cancel</button>
-                    <button class="modal-confirm"></button>
+                    <button class="big-btn quiet modal-cancel">Cancel</button>
+                    <button class="big-btn modal-confirm"></button>
                 </div>
             </div>
         `;
@@ -52,13 +52,13 @@ export function showChoiceModal(message, choices) {
         }
         for (const choice of choices) {
             const button = document.createElement("button");
-            button.className = "modal-choice";
+            button.className = "big-btn modal-choice";
             button.textContent = choice.label;
             button.onclick = function() { close(choice.value); };
             list.appendChild(button);
         }
         const cancel = document.createElement("button");
-        cancel.className = "modal-cancel";
+        cancel.className = "big-btn quiet modal-cancel";
         cancel.textContent = "Cancel";
         cancel.onclick = function() { close(null); };
         list.appendChild(cancel);
@@ -114,8 +114,8 @@ export function showScheduleModal(options) {
                 </div>
 
                 <div class="modal-actions">
-                    <button class="modal-cancel">Cancel</button>
-                    <button class="modal-add" id="sched-save" disabled>Schedule</button>
+                    <button class="big-btn quiet modal-cancel">Cancel</button>
+                    <button class="big-btn modal-add" id="sched-save" disabled>Schedule</button>
                 </div>
             </div>
         `;
@@ -300,8 +300,8 @@ export function showScheduleForWorkoutModal(options) {
                 </div>
 
                 <div class="modal-actions">
-                    <button class="modal-cancel">Cancel</button>
-                    <button class="modal-add" id="sched-save" disabled>Schedule</button>
+                    <button class="big-btn quiet modal-cancel">Cancel</button>
+                    <button class="big-btn modal-add" id="sched-save" disabled>Schedule</button>
                 </div>
             </div>
         `;
@@ -497,8 +497,8 @@ export function showRescheduleModal(options) {
                 </div>
 
                 <div class="modal-actions">
-                    <button class="modal-cancel">Cancel</button>
-                    <button class="modal-add" id="resched-save" disabled>Reschedule</button>
+                    <button class="big-btn quiet modal-cancel">Cancel</button>
+                    <button class="big-btn modal-add" id="resched-save" disabled>Reschedule</button>
                 </div>
             </div>
         `;
@@ -589,7 +589,7 @@ export function showExerciseReadOnlyModal(exercise) {
                 <div class="modal-tab-body" data-body="history"></div>
                 <div class="modal-tab-body" data-body="overview" hidden>${exerciseOverviewHtml(exercise)}</div>
                 <div class="modal-actions">
-                    <button class="modal-cancel">Close</button>
+                    <button class="big-btn quiet modal-cancel">Close</button>
                 </div>
             </div>
         `;
@@ -661,9 +661,9 @@ export function showWeighInModal(options) {
                 </div>
 
                 <div class="modal-actions">
-                    <button class="modal-cancel">Cancel</button>
-                    ${entry ? `<button class="modal-delete" id="weighin-delete">Delete</button>` : ""}
-                    <button class="modal-add" id="weighin-save" disabled>Save</button>
+                    <button class="big-btn quiet modal-cancel">Cancel</button>
+                    ${entry ? `<button class="big-btn modal-delete" id="weighin-delete">Delete</button>` : ""}
+                    <button class="big-btn modal-add" id="weighin-save" disabled>Save</button>
                 </div>
             </div>
         `;

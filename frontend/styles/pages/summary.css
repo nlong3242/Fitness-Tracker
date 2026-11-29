@@ -251,35 +251,16 @@
     margin: 0 auto;
 }
 
+/* Finish Workout itself: a .big-btn.floating across the bar. */
 .summary-finish-bar {
     display: flex;
-    min-height: 58px;
-    background-color: var(--accent-pink);
-    border: 2px solid var(--frame);
-    border-radius: 3px;
-    box-shadow:
-        inset -2px -2px 0 var(--accent-pink-shade),
-        inset 2px 2px 0 var(--accent-pink-light),
-        0 3px 0 var(--frame),
-        0 6px 14px var(--shadow-hard);
-    overflow: hidden;
 }
 
-/* Flat inside; the bar carries the frame and bevel. */
-.summary-finish-bar button {
+#summary-finish-btn {
     flex: 1;
-    background: none;
-    border: none;
-    border-radius: 0;
-    box-shadow: none;
-    color: var(--text-primary);
+    min-height: 58px;
     padding: 12px;
     font-size: 1.2em;
-    transform: none;
-}
-
-.summary-finish-bar button:active {
-    background-color: var(--accent-pink-hover);
 }
 
 /* Room for the last card to scroll up clear of the bar. */

@@ -52,7 +52,7 @@ function formHtml(saveLabel) {
                 </div>
             </div>
             <p class="auth-error" id="profile-error" role="alert" hidden></p>
-            <button type="submit" class="auth-submit profile-save" id="profile-submit">${saveLabel}</button>
+            <button type="submit" class="big-btn auth-submit profile-save" id="profile-submit">${saveLabel}</button>
         </form>
     `;
 }

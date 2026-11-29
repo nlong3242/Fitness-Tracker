@@ -166,7 +166,7 @@ export async function renderWorkoutSummary(workout, sessionId, sessionDate, opti
         ? `
             <div class="summary-finish-footer page-strip">
                 <div class="summary-finish-bar">
-                    <button id="summary-finish-btn">Finish Workout</button>
+                    <button class="big-btn floating" id="summary-finish-btn">Finish Workout</button>
                 </div>
             </div>
         `

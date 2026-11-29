@@ -55,10 +55,6 @@
     background-color: var(--surface-sunk);
     color: var(--text-primary);
     padding: 10px 18px;
-    box-shadow:
-        inset -2px -2px 0 var(--frame-soft),
-        inset 2px 2px 0 var(--surface),
-        0 2px 0 var(--frame);
 }
 
 @media (hover: hover) {
@@ -70,10 +66,6 @@
 .modal-confirm {
     background-color: var(--danger);
     color: white;
-    box-shadow:
-        inset -2px -2px 0 rgba(0, 0, 0, 0.2),
-        inset 2px 2px 0 rgba(255, 255, 255, 0.25),
-        0 2px 0 var(--frame);
 }
 
 @media (hover: hover) {
@@ -295,10 +287,6 @@
     background-color: var(--danger);
     color: white;
     margin-right: auto;
-    box-shadow:
-        inset -2px -2px 0 rgba(0, 0, 0, 0.2),
-        inset 2px 2px 0 rgba(255, 255, 255, 0.25),
-        0 2px 0 var(--frame);
 }
 
 @media (hover: hover) {

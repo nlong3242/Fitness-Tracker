@@ -141,7 +141,7 @@ export async function showPermissionsIntro() {
                 <div class="settings-card perm-list" id="perm-intro-list"></div>
             </div>
             <div class="onb-bottom">
-                <button type="button" class="onb-main" id="perm-allow-all">Allow all</button>
+                <button type="button" class="big-btn onb-main" id="perm-allow-all">Allow all</button>
                 <p class="onb-switch"><button type="button" class="onb-link muted" id="perm-not-now">Not now</button></p>
             </div>
         </div>`;

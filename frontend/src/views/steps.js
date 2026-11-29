@@ -430,7 +430,7 @@ function openGoalSheet() {
                 ${QUICK_GOALS.map(n => `<button type="button" class="filter-pill steps-goal-pick" data-steps="${n}">${fmt(n)}</button>`).join("")}
             </div>
             <p class="steps-goal-status" id="steps-goal-status" role="status"></p>
-            <button type="button" class="steps-goal-save" id="steps-goal-save">Save goal</button>`,
+            <button type="button" class="big-btn steps-goal-save" id="steps-goal-save">Save goal</button>`,
         fill: function(backdrop, close) {
             const q = sel => backdrop.querySelector(sel);
             const status = q("#steps-goal-status");

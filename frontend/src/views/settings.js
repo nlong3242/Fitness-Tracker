@@ -11,11 +11,15 @@ import { state } from "../state.js";
 import { renderProfilePage } from "./profile.js";
 import { renderBodyWeightPage } from "./bodyweight.js";
 import { escapeHtml } from "../utils/format.js";
+import { alignPinnedHead } from "../utils/pageStrip.js";
 
 /* Settings — opened from the gear on Home: a card with who's logged in,
    then rows in sections, each with a line saying what's set:
    You (Profile, Bodyweight), Workouts (Timers), Account (Change password,
-   Privacy policy, Log out, Log out everywhere, Delete account). */
+   Privacy policy, Log out, Log out everywhere, Delete account).
+   No tab bar (bottom-nav.css .task-flow): ‹ Home is the way out. Home,
+   the title and who's logged in stay put (layout/page.css .pinned-head);
+   from You down scrolls under them. */
 
 // notice: a line to show once, e.g. after changing the password.
 export async function renderSettingsPage(notice = "") {
@@ -32,7 +36,8 @@ export async function renderSettingsPage(notice = "") {
                 ${cls ? "" : `<span class="home-chevron" aria-hidden="true">&#8250;</span>`}
             </button>`;
     container.innerHTML = `
-        <div class="page-actions page-top">
+        <div class="pinned-head settings-head">
+        <div class="page-actions page-top task-flow">
             <button type="button" class="back-link" id="settings-back-btn"><svg class="back-glyph" viewBox="0 0 10 16" aria-hidden="true"><path d="M8 2 2 8l6 6"/></svg> Home</button>
         </div>
         <h2 class="page-title">Settings</h2>
@@ -43,6 +48,7 @@ export async function renderSettingsPage(notice = "") {
                 <span class="settings-name" id="settings-name"${name ? "" : " hidden"}>${escapeHtml(name)}</span>
                 <span class="settings-email" id="settings-email">…</span>
             </span>
+        </div>
         </div>
         <div class="section-label">You</div>
         <div class="settings-card settings-actions">
@@ -65,6 +71,8 @@ export async function renderSettingsPage(notice = "") {
             ${row("settings-delete-btn", "Delete account", null, " danger")}
         </div>
     `;
+    alignPinnedHead(container.querySelector(".pinned-head"));
+    document.getElementById("app-scroll").scrollTo(0, 0);
     showNotice(notice);
     document.getElementById("settings-back-btn").onclick = function() { setActiveTab("home"); };
     document.getElementById("settings-profile-btn").onclick = function() { renderProfilePage(); };

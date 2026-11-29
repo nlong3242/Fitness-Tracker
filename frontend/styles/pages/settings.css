@@ -338,3 +338,17 @@ a.settings-row {
     line-height: 1.3;
     color: var(--danger);
 }
+
+/* Settings' pinned top (settings.js .settings-head): ‹ Home, the title and
+   who's logged in, slim and close together, as on an exercise's page. */
+.settings-head .page-top {
+    margin-bottom: 4px;
+}
+
+.settings-head .page-title {
+    margin: 0 0 10px;
+}
+
+.settings-head .settings-me {
+    margin-bottom: 12px;
+}

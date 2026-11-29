@@ -2,7 +2,7 @@
 
 [![Backend tests](https://github.com/nlong3242/Fitness-Tracker/actions/workflows/backend-tests.yml/badge.svg?branch=master)](https://github.com/nlong3242/Fitness-Tracker/actions/workflows/backend-tests.yml) [![Browser tests](https://github.com/nlong3242/Fitness-Tracker/actions/workflows/browser-tests.yml/badge.svg?branch=master)](https://github.com/nlong3242/Fitness-Tracker/actions/workflows/browser-tests.yml)
 
-A mobile-first workout tracker: plan workouts, log every set at the gym, and see how you're doing against last time. It runs as a web app (added to the iPhone Home Screen) on top of a Spring Boot backend, with an iOS app wrapper in progress.
+A mobile-first workout tracker: plan workouts, log every set at the gym, and see how you're doing against last time. It's an iPhone app (Capacitor, on TestFlight) over a Spring Boot backend on Railway with Postgres. In the iPhone app it can also **block distracting apps** while you train (Screen Time) and read your **steps** from Apple Health.
 
 <p>
   <img src="docs/screenshots/home.png" alt="Home: week strip, today's workout, bodyweight and steps tiles" width="260">
@@ -12,7 +12,7 @@ A mobile-first workout tracker: plan workouts, log every set at the gym, and see
 
 ## Testing
 
-412 backend tests and 57 browser test scripts. Both run on GitHub Actions for every push and pull request.
+487 backend tests (run on both H2 and Postgres) and 80 browser test scripts. Both run on GitHub Actions for every push and pull request.
 
 - **Service and repository tests** (`@DataJpaTest`) run the business logic and queries against an in-memory database, such as auth, bodyweight, exercise history and finishing a workout.
 - **MockMvc tests** call the REST endpoints the way the app does, checking status codes, JSON and validation. [`DataIsolationTest`](backend/fitness-tracker/src/test/java/com/tsu2track/fitness_tracker/DataIsolationTest.java) has account B try every endpoint with account A's ids, and expects "not found" each time.
@@ -23,24 +23,30 @@ How to run them is under [Running the tests](#running-the-tests).
 ## Features
 
 ### Workouts
-- **Workouts and exercises**: create named workouts, add exercises from the library, drag to reorder, and replace or remove exercises from each one's ⋮ menu.
+- **Workouts and exercises**: create named workouts (Create Workout has the library on the page: tick exercises and they're numbered in the order picked), add more from the same picker, drag to reorder, and replace or remove exercises from each one's ⋮ menu.
 - **Workout types**: tag a workout Push, Pull, Legs, Upper, Full body and so on (15 types, or Uncategorised), picked from a drop-down.
 - **Search and filter**: the Workouts tab has a search box and a Type filter, like the exercise library. Both stay set when you come back to the tab.
 - **Start from anywhere**: Start on the workout list, the workout's page, Home, or today's planned day on the calendar (a later day's plan can't be started yet). An open workout shows **Resume** instead. **One workout in progress at a time**, across all your devices: if another device already has one open, the first set asks whether to go to it or discard it.
 - **Reset workout**: deletes every finished session of a workout and keeps the workout itself, its exercises and its repeat. A workout in progress is left alone.
 
 ### Logging a workout
-- **Last time as hints**: each exercise opens with one row per set you did last time, with those numbers as placeholders. Tapping **Set 01** logs last time's numbers in one tap.
+- **Last time as hints**: each exercise opens with one row per set you did last time, with those numbers as placeholders. Tapping the set number logs last time's numbers in one tap.
+- **Instant**: a set shows as logged and rest starts the moment you tap; the save happens behind it (a failed one comes back as Not saved with ↻). Start and Finish are one request each.
 - **Saves as you go**: a set saves when you leave its row. There's no Save button. Saved sets get a green border. Emptying a box un-logs the set, and ✕ deletes the row.
 - **Arrows against last time**: green `+2.5` / red `-2` show how each box compares with the same set last time.
 - **Offline-tolerant**: a failed save turns the row red with a ↻ retry. Half-typed rows are kept on the device and survive a reload.
 - **Exercise types**: weight × reps, reps only (bodyweight), time (planks), distance + time (cardio), and weight + distance in metres with an optional time (carries and sleds). One-sided exercises log left and right separately.
 - **Change exercises mid-workout**: add, replace, remove, reorder or reset an exercise for today. At Finish you choose **Today only** or **Update the workout from now on**.
 - **Hints from other workouts**: an exercise never done in this workout uses the last time you did it anywhere, and says where ("Last time: from Push Day, 14 Nov").
-- **Rest timer**: starts on its own when you log a set, using your rest time (it can be turned off in Settings). A small card lets you set the time with −/+ 15 s or a quick time (0:30 to 5:00) before starting, and shows a ring while resting. It keeps the right time through sleep, reloads and closing the app.
+- **Rest timer**: starts on its own when you log a set, using your rest time (it can be turned off in Settings). A soft card lets you set the time with −/+ 15 s or a quick time (0:30 to 5:00) before starting, and shows a ring with −15s / +15s / Skip while resting. A green **Rest's over** pill shows when it ends (a notification if the app is in the background). It keeps the right time through sleep, reloads and closing the app.
 - **Workout stopwatch**: times the workout from Start to Finish. The time is saved on the summary and in past sessions. It can be hidden in Settings.
 - **No tab bar during a workout**, so it stays focused. A ‹ Home link leaves it running in the background. The bar also stays hidden while creating a workout or an exercise, in the exercise picker, and on the summary right after Finish.
-- **Auto-end**: a workout with nothing logged for 5 hours is finished automatically, and its sets are kept.
+- **Auto-end**: a workout with nothing logged for 5 hours is finished automatically, and its sets are kept (a "Still training?" notification comes 15 minutes before).
+
+### Block apps (iPhone app, iOS 16+)
+- **Settings › Block apps**: pick up to 5 apps to keep (Apple's picker; the allowed ones are listed with their icons). Every other app is shielded from Start until Finish, Discard or auto-end.
+- **Unblocks itself** after a set time from Start (1h to 3h, default 2h 30m), even with the app closed (a DeviceActivity monitor extension), with an "Apps unblocked" notification. **Unblock now** is on the page and on the app icon's long-press.
+- A block left behind is lifted whenever the app opens with no workout in progress.
 - **Notes** per exercise.
 
 ### After a workout
@@ -62,25 +68,28 @@ How to run them is under [Running the tests](#running-the-tests).
 - **Home**, on one phone screen:
   - "Hi, name" and a **week strip**: tap a day, swipe or use the arrows for other weeks, and **Today** to come back. Days are marked done, planned or skipped, like the calendar. Under it, this week's workouts against your weekly goal and the week streak (weeks that met their goal).
   - A **card for the selected day**: start today's plan (or any workout), **Resume** one in progress, what was done (View Summary), or what's planned. It always keeps the same size, so nothing jumps while it loads.
-  - **Bodyweight** (log today's weigh-in right on the tile) and **Steps** tiles.
+  - **Bodyweight** (log today's weigh-in right on the tile) and **Steps** (today against your goal, and the streak) tiles.
   - **Latest PR** (opens that exercise's History) and **Last session** (opens its summary). Back from anything opened on Home returns to the same day, even after a reload.
 - **Bodyweight**: log a weigh-in per day and see the chart (1W and longer ranges).
+- **Steps** (iPhone app): read from Apple Health on the phone, read only, and never sent to the server. The Steps page has an Overview (today against the goal, days at goal this week, current and best streak) and Trends (1W to 1Y averages, bars with the goal line, best day). Only the step goal is saved with the account.
 
 ### Getting around
-- A floating, frosted **tab bar** (Home, Workouts, Calendar, Exercises), icons only. A green light on Home shows while a workout is open.
+- A floating, frosted **tab bar** (Home, Workouts, Calendar, Exercises), icons only. A green light on Home shows while a workout is open. Pages you go into (a workout, an exercise, Settings, the live workout) hide it and keep their top pinned while the rest scrolls.
 - Every page you open has the same **‹ Back** at its top left, going back to where you came from.
 
 ### Accounts
-- A first open shows a **Welcome** page and four **intro slides** (real screens of the app), then **sign-up in five steps**: invite code, email and password (the account is made here), name, weekly goal, and an optional date of birth and height. Then "Make my first workout" or look around first. Closing the app part-way through picks up again at the name.
+- A first open shows a **Welcome** page and five **intro slides** (real screens of the app, Block apps among them), then a **privacy page** (tick to agree) and **sign-up in five steps**: invite code, email and password (the account is made here), name, weekly goal, and an optional date of birth and height. Then "Make my first workout" or look around first. Closing the app part-way through picks up again at the name.
 - **Log in** has its own page; after logging out, or when a login expires, the app opens straight on it. Each account only sees its own data.
 - A **profile** (name, optional date of birth, height, weekly goal), edited in Settings.
-- **Settings**: edit the profile, set the timers (rest time, stopwatch on/off), change the password, log out on this device or everywhere, and **delete the account** (password again, then a final "are you sure"; the account and everything in it go for good, shared built-in exercises stay).
+- **Permissions**: the iPhone app asks for Steps, Notifications and Screen Time together on first start (Allow all, or Not now); Settings › Permissions shows each.
+- **Settings**: edit the profile, set the timers (rest time, stopwatch on/off), Block apps, Permissions, change the password, log out on this device or everywhere, and **delete the account** (password again, then a final "are you sure"; the account and everything in it go for good, shared built-in exercises stay).
 
 ## Tech stack
 
-- **Backend**: Java 25, Spring Boot 4 (Web MVC, Data JPA, Security, Validation), H2 file database, Flyway migrations (`V1`–`V24`), Maven wrapper
+- **Backend**: Java 25, Spring Boot 4 (Web MVC, Data JPA, Security, Validation), Postgres in production and an H2 file on the PC, Flyway migrations (`V1`–`V28`, shared plus a few per database), built-in rate limits, Maven wrapper
+- **Hosting**: [Railway](https://railway.com/) builds the root `Dockerfile` (the jar with `frontend/` as its static files) and serves pages and API from one HTTPS address; pushing `master` deploys. Steps in [`deploy/README.md`](deploy/README.md)
 - **Frontend**: plain HTML, CSS and JavaScript modules, no framework or build step, with a hash router
-- **iOS**: [Capacitor](https://capacitorjs.com/) wrapping `frontend/` (`mobile/`), with unsigned builds on Codemagic (`codemagic.yaml`)
+- **iOS**: [Capacitor](https://capacitorjs.com/) wrapping `frontend/` (`mobile/`), with native plugins for Screen Time (FamilyControls, ManagedSettings, a DeviceActivity extension), Apple Health steps and local notifications; signed TestFlight builds on Codemagic (`codemagic.yaml`)
 - **Tests**: JUnit 5, MockMvc and `@DataJpaTest` for the backend, Puppeteer browser tests (`tests/browser`), and GitHub Actions CI
 
 ## Project layout
@@ -90,6 +99,8 @@ backend/fitness-tracker/   Spring Boot app (API, entities, services, Flyway migr
 frontend/                  The web app (index.html, src/views, src/components, styles)
 mobile/                    Capacitor iOS shell (uses ../frontend as its web content)
 tests/browser/             Browser tests (real Chrome against a throwaway backend)
+deploy/                    Railway set-up and the H2 → Postgres move
+Dockerfile                 The production image
 dev-phone.ps1              Starts everything for phone use over Tailscale
 ```
 
@@ -108,7 +119,7 @@ dev-phone.ps1              Starts everything for phone use over Tailscale
    npx http-server frontend -p 5500 -c-1
    ```
    and open `http://127.0.0.1:5500`. VS Code's Live Server also works.
-3. To sign up, the backend needs an invite code: set `APP_INVITE_CODE` before starting it. If it's blank, sign-up is closed.
+3. To sign up, the backend needs an invite code: set `APP_INVITE_CODE` before starting it. If it's blank, sign-up is closed. (`dev-phone.ps1` makes a random one once and keeps it in `.dev-invite-code`.)
 
 ### On a phone (Windows + Tailscale)
 
@@ -127,16 +138,17 @@ Open the printed `http://<tailscale-ip>:5500` in Safari on the phone and add it 
 | `APP_DB_PATH` | `./data/fitness` | H2 database file |
 | `APP_INVITE_CODE` | *(blank: sign-up closed)* | Code needed to create an account |
 | `APP_CORS_ORIGINS` | `http://127.0.0.1:5500` | Comma-separated origins allowed to call the API |
+| `SPRING_PROFILES_ACTIVE` | *(none)* | `prod` on Railway: Postgres from `SPRING_DATASOURCE_URL` / `_USERNAME` / `_PASSWORD` |
 
 ## Running the tests
 
-- **Backend** (401 tests, in-memory database, safe to run while the app is up):
+- **Backend** (487 tests, in-memory database, safe to run while the app is up):
   ```
   cd backend/fitness-tracker
   ./mvnw test
   ```
-  They also run on GitHub Actions for every push and pull request.
-- **Browser** (51 scripts covering Home, the tab bar and Back links, page transitions, starting from the calendar, set logging, the live workout's layout and tabs, the timers, changing exercises mid-workout, Reset, editing a finished workout, the library and Workouts search and filters, and Profile). They start their own backend on port 8091 with a throwaway database and the front end on 5591, so real data is never touched. They need Java and Chrome or Edge, and also run on GitHub Actions in headless Chrome.
+  They also run on GitHub Actions for every push and pull request, once on H2 and once on Postgres.
+- **Browser** (80 scripts covering Home, the tab bar and Back links, page transitions, onboarding and sign-up, the calendar, set logging, the live workout's layout and tabs, the timers, changing exercises mid-workout, Reset, editing a finished workout, the library, Workouts and the picker, Steps and Block apps (with a stand-in for the iPhone's Health and Screen Time), Settings and account deletion). They start their own backend on port 8091 with a throwaway database and the front end on 5591, so real data is never touched. They need Java and Chrome or Edge, and also run on GitHub Actions in headless Chrome.
   ```
   cd tests/browser
   npm install
@@ -147,23 +159,24 @@ Open the printed `http://<tailscale-ip>:5500` in Safari on the phone and add it 
 
 ## API overview
 
-Every call except sign-up and login needs `Authorization: Bearer <token>`. Another account's ids answer 404.
+Every call except sign-up, login and `GET /health` needs `Authorization: Bearer <token>`. Another account's ids answer 404. Too many requests answer 429 with `Retry-After`.
 
 | Area | Endpoints |
 | --- | --- |
 | Auth | `POST /auth/signup`, `/auth/login`, `/auth/logout`, `/auth/logout-all`, `/auth/password`, `/auth/delete-account`; `GET /auth/me` |
-| Profile | `GET/PUT /profile`; `PUT /profile/rest-seconds`, `/profile/workout-timer` |
+| Profile | `GET/PUT /profile`; `PUT /profile/rest-seconds`, `/profile/workout-timer`, `/profile/step-goal`; `GET /profile/step-goals` |
 | Workouts | `GET/POST /workouts`, `DELETE /workouts/{id}`; `PUT /workouts/{id}/exercise-list`; `DELETE /workouts/{id}/history` (`GET …/history/count` to preview) |
 | Workout exercises | `GET/POST /workouts/{id}/exercises`; `POST …/exercises/{exerciseId}/link`; `PUT/DELETE …/exercises/{id}`; `PUT …/exercises/{id}/replace/{replacementId}`; `PATCH …/exercises/order` |
 | Repeats | `GET/PUT/DELETE /workouts/{id}/repeat` |
 | Exercises | `GET/POST /exercises`; `GET/PUT/DELETE /exercises/{id}`; `POST /exercises/{id}/copy`; `PUT /exercises/{id}/note` |
 | Exercise history | `GET /exercises/{id}/history`; `GET /exercises/{id}/last-done`; `GET /exercises/{id}/history/count`, `DELETE /exercises/{id}/history` (`?keepSessionId=` keeps it in a finished workout being edited) |
-| Sessions | `GET/POST /workouts/{id}/sessions`; `GET /sessions/{id}`, `/sessions/unfinished`, `/sessions/overview` (everything Home shows), `/sessions/week?weekStart=` (another week's strip), `/sessions/{id}/exercises`; `POST /sessions/{id}/finish`; `DELETE /sessions/{id}`; a finished one's exercises: `POST /sessions/{id}/exercises`, `DELETE /sessions/{id}/exercises/{exerciseId}`, `PUT …/{exerciseId}/replace/{replacementId}`; `POST /sessions/{id}/remove-if-empty`; `GET /workouts/{id}/sessions/{sessionId}/previous-totals` |
+| Sessions | `GET/POST /workouts/{id}/sessions`; `GET /workouts/{id}/start-data` (everything Start needs); `GET /sessions/{id}`, `/sessions/unfinished`, `/sessions/overview` (everything Home shows), `/sessions/week?weekStart=` (another week's strip), `/sessions/{id}/exercises`; `POST /sessions/{id}/finish`; `DELETE /sessions/{id}`; a finished one's exercises: `POST /sessions/{id}/exercises`, `DELETE /sessions/{id}/exercises/{exerciseId}`, `PUT …/{exerciseId}/replace/{replacementId}`; `POST /sessions/{id}/remove-if-empty`; `GET /workouts/{id}/sessions/{sessionId}/previous-totals` |
 | Sets | `GET/POST /sessions/{id}/sets`; `PUT/DELETE /sets/{id}` (also on a finished session); `GET /workouts/{id}/exercises/{exerciseId}/last-sets` |
 | Calendar | `GET/POST /scheduled-workouts`; `GET /scheduled-workouts/by-date/{date}`; `PATCH/DELETE /scheduled-workouts/{id}` |
 | Bodyweight | `GET /bodyweight`, `/bodyweight/summary`; `PUT/DELETE /bodyweight/{date}` |
 
 ## Roadmap
 
-- iOS app through TestFlight, then **Screen Time blocking** of distracting apps during a workout
-- Real step counts on the Home Steps tile
+- App Store release after TestFlight testing
+- An Equipment filter for the library and picker
+- Assisted exercises logged so that less assistance reads as progress

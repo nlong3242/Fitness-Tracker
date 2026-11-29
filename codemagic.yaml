@@ -14,7 +14,7 @@
 # server address, key or certificate is in this file. Set up in Codemagic
 # (Team settings), once:
 #   - Integrations > Developer Portal: an App Store Connect API key, named
-#     as in `integrations.app_store_connect` below (CODEMAGIC_ASC_KEY_NAME).
+#     as in `integrations.app_store_connect` below (tsu2track).
 #   - Code signing identities: the iOS Distribution certificate, and an App
 #     Store provisioning profile for com.tsu2track.app (or let Codemagic
 #     fetch them through the integration).
@@ -73,7 +73,7 @@ workflows:
     max_build_duration: 45
     working_directory: mobile
     integrations:
-      app_store_connect: CODEMAGIC_ASC_KEY_NAME   # the key's name in Codemagic, not the key
+      app_store_connect: tsu2track   # the key's name in Codemagic, not the key
     environment:
       node: 24
       xcode: latest
@@ -119,7 +119,7 @@ workflows:
     max_build_duration: 45
     working_directory: mobile
     integrations:
-      app_store_connect: CODEMAGIC_ASC_KEY_NAME
+      app_store_connect: tsu2track
     environment:
       node: 24
       xcode: latest
@@ -143,7 +143,8 @@ workflows:
     publishing:
       app_store_connect:
         auth: integration
-        # Beta review, then the external tester group gets it.
-        submit_to_testflight: true
-        beta_groups:
-          - Testers   # the group's name in App Store Connect > TestFlight
+        # Upload only: internal testers (people on the App Store Connect team)
+        # get it in TestFlight without a beta review. For outside testers,
+        # make a group in App Store Connect > TestFlight, then set
+        # submit_to_testflight: true and list the group under beta_groups.
+        submit_to_testflight: false

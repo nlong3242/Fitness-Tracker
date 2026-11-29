@@ -183,8 +183,8 @@ body.nav-pixel .nav-tab.active {
 /* Tab bar hidden in task flows, where leaving half-way loses work or
    skips a step: the live workout and the pages it opens (setNavVisible),
    and any page whose content carries .task-flow (the exercise picker,
-   creating or editing an exercise, creating a workout, the summary right
-   after Finish). The latter needs no code to show the bar again: the
+   creating or editing an exercise, creating a workout, a workout's page,
+   the summary right after Finish). The latter needs no code to show the bar again: the
    next page replaces the content. Bars that sit on it via --nav-height
    drop to the bottom edge and take over the home-indicator inset
    themselves. (After the looks: this wins over their --nav-height.) */

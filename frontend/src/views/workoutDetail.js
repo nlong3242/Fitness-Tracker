@@ -46,10 +46,12 @@ export async function viewWorkout(workoutId) {
 
     const container = document.getElementById("app-content");
     // Everything down to the Exercises heading stays put (layout/page.css
-    // .pinned-head) and only the list scrolls under it.
+    // .pinned-head) and only the list scrolls under it. No tab bar here
+    // (bottom-nav.css .task-flow): ‹ Workouts is the way out, and the list
+    // gets the room.
     container.innerHTML = `
         <div class="pinned-head wd-head">
-        <div class="page-actions page-top wd-top">
+        <div class="page-actions page-top wd-top task-flow">
             <button type="button" class="back-link" id="workout-back-btn"><svg class="back-glyph" viewBox="0 0 10 16" aria-hidden="true"><path d="M8 2 2 8l6 6"/></svg> Workouts</button>
         </div>
         <div class="wd-title-row">

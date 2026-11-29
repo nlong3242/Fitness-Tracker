@@ -400,6 +400,9 @@ function run(seed, hash, body) {
                 // Nor on an exercise's page: its Back first.
                 const exercise = await page.$("#exp-back-btn");
                 if (exercise && await exercise.isVisible()) await exercise.click();
+                // Nor on Settings: its ‹ Home first.
+                const settings = await page.$("#settings-back-btn");
+                if (settings && await settings.isVisible()) await settings.click();
                 const tab =await page.waitForSelector('#bottom-nav [data-tab="workouts"]', { visible: true });
                 // The list draws twice (cache, then server): click once the
                 // server's list is in, or the click can land on a button

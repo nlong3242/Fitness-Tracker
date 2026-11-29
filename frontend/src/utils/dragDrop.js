@@ -132,7 +132,7 @@ export function attachLongPressDrag(rowEl, opts) {
         rowEl.style.left = (originRect.left + (e.clientX - startX)) + "px";
         rowEl.style.top = (originRect.top + (e.clientY - startY)) + "px";
         recomputePlaceholder();
-        if (axis === "x") maybeStartAutoScroll();
+        maybeStartAutoScroll();
     }
 
     /* Place the placeholder by comparing the pointer's current position
@@ -157,13 +157,69 @@ export function attachLongPressDrag(rowEl, opts) {
         }
     }
 
-    /* While dragging near the left/right edge of a horizontally-scrollable
-       listEl, scroll the container so the user can reach off-screen positions
-       without having to release and start a new drag. Only relevant for the
-       horizontal axis; the page itself handles vertical edge cases. */
+    /* While dragging near an edge, scroll so off-screen places can be
+       reached without letting go: sideways, listEl itself (the live
+       workout's tabs); up and down, the page's scroller (#app-scroll). */
     function maybeStartAutoScroll() {
         if (autoScrollAnimId !== null) return;
-        autoScrollAnimId = requestAnimationFrame(autoScrollTick);
+        autoScrollAnimId = requestAnimationFrame(axis === "x" ? autoScrollTick : autoScrollTickY);
+    }
+
+    // The nearest ancestor that scrolls up and down.
+    function verticalScroller() {
+        for (let el = listEl.parentElement; el; el = el.parentElement) {
+            const oy = getComputedStyle(el).overflowY;
+            if ((oy === "auto" || oy === "scroll") && el.scrollHeight > el.clientHeight) return el;
+        }
+        return document.scrollingElement;
+    }
+
+    /* The part of the screen the list shows through: under a pinned top
+       (layout/page.css .pinned-head) if the page has one, above the tab bar
+       if it's showing and the screen's bottom otherwise. */
+    function visibleBand(scroller) {
+        const box = scroller === document.scrollingElement
+            ? { top: 0, bottom: window.innerHeight } : scroller.getBoundingClientRect();
+        let top = Math.max(0, box.top);
+        let bottom = Math.min(window.innerHeight, box.bottom);
+        const head = scroller.querySelector && scroller.querySelector(".pinned-head");
+        if (head && head.contains(listEl) === false) {
+            const r = head.getBoundingClientRect();
+            if (r.height > 0) top = Math.max(top, r.bottom);
+        }
+        const nav = document.getElementById("bottom-nav");
+        if (nav) {
+            const r = nav.getBoundingClientRect();
+            if (r.height > 0) bottom = Math.min(bottom, r.top);
+        }
+        return { top, bottom };
+    }
+
+    /* Up and down: the further into the 70 px edge zone, the faster (up to
+       about 16 px a frame); stops at either end of the page. */
+    function autoScrollTickY() {
+        if (state !== "dragging") {
+            autoScrollAnimId = null;
+            return;
+        }
+        const scroller = verticalScroller();
+        const band = visibleBand(scroller);
+        const zone = 70;
+        const maxSpeed = 16;
+        let step = 0;
+        if (lastPointerY < band.top + zone) {
+            step = -Math.ceil(maxSpeed * Math.min(1, (band.top + zone - lastPointerY) / zone));
+        } else if (lastPointerY > band.bottom - zone) {
+            step = Math.ceil(maxSpeed * Math.min(1, (lastPointerY - (band.bottom - zone)) / zone));
+        }
+        const before = scroller.scrollTop;
+        if (step !== 0) scroller.scrollTop = before + step;
+        if (scroller.scrollTop !== before) {
+            recomputePlaceholder();
+            autoScrollAnimId = requestAnimationFrame(autoScrollTickY);
+        } else {
+            autoScrollAnimId = null;
+        }
     }
 
     function autoScrollTick() {

@@ -603,3 +603,57 @@
     border-radius: 20px;
     box-shadow: var(--panel-soft);
 }
+
+/* The slides: the phone's dark edge kept (it's a phone) with a soft
+   shadow under it; the dots round, the current one a pink capsule. */
+.onb-phone {
+    box-shadow: 0 12px 30px rgba(59, 39, 35, 0.18), 0 2px 6px rgba(59, 39, 35, 0.08);
+}
+
+.onb-dot {
+    width: 8px;
+    height: 8px;
+    border: none;
+    border-radius: 999px;
+    background-color: #E2CCBC;
+}
+
+.onb-dot.on {
+    width: 24px;
+    background-color: var(--accent-pink-deep);
+}
+
+/* The weekly goal's − / +: round soft buttons, like the step goal sheet's. */
+.onb-goal-step,
+.onb-goal-step:active {
+    border: none;
+    border-radius: 50%;
+    background-color: var(--surface);
+    color: var(--text-primary);
+    box-shadow: var(--ring-soft), 0 6px 14px rgba(59, 39, 35, 0.08);
+    transform: none;
+}
+
+.onb-goal-step:active:not(:disabled) {
+    background-color: var(--accent-pink-light);
+    color: var(--accent-pink-deep);
+    box-shadow: var(--lit-pink);
+}
+
+.onb-goal-step:disabled {
+    background-color: var(--surface);
+    box-shadow: var(--ring-soft);
+}
+
+/* Date of Birth: the same glowing box as the other fields. */
+.onb-date {
+    border: none;
+    border-radius: 14px;
+    box-shadow: var(--glow-warm);
+}
+
+.onb-date:focus-within {
+    border: none;
+    padding: 10px 12px;
+    box-shadow: var(--glow-pink);
+}

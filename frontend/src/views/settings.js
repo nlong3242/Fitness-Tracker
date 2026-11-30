@@ -1,7 +1,10 @@
 import { setActiveTab, clearNavGuard } from "../components/bottomNav.js";
 import { showConfirmModal } from "../components/modals.js";
 import { setRoute } from "../router.js";
-import { fetchMe, logout, logoutEverywhere, changePassword, deleteAccount, saveRestSeconds, saveShowWorkoutTimer, saveRestTimerOn, fetchBodyWeightSummary, keptBodyWeightSummary } from "../api.js";
+import { fetchMe, logout, logoutEverywhere, changePassword, deleteAccount, saveRestSeconds, saveShowWorkoutTimer, saveRestTimerOn, fetchBodyWeightSummary, keptBodyWeightSummary,
+    keptPhoto, fetchPhoto, uploadPhoto, deletePhoto } from "../api.js";
+import { showActionMenu } from "../components/actionMenu.js";
+import { squarePhoto } from "../utils/photo.js";
 import {
     getRestSeconds, restTimerOn, turnRestTimerOff, formatRest, QUICK_TIMES, STEP_SECONDS, MIN_REST_SECONDS, MAX_REST_SECONDS
 } from "../components/restTimer.js";
@@ -49,7 +52,11 @@ export async function renderSettingsPage(notice = "") {
         <h2 class="page-title">Settings</h2>
         <p class="settings-notice" id="settings-notice" role="status" hidden></p>
         <div class="settings-card settings-me">
-            <span class="settings-avatar" id="settings-avatar" aria-hidden="true">${escapeHtml((name || "?").charAt(0).toUpperCase())}</span>
+            <button type="button" class="settings-avatar-btn" id="settings-avatar-btn" aria-label="Profile photo" aria-haspopup="menu">
+                <span class="settings-avatar" id="settings-avatar"></span>
+                <span class="settings-avatar-badge" aria-hidden="true">${CAMERA}</span>
+            </button>
+            <input type="file" class="settings-photo-input" id="settings-photo-input" accept="image/*" tabindex="-1" aria-hidden="true">
             <span class="settings-row-text">
                 <span class="settings-name" id="settings-name"${name ? "" : " hidden"}>${escapeHtml(name)}</span>
                 <span class="settings-email" id="settings-email">…</span>
@@ -84,6 +91,7 @@ export async function renderSettingsPage(notice = "") {
     document.getElementById("settings-profile-btn").onclick = function() { renderProfilePage(); };
     document.getElementById("settings-bodyweight-btn").onclick = function() { renderBodyWeightPage({ from: "settings" }); };
     showBodyweightSummary();
+    wirePhoto((name || "?").charAt(0).toUpperCase());
     document.getElementById("settings-steps-btn").onclick = function() { renderStepsPage({ from: "settings" }); };
     showStepsSummary();
     document.getElementById("settings-password-btn").onclick = function() { renderChangePasswordPage(); };
@@ -104,8 +112,7 @@ export async function renderSettingsPage(notice = "") {
         const me = await fetchMe();
         const email = document.getElementById("settings-email");
         if (email) email.textContent = me.email;
-        const avatar = document.getElementById("settings-avatar");
-        if (avatar && !name && me.email) avatar.textContent = me.email.charAt(0).toUpperCase();
+        if (!name && me.email) setAvatarLetter(me.email.charAt(0).toUpperCase());
     } catch (e) {
         const email = document.getElementById("settings-email");
         if (email) email.textContent = "Unavailable";
@@ -368,6 +375,90 @@ function setUpRestSettings() {
         chip.onclick = function() { choose(Number(chip.dataset.seconds)); };
     });
     draw();
+}
+
+/* --- Profile photo ---
+   The round avatar on the card: the photo, or the name's first letter (the
+   email's when there's no name). Tapping it opens a small menu: Add photo,
+   or Change photo / Remove photo. Add and Change open the phone's own
+   picker (library, camera, files); the picture is cropped and shrunk on
+   the phone (utils/photo.js) and kept with the account. The copy kept on
+   the device shows at once; the server is checked behind it. */
+const CAMERA = `<svg viewBox="0 0 12 10"><path d="M4 0h4l1 1.5h2a1 1 0 0 1 1 1V9a1 1 0 0 1-1 1H1a1 1 0 0 1-1-1V2.5a1 1 0 0 1 1-1h2z"/><circle class="lens" cx="6" cy="5.6" r="2.2"/></svg>`;
+let avatarLetter = "?";
+let photoUrl = null;
+
+function setAvatarLetter(letter) {
+    avatarLetter = letter;
+    drawAvatar();
+}
+
+function drawAvatar() {
+    const avatar = document.getElementById("settings-avatar");
+    if (!avatar) return;
+    avatar.classList.toggle("has-photo", !!photoUrl);
+    if (photoUrl) {
+        avatar.innerHTML = `<img src="${photoUrl}" alt="">`;
+    } else {
+        avatar.textContent = avatarLetter;
+    }
+}
+
+function wirePhoto(letter) {
+    avatarLetter = letter;
+    const kept = keptPhoto();
+    photoUrl = kept ? kept.url : null;
+    drawAvatar();
+    fetchPhoto().then(function(url) {
+        photoUrl = url;
+        drawAvatar();
+    }).catch(function() { /* offline: the kept copy stays */ });
+
+    const button = document.getElementById("settings-avatar-btn");
+    const input = document.getElementById("settings-photo-input");
+    button.onclick = function() {
+        const pick = function() { input.value = ""; input.click(); };
+        showActionMenu(button, photoUrl
+            ? [{ label: "Change photo", onSelect: pick }, { label: "Remove photo", danger: true, onSelect: removePhoto }]
+            : [{ label: "Add photo", onSelect: pick }]);
+    };
+    input.onchange = function() {
+        const file = input.files && input.files[0];
+        if (file) savePhoto(file);
+    };
+}
+
+async function savePhoto(file) {
+    const button = document.getElementById("settings-avatar-btn");
+    button.classList.add("busy");
+    showNotice("");
+    try {
+        let blob;
+        try {
+            blob = await squarePhoto(file);
+        } catch (e) {
+            showNotice("That file isn't a photo the app can use.", true);
+            return;
+        }
+        photoUrl = await uploadPhoto(blob);
+        drawAvatar();
+    } catch (e) {
+        showNotice(e.status === 400 ? "That file isn't a photo the app can use."
+            : "Couldn't save the photo. Check your connection and try again.", true);
+    } finally {
+        if (document.body.contains(button)) button.classList.remove("busy");
+    }
+}
+
+async function removePhoto() {
+    showNotice("");
+    try {
+        await deletePhoto();
+        photoUrl = null;
+        drawAvatar();
+    } catch (e) {
+        showNotice("Couldn't remove the photo. Check your connection and try again.", true);
+    }
 }
 
 function showNotice(message, isError = false) {

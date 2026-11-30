@@ -30,6 +30,7 @@ public class AccountService {
         "delete from body_weight where user_id = ?",
         "delete from weekly_goal_change where user_id = ?",
         "delete from step_goal_change where user_id = ?",
+        "delete from profile_photo where user_id = ?",
         "delete from user_profile where user_id = ?",
         "delete from auth_token where user_id = ?",
         "delete from app_user where id = ?",

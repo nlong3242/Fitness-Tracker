@@ -83,6 +83,10 @@
 	</array>
 	<key>UIViewControllerBasedStatusBarAppearance</key>
 	<true/>
+	<key>NSCameraUsageDescription</key>
+	<string>Tsu2Track uses the camera only when you choose to take a profile photo.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Tsu2Track opens your photos only when you choose a profile photo.</string>
 	<key>NSHealthShareUsageDescription</key>
 	<string>Tsu2Track reads your step count to show your steps, goal and streaks. Steps stay on your phone.</string>
 	<key>NSHealthUpdateUsageDescription</key>

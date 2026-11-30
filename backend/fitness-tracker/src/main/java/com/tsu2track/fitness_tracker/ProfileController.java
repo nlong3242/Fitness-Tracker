@@ -5,19 +5,24 @@ import java.util.List;
 
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.format.annotation.DateTimeFormat.ISO;
+import org.springframework.http.CacheControl;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.context.request.WebRequest;
 
 import com.tsu2track.fitness_tracker.dto.ProfileRequest;
 import com.tsu2track.fitness_tracker.dto.RestSecondsRequest;
 import com.tsu2track.fitness_tracker.dto.RestTimerRequest;
 import com.tsu2track.fitness_tracker.dto.StepGoalRequest;
 import com.tsu2track.fitness_tracker.dto.WorkoutTimerRequest;
+import com.tsu2track.fitness_tracker.service.ProfilePhotoService;
 import com.tsu2track.fitness_tracker.service.ProfileService;
 import com.tsu2track.fitness_tracker.validation.DateWindow;
 
@@ -27,10 +32,12 @@ import jakarta.validation.Valid;
 @RequestMapping("/profile")
 public class ProfileController {
     private final ProfileService profileService;
+    private final ProfilePhotoService photos;
     private final DateWindow dateWindow;
 
-    public ProfileController(ProfileService profileService, DateWindow dateWindow) {
+    public ProfileController(ProfileService profileService, ProfilePhotoService photos, DateWindow dateWindow) {
         this.profileService = profileService;
+        this.photos = photos;
         this.dateWindow = dateWindow;
     }
 
@@ -76,6 +83,41 @@ public class ProfileController {
     @GetMapping("/step-goals")
     public List<StepGoalChange> stepGoals() {
         return profileService.stepGoals();
+    }
+
+    /* The profile photo (Settings): a 256 × 256 JPEG, 404 when there's
+       none. Its ETag is its version, so the app's check (If-None-Match)
+       gets an empty 304 until the photo changes. Never cached anywhere
+       without that check, and only for this account. */
+    @GetMapping("/photo")
+    public ResponseEntity<byte[]> photo(WebRequest request) {
+        var photo = photos.mine();
+        if (photo.isEmpty()) return ResponseEntity.notFound().build();
+        if (request.checkNotModified(etag(photo.get().version()))) return null;
+        return ResponseEntity.ok()
+            .contentType(MediaType.IMAGE_JPEG)
+            .cacheControl(CacheControl.noCache().cachePrivate())
+            .body(photo.get().jpeg());
+    }
+
+    /* A new photo: the image itself as the body (JPEG or PNG, under the
+       64 KB body limit). The server keeps its own re-encoded copy
+       (ProfilePhotoService); 400 when it isn't a usable photo. Answers 204
+       with the new ETag. */
+    @PutMapping(value = "/photo", consumes = { MediaType.IMAGE_JPEG_VALUE, MediaType.IMAGE_PNG_VALUE })
+    public ResponseEntity<Void> savePhoto(@RequestBody byte[] image) {
+        long version = photos.save(image);
+        return ResponseEntity.noContent().eTag(etag(version)).build();
+    }
+
+    @DeleteMapping("/photo")
+    public ResponseEntity<Void> deletePhoto() {
+        photos.delete();
+        return ResponseEntity.noContent().build();
+    }
+
+    private static String etag(long version) {
+        return "\"" + version + "\"";
     }
 
     // Start a rest after each set or not (Settings); on by default.

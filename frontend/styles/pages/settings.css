@@ -457,11 +457,88 @@ div.perm-row:active {
 }
 
 .settings-avatar {
+    width: 52px;
+    height: 52px;
+    overflow: hidden;
     border: none;
     border-radius: 50%;
     background-color: var(--accent-pink-light);
     color: var(--accent-pink-deep);
     box-shadow: 0 0 0 1.5px rgba(184, 102, 90, 0.45);
+}
+
+/* The avatar is a button (the photo's menu), with a small camera badge on
+   its corner so it reads as tappable. */
+.settings-avatar-btn,
+.settings-avatar-btn:active {
+    position: relative;
+    flex-shrink: 0;
+    width: 52px;
+    height: 52px;
+    padding: 0;
+    border: none;
+    border-radius: 50%;
+    background: none;
+    box-shadow: none;
+    transform: none;
+}
+
+.settings-avatar.has-photo {
+    background: none;
+    box-shadow: none;
+}
+
+.settings-avatar img {
+    width: 100%;
+    height: 100%;
+    display: block;
+    object-fit: cover;
+    border-radius: 50%;
+}
+
+.settings-avatar-badge {
+    position: absolute;
+    right: -3px;
+    bottom: -3px;
+    width: 20px;
+    height: 20px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    background-color: var(--accent-pink-deep);
+    box-shadow: 0 0 0 2px var(--surface);
+}
+
+.settings-avatar-badge svg {
+    width: 11px;
+    height: 11px;
+    fill: #ffffff;
+}
+
+.settings-avatar-badge .lens {
+    fill: var(--accent-pink-deep);
+}
+
+/* Saving a new photo: faded until it's in. */
+.settings-avatar-btn.busy .settings-avatar {
+    opacity: 0.5;
+}
+
+/* The picker's file input: out of sight but still there to be clicked
+   (an iPhone can ignore a click on one that isn't displayed at all). */
+.settings-photo-input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+    pointer-events: none;
+}
+
+@media (hover: hover) {
+    .settings-avatar-btn:hover {
+        background: none;
+    }
 }
 
 .settings-switch,

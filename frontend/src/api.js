@@ -56,7 +56,11 @@ async function send(method, path, body, headers) {
     if (token) {
         opts.headers["Authorization"] = `Bearer ${token}`;
     }
-    if (body !== undefined) {
+    if (body instanceof Blob) {
+        // An image as it is (the profile photo), not JSON.
+        opts.headers["Content-Type"] = body.type;
+        opts.body = body;
+    } else if (body !== undefined) {
         opts.headers["Content-Type"] = "application/json";
         opts.body = JSON.stringify(body);
     }
@@ -551,6 +555,73 @@ export async function deleteSet(setId) {
     const response = await request("DELETE", `/sets/${setId}`);
     if (!response.ok && response.status !== 404) throw new ApiError(response);
     return response;
+}
+
+// --- Profile photo ---
+
+/* The profile photo (Settings): a 256 × 256 JPEG kept with the account.
+   Also kept on the device as a data URL with the server's ETag, so it
+   shows at once and is only downloaded again when it changed (an empty
+   304 otherwise). Removed on log out with the other fitness.* keys. */
+const PHOTO_KEY = "fitness.profilePhoto";
+
+// { etag, url } as last loaded, or null.
+export function keptPhoto() {
+    try {
+        const stored = JSON.parse(localStorage.getItem(PHOTO_KEY));
+        return stored && typeof stored.url === "string" ? stored : null;
+    } catch (e) {
+        return null;
+    }
+}
+
+function keepPhoto(etag, url) {
+    try {
+        if (url) localStorage.setItem(PHOTO_KEY, JSON.stringify({ etag, url }));
+        else localStorage.removeItem(PHOTO_KEY);
+    } catch (e) { /* full or refused: shown, just not kept */ }
+}
+
+function dataUrlOf(blob) {
+    return new Promise(function(resolve, reject) {
+        const reader = new FileReader();
+        reader.onload = function() { resolve(reader.result); };
+        reader.onerror = function() { reject(reader.error); };
+        reader.readAsDataURL(blob);
+    });
+}
+
+// The photo as a data URL, or null when there's none.
+export async function fetchPhoto() {
+    const stored = keptPhoto();
+    const response = await request("GET", "/profile/photo", undefined,
+        stored && stored.etag ? { "If-None-Match": stored.etag } : undefined);
+    if (response.status === 304 && stored) return stored.url;
+    if (response.status === 404) {
+        keepPhoto(null, null);
+        return null;
+    }
+    if (!response.ok) throw new ApiError(response);
+    const url = await dataUrlOf(await response.blob());
+    keepPhoto(response.headers.get("ETag"), url);
+    return url;
+}
+
+/* A new photo (a JPEG blob made on the phone); returns it as a data URL.
+   The server keeps its own re-encoded copy, near enough the same picture,
+   so this one is shown and kept with the server's new ETag. */
+export async function uploadPhoto(blob) {
+    const response = await request("PUT", "/profile/photo", blob);
+    if (!response.ok) throw new ApiError(response);
+    const url = await dataUrlOf(blob);
+    keepPhoto(response.headers.get("ETag"), url);
+    return url;
+}
+
+export async function deletePhoto() {
+    const response = await request("DELETE", "/profile/photo");
+    if (!response.ok) throw new ApiError(response);
+    keepPhoto(null, null);
 }
 
 // --- Exercises ---

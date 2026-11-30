@@ -1,22 +1,27 @@
-import { CATEGORY_ORDER, MUSCLES, LOG_TYPES, EXERCISE_TYPES } from "../config.js";
+import { CATEGORY_ORDER, MUSCLES, LOG_TYPES, EXERCISE_TYPES, EQUIPMENT } from "../config.js";
 import { escapeHtml, formatCategoryLabel } from "../utils/format.js";
 import { openFilterSheet } from "./filterSheet.js";
 import { filterExercises } from "./libraryList.js";
 
 /* The exercise filters, shared by the Exercises tab (views/library.js),
    the Add / Replace picker (views/exercisePicker.js) and Create Workout:
-   any number of categories, of muscles and of ways it's logged (logType;
-   none picked: all), one type (Compound or Isolation, or any), one side
-   (or any), bodyweight only or not. NO_FILTERS shows everything. */
-export const NO_FILTERS = { category: [], muscle: [], type: null, logType: [], side: null, bodyweight: false };
+   any number of categories, of muscles, of equipment and of ways it's
+   logged (logType; none picked: all), one type (Compound or Isolation, or
+   any), one side (or any). NO_FILTERS shows everything. */
+export const NO_FILTERS = { category: [], muscle: [], type: null, equipment: [], logType: [], side: null };
 const SIDES = [["ONE", "One side"], ["BOTH", "Both sides"]];
 
 /* Filters as kept from before categories and muscles took several picks
-   (one value, "ALL" or null), or from now: always the current shape. */
+   (one value, "ALL" or null), or from now: always the current shape.
+   "Bodyweight only" (bodyweight: true, before Equipment) is Body only. */
 export function normalizeFilters(f) {
     const list = (v, all) => Array.isArray(v) ? v : (v == null || v === all ? [] : [v]);
-    return { ...NO_FILTERS, ...(f || {}), category: list(f?.category, "ALL"), muscle: list(f?.muscle, null),
-        logType: list(f?.logType, null) };
+    const equipment = list(f?.equipment, null);
+    if (f?.bodyweight === true && !equipment.includes("Body only")) equipment.push("Body only");
+    const rest = { ...(f || {}) };
+    delete rest.bodyweight;
+    return { ...NO_FILTERS, ...rest, category: list(f?.category, "ALL"), muscle: list(f?.muscle, null),
+        equipment, logType: list(f?.logType, null) };
 }
 
 // The one category picked, if exactly one (Create Exercise starts in it).
@@ -25,7 +30,8 @@ export function oneCategory(f) {
 }
 
 export function filtersOn(f) {
-    return f.category.length > 0 || f.muscle.length > 0 || f.type !== null || f.logType.length > 0 || f.side !== null || f.bodyweight;
+    return f.category.length > 0 || f.muscle.length > 0 || f.type !== null || f.equipment.length > 0
+        || f.logType.length > 0 || f.side !== null;
 }
 
 // What's picked: a dot on the sliders, and a chip each that unpicks it.
@@ -39,9 +45,9 @@ export function drawFilterChips(filterBtn, activeFilters, filters, pick) {
         ...filters.category.map(c => [formatCategoryLabel(c), { category: filters.category.filter(x => x !== c) }]),
         ...filters.muscle.map(m => [m, { muscle: filters.muscle.filter(x => x !== m) }]),
         filters.type !== null && [filters.type, { type: null }],
+        ...filters.equipment.map(q => [q, { equipment: filters.equipment.filter(x => x !== q) }]),
         ...filters.logType.map(t => [LOG_TYPES.find(x => x.value === t)?.label || t, { logType: filters.logType.filter(x => x !== t) }]),
-        filters.side !== null && [SIDES.find(x => x[0] === filters.side)[1], { side: null }],
-        filters.bodyweight && ["Bodyweight only", { bodyweight: false }]
+        filters.side !== null && [SIDES.find(x => x[0] === filters.side)[1], { side: null }]
     ].filter(Boolean);
     for (const [label, off] of chips) {
         const chip = document.createElement("button");
@@ -63,9 +69,9 @@ export function openExerciseFilters({ idPrefix, filters, exercises, query, custo
             { key: "category", label: "Category", id: `${idPrefix}-pill-row`, multi: true, options: CATEGORY_ORDER.map(c => [c, formatCategoryLabel(c)]) },
             { key: "muscle", label: "Muscle", id: `${idPrefix}-muscle-row`, small: true, multi: true, options: MUSCLES.map(m => [m, m]) },
             { key: "type", label: "Type", id: `${idPrefix}-type-row`, options: EXERCISE_TYPES.map(t => [t, t]) },
+            { key: "equipment", label: "Equipment", id: `${idPrefix}-equip-row`, small: true, multi: true, options: EQUIPMENT.map(q => [q, q]) },
             { key: "logType", label: "Logged as", id: `${idPrefix}-log-row`, small: true, multi: true, options: LOG_TYPES.map(t => [t.value, t.label]) },
-            { key: "side", label: "Sides", id: `${idPrefix}-side-row`, options: SIDES },
-            { key: "bodyweight", label: "Availability", id: `${idPrefix}-avail-row`, options: [[true, "Bodyweight only"]] }
+            { key: "side", label: "Sides", id: `${idPrefix}-side-row`, options: SIDES }
         ],
         start: filters,
         none: NO_FILTERS,

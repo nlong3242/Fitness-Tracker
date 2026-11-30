@@ -1,6 +1,6 @@
 /* The Exercises tab (views/library.js, components/libraryList.js): no
    Back; a search box with a magnifier and the count; a Filters sheet
-   (categories and muscles, several each; one side; bodyweight); rows straight on the page (no
+   (categories, muscles, equipment and logged as, several each; one type; one side); rows straight on the page (no
    box each) with the equipment and a Custom tag on a grey line; Create
    Exercise floating above the tab bar, never covering the last row. */
 const { run } = require("./harness.cjs");
@@ -53,23 +53,25 @@ run({ prefix: "libtab", workoutName: "Lib Day", exercises: 1 }, "#/home", async 
         types: [...document.querySelectorAll("#library-type-row .filter-pill")].map(p => p.textContent),
         logged: [...document.querySelectorAll("#library-log-row .filter-pill")].map(p => p.textContent),
         sides: [...document.querySelectorAll("#library-side-row .filter-pill")].map(p => p.textContent),
-        avail: [...document.querySelectorAll("#library-avail-row .filter-pill")].map(p => p.textContent),
+        equip: [...document.querySelectorAll("#library-equip-row .filter-pill")].map(p => p.textContent),
         clearOff: document.getElementById("library-filter-clear").disabled,
         bottom: Math.round(document.querySelector(".sheet").getBoundingClientRect().bottom),
         top: Math.round(document.querySelector(".sheet").getBoundingClientRect().top),
         scrolls: document.querySelector(".sheet").classList.contains("scrolls")
     }));
-    check("the sheet: Category, Muscle, Type, Logged as, Sides, Availability",
-        sheet.title === "Filters" && sheet.labels.join(",") === "Category,Muscle,Type,Logged as,Sides,Availability", JSON.stringify(sheet.labels));
+    check("the sheet: Category, Muscle, Type, Equipment, Logged as, Sides",
+        sheet.title === "Filters" && sheet.labels.join(",") === "Category,Muscle,Type,Equipment,Logged as,Sides", JSON.stringify(sheet.labels));
     check("type: Compound, Isolation", sheet.types.join(",") === "Compound,Isolation", sheet.types.join(","));
     check("logged as: every way", sheet.logged.join(",") === "Weight & reps,Reps,Time,Distance & time,Weight & distance,Weight & time",
         sheet.logged.join(","));
     check("every category", sheet.cats.join(",") === "Chest,Arms,Back,Legs,Shoulders,Core,Cardio,Other", sheet.cats.join(","));
-    check("muscles: 16 smaller pills by area; the sides; bodyweight only",
+    check("muscles: 16 smaller pills by area; the sides; every equipment",
         sheet.muscles.length === 16 && sheet.muscles[0] === "Chest"
-        && sheet.muscles.includes("Erectors") && !sheet.muscles.includes("Middle back") && !sheet.muscles.includes("Lower back") && sheet.sides.join(",") === "One side,Both sides" && sheet.avail.join(",") === "Bodyweight only",
+        && sheet.muscles.includes("Erectors") && !sheet.muscles.includes("Middle back") && !sheet.muscles.includes("Lower back") && sheet.sides.join(",") === "One side,Both sides"
+        && sheet.equip.join(",") === "Barbell,Dumbbell,Cable,Machine,Smith machine,Kettlebells,Body only,Bands,EZ Bar,Trap bar,Landmine,Plate,Medicine ball,Other",
         JSON.stringify(sheet));
-    check("up from the bottom, fits the screen without scrolling", sheet.bottom === 844 && sheet.top > 0 && !sheet.scrolls,
+    // Too many sections for one screen: it scrolls, its Show bar staying.
+    check("up from the bottom, near full height, scrolling", sheet.bottom === 844 && sheet.top > 0 && sheet.top < 80 && sheet.scrolls,
         JSON.stringify(sheet));
     check("Clear is off with nothing picked", sheet.clearOff);
     check("Show says how many", await showLabel() === `Show ${all.length} exercises`, await showLabel());
@@ -100,12 +102,17 @@ run({ prefix: "libtab", workoutName: "Lib Day", exercises: 1 }, "#/home", async 
     await dragFrom(handle.x + handle.width / 2, handle.y + 8, 200, { pause: true });
     await page.waitForFunction(() => !document.querySelector(".sheet-backdrop"));
     check("a long drag: closes, nothing picked", (await chips()).length === 0);
-    // A drag that starts on a pill moves the sheet; it doesn't pick the pill.
+    // Too tall to fit, its body scrolls: a drag that starts on a pill
+    // neither closes it nor picks the pill (only the top drags it).
     await openSheet();
     const chestPill = await (await page.$("#library-pill-row .filter-pill")).boundingBox();
     await dragFrom(chestPill.x + 10, chestPill.y + 10, 200, { pause: true });
+    await t.settle();
+    check("dragged from a pill: stays open, nothing picked", !!(await page.$(".sheet-backdrop.open"))
+        && !(await page.$("#library-pill-row .filter-pill.active, #library-pill-row .filter-pill[aria-pressed=true]")));
+    await page.mouse.click(195, 20);
     await page.waitForFunction(() => !document.querySelector(".sheet-backdrop"));
-    check("dragged from a pill: closes without picking it", (await chips()).length === 0);
+    check("…and closes from outside, nothing picked", (await chips()).length === 0);
     // A quick flick down closes it from a short way.
     await openSheet();
     /* Sent inside the page in one go, so it's quick on any machine: the
@@ -217,13 +224,15 @@ run({ prefix: "libtab", workoutName: "Lib Day", exercises: 1 }, "#/home", async 
     await page.click("#library-filter-clear");
     await pickIn("library-pill-row", "Legs");
     await closeSheet();
-    // Bodyweight only, and Both sides.
+    // Equipment takes several: Body only or Bands, and Both sides.
     await openSheet();
-    await pickIn("library-avail-row", "Bodyweight only");
+    await pickIn("library-equip-row", "Body only");
+    await pickIn("library-equip-row", "Bands");
     await pickIn("library-side-row", "Both sides");
     await t.settle();
-    const bwBoth = all.filter(e => e.category === "LEGS" && !e.unilateral && (e.equipment || "").toLowerCase() === "body only").length;
-    check("bodyweight only, both sides", bwBoth > 0 && await rowCount() === bwBoth, `${await rowCount()} vs ${bwBoth}`);
+    const bwBoth = all.filter(e => e.category === "LEGS" && !e.unilateral && ["Body only", "Bands"].includes(e.equipment)).length;
+    check("equipment chips", (await chips()).join() === "Legs,Body only,Bands,Both sides", (await chips()).join());
+    check("body only or bands, both sides", bwBoth > 0 && await rowCount() === bwBoth, `${await rowCount()} vs ${bwBoth}`);
     // Clear: everything, and Show counts them all.
     await page.click("#library-filter-clear");
     await t.settle();

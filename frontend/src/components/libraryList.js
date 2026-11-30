@@ -7,10 +7,12 @@ import { parseMuscles } from "../config.js";
    on, whose name (or other names, for a built-in) has every word typed in
    the search box, in any order. Used by the library and the picker. more
    (the other filters, optional): { muscle (a list: working any of them),
-   side ("ONE" | "BOTH"), bodyweight }, each []/null/false for any. */
+   type ("Compound" | "Isolation"), equipment (a list: any of them),
+   logType (a list), side ("ONE" | "BOTH") }, each [] or null for any. */
 export function filterExercises(exercises, categories, query, customOnly, more) {
     const words = (query || "").toLowerCase().split(/\s+/).filter(Boolean);
-    const { muscle = [], type = null, logType = [], side = null, bodyweight = false } = more || {};
+    const { muscle = [], type = null, equipment = [], logType = [], side = null } = more || {};
+    const kit = equipment.map(q => q.toLowerCase());
     return exercises.filter(function(e) {
         if (customOnly && e.builtIn) return false;
         if (categories.length > 0 && !categories.includes(e.category || "CHEST")) return false;
@@ -22,7 +24,7 @@ export function filterExercises(exercises, categories, query, customOnly, more) 
         if (type !== null && e.exerciseType !== type) return false;
         if (logType.length > 0 && !logType.includes(e.logType || "WEIGHT_REPS")) return false;
         if (side !== null && (side === "ONE") !== (e.unilateral === true)) return false;
-        if (bodyweight && (e.equipment || "").toLowerCase() !== "body only") return false;
+        if (kit.length > 0 && !kit.includes((e.equipment || "").toLowerCase())) return false;
         // A built-in's other names count too: "ohp" finds Overhead Press.
         const name = `${e.name || ""} ${e.alsoCalled || ""}`.toLowerCase();
         return words.every(w => name.includes(w));
@@ -67,7 +69,8 @@ export function renderLibraryList(container, exercises, selectedCategories, onRo
     container.innerHTML = "";
     const shown = filterExercises(exercises, selectedCategories, query, customOnly, more);
     if (shown.length === 0) {
-        const others = more && ((more.muscle || []).length > 0 || more.side || more.bodyweight);
+        const others = more && ((more.muscle || []).length > 0 || (more.equipment || []).length > 0
+            || (more.logType || []).length > 0 || more.type || more.side);
         container.innerHTML = `<div class="empty-sessions">${others && !(query && query.trim())
             ? "No exercises match these filters." : emptyListMessage(selectedCategories, query, customOnly)}</div>`;
         return;

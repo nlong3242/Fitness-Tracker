@@ -1,8 +1,8 @@
-/* Swiping (utils/swipeBack.js). On a page with a ‹ Back: from the left
-   edge, rightwards; far enough (or a flick) goes back, short springs back;
-   from the middle of the screen, up/down, or with a dialog open, nothing
-   moves. In a live workout it goes Home and leaves the workout running,
-   its bottom bar moving with the page. On the four tabs: sideways anywhere
+/* Swiping (utils/swipeBack.js). On a page with a ‹ Back: rightwards from
+   anywhere (the edge or mid-screen); far enough (or a flick) goes back, short
+   springs back; leftwards, up/down, or with a dialog open, nothing moves.
+   In a live workout it goes Home and leaves the workout running, its
+   bottom bar moving with the page. On the four tabs: sideways anywhere
    moves to the tab beside it; past the first or last it gives a little and
    springs back; Home's week strip keeps its own swipe. */
 const { run } = require("./harness.cjs");
@@ -166,11 +166,18 @@ run({ prefix: "swipe", workoutName: "Swipe Day", exercises: 2 }, "#/home", async
     check("a quick flick goes back too", await t.waitFor(() => location.hash === "#/home"), await hash());
     await t.settle();
 
-    // From the middle of the screen: nothing.
+    // From the middle of the screen (a right thumb doesn't reach the edge): goes back too.
     await openSettings();
-    await swipe(120, 210, { hold: async () => { mid = await moved(); } });
+    await swipe(200, 380, { hold: async () => { mid = await left(); } });
+    check("starting mid-screen: the page follows the finger", mid > 150, String(mid));
+    check("…and goes back", await t.waitFor(() => location.hash === "#/home" && !!document.getElementById("home-day-card")), await hash());
+    await t.settle();
+
+    // Leftwards on a page with ‹ Back: nothing.
+    await openSettings();
+    await swipe(300, 220, { hold: async () => { mid = await moved(); } });
     await pause(300);
-    check("starting mid-screen: nothing", !mid && (await hash()) === "#/settings" && !(await moved()), (await hash()) + " " + mid);
+    check("leftwards: nothing", !mid && (await hash()) === "#/settings" && !(await moved()), (await hash()) + " " + mid);
 
     // A dialog over the page: nothing.
     await t.tap("#settings-logout-btn");

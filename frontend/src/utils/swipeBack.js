@@ -3,14 +3,16 @@
    and it finishes sliding off and the next page slides in; let go before
    that and it springs back.
 
-   - On a page opened from a tab (one with a ‹ Back): a swipe from the
-     screen's left edge, rightwards, does what a tap on ‹ Back does.
+   - On a page opened from a tab (one with a ‹ Back): a rightwards swipe
+     starting anywhere on the page (not only at the left edge, so it can
+     be done one-handed) does what a tap on ‹ Back does.
    - On the four tabs themselves: a sideways swipe anywhere moves to the
      tab beside it (leftwards: Home → Workouts → Calendar → Exercises;
      rightwards: back along that row). Past the first or last tab the page
-     only gives a little and springs back. Parts with a sideways gesture of
-     their own keep it: Home's week strip, anything that scrolls sideways,
-     a row being dragged to reorder, and text boxes.
+     only gives a little and springs back.
+   On both, parts with a sideways gesture of their own keep it: Home's week
+   strip, anything that scrolls sideways, a row being dragged to reorder,
+   and text boxes.
 
    Never while something sits over the page (a dialog, a sheet, a ⋮ menu,
    the rest card) or before logging in.
@@ -34,7 +36,6 @@
 import { noteSwipe } from "./pageTransition.js";
 import { copyUnder } from "./pageCopies.js";
 
-const EDGE_PX = 24;        // where a swipe back may start
 const DECIDE_PX = 10;      // movement before it's a swipe or a scroll
 const DONE_SHARE = 0.33;   // of the screen's width, to go on letting go
 const FLICK_PX_MS = 0.5;   // or this fast
@@ -65,14 +66,14 @@ export function initSwipeBack() {
         if (document.querySelector(COVERS)) return;
         const t = e.touches[0];
         const base = { x0: t.clientX, y0: t.clientY, fixed: null, engaged: false, dx: 0, samples: [] };
+        if (!(e.target instanceof Element) || ownsSideways(e.target, content)) return;
         const back = backButton(content);
         if (back) {
-            if (t.clientX <= EDGE_PX) drag = { ...base, mode: "back", back };
+            drag = { ...base, mode: "back", back };
             return;
         }
         const tab = currentTab(content);
-        if (!tab || !(e.target instanceof Element) || ownsSideways(e.target, content)) return;
-        drag = { ...base, mode: "tab", tab };
+        if (tab) drag = { ...base, mode: "tab", tab };
     }, { passive: true });
 
     // Not passive: once it's a swipe, the page mustn't scroll as well.

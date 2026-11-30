@@ -655,6 +655,7 @@ async function rescheduleSchedule(schedule) {
     const result = await showRescheduleModal({
         currentIso: schedule.date,
         todayIso: todayIso,
+        workoutName: findWorkout(schedule.workoutId)?.name,
         onSave: async function(newDate) {
             /* If the schedule was explicitly SKIPPED, treat reschedule as
                an implicit un-skip → flip back to PLANNED with the new date.

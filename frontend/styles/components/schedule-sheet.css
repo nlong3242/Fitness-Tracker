@@ -1,0 +1,450 @@
+/* The schedule sheets (components/scheduleSheets.js): the Filters sheet's
+   bottom sheet (library-list.css .sheet) in the soft look: no hard
+   outlines, capsules and round days that light up pink, glowing boxes, a
+   plain-words line, and the button showing only once it can be pressed. */
+
+/* Sized to what the keyboard leaves showing (main.js keeps --vv-* in
+   step), so the note box isn't hidden under it. */
+.sheet-backdrop.sch-backdrop {
+    top: var(--vv-top, 0px);
+    bottom: auto;
+    height: var(--vv-height, 100%);
+}
+
+.sheet.sch-sheet {
+    --glow-warm: 0 0 0 2px #E6D3C2, 0 0 10px 1px rgba(205, 174, 158, 0.35);
+    --glow-pink: 0 0 0 2.5px var(--accent-pink-deep), 0 0 14px 2px rgba(184, 102, 90, 0.3);
+    --lit: 0 0 0 2px var(--accent-pink-deep), 0 0 10px 1px rgba(184, 102, 90, 0.22);
+    --ring: 0 0 0 1.5px var(--border), 0 2px 6px rgba(59, 39, 35, 0.06);
+    border: none;
+    border-radius: 24px 24px 0 0;
+    box-shadow: 0 0 0 1.5px var(--border), 0 -8px 28px rgba(59, 39, 35, 0.16);
+}
+
+.sch-sheet .sheet-title {
+    margin: 0 0 14px;
+}
+
+.sch-sub {
+    margin: -12px 0 14px;
+    color: var(--text-muted);
+    font-size: 0.95em;
+}
+
+/* The scrolling body runs edge to edge of the sheet (pulled back out so
+   nothing moves), so the rings and glows aren't cut off and the row of
+   days, as wide as the sheet, fits it exactly. It only ever scrolls up and
+   down: sideways, only the row of days moves. */
+.sch-sheet .sheet-body {
+    margin: -6px -20px 0;
+    padding: 6px 20px 4px;
+    overflow-x: hidden;
+}
+
+.sch-label {
+    display: block;
+    margin: 14px 0 8px;
+    font-size: 0.78em;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+}
+
+.sch-sheet .sheet-body > :first-child > .sch-label:first-child,
+.sch-sheet .sheet-body > .sch-label:first-child {
+    margin-top: 0;
+}
+
+/* The row of days: the next two weeks, then More. It scrolls sideways,
+   edge to edge of the sheet. */
+.sch-strip {
+    display: flex;
+    gap: 8px;
+    margin: 0 -20px;
+    padding: 4px 20px 8px;
+    overflow-x: auto;
+    /* Brought into view (the picked day), it keeps the sheet's margins. */
+    scroll-padding-inline: 20px;
+    scrollbar-width: none;
+    touch-action: pan-x;
+    overscroll-behavior-x: contain;
+}
+
+.sch-strip::-webkit-scrollbar {
+    display: none;
+}
+
+.sch-day,
+.sch-day:active {
+    position: relative;
+    flex: 0 0 54px;
+    height: 64px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    padding: 0;
+    border: none;
+    border-radius: 16px;
+    background: var(--surface);
+    color: var(--text-primary);
+    box-shadow: var(--ring);
+    font-family: inherit;
+    transform: none;
+    cursor: pointer;
+}
+
+.sch-day small {
+    font-size: 0.72em;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+}
+
+.sch-day span {
+    font-size: 1.35em;
+    line-height: 1;
+}
+
+.sch-day.on,
+.sch-day.on:active {
+    background: var(--accent-pink-light);
+    color: var(--accent-pink-deep);
+    box-shadow: var(--lit);
+}
+
+.sch-day.on small {
+    color: var(--accent-pink-deep);
+}
+
+/* The day it's on now (Reschedule): a dot under its number. */
+.sch-day.was::after {
+    content: "";
+    position: absolute;
+    bottom: 7px;
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: var(--text-muted);
+}
+
+.sch-day.sch-more {
+    flex-basis: 60px;
+    box-shadow: 0 0 0 1.5px var(--accent-pink);
+}
+
+.sch-day.sch-more small {
+    color: var(--accent-pink-deep);
+}
+
+.sch-day.sch-more.on {
+    box-shadow: var(--lit);
+}
+
+/* The phone's date picker, invisible, over what opens it. */
+.sch-date-input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    border: none;
+    opacity: 0;
+    cursor: pointer;
+    -webkit-appearance: none;
+    appearance: none;
+}
+
+/* Never / Weekly / Every few days. */
+.sch-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.sch-pill,
+.sch-pill:active {
+    padding: 8px 14px;
+    border: none;
+    border-radius: 999px;
+    background: var(--surface);
+    color: var(--text-primary);
+    box-shadow: var(--ring);
+    font-size: 0.95em;
+    transform: none;
+}
+
+.sch-pill.on,
+.sch-pill.on:active {
+    background: var(--accent-pink-light);
+    color: var(--accent-pink-deep);
+    box-shadow: var(--lit);
+}
+
+/* The days of the week: round, filled pink when on. */
+.sch-week {
+    display: flex;
+    justify-content: space-between;
+    gap: 4px;
+}
+
+.sch-dot,
+.sch-dot:active {
+    flex: 0 0 40px;
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    border: none;
+    border-radius: 50%;
+    background: var(--surface);
+    color: var(--text-primary);
+    box-shadow: 0 0 0 1.5px var(--border);
+    transform: none;
+}
+
+.sch-dot.on,
+.sch-dot.on:active {
+    background: var(--accent-pink-deep);
+    color: #fff;
+    box-shadow: 0 0 10px 1px rgba(184, 102, 90, 0.3);
+}
+
+/* Every [3] days. */
+.sch-every {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    color: var(--text-primary);
+}
+
+.sch-num {
+    width: 64px;
+    height: 48px;
+    box-sizing: border-box;
+    border: none;
+    border-radius: 14px;
+    background: var(--input-bg);
+    color: var(--text-primary);
+    font: inherit;
+    font-size: 1.3em;
+    text-align: center;
+    box-shadow: var(--glow-warm);
+}
+
+.sch-num:focus {
+    outline: none;
+    background: #fff;
+    box-shadow: var(--glow-pink);
+}
+
+/* Panels of rows: Starts / Ends, and the Calendar's workouts. */
+.sch-panel {
+    padding: 0 14px;
+    border-radius: 18px;
+    background: var(--surface);
+    box-shadow: 0 0 0 1.5px var(--border), 0 6px 16px rgba(59, 39, 35, 0.08);
+}
+
+.sch-row,
+.sch-row:active {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    width: 100%;
+    min-height: 52px;
+    margin: 0;
+    padding: 0;
+    border: none;
+    border-bottom: 1.5px solid var(--border);
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+    color: var(--text-primary);
+    font: inherit;
+    text-align: left;
+    transform: none;
+    cursor: pointer;
+}
+
+.sch-row:last-child {
+    border-bottom: none;
+}
+
+@media (hover: hover) {
+    .sch-row:hover {
+        background: none;
+    }
+}
+
+.sch-row em {
+    font-style: normal;
+    font-size: 0.95em;
+    color: var(--accent-pink-deep);
+}
+
+.sch-row em::after {
+    content: "\203A";
+    margin-left: 10px;
+    font-size: 1.3em;
+    color: var(--text-muted);
+}
+
+.sch-row-end {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.sch-pick {
+    position: relative;
+    cursor: pointer;
+}
+
+/* Ends back to Never. */
+.sch-clear,
+.sch-clear:active {
+    width: 26px;
+    height: 26px;
+    padding: 0;
+    border: none;
+    border-radius: 50%;
+    background: rgba(184, 102, 90, 0.14);
+    color: var(--accent-pink-deep);
+    box-shadow: none;
+    font-size: 0.7em;
+    transform: none;
+}
+
+.sch-clear[hidden] {
+    display: none;
+}
+
+/* A workout to pick: its name and when it was last done; the picked one
+   pink, its round mark filled. */
+.sch-choice-text {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 9px 0;
+}
+
+.sch-choice-text small {
+    font-size: 0.78em;
+    color: var(--text-muted);
+}
+
+.sch-choice.on {
+    color: var(--accent-pink-deep);
+}
+
+.sch-radio {
+    flex: none;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    box-shadow: inset 0 0 0 2px var(--border);
+    transition: box-shadow 0.15s;
+}
+
+.sch-choice.on .sch-radio {
+    box-shadow: inset 0 0 0 6px var(--accent-pink-deep);
+}
+
+.sch-create {
+    width: 100%;
+    margin-top: 10px;
+    border-width: 1.5px;
+    border-radius: 14px;
+}
+
+.sch-note {
+    display: block;
+    width: 100%;
+    box-sizing: border-box;
+    min-height: 52px;
+    padding: 14px;
+    border: none;
+    border-radius: 14px;
+    background: var(--input-bg);
+    color: var(--text-primary);
+    font: inherit;
+    font-size: 0.95em;
+    resize: none;
+    box-shadow: var(--glow-warm);
+}
+
+.sch-note:focus {
+    outline: none;
+    background: #fff;
+    box-shadow: var(--glow-pink);
+}
+
+.sch-note-line {
+    margin: 8px 2px 0;
+    font-size: 0.85em;
+    color: var(--text-muted);
+}
+
+/* The foot: what went wrong, what will happen, and the button. */
+.sch-error {
+    flex-shrink: 0;
+    margin: 12px 0 0;
+    text-align: center;
+    color: var(--danger);
+    font-size: 0.9em;
+}
+
+.sch-summary {
+    flex-shrink: 0;
+    margin: 16px 0 10px;
+    text-align: center;
+    color: var(--text-muted);
+    font-size: 0.95em;
+}
+
+.sch-summary:has(b) {
+    color: var(--text-primary);
+}
+
+.sch-summary b {
+    font-weight: normal;
+    color: var(--accent-pink-deep);
+}
+
+/* Takes its room always (so the sheet doesn't jump); seen only once it
+   can be pressed. */
+.sch-go,
+.sch-go:active {
+    flex-shrink: 0;
+    border: none;
+    border-radius: 16px;
+    box-shadow: 0 6px 18px rgba(184, 102, 90, 0.28), 0 2px 4px rgba(59, 39, 35, 0.08);
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(8px);
+    transition: opacity 0.18s, transform 0.18s, visibility 0.18s;
+}
+
+.sch-go.ready {
+    opacity: 1;
+    visibility: visible;
+    transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .sch-go {
+        transition: none;
+    }
+}
+
+/* More's calendar icon, where a day's number would be. */
+.sch-more-icon {
+    display: block;
+    width: 22px;
+    height: 22px;
+    color: var(--accent-pink-deep);
+}

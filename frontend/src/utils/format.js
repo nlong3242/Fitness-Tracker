@@ -66,3 +66,16 @@ export function formatSessionDate(yyyyMmDd) {
         year: "numeric"
     });
 }
+
+// "Done today", "Done yesterday", "Last Mon 24 Nov", or "Never done".
+export function lastDoneText(iso) {
+    if (!iso) return "Never done";
+    const [y, m, d] = iso.split("-").map(Number);
+    const day = new Date(y, m - 1, d);
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const daysAgo = Math.round((today - day) / 86400000);
+    if (daysAgo === 0) return "Done today";
+    if (daysAgo === 1) return "Done yesterday";
+    return `Last ${day.toLocaleDateString("en-GB", { weekday: "short" })} ${formatShortDate(iso)}`;
+}

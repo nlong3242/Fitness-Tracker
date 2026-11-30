@@ -23,7 +23,7 @@ import { NO_FILTERS as NO_EXERCISE_FILTERS, normalizeFilters, oneCategory, drawF
 import { alignPinnedHead } from "../utils/pageStrip.js";
 import { viewPastSessions } from "./pastSessions.js";
 import { startWorkout } from "./activeWorkout.js";
-import { escapeHtml, formatShortDate } from "../utils/format.js";
+import { escapeHtml, lastDoneText } from "../utils/format.js";
 import { pixelArt } from "../utils/pixelArt.js";
 import { workoutTypeTag, attachTypeSelect, workoutTypeLabel, UNCATEGORISED, WORKOUT_TYPES } from "../components/workoutType.js";
 import { SEARCH_ICON, FILTER_ICON, openFilterSheet } from "../components/filterSheet.js";
@@ -226,19 +226,6 @@ function drawWorkoutRows(list, view) {
         item.appendChild(button);
         list.appendChild(item);
     }
-}
-
-// "Done today", "Done yesterday", "Last Mon 24 Nov", or "Never done".
-function lastDoneText(iso) {
-    if (!iso) return "Never done";
-    const [y, m, d] = iso.split("-").map(Number);
-    const day = new Date(y, m - 1, d);
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    const daysAgo = Math.round((today - day) / 86400000);
-    if (daysAgo === 0) return "Done today";
-    if (daysAgo === 1) return "Done yesterday";
-    return `Last ${day.toLocaleDateString("en-GB", { weekday: "short" })} ${formatShortDate(iso)}`;
 }
 
 /* A workout's ⋮ (on the list and on its own page). Add exercise and Past

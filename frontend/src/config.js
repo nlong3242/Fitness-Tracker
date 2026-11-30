@@ -90,12 +90,15 @@ export function logTypeLabel(value) {
 
 // Exercise Type choices. Saved as plain text, so more (e.g. Isometric) can
 // just be added here.
-export const EXERCISE_TYPES = ["Compound", "Isolation"];
+export const EXERCISE_TYPES = ["Compound", "Isolation", "Isometric"];
 
 // Equipment choices, spelled as the built-in exercises have them
 // (BuiltInExercises, which also renames "e-z curl bar"), most used first.
+// Machines three ways (V30 moved the old "Machine"): a pinned stack, loaded
+// with plates, or cardio.
 export const EQUIPMENT = [
-    "Barbell", "Dumbbell", "Cable", "Machine", "Smith machine", "Kettlebells",
+    "Barbell", "Dumbbell", "Cable", "Pin-loaded machine", "Plate-loaded machine", "Smith machine",
+    "Cardio machine", "Kettlebells",
     "Body only", "Bands", "EZ Bar", "Trap bar", "Landmine", "Plate",
     "Medicine ball", "Other"
 ];

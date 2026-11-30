@@ -61,14 +61,14 @@ run({ prefix: "libtab", workoutName: "Lib Day", exercises: 1 }, "#/home", async 
     }));
     check("the sheet: Category, Muscle, Type, Equipment, Logged as, Sides",
         sheet.title === "Filters" && sheet.labels.join(",") === "Category,Muscle,Type,Equipment,Logged as,Sides", JSON.stringify(sheet.labels));
-    check("type: Compound, Isolation", sheet.types.join(",") === "Compound,Isolation", sheet.types.join(","));
+    check("type: Compound, Isolation, Isometric", sheet.types.join(",") === "Compound,Isolation,Isometric", sheet.types.join(","));
     check("logged as: every way", sheet.logged.join(",") === "Weight & reps,Reps,Time,Distance & time,Weight & distance,Weight & time",
         sheet.logged.join(","));
     check("every category", sheet.cats.join(",") === "Chest,Arms,Back,Legs,Shoulders,Core,Cardio,Other", sheet.cats.join(","));
     check("muscles: 16 smaller pills by area; the sides; every equipment",
         sheet.muscles.length === 16 && sheet.muscles[0] === "Chest"
         && sheet.muscles.includes("Erectors") && !sheet.muscles.includes("Middle back") && !sheet.muscles.includes("Lower back") && sheet.sides.join(",") === "One side,Both sides"
-        && sheet.equip.join(",") === "Barbell,Dumbbell,Cable,Machine,Smith machine,Kettlebells,Body only,Bands,EZ Bar,Trap bar,Landmine,Plate,Medicine ball,Other",
+        && sheet.equip.join(",") === "Barbell,Dumbbell,Cable,Pin-loaded machine,Plate-loaded machine,Smith machine,Cardio machine,Kettlebells,Body only,Bands,EZ Bar,Trap bar,Landmine,Plate,Medicine ball,Other",
         JSON.stringify(sheet));
     // Too many sections for one screen: it scrolls, its Show bar staying.
     check("up from the bottom, near full height, scrolling", sheet.bottom === 844 && sheet.top > 0 && sheet.top < 80 && sheet.scrolls,
@@ -221,6 +221,18 @@ run({ prefix: "libtab", workoutName: "Lib Day", exercises: 1 }, "#/home", async 
     const chestIsolation = all.filter(e => e.category === "CHEST" && e.exerciseType === "Isolation").length;
     check("type: one pick, Isolation replaced Compound", (await chips()).join() === "Chest,Isolation"
         && await rowCount() === chestIsolation, `${(await chips()).join()} / ${await rowCount()} vs ${chestIsolation}`);
+    // Isometric: the holds, across every category.
+    await page.click("#library-filter-clear");
+    await pickIn("library-type-row", "Isometric");
+    await t.settle();
+    const holds = all.filter(e => e.exerciseType === "Isometric").length;
+    check("Isometric: the holds", holds > 0 && await rowCount() === holds, `${await rowCount()} vs ${holds}`);
+    // Plate-loaded machines only, not the pinned ones.
+    await page.click("#library-filter-clear");
+    await pickIn("library-equip-row", "Plate-loaded machine");
+    await t.settle();
+    const plate = all.filter(e => e.equipment === "Plate-loaded machine").length;
+    check("Plate-loaded machine: just those", plate > 0 && await rowCount() === plate, `${await rowCount()} vs ${plate}`);
     await page.click("#library-filter-clear");
     await pickIn("library-pill-row", "Legs");
     await closeSheet();

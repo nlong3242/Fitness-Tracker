@@ -67,7 +67,7 @@ class BuiltInFileTest {
             ExerciseCategory.valueOf(e.category());
             LogType.valueOf(e.logType());
             assertThat(e.level()).as(e.id()).isIn("Beginner", "Intermediate", "Advanced");
-            assertThat(e.type()).as(e.id()).isIn("Compound", "Isolation");
+            assertThat(e.type()).as(e.id()).isIn("Compound", "Isolation", "Isometric");
             assertThat(e.cues()).as(e.id() + " cues").hasSizeBetween(3, 4);
             assertThat(String.join("\n", e.cues()).length()).as(e.id()).isLessThanOrEqualTo(4000);
             if ("CARDIO".equals(e.category())) assertThat(e.logType()).as(e.id()).isIn("DISTANCE_TIME", "TIME");

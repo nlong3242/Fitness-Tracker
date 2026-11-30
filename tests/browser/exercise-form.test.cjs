@@ -90,7 +90,7 @@ run({ prefix: "exform", workoutName: "Form Day", exercises: 1 }, "#/home", async
     const tapEquip = e => page.evaluate(x => document.querySelector(`.pick-btn[data-choice="${x}"]`).click(), e);
     let eq = await equipPage();
     check("Equipment opens the same pick page: every item, none picked, no colour key",
-        eq.title === "Equipment" && eq.all.length === 14 && eq.all[0] === "Barbell" && eq.picked.length === 0 && !eq.key, JSON.stringify(eq));
+        eq.title === "Equipment" && eq.all.length === 16 && eq.all[0] === "Barbell" && eq.picked.length === 0 && !eq.key, JSON.stringify(eq));
     await tapEquip("Barbell");
     await tapEquip("Cable");
     eq = await equipPage();

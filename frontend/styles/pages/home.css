@@ -99,56 +99,39 @@
 /* Boxed like a key; faded while today is already shown (still tappable).
    Big enough for a thumb: 34px tall. */
 
-/* --- Week strip: arrows at both ends, seven day buttons between --- */
+/* --- Day strip: one long run of days, seven to the width --- */
 .home-week {
     margin: 0 0 14px;
     color: var(--text-on-bg);
 }
 
-.home-strip {
-    display: flex;
-    align-items: flex-end;
-}
-
-/* A 30 × 44 tap area that reaches into the page's side margin, so the
-   days keep the width. */
-.home-week-arrow {
-    flex: 0 0 auto;
-    width: 30px;
-    height: 44px;
-    margin-bottom: 6px;
-    padding: 0;
-    background: none;
-    border: none;
-    box-shadow: none;
-    color: var(--text-primary);
-    font-size: 2.2em;
-    line-height: 1;
-}
-
-#home-week-prev {
-    margin-left: -16px;
-}
-
-#home-week-next {
-    margin-right: -16px;
-}
-
-.home-week-arrow:active {
-    box-shadow: none;
-}
-
+/* Reaching to the screen's edges, so days slide in from the side; at rest
+   seven fill the width between the page's margins, the scroll coming to
+   rest on a day. The padding keeps the rings and badges unclipped. */
 .home-days {
-    flex: 1;
-    min-width: 0;
-    display: grid;
-    grid-template-columns: repeat(7, 1fr);
+    position: relative;
+    display: flex;
     gap: 6px;
-    margin-bottom: 9px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scroll-snap-type: x mandatory;
+    scroll-padding-inline: 16px;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+    padding: 6px 16px;
+    margin: -6px -16px 2px;
 }
+
+.home-days::-webkit-scrollbar {
+    display: none;
+}
+
+
 
 /* Each day is a button: its letter over its box. */
 .home-day {
+    flex: 0 0 calc((100% - 36px) / 7);
+    scroll-snap-align: start;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -182,7 +165,7 @@
 .home-day-box {
     position: relative;
     width: 100%;
-    max-width: 44px;
+    max-width: 42px;
     aspect-ratio: 1;
     display: flex;
     align-items: center;
@@ -281,18 +264,16 @@
     color: var(--frame-soft);
 }
 
-/* The bare buttons (gear, arrows, days) skip the shared pink hover; the
-   gear and arrows darken a touch instead, and a day's box takes the hover
-   tint. Today keeps its own colours. */
+/* The bare buttons (gear, days) skip the shared pink hover; the gear
+   darkens a touch instead, and a day's box takes the hover tint. Today
+   keeps its own colours. */
 @media (hover: hover) {
     .home-settings-btn:hover,
-    .home-week-arrow:hover,
     .home-day:hover {
         background: none;
     }
 
-    .home-settings-btn:hover,
-    .home-week-arrow:hover {
+    .home-settings-btn:hover {
         color: var(--frame);
         opacity: 0.75;
     }

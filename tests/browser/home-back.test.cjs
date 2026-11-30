@@ -20,23 +20,23 @@ run({ prefix: "homeback", workoutName: "Back Day", exercises: 1 }, "#/home", asy
     const openHome = () => t.openHome();
     // The selected day and the week shown, once Home has its data.
     async function shown() {
-        await page.waitForSelector(".home-day.selected");
+        await page.waitForSelector(".home-day.in-week.selected");
         await page.waitForFunction(() => document.getElementById("home-week-foot").textContent.trim() !== "");
         await t.settle();
         return page.evaluate(() => ({
-            selected: document.querySelector(".home-day.selected").dataset.date,
-            monday: document.querySelector(".home-day").dataset.date,
+            selected: document.querySelector(".home-day.in-week.selected").dataset.date,
+            monday: document.querySelector(".home-day.in-week").dataset.date,
             title: document.querySelector("#home-day-card .home-tile-title").textContent
         }));
     }
     async function pickLastMonday() {
         // (fetched ahead of the tap: wait for it on screen, not for a request)
-        await t.tap("#home-week-prev");
-        await page.waitForFunction(m => document.querySelector(".home-day").dataset.date === m
+        await t.scrollWeek(-1);
+        await page.waitForFunction(m => document.querySelector(".home-day.in-week").dataset.date === m
             && document.getElementById("home-week-foot").textContent.trim() !== "", {}, lastMon);
         await t.settle();
-        await t.tap(`.home-day[data-date="${lastMon}"]`);
-        await page.waitForSelector(`.home-day.selected[data-date="${lastMon}"]`);
+        await t.tap(`.home-day.in-week[data-date="${lastMon}"]`);
+        await page.waitForSelector(`.home-day.in-week.selected[data-date="${lastMon}"]`);
         await t.settle();
     }
     // Opens a page from Home, waits for it to finish loading, and taps its Back.

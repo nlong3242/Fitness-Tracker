@@ -85,13 +85,13 @@ run({ prefix: "homefit", workoutName: "Fit Day", exercises: 1 }, "#/home", async
 
     // 4. Back on screen after a minute away: fresh data, same day selected
     await openHome();
-    const thisWeek = await page.$eval(".home-day", d => d.dataset.date);
-    await t.tap("#home-week-prev");
-    await page.waitForFunction(w => document.querySelector(".home-day").dataset.date !== w, {}, thisWeek);
+    const thisWeek = await page.$eval(".home-day.in-week", d => d.dataset.date);
+    await t.scrollWeek(-1);
+    await page.waitForFunction(w => document.querySelector(".home-day.in-week").dataset.date !== w, {}, thisWeek);
     await t.settle();
-    const shownWeek = await page.$eval(".home-day", d => d.dataset.date);
-    await t.tap("#home-week-next");
-    await page.waitForFunction(w => document.querySelector(".home-day").dataset.date === w, {}, thisWeek);
+    const shownWeek = await page.$eval(".home-day.in-week", d => d.dataset.date);
+    await t.scrollWeek(1);
+    await page.waitForFunction(w => document.querySelector(".home-day.in-week").dataset.date === w, {}, thisWeek);
     await t.settle();
     const before = await page.$eval("#home-week-foot", f => f.textContent.replace(/\s+/g, " ").trim());
     await finish();
@@ -109,8 +109,8 @@ run({ prefix: "homefit", workoutName: "Fit Day", exercises: 1 }, "#/home", async
     await t.waitFor(() => /^2 \//.test(document.getElementById("home-week-foot").textContent.trim()));
     const after = await page.$eval("#home-week-foot", f => f.textContent.replace(/\s+/g, " ").trim());
     check("back after a minute: the new session counts", /^1 \//.test(before) && /^2 \//.test(after), `${before} → ${after}`);
-    check("still on this week, today selected", (await page.$eval(".home-day", d => d.dataset.date)) !== shownWeek
-        && (await page.$eval(`.home-day[data-date="${today}"]`, d => d.classList.contains("selected"))));
+    check("still on this week, today selected", (await page.$eval(".home-day.in-week", d => d.dataset.date)) !== shownWeek
+        && (await page.$eval(`.home-day.in-week[data-date="${today}"]`, d => d.classList.contains("selected"))));
 
     // 5. A short phone: it scrolls, and the last row clears the tab bar
     await page.setViewport({ width: 375, height: 667, deviceScaleFactor: 1 });

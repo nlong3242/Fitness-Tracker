@@ -1,8 +1,8 @@
 /* Home's header and week strip (views/home.js): wordmark + gear, "Hi,
    name" with the selected day and Today, seven days marked done (green, ✓
    badge), planned (dashed) and today (dark letter pill), a ring on the
-   selected one. Tapping a day selects it; the arrows and a swipe step a
-   week keeping the weekday; Today comes back. The line under the strip
+   selected one. The strip is one long run of days to scroll through (no
+   arrows); scrolling leaves the pick alone, tapping a day picks it; Today comes back. The line under the strip
    counts the shown week's sessions against this week's goal. */
 const { run, monday } = require("./harness.cjs");
 
@@ -44,7 +44,7 @@ run({ prefix: "homeweek", workoutName: "Week Day", exercises: 1 }, "#/workouts",
     await t.settle();
 
     const strip = () => page.evaluate(() => ({
-        days: [...document.querySelectorAll(".home-day")].map(d => ({
+        days: [...document.querySelectorAll(".home-day.in-week")].map(d => ({
             date: d.dataset.date, cls: d.className, n: d.querySelector(".home-day-box").textContent.trim(),
             badge: !!d.querySelector(".home-day-badge")
         })),
@@ -53,7 +53,7 @@ run({ prefix: "homeweek", workoutName: "Week Day", exercises: 1 }, "#/workouts",
         foot: document.getElementById("home-week-foot").textContent.replace(/\s+/g, " ").trim()
     }));
     // A week on screen with its days in (the line under the strip shows once they are).
-    const weekShown = start => page.waitForFunction(m => document.querySelector(".home-day").dataset.date === m
+    const weekShown = start => page.waitForFunction(m => document.querySelector(".home-day.in-week").dataset.date === m
         && document.getElementById("home-week-foot").textContent.trim() !== "", {}, start);
 
     // 1. Opens on this week, today selected
@@ -76,86 +76,91 @@ run({ prefix: "homeweek", workoutName: "Week Day", exercises: 1 }, "#/workouts",
         && todayDay.n === String(new Date().getDate()), JSON.stringify(todayDay));
     check("this week's line: count against the goal, then the streak",
         /^1 \/ 3 sessions done this week ?· ?no streak yet$/.test(s.foot), s.foot);
-    const pill = await page.$eval(".home-day.today .home-day-letter", l => getComputedStyle(l).backgroundColor);
+    const pill = await page.$eval(".home-day.in-week.today .home-day-letter", l => getComputedStyle(l).backgroundColor);
     check("today's letter sits in a dark pill", pill === "rgb(59, 39, 35)", pill);
-    // Thumb-sized: Today, the arrows and the day boxes; the ring stays clear of the next box.
+    // Thumb-sized: Today and the day boxes; the ring stays clear of the next box.
     const sizes = await page.evaluate(() => {
         const r = s => document.querySelector(s).getBoundingClientRect();
-        const boxes = [...document.querySelectorAll(".home-day-box")].map(b => b.getBoundingClientRect());
-        return { today: Math.round(r("#home-today-btn").height), prevW: Math.round(r("#home-week-prev").width),
-            prevH: Math.round(r("#home-week-prev").height), prevLeft: Math.round(r("#home-week-prev").left),
-            nextRight: Math.round(window.innerWidth - r("#home-week-next").right),
+        const boxes = [...document.querySelectorAll(".home-day.in-week .home-day-box")].map(b => b.getBoundingClientRect());
+        return { today: Math.round(r("#home-today-btn").height), arrows: document.querySelectorAll(".home-week-arrow").length,
+            first: Math.round(boxes[0].left), last: Math.round(window.innerWidth - boxes[6].right),
             box: Math.round(boxes[0].width), gap: Math.round(boxes[1].left - boxes[0].right) };
     });
     check("Today button at least 34px tall", sizes.today >= 34, JSON.stringify(sizes));
-    check("arrows: 30×44 tap areas, inside the screen", sizes.prevW >= 30 && sizes.prevH >= 44 && sizes.prevLeft >= 0 && sizes.nextRight >= 0, JSON.stringify(sizes));
+    check("no arrows; the week fills the width, inside the screen", sizes.arrows === 0 && sizes.first >= 12 && sizes.last >= 12
+        && sizes.first <= 24 && sizes.last <= 24, JSON.stringify(sizes));
     check("day boxes about 40px, ring clear of the next box", sizes.box >= 40 && sizes.gap >= 5, JSON.stringify(sizes));
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     check("no sideways overflow", overflow <= 0, overflow);
     await t.shot("home-week-01-today");
 
     // 2. Tap another day: it's selected, Today wakes up
-    await page.click(`.home-day[data-date="${plannedDay}"]`);
+    await page.click(`.home-day.in-week[data-date="${plannedDay}"]`);
     s = await strip();
-    const ring = await page.$eval(`.home-day[data-date="${plannedDay}"] .home-day-box`, b => getComputedStyle(b).boxShadow);
+    const ring = await page.$eval(`.home-day.in-week[data-date="${plannedDay}"] .home-day-box`, b => getComputedStyle(b).boxShadow);
     check("tapped day is selected with a ring", /\bselected\b/.test(s.days.find(d => d.date === plannedDay).cls) && ring.startsWith("rgb(59, 39, 35) 0px 0px 0px 2px"), ring);
     check("today keeps its pill, not selected", !/\bselected\b/.test(s.days.find(d => d.date === today).cls)
         && /\btoday\b/.test(s.days.find(d => d.date === today).cls));
     check("Today is no longer faded", !s.todayHere);
     await t.shot("home-week-02-tapped");
 
-    // 3. ‹ goes to last week, same weekday
+    // 3. Scrolling alone: the pick stays; last week is there, filled
     const weekday = (Date.UTC(...plannedDay.split("-").map((n, i) => i === 1 ? n - 1 : +n))
         - Date.UTC(...thisMon.split("-").map((n, i) => i === 1 ? n - 1 : +n))) / 86400000;
     await t.settle(); // last week was asked for ahead, with the overview
-    await page.click("#home-week-prev");
-    s = await strip(); // straight after the tap, before any answer could come
-    check("‹: last week is filled the moment it shows", s.days[0].date === lastMon && s.days[0].cls.split(" ").includes("done") && s.foot !== "", JSON.stringify(s.days[0]) + " " + s.foot);
+    const scrollBy = dx => page.evaluate(dx => document.getElementById("home-days").scrollBy({ left: dx, behavior: "instant" }), dx);
+    const stripLeft = () => page.$eval("#home-days", el => el.scrollLeft);
+    const left0 = await stripLeft();
+    await scrollBy(-200);
+    await new Promise(r => setTimeout(r, 400));
+    await t.settle();
+    s = await strip();
+    check("scrolled: the strip moved", (await stripLeft()) < left0, `${left0} → ${await stripLeft()}`);
+    check("scrolling alone keeps the pick and this week's line", /\bselected\b/.test(s.days.find(d => d.date === plannedDay).cls)
+        && /done this week/.test(s.foot), s.foot);
+    const drawn = await page.$eval(`#home-days .home-day[data-date="${lastMon}"]`, d => d.className);
+    check("last week is drawn filled before it's picked", /\bdone\b/.test(drawn), drawn);
+    await t.shot("home-week-03-scrolled");
+
+    // Scrolled a week back and the same weekday tapped: last week picked
+    await t.scrollWeek(-1);
+    s = await strip(); // straight away, before any answer could come
+    check("last week is filled the moment it's picked", s.days[0].date === lastMon && s.days[0].cls.split(" ").includes("done") && s.foot !== "", JSON.stringify(s.days[0]) + " " + s.foot);
     await weekShown(lastMon);
     await t.settle();
     s = await strip();
-    check("‹ shows last week", s.days[0].date === lastMon, s.days[0].date);
-    check("the weekday is kept", /\bselected\b/.test(s.days[weekday].cls), s.days.map(d => d.cls).join(" | "));
+    check("its line and days are last week's", s.days[0].date === lastMon && s.days.length === 7, s.days[0].date);
+    check("the tapped day is selected", /\bselected\b/.test(s.days[weekday].cls), s.days.map(d => d.cls).join(" | "));
     check("last Monday is done: green with a ✓, number kept",
         /\bdone\b/.test(s.days[0].cls) && s.days[0].badge && s.days[0].n === String(Number(lastMon.slice(8))), JSON.stringify(s.days[0]));
-    check("no today mark in another week", !s.days.some(d => /\btoday\b/.test(d.cls)));
+    check("no today mark in last week", !s.days.some(d => /\btoday\b/.test(d.cls)));
+    check("only one day selected in the whole strip", await page.$$eval("#home-days .home-day.selected", d => d.length) === 1);
     check("last week's line counts both sessions, no goal", /^2 sessions done that week/.test(s.foot), s.foot);
-    await page.click(`.home-day[data-date="${lastMon}"]`);
-    await t.shot("home-week-03-last-week");
+    await page.click(`.home-day.in-week[data-date="${lastMon}"]`);
+    await t.shot("home-week-04-last-week");
 
-    // 4. Swipe left twice: next week, with its plan
-    const swipe = async dx => {
-        const box = await page.$eval("#home-strip", el => { const r = el.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
-        await page.evaluate((x, y, dx) => {
-            const el = document.getElementById("home-strip");
-            const touch = (cx) => new Touch({ identifier: 1, target: el, clientX: cx, clientY: y });
-            el.dispatchEvent(new TouchEvent("touchstart", { touches: [touch(x)], changedTouches: [touch(x)], bubbles: true }));
-            el.dispatchEvent(new TouchEvent("touchend", { touches: [], changedTouches: [touch(x + dx)], bubbles: true }));
-        }, box.x, box.y, dx);
-    };
-    await swipe(-120);
+    // 4. The strip runs on: scrolled to its start, more weeks come in before
+    const firstBefore = await page.$eval("#home-days .home-day", d => d.dataset.date);
+    await page.evaluate(() => document.getElementById("home-days").scrollTo({ left: 0, behavior: "instant" }));
+    await page.waitForFunction(f => document.querySelector("#home-days .home-day").dataset.date < f, { timeout: 3000 }, firstBefore).catch(() => {});
+    const firstAfter = await page.$eval("#home-days .home-day", d => d.dataset.date);
+    check("scrolled to the start: earlier weeks added", firstAfter < firstBefore && (await stripLeft()) > 0,
+        `${firstBefore} → ${firstAfter}`);
+
+    // Two weeks on from last week: next week, with its plan
+    await t.scrollWeek(1);
+    await weekShown(thisMon);
     await t.settle();
     s = await strip();
-    check("swipe left: this week again (no fetch needed)", s.days[0].date === thisMon, s.days[0].date);
+    check("a week on: this week again (no fetch needed)", s.days[0].date === thisMon, s.days[0].date);
     const nextMon = addDays(thisMon, 7);
-    await swipe(-120);
+    await t.scrollWeek(1);
     await weekShown(nextMon);
-    await page.waitForSelector(`.home-day[data-date="${addDays(nextMon, 2)}"].planned`, { timeout: 5000 }).catch(() => {});
+    await page.waitForSelector(`.home-day.in-week[data-date="${addDays(nextMon, 2)}"].planned`, { timeout: 5000 }).catch(() => {});
     await t.settle();
     s = await strip();
-    check("swipe left again: next week", s.days[0].date === nextMon, s.days[0].date);
+    check("another: next week", s.days[0].date === nextMon, s.days[0].date);
     check("next week's plan shows dashed", /\bplanned\b/.test(s.days[2].cls), s.days[2].cls);
-    check("a mostly-vertical drag doesn't step", await (async () => {
-        await page.evaluate(() => {
-            const el = document.getElementById("home-strip");
-            const t1 = new Touch({ identifier: 2, target: el, clientX: 100, clientY: 100 });
-            const t2 = new Touch({ identifier: 2, target: el, clientX: 160, clientY: 220 });
-            el.dispatchEvent(new TouchEvent("touchstart", { touches: [t1], changedTouches: [t1], bubbles: true }));
-            el.dispatchEvent(new TouchEvent("touchend", { touches: [], changedTouches: [t2], bubbles: true }));
-        });
-        await t.settle();
-        return (await strip()).days[0].date === nextMon;
-    })());
 
     // 5. Today: back to this week, today selected
     await page.click("#home-today-btn");
@@ -166,12 +171,12 @@ run({ prefix: "homeweek", workoutName: "Week Day", exercises: 1 }, "#/workouts",
     check("this week's line is back", /^1 \/ 3 sessions done this week/.test(s.foot), s.foot);
 
     // 6. Leaving and coming back opens on today again
-    await page.click("#home-week-prev");
+    await t.scrollWeek(-1);
     await t.settle();
     await page.click('#bottom-nav [data-tab="workouts"]');
     await t.settle();
     await page.click('#bottom-nav [data-tab="home"]');
-    await page.waitForSelector(".home-day");
+    await page.waitForSelector(".home-day.in-week");
     s = await strip();
     check("Home reopens on today", s.days[0].date === thisMon && s.todayHere);
 });

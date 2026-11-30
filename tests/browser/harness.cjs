@@ -266,6 +266,24 @@ function run(seed, hash, body) {
                     }
                 }
             },
+            /* Home's day strip: scrolled a week back (-1) or on (1) and
+               the same weekday tapped, as a person would; returns once
+               that week is the one picked. */
+            async scrollWeek(by) {
+                await page.waitForSelector("#home-days .home-day.selected");
+                const target = await page.evaluate(by => {
+                    const el = document.getElementById("home-days");
+                    const sel = el.querySelector(".home-day.selected");
+                    const days = [...el.children];
+                    const target = days[days.indexOf(sel) + 7 * by];
+                    const monday = days[days.indexOf(target) - days.indexOf(target) % 7];
+                    el.scrollTo({ left: monday.offsetLeft - days[0].offsetLeft, behavior: "instant" });
+                    return target.dataset.date;
+                }, by);
+                await page.waitForFunction(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => r(true)))));
+                await this.tap(`#home-days .home-day[data-date="${target}"]`);
+                await page.waitForSelector(`#home-days .home-day.selected.in-week[data-date="${target}"]`, { timeout: 5000 });
+            },
             /* Live and editing workout pages (views/activeWorkout.js,
                editSession.js), shared by many scripts. */
             // Shows exercise n (1-based) by its pill.

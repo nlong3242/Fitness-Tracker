@@ -134,15 +134,17 @@ run({ prefix: "swipe", workoutName: "Swipe Day", exercises: 2 }, "#/home", async
     check("Home, rightwards: only gives a little, stays",
         mid > 0 && mid < 80 && (await activeTab()) === "home" && !(await moved()), String(mid));
 
-    // Home's week strip keeps its own swipe (a week, not a tab).
-    const week = () => page.$eval("#home-days", el => el.textContent.replace(/\s+/g, " ").trim());
-    const weekBefore = await week();
+    // Home's day strip keeps its own swipe: it scrolls the days, not to a tab.
+    const strip = () => page.$eval("#home-days", el => ({ left: Math.round(el.scrollLeft),
+        picked: el.querySelector(".home-day.selected").dataset.date }));
+    const stripBefore = await strip();
     const stripY = await page.$eval("#home-strip", el => { const r = el.getBoundingClientRect(); return Math.round(r.top + r.height / 2); });
     await swipe(330, 60, { y: stripY, hold: async () => { mid = await moved(); } });
-    await pause(500);
-    const weekAfter = await week();
-    check("week strip: steps a week, the page doesn't move",
-        !mid && (await activeTab()) === "home" && weekAfter !== weekBefore, `${mid} ${weekBefore} → ${weekAfter}`);
+    await pause(800);   // (the scroll comes to rest on a day)
+    const stripAfter = await strip();
+    check("day strip: scrolls on, the pick stays, the page doesn't move",
+        !mid && (await activeTab()) === "home" && stripAfter.left > stripBefore.left && stripAfter.picked === stripBefore.picked,
+        `${mid} ${JSON.stringify(stripBefore)} → ${JSON.stringify(stripAfter)}`);
     await page.click("#home-today-btn");
     await t.settle();
 

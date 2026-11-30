@@ -33,15 +33,15 @@ run({ prefix: "homecard", workoutName: "Card Day", exercises: 1 }, "#/home", asy
         };
     });
     async function selectDay(date) {
-        for (let i = 0; i < 2 && !(await page.$(`.home-day[data-date="${date}"]`)); i++) {
+        for (let i = 0; i < 2 && !(await page.$(`.home-day.in-week[data-date="${date}"]`)); i++) {
             // (this week comes back from memory, other weeks are fetched)
-            await t.tap(date > today ? "#home-week-next" : "#home-week-prev");
-            await page.waitForSelector(`.home-day[data-date="${date}"]`).catch(() => {});
+            await t.scrollWeek(date > today ? 1 : -1);
+            await page.waitForSelector(`.home-day.in-week[data-date="${date}"]`).catch(() => {});
             await page.waitForFunction(() => document.getElementById("home-week-foot").textContent.trim() !== "");
             await t.settle();
         }
-        await t.tap(`.home-day[data-date="${date}"]`);
-        await page.waitForSelector(`.home-day.selected[data-date="${date}"]`);
+        await t.tap(`.home-day.in-week[data-date="${date}"]`);
+        await page.waitForSelector(`.home-day.in-week.selected[data-date="${date}"]`);
         await t.settle();
     }
     // Opens the live workout from Home's card, its page fully drawn.
@@ -180,7 +180,7 @@ run({ prefix: "homecard", workoutName: "Card Day", exercises: 1 }, "#/home", asy
     heights.push(c.height);
     check("yesterday's plan never done: Skipped, View in Calendar",
         c.title === "Yesterday" && c.badge === "Skipped" && c.name === "Card Day" && c.sub === "Not done" && c.btn === "View in Calendar", JSON.stringify(c));
-    const yesterdayCls = await page.$eval(`.home-day[data-date="${yesterday}"]`, d => d.className);
+    const yesterdayCls = await page.$eval(`.home-day.in-week[data-date="${yesterday}"]`, d => d.className);
     check("…and grey dashed in the strip, not rose", /\bskipped\b/.test(yesterdayCls) && !/\bplanned\b/.test(yesterdayCls), yesterdayCls);
     await t.shot("home-card-08-skipped");
     await selectDay(addDays(today, 2));

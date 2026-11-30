@@ -184,12 +184,10 @@ export function renderHomePage(opts) {
             </span>
         </div>
 
-        <!-- Week strip: tap a day to select it; arrows or a swipe step a week. -->
+        <!-- Day strip: scroll sideways through the days; tap one to pick it. -->
         <section class="home-week" aria-label="Week">
             <div class="home-strip" id="home-strip">
-                <button type="button" class="home-week-arrow" id="home-week-prev" aria-label="Previous week">&#8249;</button>
                 <div class="home-days" id="home-days"></div>
-                <button type="button" class="home-week-arrow" id="home-week-next" aria-label="Next week">&#8250;</button>
             </div>
             <div class="home-week-foot" id="home-week-foot"></div>
         </section>
@@ -250,6 +248,7 @@ export function renderHomePage(opts) {
     wireWeek();
     wireDayCard();
     renderWeek();
+    scrollToWeek(week.start, "instant");
     // A kept day in another week: fetch that week's days.
     if (week.start !== thisMonday()) goToWeek(week.start, selected);
     wireWeightLogging();
@@ -276,11 +275,13 @@ function showGreeting() {
     greeting.textContent = name ? `Hi, ${name}` : "";
 }
 
-/* --- Week strip ---
-   A Monday-start week with its seven days. The selected day shows by the
-   greeting (date + Today); tapping a day selects it; the arrows or a swipe
-   step a week, keeping the weekday. This week's days come with the
-   overview; other weeks are fetched when shown. Today: its letter in a
+/* --- Day strip ---
+   One long run of days, Monday first, to scroll through (renderStrip).
+   The selected day shows by the greeting (date + Today); tapping a day
+   selects it, and it stays selected while the strip scrolls. The line
+   under the strip counts the selected day's week. This week's days come
+   with the overview; other weeks are fetched as they come into view or
+   are picked. Today: its letter in a
    dark pill. Selected: a ring round the box. Done: green, number kept, a
    tick badge. Planned (still to do): dashed rose. Home always opens on
    today. */
@@ -380,45 +381,58 @@ function thisMonday() {
     return localIso(mondayOf(new Date()));
 }
 
+/* The strip: a run of days, Monday first, that scrolls freely and comes
+   to rest on a day. Seven fill the width. It starts four weeks either
+   side of the picked day's week and grows four weeks at a time near an
+   end; weeks scrolled into view are fetched once the scroll is at rest. */
+const STRIP_GROW = 4;
+let stripFrom = null;   // the first Monday drawn
+let stripWeeks = 0;     // how many weeks are drawn
+
 function wireWeek() {
-    document.getElementById("home-days").onclick = function(e) {
+    stripFrom = null;
+    stripWeeks = 0;
+    const daysEl = document.getElementById("home-days");
+    daysEl.onclick = function(e) {
         const day = e.target.closest(".home-day");
-        if (!day) return;
-        selected = day.dataset.date;
-        renderWeek();
+        if (day) pickDay(day.dataset.date);
     };
-    document.getElementById("home-week-prev").onclick = function() { stepWeek(-1); };
-    document.getElementById("home-week-next").onclick = function() { stepWeek(1); };
     document.getElementById("home-today-btn").onclick = function() {
-        goToWeek(thisMonday(), localIso(new Date()));
+        pickDay(localIso(new Date()), "smooth");
     };
-    // A sideways swipe on the strip steps a week (not a mostly-vertical one).
-    const strip = document.getElementById("home-strip");
-    let startX = null, startY = null;
-    strip.addEventListener("touchstart", function(e) {
-        startX = e.touches[0].clientX;
-        startY = e.touches[0].clientY;
+    let restTimer = null;
+    daysEl.addEventListener("scroll", function() {
+        growStrip();
+        clearTimeout(restTimer);
+        restTimer = setTimeout(loadShownWeeks, 150);
     }, { passive: true });
-    strip.addEventListener("touchend", function(e) {
-        if (startX === null) return;
-        const dx = e.changedTouches[0].clientX - startX;
-        const dy = e.changedTouches[0].clientY - startY;
-        startX = null;
-        if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) stepWeek(dx < 0 ? 1 : -1);
-    });
 }
 
-function stepWeek(by) {
-    const weekday = daysBetween(week.start, selected);
-    const start = addDays(week.start, 7 * by);
-    goToWeek(start, addDays(start, weekday));
+/* Picks a day; its week's line and the day's card follow. scroll ("smooth"
+   or "instant"): its week brought into view, Monday at the left. Picking
+   a day on screen leaves the strip where it is. */
+function pickDay(day, scroll) {
+    const start = mondayIso(day);
+    if (start !== week.start) {
+        goToWeek(start, day, scroll);
+        return;
+    }
+    selected = day;
+    renderWeek();
+    if (scroll) scrollToWeek(start, scroll);
 }
 
-async function goToWeek(start, day) {
-    // Already here if it was shown or fetched ahead (loadAround) this session.
+function mondayIso(day) {
+    const [y, m, d] = day.split("-").map(Number);
+    return localIso(mondayOf(new Date(y, m - 1, d)));
+}
+
+async function goToWeek(start, day, scroll) {
+    // Already here if it was shown or fetched ahead this session.
     week = { start, days: start === thisMonday() ? thisWeekDays : keptWeek(start) || null };
     selected = day;
     renderWeek();
+    if (scroll) scrollToWeek(start, scroll);
     if (week.days) {
         loadAround(start);
         return;
@@ -428,7 +442,7 @@ async function goToWeek(start, day) {
     try {
         days = await fetchWeek(start);
     } catch (e) {
-        return;   // the boxes stay plain; the arrows or Today can try again
+        return;   // the boxes stay plain; picking again or Today can try again
     }
     if (request !== weekRequest || week.start !== start || !document.getElementById("home-days")) return;
     if (start === thisMonday()) thisWeekDays = days;
@@ -437,30 +451,127 @@ async function goToWeek(start, day) {
     loadAround(start);
 }
 
-/* The weeks either side of the one shown, fetched ahead (api.js keeps
-   them), so a swipe or an arrow lands on a filled week straight away.
+/* Weeks fetched ahead (api.js keeps them) and drawn in once they come.
    This week's days come with the overview. */
 const loadingWeeks = new Set();
-function loadAround(start) {
-    for (const other of [addDays(start, -7), addDays(start, 7)]) {
+function loadWeeks(starts) {
+    for (const other of starts) {
         if (other === thisMonday() || loadingWeeks.has(other) || keptWeek(other)) continue;
         loadingWeeks.add(other);
-        fetchWeek(other).catch(function() { /* fetched when shown */ })
+        fetchWeek(other).then(function() { renderStrip(); })
+            .catch(function() { /* fetched when picked */ })
             .finally(function() { loadingWeeks.delete(other); });
     }
 }
 
-function renderWeek() {
+// The weeks either side of the picked one.
+function loadAround(start) {
+    loadWeeks([addDays(start, -7), addDays(start, 7)]);
+}
+
+// The weeks on screen, and one either side, once the scroll is at rest.
+function loadShownWeeks() {
     const daysEl = document.getElementById("home-days");
-    if (!daysEl) return;
+    if (!daysEl || stripFrom === null) return;
+    const step = dayStep(daysEl);
+    if (!step) return;
+    const first = Math.max(0, Math.floor(daysEl.scrollLeft / step));
+    const firstWeek = addDays(stripFrom, Math.floor(first / 7) * 7);
+    loadWeeks([addDays(firstWeek, -7), firstWeek, addDays(firstWeek, 7), addDays(firstWeek, 14)]);
+}
+
+// A day's width and the gap after it.
+function dayStep(daysEl) {
+    const d = daysEl.children;
+    return d.length > 1 ? d[1].offsetLeft - d[0].offsetLeft : 0;
+}
+
+function renderWeek() {
+    if (!renderStrip()) return;
     const today = localIso(new Date());
-    daysEl.innerHTML = LETTERS.map(function(letter, i) {
-        const date = addDays(week.start, i);
-        const info = week.days ? week.days[i] : null;
+    document.getElementById("home-sel-date").textContent = dayHeading(selected);
+    document.getElementById("home-today-btn").classList.toggle("here", selected === today);
+    rememberDay();
+    renderWeekFoot();
+    renderDayCard();
+}
+
+/* Draws the strip's days, keeping where it's scrolled to; first making
+   sure it reaches two weeks past the picked week each way. False when
+   Home isn't on screen. */
+function renderStrip() {
+    const daysEl = document.getElementById("home-days");
+    if (!daysEl || !week) return false;
+    if (stripFrom === null) {
+        stripFrom = addDays(week.start, -7 * STRIP_GROW);
+        stripWeeks = 2 * STRIP_GROW + 1;
+    }
+    let before = 0;
+    while (week.start < addDays(stripFrom, 14)) {
+        stripFrom = addDays(stripFrom, -7 * STRIP_GROW);
+        stripWeeks += STRIP_GROW;
+        before += STRIP_GROW;
+    }
+    while (week.start > addDays(stripFrom, 7 * (stripWeeks - 3))) stripWeeks += STRIP_GROW;
+    drawDays(daysEl, before);
+    return true;
+}
+
+// Near an end of the strip while scrolling: four more weeks that side.
+function growStrip() {
+    const daysEl = document.getElementById("home-days");
+    if (!daysEl || stripFrom === null) return;
+    const weekWidth = dayStep(daysEl) * 7;
+    if (!weekWidth) return;
+    if (daysEl.scrollLeft < weekWidth) {
+        stripFrom = addDays(stripFrom, -7 * STRIP_GROW);
+        stripWeeks += STRIP_GROW;
+        drawDays(daysEl, STRIP_GROW);
+    } else if (daysEl.scrollLeft + daysEl.clientWidth > daysEl.scrollWidth - weekWidth) {
+        stripWeeks += STRIP_GROW;
+        drawDays(daysEl, 0);
+    }
+}
+
+// added: weeks put in at the start, so the days on screen stay put.
+function drawDays(daysEl, added) {
+    const left = daysEl.scrollLeft;
+    const today = localIso(new Date());
+    let html = "";
+    for (let w = 0; w < stripWeeks; w++) {
+        const start = addDays(stripFrom, 7 * w);
+        html += weekDaysHtml(start, daysOf(start), today);
+    }
+    daysEl.innerHTML = html;
+    daysEl.scrollLeft = left + added * 7 * dayStep(daysEl);
+}
+
+// Brings a week into view, its Monday at the left.
+function scrollToWeek(start, behavior) {
+    const daysEl = document.getElementById("home-days");
+    if (!daysEl || stripFrom === null) return;
+    const monday = daysEl.children[daysBetween(stripFrom, start)];
+    if (monday) daysEl.scrollTo({ left: monday.offsetLeft - daysEl.children[0].offsetLeft, behavior });
+}
+
+// A week's days if they're in already, or null.
+function daysOf(start) {
+    if (start === week.start) return week.days;
+    return (start === thisMonday() ? thisWeekDays : keptWeek(start)) || null;
+}
+
+/* One week's seven days; the picked day's week's are .in-week (the week
+   the line under the strip counts). */
+function weekDaysHtml(start, days, today) {
+    const inWeek = start === week.start;
+    return LETTERS.map(function(letter, i) {
+        const date = addDays(start, i);
+        const info = days ? days[i] : null;
         const done = !!(info && info.done);
         const planned = !done && date >= today && !!(info && info.planned);
         const skipped = !done && !planned && !!info && skippedPlans(info, date, today).length > 0;
         const classes = ["home-day"];
+        if (inWeek) classes.push("in-week");
         if (done) classes.push("done");
         if (planned) classes.push("planned");
         if (skipped) classes.push("skipped");
@@ -472,12 +583,6 @@ function renderWeek() {
                 <span class="home-day-box">${Number(date.slice(8))}${done ? `<span class="home-day-badge">${CHECK}</span>` : ""}</span>
             </button>`;
     }).join("");
-
-    document.getElementById("home-sel-date").textContent = dayHeading(selected);
-    document.getElementById("home-today-btn").classList.toggle("here", selected === today);
-    rememberDay();
-    renderWeekFoot();
-    renderDayCard();
 }
 
 /* Under the strip: "1 / 3 sessions done this week · 4-week streak" (with

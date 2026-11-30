@@ -323,3 +323,66 @@
 .exp-head .exp-tabs {
     margin: 0 0 10px;
 }
+
+/* ---------- Soft look ----------
+   No dark outlines (tokens in base/variables.css): the History tab one
+   soft panel, the ranges capsules that light up pink, the records soft
+   tinted tiles, the sets capsules with the record one lit, thin solid
+   lines between sessions. */
+.exh-page-panel {
+    border: none;
+    border-radius: 20px;
+    box-shadow: var(--panel-soft);
+}
+
+.exh-range,
+.exh-range:active {
+    padding: 6px 14px;
+    border: none;
+    border-radius: 999px;
+    background-color: var(--surface);
+    box-shadow: var(--ring-soft);
+    transform: none;
+}
+
+.exh-range.selected,
+.exh-range.selected:active {
+    background-color: var(--accent-pink-light);
+    color: var(--accent-pink-deep);
+    box-shadow: var(--lit-pink);
+}
+
+.exh-record {
+    border: none;
+    border-radius: 14px;
+}
+
+.exh-session {
+    border-top: 1.5px solid var(--border);
+}
+
+.exh-divider::before,
+.exh-divider::after {
+    border-top: 1.5px solid var(--border);
+}
+
+.exh-set {
+    padding: 3px 10px;
+    border: none;
+    border-radius: 999px;
+    background-color: var(--surface);
+    box-shadow: 0 0 0 1.5px var(--border);
+}
+
+.exh-set.pr {
+    background-color: var(--accent-pink-light);
+    box-shadow: var(--lit-pink);
+}
+
+.exh-more,
+.exh-more:active {
+    border: none;
+    border-radius: 14px;
+    background-color: var(--surface);
+    box-shadow: var(--ring-soft);
+}

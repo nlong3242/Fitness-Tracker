@@ -145,3 +145,50 @@
 #app-content:has(.exe-dock.shown) .picker-fade {
     opacity: 1;
 }
+
+/* ---------- Soft picker ----------
+   Rows in the category's soft panel (library-list.css), thin solid lines;
+   a picked row light pink edge to edge of its panel. The tick a rounded
+   square with a soft ring, picked a pink circle with its number. */
+.picker-open .picker-select-row {
+    padding-left: 2px;
+    padding-right: 2px;
+    border-bottom: 1.5px solid var(--border);
+}
+
+.picker-open .picker-select-row:last-child {
+    border-bottom: none;
+}
+
+.picker-open .picker-select-row:has(.picker-checkbox:checked) {
+    margin: 0 -14px;
+    padding-left: 16px;
+    padding-right: 16px;
+    background-color: var(--accent-pink-light);
+}
+
+.cw-tick-n {
+    border: none;
+    border-radius: 8px;
+    background-color: var(--surface);
+    box-shadow: inset 0 0 0 1.5px #CDB5A4;
+}
+
+.cw-tick .picker-checkbox:checked + .cw-tick-n {
+    border-radius: 50%;
+    background-color: var(--accent-pink-deep);
+    box-shadow: 0 0 8px 1px rgba(184, 102, 90, 0.3);
+}
+
+/* The tray: no dark outline, a soft ring and shadow; its button with a
+   soft pink shadow (the exercise form's dock has no tray at all). */
+.cw-dock:not(.exe-dock) {
+    border: none;
+    border-radius: 22px;
+    box-shadow: 0 0 0 1.5px var(--border), 0 10px 28px rgba(59, 39, 35, 0.18);
+}
+
+.cw-dock:not(.exe-dock) .big-btn {
+    border-radius: 16px;
+    box-shadow: 0 6px 18px rgba(184, 102, 90, 0.28), 0 2px 4px rgba(59, 39, 35, 0.08) !important;
+}

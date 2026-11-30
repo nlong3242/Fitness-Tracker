@@ -495,11 +495,6 @@
     }
 }
 
-.exe-form .dashed-add-btn {
-    border-width: 1.5px;
-    border-radius: 14px;
-}
-
 /* Create / Save floats on its own: no card around it, just the button
    with a soft shadow under it, over the fade. */
 .cw-dock.exe-dock {

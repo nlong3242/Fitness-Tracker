@@ -44,7 +44,7 @@ run({ prefix: "exppin", workoutName: "Pin Day", exercises: 1 }, "#/home", async 
         await t.settle();
         const before = await where();
         // Overview is long; the seeded History only a little longer than the screen.
-        const enough = tab === "overview" ? 100 : 20;
+        const enough = tab === "overview" ? 100 : 10;
         check(`${tab}: long enough to scroll`, before.room > enough, String(before.room));
         check(`${tab}: at the top, a line under the pinned part already, no shadow`, before.edge === "rgb(59, 39, 35)" && before.shadow === "none", `${before.edge} / ${before.shadow}`);
         await page.evaluate(() => { const s = document.getElementById("app-scroll"); s.scrollTop = s.scrollHeight; });

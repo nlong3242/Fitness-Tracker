@@ -76,7 +76,7 @@ run({ prefix: "exoverview", workoutName: "Overview Day", exercises: 1 }, "#/home
     // History keeps its card; back on Overview, no card again.
     await page.evaluate(() => document.querySelector('.exp-tabs [data-tab="history"]').click());
     await page.waitForSelector(".exh-session");
-    check("History keeps its card", await page.$eval("#exp-body", b => getComputedStyle(b).borderTopWidth) !== "0px");
+    check("History keeps its card", await page.$eval("#exp-body", b => getComputedStyle(b).boxShadow) !== "none");
     await page.evaluate(() => document.querySelector('.exp-tabs [data-tab="overview"]').click());
     await page.waitForSelector(".exo-stats");
     check("Overview again: no card", await page.$eval("#exp-body", b => getComputedStyle(b).borderTopWidth) === "0px");

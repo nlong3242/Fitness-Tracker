@@ -230,7 +230,7 @@
     height: 8px;
     background-color: var(--accent-pink-deep);
     border: 2px solid var(--bg);
-    border-radius: 2px;
+    border-radius: 50%;
 }
 
 .filter-btn-dot[hidden] {
@@ -503,4 +503,30 @@
 .filter-sheet .sheet-body {
     margin: -6px -8px 0;
     padding: 6px 8px 8px;
+}
+
+/* ---------- Soft lists ----------
+   The Exercises tab, the picker and Create Workout's list: each category
+   one soft panel (tokens in base/variables.css), thin solid lines between
+   its rows. */
+.library-open .library-group ul {
+    padding: 0 14px;
+    background-color: var(--surface);
+    border-radius: 18px;
+    box-shadow: var(--panel-soft);
+    overflow: hidden;
+}
+
+.library-open .library-group-heading {
+    margin: 0 4px 8px;
+}
+
+.library-open li.library-row {
+    padding-left: 2px;
+    padding-right: 2px;
+    border-bottom: 1.5px solid var(--border);
+}
+
+.library-open li.library-row:last-child {
+    border-bottom: none;
 }

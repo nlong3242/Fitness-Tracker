@@ -297,19 +297,20 @@ body.swipe-left #app-scroll.swipe-back {
     box-shadow: var(--panel-shadow);
 }
 
-/* + Add …, dashed: something to add to the list above it (Create
-   Workout's exercises; the calendar's + Plan a workout looks the same). */
+/* + Add …: something to add to the list above it (Create Workout's
+   exercises, + Create Exercise, + Add cues). Rounded with a soft pink
+   ring, like the calendar's + Plan a workout. */
 .dashed-add-btn {
     display: block;
     width: 100%;
     margin: 8px 0 18px;
     padding: 14px;
     font-size: 0.95em;
-    background: transparent;
+    background: rgba(255, 250, 242, 0.55);
     color: var(--accent-pink-deep);
-    border: 2px dashed var(--accent-pink-deep);
-    border-radius: 4px;
-    box-shadow: none;
+    border: none;
+    border-radius: 16px;
+    box-shadow: 0 0 0 1.5px rgba(184, 102, 90, 0.45);
 }
 
 @media (hover: hover) {
@@ -325,13 +326,13 @@ body.swipe-left #app-scroll.swipe-back {
 }
 
 
-/* Over soft panels (the exercise form, the live workout), whose soft ring
-   sits just outside them: the pinned top is a little wider than the page,
-   so a panel going under it doesn't show its ring past the top's sides. */
-.pinned-head.exe-head,
-#live-head.pinned-head {
-    margin-left: -4px;
-    margin-right: -4px;
-    padding-left: 4px;
-    padding-right: 4px;
+/* Over soft panels (now on every page), whose ring and soft shadow reach
+   past their sides: the pinned top runs the whole width of the screen
+   (its contents where they were), so nothing going under it shows beside
+   it and it has no edges of its own to read as a box. */
+.pinned-head {
+    margin-left: calc(50% - 50vw);
+    margin-right: calc(50% - 50vw);
+    padding-left: calc(50vw - 50%);
+    padding-right: calc(50vw - 50%);
 }

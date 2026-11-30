@@ -12,7 +12,7 @@ import { alignPinnedHead } from "../utils/pageStrip.js";
 /* What the library last showed (filters, search, Custom only), so coming
    back from an exercise or another tab returns to the same list, where it
    was scrolled (pageTransition.js keeps the scroll). */
-let lastView = { filters: { category: [], muscle: [], side: null, bodyweight: false }, query: "", customOnly: false };
+let lastView = { filters: { category: [], muscle: [], type: null, logType: [], side: null, bodyweight: false }, query: "", customOnly: false };
 
 // As it was left (lastView); view changes some of it ({ filters, query, customOnly }).
 export async function renderExerciseLibrary(view) {

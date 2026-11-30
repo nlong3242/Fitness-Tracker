@@ -10,7 +10,7 @@ import { parseMuscles } from "../config.js";
    side ("ONE" | "BOTH"), bodyweight }, each []/null/false for any. */
 export function filterExercises(exercises, categories, query, customOnly, more) {
     const words = (query || "").toLowerCase().split(/\s+/).filter(Boolean);
-    const { muscle = [], side = null, bodyweight = false } = more || {};
+    const { muscle = [], type = null, logType = [], side = null, bodyweight = false } = more || {};
     return exercises.filter(function(e) {
         if (customOnly && e.builtIn) return false;
         if (categories.length > 0 && !categories.includes(e.category || "CHEST")) return false;
@@ -19,6 +19,8 @@ export function filterExercises(exercises, categories, query, customOnly, more) 
             const works = [...parseMuscles(e.muscles), ...parseMuscles(e.secondaryMuscles)];
             if (!muscle.some(m => works.includes(m))) return false;
         }
+        if (type !== null && e.exerciseType !== type) return false;
+        if (logType.length > 0 && !logType.includes(e.logType || "WEIGHT_REPS")) return false;
         if (side !== null && (side === "ONE") !== (e.unilateral === true)) return false;
         if (bodyweight && (e.equipment || "").toLowerCase() !== "body only") return false;
         // A built-in's other names count too: "ohp" finds Overhead Press.

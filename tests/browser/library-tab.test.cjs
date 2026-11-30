@@ -50,6 +50,8 @@ run({ prefix: "libtab", workoutName: "Lib Day", exercises: 1 }, "#/home", async 
         labels: [...document.querySelectorAll(".sheet .section-label")].map(l => l.textContent),
         cats: [...document.querySelectorAll("#library-pill-row .filter-pill")].map(p => p.textContent),
         muscles: [...document.querySelectorAll("#library-muscle-row .filter-pill")].map(p => p.textContent),
+        types: [...document.querySelectorAll("#library-type-row .filter-pill")].map(p => p.textContent),
+        logged: [...document.querySelectorAll("#library-log-row .filter-pill")].map(p => p.textContent),
         sides: [...document.querySelectorAll("#library-side-row .filter-pill")].map(p => p.textContent),
         avail: [...document.querySelectorAll("#library-avail-row .filter-pill")].map(p => p.textContent),
         clearOff: document.getElementById("library-filter-clear").disabled,
@@ -57,8 +59,11 @@ run({ prefix: "libtab", workoutName: "Lib Day", exercises: 1 }, "#/home", async 
         top: Math.round(document.querySelector(".sheet").getBoundingClientRect().top),
         scrolls: document.querySelector(".sheet").classList.contains("scrolls")
     }));
-    check("the sheet: Category, Muscle, Sides, Availability",
-        sheet.title === "Filters" && sheet.labels.join(",") === "Category,Muscle,Sides,Availability", JSON.stringify(sheet.labels));
+    check("the sheet: Category, Muscle, Type, Logged as, Sides, Availability",
+        sheet.title === "Filters" && sheet.labels.join(",") === "Category,Muscle,Type,Logged as,Sides,Availability", JSON.stringify(sheet.labels));
+    check("type: Compound, Isolation", sheet.types.join(",") === "Compound,Isolation", sheet.types.join(","));
+    check("logged as: every way", sheet.logged.join(",") === "Weight & reps,Reps,Time,Distance & time,Weight & distance,Weight & time",
+        sheet.logged.join(","));
     check("every category", sheet.cats.join(",") === "Chest,Arms,Back,Legs,Shoulders,Core,Cardio,Other", sheet.cats.join(","));
     check("muscles: 16 smaller pills by area; the sides; bodyweight only",
         sheet.muscles.length === 16 && sheet.muscles[0] === "Chest"
@@ -186,6 +191,32 @@ run({ prefix: "libtab", workoutName: "Lib Day", exercises: 1 }, "#/home", async 
     await page.evaluate(() => [...document.querySelectorAll("#library-active-filters .filter-chip")].find(c => c.textContent.startsWith("Quadriceps")).click());
     await t.settle();
     check("a chip unpicks only its own", (await chips()).join() === "Legs", (await chips()).join());
+    // Logged as takes several: Time or Weight & time, across every category.
+    await openSheet();
+    await pickIn("library-pill-row", "Legs");
+    await pickIn("library-log-row", "Time");
+    await pickIn("library-log-row", "Weight & time");
+    await t.settle();
+    const held = all.filter(e => e.logType === "TIME" || e.logType === "WEIGHT_TIME").length;
+    check("logged as Time or Weight & time: chips for each", (await chips()).join() === "Time,Weight & time", (await chips()).join());
+    check("logged as: either one", held > 0 && await rowCount() === held, `${await rowCount()} vs ${held}`);
+    await t.shot("library-filters-logged");
+    // Type: one pick; with Chest, the compound chest exercises.
+    await page.click("#library-filter-clear");
+    await pickIn("library-pill-row", "Chest");
+    await pickIn("library-type-row", "Compound");
+    await t.settle();
+    const chestCompound = all.filter(e => e.category === "CHEST" && e.exerciseType === "Compound").length;
+    check("Chest + Compound: chips for each", (await chips()).join() === "Chest,Compound", (await chips()).join());
+    check("compound chest exercises", chestCompound > 0 && await rowCount() === chestCompound, `${await rowCount()} vs ${chestCompound}`);
+    await pickIn("library-type-row", "Isolation");
+    await t.settle();
+    const chestIsolation = all.filter(e => e.category === "CHEST" && e.exerciseType === "Isolation").length;
+    check("type: one pick, Isolation replaced Compound", (await chips()).join() === "Chest,Isolation"
+        && await rowCount() === chestIsolation, `${(await chips()).join()} / ${await rowCount()} vs ${chestIsolation}`);
+    await page.click("#library-filter-clear");
+    await pickIn("library-pill-row", "Legs");
+    await closeSheet();
     // Bodyweight only, and Both sides.
     await openSheet();
     await pickIn("library-avail-row", "Bodyweight only");

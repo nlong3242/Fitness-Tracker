@@ -748,3 +748,240 @@
     font-size: 1.15em;
     letter-spacing: 0.04em;
 }
+
+/* ---------- Soft look ----------
+   Over everything above: no hard outlines on the live page. Boxes are
+   soft rounded panels; every number box glows (a soft ring and halo,
+   near-white inside so the numbers read): warm while empty, green once
+   logged, pink while typing, red if a save failed. Round badges for the
+   numbers (one 32px size; smaller inside the pills). One left edge for the
+   top, the pills, the boxes and the Prev/Next bar, 12px between the parts,
+   and two corner sizes: 20px for panels, 14px for what's inside them.
+   The same cards show when editing a finished workout. */
+.exercise-card,
+#live-head {
+    --glow-warm: 0 0 0 2px #E6D3C2, 0 0 10px 1px rgba(205, 174, 158, 0.35);
+    --glow-green: 0 0 0 2px #A9CC97, 0 0 12px 1px rgba(141, 178, 122, 0.4);
+    --glow-pink: 0 0 0 2.5px var(--accent-pink-deep), 0 0 14px 2px rgba(184, 102, 90, 0.3);
+    --glow-red: 0 0 0 2.5px var(--danger), 0 0 14px 2px rgba(196, 81, 63, 0.3);
+    --panel-soft: 0 0 0 1.5px var(--border), 0 6px 16px rgba(59, 39, 35, 0.08);
+}
+
+/* The pinned top: a soft line under it, and a soft shadow once the card
+   has gone under it. */
+#live-head.pinned-head {
+    border-bottom: 1.5px solid var(--border);
+}
+
+#live-head.pinned-head.scrolled {
+    box-shadow: 0 6px 14px rgba(59, 39, 35, 0.1);
+}
+
+/* The panels: the sets and Notes. */
+.exercise-card .exercise-card-head {
+    margin-bottom: 0;
+}
+
+.exercise-card .exercise-sets-box,
+.exercise-card .notes-wrapper {
+    margin: 12px 0 0;
+    border: none;
+    border-radius: 20px;
+    box-shadow: var(--panel-soft);
+}
+
+.exercise-card .exercise-sets-box {
+    padding: 6px 10px 12px;
+}
+
+.exercise-card .add-set-btn,
+.exercise-card .add-set-btn:active {
+    margin-top: 8px;
+    border-width: 1.5px;
+    border-radius: 14px;
+}
+
+/* The number boxes, in every state. */
+.exercise-card .set-input-row {
+    gap: 8px;
+    padding: 5px 0;
+}
+
+.exercise-card .set-input,
+.exercise-card .set-input:focus,
+.exercise-card .set-input-row.saved .set-input,
+.exercise-card .set-input-row.save-failed .set-input {
+    border: none;
+    border-radius: 14px;
+    padding: 17px 16px;
+    background: var(--input-bg);
+    box-shadow: var(--glow-warm);
+}
+
+.exercise-card .set-input-row.saved .set-input {
+    background: #F5FAF0;
+    color: var(--action-text);
+    box-shadow: var(--glow-green);
+}
+
+.exercise-card .set-input:focus {
+    background: #FFFFFF;
+    box-shadow: var(--glow-pink);
+}
+
+.exercise-card .set-input-row.save-failed .set-input {
+    box-shadow: var(--glow-red);
+}
+
+/* Time's min and sec boxes keep their narrow sides. */
+.exercise-card .set-time .set-input,
+.exercise-card .set-time .set-input:focus,
+.exercise-card .set-input-row.saved .set-time .set-input,
+.exercise-card .set-input-row.save-failed .set-time .set-input {
+    padding-left: 8px;
+    padding-right: 8px;
+}
+
+/* The set numbers: round badges; solid green once logged; a green ring
+   while tapping it would log last time's numbers. */
+.exercise-card .set-input-num {
+    flex: 0 0 32px;
+    width: 32px;
+    height: 32px;
+    font-size: 1em;
+    border: none;
+    border-radius: 50%;
+    background: var(--surface-sunk);
+}
+
+.exercise-card .set-input-row.saved .set-input-num {
+    background: var(--action);
+    color: #fff;
+}
+
+.exercise-card .set-input-num.has-hint:not(.complete) {
+    border: none;
+    background: transparent;
+    box-shadow: inset 0 0 0 2px var(--action);
+}
+
+.exercise-card .set-header-row .set-input-num {
+    height: auto;
+    background: none;
+}
+
+/* The × tucked in by the reps box. */
+.exercise-card .set-input-cancel,
+.exercise-card .set-input-cancel:active {
+    flex-basis: 20px;
+    width: 20px;
+}
+
+.exercise-card .set-header-row::after {
+    flex-basis: 20px;
+}
+
+/* The exercise's number by its name. */
+.exercise-card .exercise-card-num {
+    flex: 0 0 32px;
+    width: 32px;
+    height: 32px;
+    font-size: 1em;
+    border: none;
+    border-radius: 50%;
+    background: var(--surface);
+    box-shadow: 0 0 0 1.5px var(--border), 0 3px 8px rgba(59, 39, 35, 0.1);
+}
+
+/* The pills: slim capsules with a round number; the showing one glows
+   pink, one with every set logged green. */
+#exercise-pills {
+    margin-top: 6px;
+    margin-bottom: 0;
+    padding-top: 2px;
+    padding-bottom: 10px;
+}
+
+#exercise-pills .exercise-pill,
+#exercise-pills .exercise-pill:active {
+    height: 36px;
+    gap: 6px;
+    padding: 0 12px 0 5px;
+    font-size: 0.82em;
+    border: none;
+    border-radius: 999px;
+    background: var(--surface);
+    box-shadow: 0 0 0 1.5px var(--border), 0 3px 8px rgba(59, 39, 35, 0.08);
+}
+
+#exercise-pills .exercise-pill-num {
+    width: 26px;
+    height: 26px;
+    font-size: 0.9em;
+    border: none;
+    border-radius: 50%;
+    background: var(--surface-sunk);
+}
+
+#exercise-pills .exercise-pill.active,
+#exercise-pills .exercise-pill.active:active {
+    background: var(--accent-pink-light);
+    box-shadow: var(--glow-pink);
+}
+
+#exercise-pills .exercise-pill.active .exercise-pill-num {
+    background: var(--accent-pink-deep);
+    color: #fff;
+}
+
+#exercise-pills .exercise-pill.done {
+    box-shadow: var(--glow-green);
+}
+
+#exercise-pills .exercise-pill.done .exercise-pill-num {
+    background: var(--action);
+    color: #fff;
+}
+
+/* Prev / Next: a rounded card floating just above the bottom edge, on the
+   same left edge as the rest; the Rest pill glows like the boxes. */
+#exercise-nav-row {
+    --glow-warm: 0 0 0 2px #E6D3C2, 0 0 10px 1px rgba(205, 174, 158, 0.35);
+    --glow-green: 0 0 0 2px #A9CC97, 0 0 12px 1px rgba(141, 178, 122, 0.4);
+    left: max(20px, env(safe-area-inset-left));
+    right: max(20px, env(safe-area-inset-right));
+    bottom: calc(var(--nav-height) + max(10px, env(safe-area-inset-bottom) - 14px));
+    padding: 6px 12px;
+    border: none;
+    border-radius: 20px;
+    background: var(--surface);
+    box-shadow: 0 0 0 1.5px var(--border), 0 8px 24px rgba(59, 39, 35, 0.16);
+}
+
+body.nav-hidden #exercise-nav-row,
+body:has(#app-content .task-flow) #exercise-nav-row {
+    padding-top: 6px;
+    padding-bottom: 6px;
+}
+
+#exercise-nav-row .exercise-nav-btn,
+#exercise-nav-row .exercise-nav-btn:active,
+#exercise-nav-row .exercise-nav-btn:disabled {
+    background: transparent;
+    box-shadow: none;
+}
+
+#exercise-nav-row .rest-timer-btn,
+#exercise-nav-row .rest-timer-btn:active {
+    border: none;
+    background: var(--input-bg);
+    box-shadow: var(--glow-warm);
+}
+
+#exercise-nav-row .rest-timer-btn.resting {
+    box-shadow: var(--glow-green);
+}
+
+#exercise-nav-row .rest-timer-btn.open {
+    background: var(--accent-pink-light);
+}

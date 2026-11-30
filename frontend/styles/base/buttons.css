@@ -92,7 +92,8 @@ button:disabled {
 
 /* "‹ Back": every page's way back to where it was opened from (and the
    live workout's "‹ Home"), top left, like an iPhone's. Plain text on the
-   page, no box; 48px tall so it's an easy thumb target. The ‹ is drawn
+   page, no box; small text but 44px tall (Apple's minimum), so it's still
+   an easy thumb target. The ‹ is drawn
    (an SVG chevron, not a font character) so it centres on the word
    exactly; the word's own box is trimmed to its letters for the same. */
 .back-link {
@@ -101,15 +102,15 @@ button:disabled {
     box-shadow: none;
     color: var(--text-on-bg);
     font-weight: 700;
-    font-size: 1.3em;
+    font-size: 1.12em;
     line-height: 1;
-    min-height: 48px;
+    min-height: 44px;
     padding: 0 14px 0 0;
     margin: 4px 0;
     cursor: pointer;
     display: inline-flex;
     align-items: center;
-    gap: 8px;
+    gap: 6px;
     transition: color 0.15s;
 }
 

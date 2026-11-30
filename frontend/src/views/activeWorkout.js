@@ -291,8 +291,8 @@ export async function startWorkout(workoutId, options) {
             <span id="exercise-nav-counter"></span>
         </div>
         <div id="review-stats"></div>
-        </div>
         <div id="exercise-pills"></div>
+        </div>
         <div id="exercise-nav-row">
             <button class="exercise-nav-btn exercise-nav-prev" id="exercise-nav-prev">
                 <span class="exercise-nav-glyph">&#8249;</span>
@@ -327,6 +327,12 @@ export async function startWorkout(workoutId, options) {
     const cards = document.getElementById("exercise-cards");
     const previewArea = document.getElementById("preview-summary");
     const liveHead = document.getElementById("live-head");
+    /* Its top stays put (layout/page.css .pinned-head) while the rest
+       scrolls under it: Home, the name with the stopwatch and ⋮, the
+       counter and the pills; on the review, its totals instead of the
+       pills. */
+    liveHead.classList.add("pinned-head");
+    alignPinnedHead(liveHead);
     const reviewStats = document.getElementById("review-stats");
     const pillsRow = document.getElementById("exercise-pills");
     const navRow = document.getElementById("exercise-nav-row");
@@ -370,12 +376,6 @@ export async function startWorkout(workoutId, options) {
             topBack.innerHTML = `<svg class="back-glyph" viewBox="0 0 10 16" aria-hidden="true"><path d="M8 2 2 8l6 6"/></svg> ${escapeHtml(workout.exercises[total - 1].name)}`;
             title.textContent = `Finish ${workout.name}?`;
             navCounter.hidden = true;
-            // Its top and totals stay put (layout/page.css .pinned-head).
-            liveHead.classList.add("pinned-head");
-            if (!liveHead.dataset.pinned) {
-                liveHead.dataset.pinned = "1";
-                alignPinnedHead(liveHead);
-            }
             renderFinishReview(previewArea, workout, {
                 statsTarget: reviewStats,
                 onFinish: function() { commitFinish(); },
@@ -386,7 +386,6 @@ export async function startWorkout(workoutId, options) {
             });
         } else {
             previewArea.style.display = "none";
-            liveHead.classList.remove("pinned-head", "scrolled");
             reviewStats.innerHTML = "";
             pillsRow.style.display = "";
             navRow.style.display = "";

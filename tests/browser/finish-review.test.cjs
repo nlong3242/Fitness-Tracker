@@ -97,8 +97,8 @@ run({ prefix: "finrev", workoutName: "Fin Day", exercises: 2 }, "#/workouts", as
     }));
     check("a row opens its exercise, with the name and ‹ Home back", back.title === "Fin Day" && back.active === names[0] && back.home,
         JSON.stringify(back));
-    check("an exercise: nothing pinned, no boxes left in the top",
-        !(await page.$("#app-content .pinned-head")) && (await page.$$eval("#review-stats .stat-box", b => b.length)) === 0);
+    check("an exercise: the top stays pinned, no totals left in it",
+        !!(await page.$("#live-head.pinned-head #exercise-pills")) && (await page.$$eval("#review-stats .stat-box", b => b.length)) === 0);
 
     // Back on the review goes to the last exercise (the review stays in
     // the page, hidden, while an exercise shows)

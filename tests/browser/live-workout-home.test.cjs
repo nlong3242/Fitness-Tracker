@@ -18,7 +18,7 @@ run({ prefix: "livehome", workoutName: "Live Home", exercises: 2 }, "#/workouts"
     }, sel);
     const isShown = sel => t.waitFor(s => { const el = document.querySelector(s); return !!el && el.getBoundingClientRect().height > 0; }, sel);
 
-    // 1. Exercise page: no tab bar, ‹ Home above the title, Prev / Next at the bottom
+    // 1. Exercise page: no tab bar, ‹ Home above the title, Prev / Next floating at the bottom
     check("no tab bar in the workout", !(await navShown()));
     const home = await page.evaluate(() => {
         const b = document.getElementById("workout-home-btn");
@@ -30,10 +30,10 @@ run({ prefix: "livehome", workoutName: "Live Home", exercises: 2 }, "#/workouts"
     check("‹ Home above the title, in the review's Back style",
         home.text === "Home" && home.chevron && home.above && home.backStyle, JSON.stringify(home));
     const rowGap = await page.$eval("#exercise-nav-row", r => Math.round(window.innerHeight - r.getBoundingClientRect().bottom));
-    check("Prev / Next sits at the bottom edge", rowGap === 0, rowGap);
+    check("Prev / Next floats just above the bottom edge", rowGap >= 8 && rowGap <= 20, rowGap);
     await t.shot("live-home-01-exercise");
 
-    // 2. Picker from the workout: no tab bar, the Add card near the bottom edge
+    // 2. Picker from the workout: no tab bar, the Add card raised off the bottom edge
     await page.click(".workout-title-row .more-btn");
     await page.waitForSelector(".action-menu-item");
     await page.click(".action-menu-item:not(.danger)");
@@ -44,7 +44,7 @@ run({ prefix: "livehome", workoutName: "Live Home", exercises: 2 }, "#/workouts"
     // The Add card slides up; measure it once it has stopped.
     await t.waitFor(() => document.getAnimations().every(a => a.playState !== "running" || a.effect.getTiming().iterations === Infinity));
     const dockGap = await page.$eval("#picker-dock", f => Math.round(window.innerHeight - f.getBoundingClientRect().bottom));
-    check("the picker's Add card floats just above the bottom edge", dockGap >= 8 && dockGap <= 20, dockGap);
+    check("the picker's Add card sits raised off the bottom edge, within thumb reach", dockGap >= 30 && dockGap <= 60, dockGap);
     await t.shot("live-home-02-picker");
     await page.click("#picker-cancel-btn");
     await page.waitForSelector(".exercise-card.active");

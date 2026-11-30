@@ -63,8 +63,8 @@ run({ prefix: "backlink", workoutName: "Link Day", exercises: 1 }, "#/home", asy
             const ink = await inkCentres(sel);
             check("the ‹ and the word are centred on each other (±1px)", Math.abs(ink.glyph - ink.word) <= 1, JSON.stringify(ink));
             // Linux (CI) draws the same font about 1px shorter in ink.
-            const minHeight = process.platform === "linux" ? 12 : 13;
-            check(`…and bigger: the word's letters ≥ ${minHeight}px tall`, ink.wordHeight >= minHeight, JSON.stringify(ink));
+            const minHeight = process.platform === "linux" ? 10 : 11;
+            check(`…and readable: the word's letters ≥ ${minHeight}px tall`, ink.wordHeight >= minHeight, JSON.stringify(ink));
         }
     }
 });

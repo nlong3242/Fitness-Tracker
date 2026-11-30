@@ -66,7 +66,7 @@ run({ prefix: "editses", workoutName: "Edit Past", exercises: 1 }, "#/workouts",
     const navShown = () => page.$eval("#bottom-nav", n => getComputedStyle(n).display !== "none" && !document.body.classList.contains("nav-hidden"));
     check("no tab bar, as in a live workout", !(await navShown()));
     const navBottom = await page.$eval("#exercise-nav-row", e => Math.round(window.innerHeight - e.getBoundingClientRect().bottom));
-    check("Prev / Next at the bottom edge", navBottom <= 1, navBottom);
+    check("Prev / Next floats just above the bottom edge", navBottom >= 8 && navBottom <= 20, navBottom);
     check("no stopwatch or rest timer", !(await page.$("#workout-stopwatch")) && !(await page.$("#rest-timer-btn")));
     await t.shot("edit-session-01-open");
 

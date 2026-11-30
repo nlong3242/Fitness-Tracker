@@ -1,6 +1,7 @@
 import { findWorkout } from "../state.js";
 import { fetchSessionExercises, fetchSessionSets, fetchLastSets, fetchLastDone,
-         addSessionExercises, removeSessionExercise, replaceSessionExercise, removeSessionIfEmpty, ApiError } from "../api.js";
+         addSessionExercises, removeSessionExercise, replaceSessionExercise, removeSessionIfEmpty, deleteSession,
+         ApiError } from "../api.js";
 import { setHints, appendExerciseCard, loggedSetsGo } from "../components/exerciseCard.js";
 import { createMoreButton } from "../components/actionMenu.js";
 import { showConfirmModal, showNoticeModal } from "../components/modals.js";
@@ -10,7 +11,7 @@ import { viewPastSessions } from "./pastSessions.js";
 import { settleSaves } from "../components/setInputRow.js";
 import { clearNavGuard, setNavVisible } from "../components/bottomNav.js";
 import { setRoute } from "../router.js";
-import { escapeHtml, formatShortDate, exerciseInitials } from "../utils/format.js";
+import { escapeHtml, formatShortDate, formatSessionDate, exerciseInitials } from "../utils/format.js";
 
 /* Editing a finished workout (editing history), on the same set-logging
    page as a live one: its exercises as they were logged (the finish
@@ -18,7 +19,8 @@ import { escapeHtml, formatShortDate, exerciseInitials } from "../utils/format.j
    (setInputRow.js, via workout.pastSessionId). Next on the last exercise
    goes to onDone (its summary). No tab bar, as in a live workout. The ⋮
    menus as live, for that day only (the workout's own list stays): Add
-   exercise on the title, Replace / Remove / Reset exercise on each card.
+   exercise and Delete session (asks first, then goes as onGone) on the
+   title, Replace / Remove / Reset exercise on each card.
    Nothing else of a live workout: no rest timer, stopwatch, auto-end,
    Reset / Discard workout, review or Finish.
    A live workout open meanwhile is untouched.
@@ -203,8 +205,27 @@ export async function editPastSession(workoutId, sessionId, sessionDate, options
         return items;
     }
 
+    // The whole workout goes, as the summary's Delete session does.
+    async function deleteWhole() {
+        await settle();
+        if (!(await showConfirmModal(
+                `Delete the session from ${formatSessionDate(sessionDate)}? Its sets are removed permanently.`, "Delete"))) return;
+        try {
+            await deleteSession(sessionId);
+        } catch (e) {
+            await showNoticeModal("Couldn't delete it. Check your connection and try again.");
+            return;
+        }
+        noteToTidy(sessionId, false);
+        setNavVisible(true);
+        gone();
+    }
+
     const workoutMore = createMoreButton("Workout options", function() {
-        return [{ label: "Add exercise", onSelect: addExercises }];
+        return [
+            { label: "Add exercise", onSelect: addExercises },
+            { label: "Delete session", danger: true, onSelect: deleteWhole }
+        ];
     });
     workoutMore.classList.add("plain");
     page.querySelector(".workout-title-row").appendChild(workoutMore);

@@ -6,7 +6,8 @@ import {
     fetchLastDone,
     fetchPreviousTotals,
     fetchSession,
-    deleteSession
+    deleteSession,
+    addSessionExercises
 } from "../api.js";
 import { deltaSpan, formatDecimal, formatDuration, formatMetres, formatSessionDate, formatShortDate, escapeHtml } from "../utils/format.js";
 import { STOPWATCH_ICON } from "../components/restTimer.js";
@@ -19,6 +20,7 @@ import { viewWorkout } from "./workoutDetail.js";
 import { setRoute } from "../router.js";
 import { alignPageStrips, alignPinnedHead } from "../utils/pageStrip.js";
 import { editPastSession } from "./editSession.js";
+import { renderMultiSelectExercisePicker } from "./exercisePicker.js";
 
 /* route: where the summary was opened from, as a hash route (router.js);
    defaults to the workout's past sessions. One with done=1 is the summary
@@ -220,11 +222,41 @@ export async function renderWorkoutSummary(workout, sessionId, sessionDate, opti
         if (topBack) topBack.onclick = onBack;
     } else {
         target.querySelector("#summary-back-btn").onclick = onBack;
-        // A finished session: a ⋮ by the name with Delete (asks first, then
-        // goes where Back goes).
+        // A finished session: a ⋮ by the name with Add exercise (picked,
+        // then its editing page opens on the first of them) and Delete
+        // (asks first, then goes where Back goes).
         if (sessionId !== null) {
+            const reopenSummary = opts.reopen || function() {
+                return viewSessionSummary(workout.id, sessionId, sessionDate, onBack);
+            };
+            const addExercises = async function() {
+                let have;
+                try {
+                    have = await exercisesReady;
+                } catch (e) {
+                    have = [];
+                }
+                renderMultiSelectExercisePicker({
+                    title: `Add to ${workout.name} - ${formatShortDate(sessionDate)}`,
+                    excludedIds: have.map(e => e.id),
+                    confirmLabel: n => n === 1 ? "Add 1 exercise" : `Add ${n} exercises`,
+                    onCancel: reopenSummary,
+                    onConfirm: async function(selected) {
+                        try {
+                            await addSessionExercises(sessionId, selected.map(e => e.id));
+                        } catch (e) {
+                            await showNoticeModal("Couldn't change the workout. Check your connection and try again.");
+                            return reopenSummary();
+                        }
+                        const opened = await editPastSession(workout.id, sessionId, sessionDate,
+                            { exerciseId: selected[0].id, onBack: reopenSummary, onDone: reopenSummary });
+                        if (!opened) reopenSummary();
+                    }
+                });
+            };
             const more = createMoreButton("Session options", function() {
-                return [{ label: "Delete session", danger: true, onSelect: async function() {
+                return [{ label: "Add exercise", onSelect: addExercises },
+                        { label: "Delete session", danger: true, onSelect: async function() {
                     const when = sessionDate ? ` from ${formatSessionDate(sessionDate)}` : "";
                     const confirmed = await showConfirmModal(
                         `Delete the session${when}? Its sets are removed permanently.`, "Delete");

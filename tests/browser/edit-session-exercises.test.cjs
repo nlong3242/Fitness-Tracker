@@ -99,7 +99,7 @@ run({ prefix: "edexer", workoutName: "Past Exercises", exercises: 2 }, "#/workou
 
     // 1. The menus
     await openMenu(".workout-title-row .more-btn");
-    check("title ⋮: Add exercise only", JSON.stringify(await menuLabels()) === JSON.stringify(["Add exercise"]),
+    check("title ⋮: Add exercise, Delete session", JSON.stringify(await menuLabels()) === JSON.stringify(["Add exercise", "Delete session"]),
         (await menuLabels()).join(", "));
     await closeMenu();
     await cardMenu();

@@ -1,4 +1,5 @@
-/* A finished session's summary has a ⋮ by the name with Delete session
+/* A finished session's summary has a ⋮ by the name with Add exercise
+   (session-menus.test.cjs) and Delete session
    (views/summary.js): it asks first; Cancel keeps it, Delete removes the
    session and goes where Back goes (here, Past sessions). */
 const { run } = require("./harness.cjs");
@@ -30,9 +31,9 @@ run({ prefix: "sumdel", workoutName: "Sum Del", exercises: 1 }, "#/workouts", as
     await page.click("#summary-more-btn");
     await page.waitForSelector(".action-menu-item");
     const items = await page.$$eval(".action-menu-item", b => b.map(x => x.textContent));
-    check("⋮: Delete session", items.join() === "Delete session", items.join());
+    check("⋮: Add exercise, Delete session", items.join() === "Add exercise,Delete session", items.join());
     await t.shot("summary-delete-menu");
-    await page.click(".action-menu-item");
+    await page.click(".action-menu-item.danger");
     await page.waitForSelector(".modal-confirm");
     await t.settle();
     check("asks first", (await page.$eval(".modal-message", e => e.textContent)).startsWith("Delete the session from "));
@@ -42,7 +43,7 @@ run({ prefix: "sumdel", workoutName: "Sum Del", exercises: 1 }, "#/workouts", as
 
     await page.click("#summary-more-btn");
     await page.waitForSelector(".action-menu-item");
-    await page.click(".action-menu-item");
+    await page.click(".action-menu-item.danger");
     await page.waitForSelector(".modal-confirm");
     await t.settle();
     await page.click(".modal-confirm");

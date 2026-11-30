@@ -767,16 +767,6 @@
     --panel-soft: 0 0 0 1.5px var(--border), 0 6px 16px rgba(59, 39, 35, 0.08);
 }
 
-/* The pinned top: a soft line under it, and a soft shadow once the card
-   has gone under it. */
-#live-head.pinned-head {
-    border-bottom: 1.5px solid var(--border);
-}
-
-#live-head.pinned-head.scrolled {
-    box-shadow: 0 6px 14px rgba(59, 39, 35, 0.1);
-}
-
 /* The panels: the sets and Notes. */
 .exercise-card .exercise-card-head {
     margin-bottom: 0;
@@ -1107,3 +1097,4 @@ body:has(#app-content .task-flow) #exercise-nav-row {
     flex: 0 0 32px;
     overflow: visible;
 }
+

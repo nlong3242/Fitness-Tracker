@@ -148,6 +148,7 @@ export async function editPastSession(workoutId, sessionId, sessionDate, options
             workoutLabel: workout.name,
             excludedIds: workout.exercises.map(e => e.id),
             single: true,
+            replacing: exercise.name,
             confirmLabel: () => "Replace",
             onCancel: function() { rebuild(exercise.id); },
             onConfirm: async function(selected) {

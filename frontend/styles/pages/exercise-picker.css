@@ -52,25 +52,86 @@
 
 /* Add / Replace: Create Workout's card (workouts.css .cw-dock), floating
    in once something is ticked. Adding: the ticked ones as numbered chips
-   with a round ⌃ (the picked sheet), over Add. Replacing: just Replace. */
+   with a round ⌃ (the picked sheet), over Add. Replacing: the swap, the
+   old one → the ticked one, over Replace. */
 #picker-add-btn:disabled {
     background-color: var(--accent-pink);
     color: var(--text-primary);
 }
 
-/* Replacing: no card round it, just the button floating on its own. */
-.picker-dock.single {
-    padding: 0;
-    background: none;
-    border: none;
-    box-shadow: none;
+/* Replacing: the swap as two chips (like Add's), the old one struck
+   through, each cut short with … when the names are long. */
+.picker-swap {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 30px;
+    margin-bottom: 10px;
+    font-size: 0.85em;
+}
+
+.picker-swap-old,
+.picker-swap-new {
+    flex: 0 1 auto;
+    min-width: 0;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background-color: var(--surface-sunk);
+    color: var(--text-primary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.picker-swap-old {
+    color: var(--text-muted);
+    text-decoration: line-through;
+}
+
+.picker-swap-arrow {
+    flex: none;
+    color: var(--accent-pink-deep);
+}
+
+/* Raised off the bottom edge, so Add / Replace sit within easy reach of a
+   thumb rather than down by the home bar. */
+.cw-dock.picker-dock {
+    bottom: calc(max(14px, env(safe-area-inset-bottom)) + 28px);
+}
+
+/* While Add / Replace shows: the list fades out into the page below it,
+   rather than rows showing under and around the raised button. A copy of
+   the page's own striped background over the whole screen (so its stripes
+   line up with the page's), masked to show only at the bottom: solid up
+   to --solid from the bottom, clearing by --clear. */
+.picker-fade {
+    --lift: calc(max(14px, env(safe-area-inset-bottom)) + 28px);
+    --solid: calc(var(--lift) + 60px);
+    --clear: calc(var(--lift) + 170px);
+    position: fixed;
+    inset: 0;
+    z-index: 29;   /* under the dock (30), over the list */
+    pointer-events: none;
+    background-color: var(--bg);
+    background-image: var(--page-pattern);
+    background-size: var(--page-pattern-size);
+    -webkit-mask-image: linear-gradient(to top, #000 var(--solid), transparent var(--clear));
+    mask-image: linear-gradient(to top, #000 var(--solid), transparent var(--clear));
+    opacity: 0;
+    transition: opacity 0.25s ease;
+}
+
+#app-content:has(.picker-dock.shown) .picker-fade {
+    opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .picker-fade {
+        transition: none;
+    }
 }
 
 /* Room for the last rows to scroll up clear of the card. */
 #app-content:has(.picker-dock) {
-    padding-bottom: calc(150px + env(safe-area-inset-bottom));
-}
-
-#app-content:has(.picker-dock.single) {
-    padding-bottom: calc(100px + env(safe-area-inset-bottom));
+    padding-bottom: calc(178px + env(safe-area-inset-bottom));
 }

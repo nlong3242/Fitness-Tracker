@@ -91,8 +91,9 @@ run({ prefix: "livechg", workoutName: "Live Changes", exercises: 3 }, "#/workout
     // The Replace card slides up; measure it once it has stopped.
     await t.waitFor(() => document.getAnimations().every(a => a.playState !== "running" || a.effect.getTiming().iterations === Infinity));
     const dock = await pickerDock(page);
-    check("Replace: just the soft button floating, no card round it (no numbers, no chips, no ⌃)",
-        dock.shown && dock.bare && dock.onScreen && dock.softButton && !dock.up && dock.chips.length === 0
+    check("Replace: Add's card, with the swap (old → new) over the button (no numbers, no chips, no ⌃)",
+        dock.shown && dock.rounded && !dock.bare && dock.onScreen && dock.softButton && !dock.up && dock.chips.length === 0
+        && original.includes(dock.swap[0]) && dock.swap[1] === newName
         && dock.ticks.length === 1 && dock.ticks[0] === null, JSON.stringify(dock));
     await t.shot("live-changes-replace-bar");
     await page.click("#picker-add-btn");

@@ -28,13 +28,13 @@ const BACK_GLYPH = `<svg class="back-glyph" viewBox="0 0 10 16" aria-hidden="tru
    already there (3 in it: 4, 5, 6...), and the card shows them as
    numbered chips with a ⌃, over Add; either opens the same sheet as
    Create Workout's (components/pickedSheet.js) to reorder them, take one
-   out or Clear all. Replacing, a plain tick
-   and the card holds just Replace.
+   out or Clear all. Replacing, a plain tick, and the card shows the swap
+   (the old one → the ticked one) over Replace.
    opts.startAt: how many are in the workout already (default the
    excluded ones, which are those).
    kept: { selectedIds, filters, customOnly, query } to start from (back
    from Create Exercise). opts.single: only one can be ticked (Replace
-   exercise); opts.confirmLabel(count) gives the button's text (default
+   exercise), opts.replacing naming the one it replaces; opts.confirmLabel(count) gives the button's text (default
    "Add n to <workout>"). */
 export async function renderMultiSelectExercisePicker(opts, kept) {
     const confirmLabel = opts.confirmLabel || (n => `Add ${n} to "${opts.workoutLabel}"`);
@@ -56,12 +56,17 @@ export async function renderMultiSelectExercisePicker(opts, kept) {
         <button type="button" class="dashed-add-btn pinned-create-btn" id="picker-create-btn">+ Create Exercise</button>
         </div>
         <div id="picker-list" class="library-open picker-open"></div>
+        <div class="picker-fade" aria-hidden="true"></div>
         <div class="cw-dock picker-dock${opts.single ? " single" : ""}" id="picker-dock">
-            ${opts.single ? "" : `<div class="cw-tray">
+            ${opts.single ? `<div class="picker-swap" id="picker-swap">
+                <span class="picker-swap-old">${escapeHtml(opts.replacing || "")}</span>
+                <span class="picker-swap-arrow" aria-label="with">→</span>
+                <span class="picker-swap-new" id="picker-swap-new"></span>
+            </div>` : `<div class="cw-tray">
                 <button type="button" class="cw-chips" id="picker-chips" aria-label="See the picked exercises"></button>
                 <button type="button" class="cw-up" id="picker-up" aria-label="See the picked exercises"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 8l4-4 4 4"/></svg></button>
             </div>`}
-            <button type="button" class="big-btn full${opts.single ? " floating" : ""}" id="picker-add-btn" disabled>${escapeHtml(confirmLabel(0))}</button>
+            <button type="button" class="big-btn full" id="picker-add-btn" disabled>${escapeHtml(confirmLabel(0))}</button>
         </div>
     `;
 
@@ -95,7 +100,12 @@ export async function renderMultiSelectExercisePicker(opts, kept) {
         addBtn.disabled = n === 0;
         dock.classList.toggle("shown", n > 0);
         if (n > 0) addBtn.textContent = confirmLabel(n);
-        if (opts.single) return;
+        if (opts.single) {
+            // Kept as it was while the card slides away, like the button.
+            const picked = n > 0 ? byId.get([...selectedIds][0]) : null;
+            if (picked) document.getElementById("picker-swap-new").textContent = picked.name;
+            return;
+        }
         const ticked = [...selectedIds].map(id => byId.get(id)).filter(Boolean);
         if (n > 0) {
             chips.innerHTML = ticked.map((e, i) =>
@@ -259,6 +269,7 @@ export async function replaceExercise(workoutId, exercise) {
         workoutLabel: workout.name,
         excludedIds: workoutExercises.map(e => e.id),
         single: true,
+        replacing: exercise.name,
         confirmLabel: () => "Replace",
         onCancel: function() { viewWorkout(workoutId); },
         onConfirm: async function(selected) {

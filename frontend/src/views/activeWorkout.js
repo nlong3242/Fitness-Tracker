@@ -240,6 +240,7 @@ export async function startWorkout(workoutId, options) {
             workoutLabel: workout.name,
             excludedIds: workout.exercises.map(e => e.id),
             single: true,
+            replacing: exercise.name,
             confirmLabel: () => "Replace",
             onCancel: function() { reopen(exercise.id); },
             onConfirm: async function(selected) {

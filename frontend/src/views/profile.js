@@ -58,6 +58,14 @@ function formHtml(saveLabel) {
 }
 
 // "12 Mar 1998 · 28", or "Pick a date".
+// The privacy policy's minimum age; sign-up asks them to confirm it, and a
+// Date of Birth (here and in set-up) can't be later than this many years ago.
+export const MIN_AGE = 16;
+export const TOO_YOUNG = "You must be 16 or older to use Tsu2Track.";
+export function youngestBirth(today) {
+    return localIso(new Date(today.getFullYear() - MIN_AGE, today.getMonth(), today.getDate()));
+}
+
 export function birthText(iso) {
     if (!iso) return `<span class="profile-placeholder">Pick a date</span>`;
     const [y, m, d] = iso.split("-").map(Number);
@@ -94,7 +102,8 @@ function wireForm(profile, onSaved) {
 
     const today = new Date();
     const oldest = new Date(today.getFullYear() - 120, today.getMonth(), today.getDate());
-    birth.max = localIso(today);
+    // The picker stops at 16 years ago.
+    birth.max = youngestBirth(today);
     birth.min = localIso(oldest);
 
     // Weekly goal: type it, or step it with − / +. − from 1 empties it (no
@@ -143,6 +152,7 @@ function wireForm(profile, onSaved) {
     function problem() {
         if (!name.value.trim()) return "Name is required.";
         if (birth.value && birth.value >= localIso(today)) return "Date of birth must be in the past.";
+        if (birth.value && birth.value > birth.max) return TOO_YOUNG;
         if (birth.value && birth.value < birth.min) return "Date of birth is too far in the past.";
         const h = height.value.trim();
         if (h && !(/^\d+$/.test(h) && Number(h) >= 100 && Number(h) <= 250)) {

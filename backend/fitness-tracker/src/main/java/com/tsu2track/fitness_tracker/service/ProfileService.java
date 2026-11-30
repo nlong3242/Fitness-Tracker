@@ -28,6 +28,8 @@ import com.tsu2track.fitness_tracker.security.CurrentUser;
 @Service
 public class ProfileService {
     static final int MAX_AGE_YEARS = 120;
+    // The privacy policy's minimum age (frontend/privacy.html "Age").
+    static final int MIN_AGE_YEARS = 16;
     static final int STEP_GOAL_INCREMENT = 500;
 
     private final UserProfileRepository profileRepository;
@@ -54,6 +56,11 @@ public class ProfileService {
         LocalDate today = LocalDate.now(clock);
         if (req.birthDate() != null && req.birthDate().isBefore(today.minusYears(MAX_AGE_YEARS))) {
             throw new ApiFieldException(HttpStatus.BAD_REQUEST, "birthDate", "Date of birth is too far in the past.");
+        }
+        // A day's slack: the phone's today can be a day ahead of the
+        // server's (New Zealand against UTC), and it checks with its own.
+        if (req.birthDate() != null && req.birthDate().isAfter(today.plusDays(1).minusYears(MIN_AGE_YEARS))) {
+            throw new ApiFieldException(HttpStatus.BAD_REQUEST, "birthDate", "You must be 16 or older to use Tsu2Track.");
         }
         Long userId = CurrentUser.id();
         UserProfile profile = profileRepository.findById(userId).orElseGet(() -> new UserProfile(userId));

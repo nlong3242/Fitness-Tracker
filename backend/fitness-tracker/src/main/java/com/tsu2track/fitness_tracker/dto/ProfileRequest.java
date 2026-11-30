@@ -11,7 +11,8 @@ import jakarta.validation.constraints.Past;
 import jakarta.validation.constraints.Size;
 
 // Only the name is required; ProfileService also checks the birth date
-// isn't more than 120 years back. No minimum age (sign-up is invite-only).
+// isn't more than 120 years back, and that it makes them at least 16 (the
+// privacy policy's minimum age; sign-up asks them to confirm it).
 public record ProfileRequest(
     @NotBlank(message = "Name is required.")
     @Size(max = 40, message = "Name must be 40 characters or fewer.")

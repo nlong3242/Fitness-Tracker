@@ -109,6 +109,21 @@ class ProfileWebTest {
             .andExpect(status().isOk());
     }
 
+    // The privacy policy's 16 and over, with a day's slack for a phone a
+    // day ahead of the server.
+    @Test
+    void dateOfBirthMustMakeThemSixteen() throws Exception {
+        LocalDate sixteen = LocalDate.now(clock).minusYears(16);
+        expectError("{\"name\": \"Long\", \"birthDate\": \"" + sixteen.plusDays(2) + "\"}",
+            "birthDate", "You must be 16 or older to use Tsu2Track.");
+        expectError("{\"name\": \"Long\", \"birthDate\": \"" + LocalDate.now(clock).minusYears(10) + "\"}",
+            "birthDate", "You must be 16 or older to use Tsu2Track.");
+        save(bearer, "{\"name\": \"Long\", \"birthDate\": \"" + sixteen.plusDays(1) + "\"}").andExpect(status().isOk());
+        save(bearer, "{\"name\": \"Long\", \"birthDate\": \"" + sixteen + "\"}")
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.birthDate").value(sixteen.toString()));
+    }
+
     @Test
     void eachAccountHasItsOwnProfile() throws Exception {
         save(bearer, "{\"name\": \"Long\"}");

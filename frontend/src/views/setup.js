@@ -2,7 +2,7 @@ import { saveProfile } from "../api.js";
 import { state } from "../state.js";
 import { ICON, stepHtml } from "./login.js";
 import { escapeHtml } from "../utils/format.js";
-import { birthText, localIso, thisMonday, MAX_GOAL } from "./profile.js";
+import { birthText, localIso, thisMonday, MAX_GOAL, youngestBirth, TOO_YOUNG } from "./profile.js";
 import { renderHomePage } from "./home.js";
 import { renderCreateWorkoutPage } from "./workouts.js";
 import { setActiveTab } from "../components/bottomNav.js";
@@ -90,7 +90,8 @@ export function showSetupSteps() {
         const birthShown = $("#setup-birth-text");
         const height = $("#setup-height");
         const today = new Date();
-        birth.max = localIso(today);
+        // The picker stops at 16 years ago (profile.js MIN_AGE).
+        birth.max = youngestBirth(today);
         birth.min = localIso(new Date(today.getFullYear() - 120, today.getMonth(), today.getDate()));
         birth.value = draft.birth;
         height.value = draft.height;
@@ -103,7 +104,8 @@ export function showSetupSteps() {
 
         // What to fix, in order; the server checks the same (profile.js).
         function problem() {
-            if (draft.birth && draft.birth >= birth.max) return "Date of birth must be in the past.";
+            if (draft.birth && draft.birth >= localIso(today)) return "Date of birth must be in the past.";
+            if (draft.birth && draft.birth > birth.max) return TOO_YOUNG;
             if (draft.birth && draft.birth < birth.min) return "Date of birth is too far in the past.";
             const h = draft.height;
             if (h && !(/^\d+$/.test(h) && Number(h) >= 100 && Number(h) <= 250)) return "Height must be between 100 and 250 cm.";

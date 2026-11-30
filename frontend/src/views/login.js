@@ -392,7 +392,7 @@ function accountStepHtml() {
 }
 
 /* Before the invite code: what happens to their data in three lines, and
-   "I agree to the Privacy Policy" (the policy opens in the app) right above
+   "I'm 16 or older and agree to the Privacy Policy" (the policy opens in the app) right above
    Continue, which stays off until it's ticked. Laid out like the slides. */
 const PIX = 'viewBox="0 0 10 10" shape-rendering="crispEdges" aria-hidden="true"';
 const PRIVACY_POINTS = [
@@ -429,7 +429,7 @@ function privacyHtml() {
                 <label class="onb-agree">
                     <input type="checkbox" id="onb-agree">
                     <span class="onb-agree-box" aria-hidden="true"><svg viewBox="0 0 12 10"><path d="M1.5 5l3 3 6-6.5"/></svg></span>
-                    <span>I agree to the <button type="button" class="onb-link" id="onb-read-policy">Privacy Policy</button></span>
+                    <span>I'm 16 or older and agree to the <button type="button" class="onb-link" id="onb-read-policy">Privacy Policy</button></span>
                 </label>
                 <button type="submit" class="big-btn onb-main" id="auth-submit">Continue</button>
             </div>

@@ -40,6 +40,19 @@ run({ prefix: "profile", workoutName: "Prof Day", exercises: 1 }, "#/home", asyn
     check("fits at 390px", v.fits);
     await t.shot("profile-page");
 
+    // Under 16: the picker stops at 16 years ago; a later date is refused, unsaved.
+    check("the picker stops at 16 years ago", await page.$eval("#profile-birth", b => b.max) === await page.evaluate(() => new Date(new Date().getFullYear() - 16, new Date().getMonth(), new Date().getDate()).toLocaleDateString("en-CA")));
+    await page.evaluate(() => {
+        const b = document.getElementById("profile-birth");
+        b.value = new Date(new Date().getFullYear() - 12, 0, 5).toLocaleDateString("en-CA");
+        b.dispatchEvent(new Event("change"));
+    });
+    await page.click("#profile-submit");
+    check("under 16 refused", await t.waitFor(() => document.getElementById("profile-error").textContent === "You must be 16 or older to use Tsu2Track."),
+        await page.$eval("#profile-error", e => e.textContent));
+    await t.shot("profile-under-16");
+    check("…and not saved", (await t.api("GET", "/profile")).birthDate === "1998-03-12");
+
     // Change them: a new date, the goal up one; saved, back to Settings.
     await page.evaluate(() => {
         const b = document.getElementById("profile-birth");

@@ -76,7 +76,7 @@ run({ prefix: "onboard", workoutName: "Onboard Day" }, "#/home", async t => {
     let pp = await privacyPage();
     check("privacy: We care about your privacy, three points, an unticked box, Continue off",
         pp.title === "We care about your privacy" && pp.points === 3 && !pp.ticked && pp.off
-        && pp.label === "I agree to the Privacy Policy", JSON.stringify(pp));
+        && pp.label === "I'm 16 or older and agree to the Privacy Policy", JSON.stringify(pp));
     check("privacy page fits the screen", await fits());
     await t.shot("onboarding-08a-privacy");
     await page.click("#auth-submit");

@@ -104,6 +104,16 @@ run({ prefix: "onbsetup", workoutName: "Setup Day" }, "#/home", async t => {
     await page.click("#setup-goal-plus");
     await page.click("#auth-submit");
     await pageIs("about");
+    // Under 16: the picker stops at 16 years ago, and a later date is refused.
+    check("the picker stops at 16 years ago", await page.$eval("#setup-birth", b => b.max) === await page.evaluate(() => new Date(new Date().getFullYear() - 16, new Date().getMonth(), new Date().getDate()).toLocaleDateString("en-CA")));
+    await page.evaluate(() => {
+        const b = document.getElementById("setup-birth");
+        b.value = new Date(new Date().getFullYear() - 12, 0, 5).toLocaleDateString("en-CA");
+        b.dispatchEvent(new Event("change"));
+    });
+    await page.click("#auth-submit");
+    check("under 16 refused", await t.waitFor(() => document.getElementById("auth-error").textContent === "You must be 16 or older to use Tsu2Track.")
+        && await pageIs("about"), await text("#auth-error"));
     await page.evaluate(() => {
         const b = document.getElementById("setup-birth");
         b.value = "2000-01-05";

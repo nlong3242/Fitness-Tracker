@@ -492,3 +492,100 @@
 .bar-chart-tick.centred {
     transform: translateX(-50%);
 }
+
+/* ---------- Soft look ----------
+   No dark outlines (tokens in base/variables.css): the cards soft panels,
+   the bars thin and rounded, the week like Home's (rounded days, done
+   green with a round tick, today light pink), the streaks soft tiles,
+   thin solid lines; Trends' bars with rounded tops and a light goal line. */
+.steps-card {
+    border: none;
+    border-radius: 20px;
+    box-shadow: var(--panel-soft);
+}
+
+.steps-meter,
+.steps-mini {
+    border: none;
+    border-radius: 999px;
+    overflow: hidden;
+    box-shadow: inset 0 0 0 1.5px var(--border);
+}
+
+.steps-meter-fill,
+.steps-mini-fill {
+    border-radius: 999px;
+}
+
+.steps-wd-box {
+    border: none;
+    border-radius: 12px;
+    background-color: var(--surface);
+    box-shadow: var(--ring-soft);
+}
+
+.steps-wd.today .steps-wd-box {
+    border: none;
+    background-color: var(--accent-pink-light);
+    color: var(--accent-pink-deep);
+    box-shadow: 0 0 0 1.5px rgba(184, 102, 90, 0.55);
+}
+
+.steps-wd.done .steps-wd-box {
+    border: none;
+    background-color: var(--action);
+    color: var(--text-primary);
+    box-shadow: 0 0 0 1.5px rgba(94, 138, 80, 0.55), 0 0 10px 1px rgba(94, 138, 80, 0.25);
+}
+
+.steps-wd-badge {
+    border: none;
+    border-radius: 50%;
+    background-color: #5E8A50;
+    color: #ffffff;
+    box-shadow: 0 0 0 2px var(--surface);
+}
+
+.steps-wd.today .steps-wd-letter {
+    padding: 1px 8px;
+    border-radius: 999px;
+}
+
+.steps-streaks,
+.steps-stats {
+    border-top: 1.5px solid var(--border);
+}
+
+.steps-streak {
+    border: none;
+    border-radius: 16px;
+    box-shadow: 0 0 0 1.5px var(--border);
+}
+
+.steps-streak.now {
+    box-shadow: 0 0 0 1.5px rgba(184, 102, 90, 0.55), 0 0 10px 1px rgba(184, 102, 90, 0.18);
+}
+
+.steps-day {
+    border-bottom: 1.5px solid var(--border);
+}
+
+.steps-day:last-child {
+    border-bottom: none;
+}
+
+.bar-chart {
+    border-bottom: 1.5px solid var(--border);
+}
+
+.bar-chart-bar {
+    border-radius: 4px 4px 1px 1px;
+}
+
+.bar-chart.dense .bar-chart-bar {
+    border-radius: 2px 2px 0 0;
+}
+
+.bar-chart-goal {
+    border-top: 1.5px dashed rgba(184, 102, 90, 0.6);
+}

@@ -162,3 +162,47 @@
 .bw-row-change {
     font-variant-numeric: tabular-nums;
 }
+
+/* ---------- Soft look ----------
+   No dark outlines (tokens in base/variables.css): the chart and each
+   month's weigh-ins as soft panels with thin solid lines, the date tiles
+   rounded with a soft ring, and the 1W / 1M / 3M / All switch a capsule
+   with a white pill like the Overview / History tabs (also Steps' Trends). */
+.bw-chart-panel,
+.bw-rows {
+    border: none;
+    border-radius: 20px;
+    box-shadow: var(--panel-soft);
+}
+
+.bw-row {
+    border-bottom: 1.5px solid var(--border);
+}
+
+.bw-row:last-child {
+    border-bottom: none;
+}
+
+.bw-day {
+    border: none;
+    border-radius: 12px;
+    background-color: var(--surface);
+    box-shadow: var(--ring-soft);
+}
+
+.bw-ranges {
+    padding: 4px;
+    border-radius: 999px;
+}
+
+.bw-range,
+.bw-range:active {
+    border: none;
+    border-radius: 999px;
+}
+
+.bw-range.selected {
+    background: var(--surface);
+    color: var(--accent-pink-deep);
+    box-shadow: 0 0 0 1.5px var(--border), 0 2px 8px rgba(59, 39, 35, 0.1);
+}

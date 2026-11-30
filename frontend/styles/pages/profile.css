@@ -170,3 +170,46 @@ input.profile-short {
     margin-top: 4px;
     font-size: 1.2em;
 }
+
+/* ---------- Soft look ----------
+   A soft panel with thin solid lines, the boxes glowing and lighting pink
+   while typing, − / + round, Save with a soft pink shadow. */
+.profile-card {
+    border: none;
+    border-radius: 20px;
+    box-shadow: var(--panel-soft);
+}
+
+.profile-row {
+    border-bottom: 1.5px solid var(--border);
+}
+
+.profile-input,
+input.profile-input {
+    border: none;
+    border-radius: 14px;
+    box-shadow: var(--glow-warm);
+}
+
+input.profile-input:focus,
+.profile-date:focus-within {
+    box-shadow: var(--glow-pink);
+}
+
+.profile-goal-step,
+.profile-goal-step:active {
+    border: none;
+    border-radius: 50%;
+    background-color: var(--surface);
+    box-shadow: var(--ring-soft);
+}
+
+#profile-goal {
+    border: none;
+}
+
+/* Over components/big-buttons.css. */
+.profile-save.big-btn {
+    border-radius: 16px;
+    box-shadow: var(--soft-btn-shadow) !important;
+}

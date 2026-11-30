@@ -385,3 +385,32 @@
 .modal-field .every-days-row input[type="text"] {
     width: 72px;
 }
+
+/* ---------- Soft look ----------
+   The pop-ups: a rounded card in from the screen's edges, no dark
+   outline; Cancel and the action capsules. */
+.modal-box {
+    box-sizing: border-box;
+    width: calc(100% - 40px);
+    max-width: 440px;
+    min-width: 0;
+    border: none;
+    border-radius: 24px;
+    box-shadow: 0 0 0 1.5px var(--border), 0 16px 40px rgba(59, 39, 35, 0.28);
+}
+
+/* Over components/big-buttons.css. */
+.modal-actions .big-btn {
+    border: none !important;
+    border-radius: 999px;
+}
+
+.modal-actions .big-btn.quiet {
+    border: none !important;
+    background-color: var(--surface);
+    box-shadow: var(--ring-soft) !important;
+}
+
+.modal-actions .modal-confirm {
+    box-shadow: 0 6px 16px rgba(196, 81, 63, 0.3) !important;
+}

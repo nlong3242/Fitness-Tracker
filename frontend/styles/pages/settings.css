@@ -431,3 +431,75 @@ div.perm-row:active {
     stroke-width: 2;
     stroke-linejoin: round;
 }
+
+/* ---------- Soft look ----------
+   No dark outlines (tokens in base/variables.css): the cards soft panels
+   with thin solid lines, the initial in a pink circle, the switches
+   capsules with a round knob, − / + round, the time chips capsules with
+   the chosen one lit pink. */
+.settings-card {
+    border: none;
+    border-radius: 20px;
+    box-shadow: var(--panel-soft);
+}
+
+.settings-row,
+.settings-row:active {
+    border-bottom: 1.5px solid var(--border);
+}
+
+.settings-row:last-child {
+    border-bottom: none;
+}
+
+.rest-length {
+    border-top: 1.5px solid var(--border);
+}
+
+.settings-avatar {
+    border: none;
+    border-radius: 50%;
+    background-color: var(--accent-pink-light);
+    color: var(--accent-pink-deep);
+    box-shadow: 0 0 0 1.5px rgba(184, 102, 90, 0.45);
+}
+
+.settings-switch,
+.settings-switch:active {
+    border: none;
+    border-radius: 999px;
+    box-shadow: inset 0 0 0 1.5px var(--border);
+}
+
+/* No border on the switch now (52×30 inside): a 24px knob sits 3px in
+   from every side, left 3 off and 52 - 3 - 24 = 25 on, as before. */
+.settings-switch-knob {
+    width: 24px;
+    height: 24px;
+    border: none;
+    border-radius: 50%;
+    box-shadow: 0 1px 4px rgba(59, 39, 35, 0.25);
+}
+
+#rest-settings .rest-settings-step,
+#rest-settings .rest-settings-step:active {
+    border: none;
+    border-radius: 50%;
+    background-color: var(--surface);
+    box-shadow: var(--ring-soft);
+}
+
+#rest-settings .rest-timer-chip,
+#focus-time .rest-timer-chip {
+    border: none;
+    border-radius: 999px;
+    background-color: var(--surface);
+    box-shadow: var(--ring-soft);
+}
+
+#rest-settings .rest-timer-chip.mine,
+#focus-time .rest-timer-chip.mine {
+    background-color: var(--accent-pink-light);
+    color: var(--accent-pink-deep);
+    box-shadow: var(--lit-pink);
+}

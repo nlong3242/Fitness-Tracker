@@ -112,3 +112,31 @@
     padding: 14px;
     font-size: 1.1em;
 }
+
+/* ---------- Soft look ----------
+   Sign-in, create account and the first-run setup: a soft panel, the
+   boxes glowing and lighting pink while typing, the button with a soft
+   pink shadow. */
+.auth-panel {
+    border: none;
+    border-radius: 20px;
+    box-shadow: var(--panel-soft);
+}
+
+.auth-field input {
+    border: none;
+    border-radius: 14px;
+    box-shadow: var(--glow-warm);
+}
+
+.auth-field input:focus {
+    border: none;
+    padding: 10px 12px;
+    box-shadow: var(--glow-pink);
+}
+
+/* Over components/big-buttons.css. */
+.auth-submit.big-btn {
+    border-radius: 16px;
+    box-shadow: var(--soft-btn-shadow) !important;
+}

@@ -57,11 +57,13 @@ function wireTimedSets(card, button, workout, exercise, i, columns) {
             const n = (isUnilateral ? rows().filter(r => r.dataset.side === "LEFT").length : rows().length) + 1;
             label = `Set ${n}${isUnilateral ? " · Left" : ""}`;
         }
-        button.innerHTML = `${STOPWATCH_ICON}<span>Time ${label.replace("Set", "set")}</span>`;
+        // A finished workout's: typed, not timed.
+        button.innerHTML = workout.pastSessionId ? "+ Add set"
+            : `${STOPWATCH_ICON}<span>Time ${label.replace("Set", "set")}</span>`;
     }
     function open(row, resume) {
         openSetTimer({
-            row, name: exercise.name, label: labelOf(row), columns, optional,
+            row, name: exercise.name, label: labelOf(row), columns, optional, typed: !!workout.pastSessionId,
             where: { workoutId: workout.id, exerciseId: exercise.id, side: row.dataset.side || null, pos: posOf(row) },
             resume
         });
@@ -108,7 +110,7 @@ export function appendExerciseCard(cards, workout, exercise, i, { saved, elsewhe
     card.dataset.exerciseId = exercise.id;
     // A live set with a time is timed, not typed (setTimer.js).
     const columns = logColumns(exercise.logType);
-    const timedCard = !workout.pastSessionId && columns.includes("time");
+    const timedCard = columns.includes("time");
     if (timedCard) card.classList.add("timed-sets");
     // Under the name: its category and equipment ("Chest · Barbell").
     const sub = [exercise.category ? formatCategoryLabel(exercise.category) : null,

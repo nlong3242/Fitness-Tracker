@@ -107,8 +107,8 @@ export function createInputRow(workout, exercise, exerciseIndex, side, savedSet)
        (components/setTimer.js), not typed: the row shows what's logged as
        one button that opens the panel, and its boxes stay hidden (the panel
        fills them, and they save as typed ones do). Editing a finished
-       workout keeps the boxes. */
-    const timed = !isPast && columns.includes("time");
+       workout too, the panel opening straight into typing. */
+    const timed = columns.includes("time");
     const row = document.createElement("div");
     row.className = "set-input-row" + (timed ? " timed" : "");
     if (side) row.dataset.side = side;

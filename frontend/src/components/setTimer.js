@@ -85,8 +85,11 @@ function keepNumber(input, decimal, max) {
    - columns, optional: the type's (config.js logColumns / optionalColumns).
    - where: { workoutId, exerciseId, side, pos }, kept with the time so a
      reload finds the row again.
-   - resume: what was kept, to carry on from. */
-export function openSetTimer({ row, name, label, columns, optional, where, resume }) {
+   - resume: what was kept, to carry on from.
+   - typed: editing a finished workout. Nothing to time: the panel opens
+     with the time's boxes ready to type and every field, and one button,
+     Save (Add set for a new one). Nothing is kept for a reload. */
+export function openSetTimer({ row, name, label, columns, optional, where, resume, typed }) {
     const prev = row._prev() || null;
     const prevSeconds = prev && prev.durationSeconds ? prev.durationSeconds : null;
     const logged = row.classList.contains("saved");
@@ -110,7 +113,7 @@ export function openSetTimer({ row, name, label, columns, optional, where, resum
         phase = resume.phase;
         startAt = resume.startAt;
         seconds = resume.seconds || 0;
-    } else if (row._draftValues()) {
+    } else if (typed || row._draftValues()) {
         // A logged set (or one typed and not saved): straight to its numbers.
         phase = "done";
         seconds = secondsOf(current);
@@ -121,12 +124,13 @@ export function openSetTimer({ row, name, label, columns, optional, where, resum
     let handle = null;
 
     function save() {
+        if (typed) return;
         writeSaved(phase === "ready" ? null : { ...where, phase, startAt, seconds, values });
     }
 
     handle = openSheet({
-        label: `Time ${name}`,
-        className: "st-sheet",
+        label: typed ? name : `Time ${name}`,
+        className: "st-sheet" + (typed ? " st-typed" : ""),
         html: `
             <div class="st-head">
                 <h2 class="st-title">${escapeHtml(name)}</h2>
@@ -341,6 +345,9 @@ export function openSetTimer({ row, name, label, columns, optional, where, resum
         } else if (phase === "run") {
             actions.innerHTML = `<button type="button" class="big-btn full st-stop" id="st-stop"><span class="st-stop-sq" aria-hidden="true"></span><span>Stop</span></button>`;
             $("#st-stop").onclick = stop;
+        } else if (typed) {
+            actions.innerHTML = `<button type="button" class="big-btn full st-log" id="st-log">${logged ? "Save" : "Add set"}</button>`;
+            $("#st-log").onclick = log;
         } else {
             actions.innerHTML = `
                 <button type="button" class="big-btn quiet st-redo" id="st-redo">Redo</button>
@@ -410,4 +417,7 @@ export function openSetTimer({ row, name, label, columns, optional, where, resum
     if (phase === "lead" && Date.now() >= startAt) phase = "run";
     save();
     render();
+    // Typed: the time's boxes, ready (an optional time left out stays a
+    // "tap it to add one").
+    if (typed && (seconds > 0 || !timeOptional)) setEditing(true);
 }

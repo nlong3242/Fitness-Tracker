@@ -589,3 +589,41 @@
 .bar-chart-goal {
     border-top: 1.5px dashed rgba(184, 102, 90, 0.6);
 }
+
+/* The goal sheet: soft like the Filters and schedule sheets, − / + round,
+   the quick picks capsules with the chosen one lit pink. */
+.sheet.steps-goal-sheet {
+    border: none;
+    border-radius: 24px 24px 0 0;
+    box-shadow: 0 0 0 1.5px var(--border), 0 -8px 28px rgba(59, 39, 35, 0.16);
+}
+
+.steps-goal-sheet .sheet-head {
+    border-bottom: 1.5px solid var(--border);
+}
+
+.steps-goal-btn,
+.steps-goal-btn:active {
+    border: none;
+    border-radius: 50%;
+    background-color: var(--surface);
+    box-shadow: var(--ring-soft);
+    transform: none;
+}
+
+.steps-goal-picks .filter-pill,
+.steps-goal-picks .filter-pill:active {
+    border: none;
+    border-radius: 999px;
+    background-color: var(--surface);
+    color: var(--text-primary);
+    box-shadow: var(--ring-soft);
+    transform: none;
+}
+
+.steps-goal-picks .filter-pill.selected,
+.steps-goal-picks .filter-pill.selected:active {
+    background-color: var(--accent-pink-light);
+    color: var(--accent-pink-deep);
+    box-shadow: var(--lit-pink);
+}

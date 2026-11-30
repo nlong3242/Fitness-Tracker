@@ -503,3 +503,34 @@ div.perm-row:active {
     color: var(--accent-pink-deep);
     box-shadow: var(--lit-pink);
 }
+
+/* A row that can't be used yet (Allowed apps without the iPhone app):
+   faded, without the grey block every disabled button gets. */
+.settings-row:disabled,
+.settings-row:disabled:hover {
+    background: none;
+}
+
+/* The permissions' icons in a soft pink circle, like the initial; the
+   footprints filled rather than outlined. */
+.perm-icon {
+    border: none;
+    border-radius: 50%;
+    background-color: var(--accent-pink-light);
+    box-shadow: 0 0 0 1.5px rgba(184, 102, 90, 0.45);
+}
+
+.perm-icon .perm-fill {
+    fill: var(--text-primary);
+    stroke: none;
+}
+
+.perm-icon .perm-thin {
+    stroke-width: 1.7;
+    stroke-linecap: round;
+}
+
+.perm-icon .perm-hole {
+    fill: var(--accent-pink-light);
+    stroke: none;
+}

@@ -137,3 +137,15 @@
 .action-menu-item.danger {
     color: var(--danger);
 }
+
+/* ---------- Soft look ----------
+   The ⋮ menus: a rounded card with a soft ring and shadow, thin lines. */
+.action-menu {
+    border: none;
+    border-radius: 18px;
+    box-shadow: 0 0 0 1.5px var(--border), 0 10px 28px rgba(59, 39, 35, 0.2);
+}
+
+.action-menu-item {
+    border-bottom: 1.5px solid var(--border);
+}

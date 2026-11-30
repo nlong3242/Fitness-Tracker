@@ -1,12 +1,12 @@
 /* The big buttons: the main action on a card or page (Start, Resume,
    Finish, Save, Allow all, a dialog's choices, a sheet's Done...). Each
    carries the class .big-btn: rounded, with no dark outline and a soft
-   shadow under it instead of the pixel bevel; a press sinks onto the
-   shadow. Their colours and sizes stay their own (pink, green for a
+   blurred shadow under it (the soft look, base/variables.css); a press
+   sinks a little. Their colours and sizes stay their own (pink, green for a
    workout in progress, rust for Delete, cream for the quieter ones).
 
-   .quiet: a cream one, with a thin soft edge so it doesn't melt into the
-   card behind it. .floating: over the page, not on a card, so a longer
+   .quiet: a cream one, with a soft ring so it doesn't melt into the card
+   behind it. .floating: over the page, not on a card, so a longer
    soft shadow too. .full: across its card or sheet.
 
    Loaded after the pages so the shape wins over the base button bevel
@@ -18,13 +18,13 @@
 .big-btn {
     border: none !important;
     border-radius: 12px !important;
-    box-shadow: 0 3px 0 var(--big-btn-shadow, rgba(74, 42, 34, 0.24)) !important;
+    box-shadow: var(--soft-btn-shadow) !important;
     background-image: none !important;
 }
 
 .big-btn:active:not(:disabled) {
-    transform: translateY(3px) !important;
-    box-shadow: none !important;
+    transform: translateY(1px) !important;
+    box-shadow: 0 1px 4px rgba(59, 39, 35, 0.12) !important;
 }
 
 .big-btn:disabled {
@@ -32,14 +32,12 @@
 }
 
 .big-btn.quiet {
-    border: 2px solid var(--frame-soft) !important;
-    box-shadow: 0 2px 0 var(--frame-soft) !important;
+    border: none !important;
+    box-shadow: var(--ring-soft) !important;
 }
 
 .big-btn.floating {
-    box-shadow:
-        0 3px 0 rgba(74, 42, 34, 0.24),
-        0 8px 18px rgba(74, 42, 34, 0.2) !important;
+    box-shadow: 0 6px 18px rgba(184, 102, 90, 0.28), 0 2px 4px rgba(59, 39, 35, 0.08) !important;
 }
 
 .big-btn.full {

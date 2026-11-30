@@ -21,9 +21,18 @@ const INTRO_KEY = "fitness.permissionsIntroSeen";
 
 // Line icons for the first-launch page (24×24, stroked in the text colour).
 const ICONS = {
-    steps: `<path d="M8 3c-2 0-3 3-3 6s1 4 3 4 3-2 3-5-1-5-3-5zM16 9c-2 0-3 2-3 5s1 5 3 5 3-1 3-4-1-6-3-6z"/>`,
+    // Two shoe prints, one a step ahead: each a sole and a heel.
+    steps: `<g class="perm-fill">
+        <g transform="translate(7 11.6) rotate(-8) scale(1.15)"><path d="M0 -4.2c2 0 3.2 1.6 3.2 3.8 0 2.2-1 3.9-2.4 4.4H-0.8c-1.4-0.5-2.4-2.2-2.4-4.4 0-2.2 1.2-3.8 3.2-3.8z"/><rect x="-1.7" y="5.4" width="3.4" height="3.8" rx="1.7"/></g>
+        <g transform="translate(17 5.4) rotate(8) scale(1.15)"><path d="M0 -4.2c2 0 3.2 1.6 3.2 3.8 0 2.2-1 3.9-2.4 4.4H-0.8c-1.4-0.5-2.4-2.2-2.4-4.4 0-2.2 1.2-3.8 3.2-3.8z"/><rect x="-1.7" y="5.4" width="3.4" height="3.8" rx="1.7"/></g>
+    </g>`,
     notify: `<path d="M6 16v-5a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"/>`,
-    focus: `<rect x="6" y="2" width="12" height="20" rx="2"/><path d="M10 11h4v5h-4zM11 11V9a1 1 0 0 1 2 0v2"/>`
+    // A phone with a padlock on its screen: a round shackle over a solid
+    // body with a keyhole.
+    focus: `<rect x="4.5" y="2" width="15" height="20" rx="3"/>
+        <path class="perm-thin" d="M9.6 12V9.8a2.4 2.4 0 0 1 4.8 0V12"/>
+        <rect class="perm-fill" x="8" y="11.6" width="8" height="6.2" rx="1.3"/>
+        <circle class="perm-hole" cx="12" cy="14.7" r="1"/>`
 };
 
 const TICK = `<svg class="perm-tick" viewBox="0 0 14 14" aria-hidden="true"><path d="M2 7l3 3 7-7"/></svg>`;

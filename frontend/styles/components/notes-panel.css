@@ -95,3 +95,26 @@
         background-color: #E9D9C4;
     }
 }
+
+/* ---------- Soft look ----------
+   The notes box: no darker box around it, just the text box (glowing,
+   pink while typing, like the live workout's set boxes) and its buttons
+   on the card. */
+.notes-panel {
+    padding: 4px 0 0;
+    border: none;
+    border-radius: 0;
+    background: none;
+}
+
+.notes-textarea {
+    border: none;
+    border-radius: 14px;
+    box-shadow: var(--glow-warm);
+}
+
+.notes-textarea:focus {
+    border: none;
+    padding: 8px;
+    box-shadow: var(--glow-pink);
+}

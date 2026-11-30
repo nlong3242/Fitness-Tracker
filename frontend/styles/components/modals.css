@@ -414,3 +414,33 @@
 .modal-actions .modal-confirm {
     box-shadow: 0 6px 16px rgba(196, 81, 63, 0.3) !important;
 }
+
+/* The form pop-ups (weigh-in, the exercise popup): the same soft card; the
+   boxes glow and light pink while typing. */
+.modal-form-box {
+    border: none;
+    border-radius: 24px;
+    box-shadow: 0 0 0 1.5px var(--border), 0 16px 40px rgba(59, 39, 35, 0.28);
+}
+
+.modal-field input[type="text"],
+.modal-field input[type="date"],
+.modal-field select,
+.modal-field textarea {
+    border: none;
+    border-radius: 14px;
+    box-shadow: var(--glow-warm);
+}
+
+.modal-field input[type="text"]:focus,
+.modal-field input[type="date"]:focus,
+.modal-field select:focus,
+.modal-field textarea:focus {
+    border: none;
+    padding: 10px 12px;
+    box-shadow: var(--glow-pink);
+}
+
+.modal-field select:focus {
+    padding-right: 36px;
+}

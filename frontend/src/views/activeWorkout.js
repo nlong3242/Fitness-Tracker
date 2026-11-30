@@ -36,6 +36,7 @@ import { resetExercise } from "../components/resetExercise.js";
 import { resetWorkout } from "../components/resetWorkout.js";
 import { escapeHtml, exerciseInitials } from "../utils/format.js";
 import { mountRestTimer, closeRestPanel, stopRest } from "../components/restTimer.js";
+import { resumeSetTimer, clearSetTimer } from "../components/setTimer.js";
 import { mountWorkoutStopwatch } from "../components/workoutStopwatch.js";
 
 /* One exercise visible at a time. The full set of .exercise-card divs is
@@ -497,6 +498,7 @@ export async function startWorkout(workoutId, options) {
         clearStartedWorkout();
         clearDrafts();
         stopRest();
+        clearSetTimer();
         setNavVisible(true);
         onComplete();
     }
@@ -584,6 +586,8 @@ export async function startWorkout(workoutId, options) {
     restoreDrafts();
     const startIndex = workout.exercises.findIndex(e => e.id === (options && options.exerciseId));
     setActive(Math.max(startIndex, 0));
+    // A set being timed before a reload (setTimer.js) opens again.
+    resumeSetTimer(workout.id);
     return true;
 
     /* Typed-but-unsaved values from before a reload go into the first
@@ -654,6 +658,7 @@ export async function startWorkout(workoutId, options) {
             clearStartedWorkout();
             clearDrafts();
             stopRest();
+            clearSetTimer();
             setNavVisible(true);
             onComplete();
             return;
@@ -680,6 +685,7 @@ export async function startWorkout(workoutId, options) {
         clearCurrentSession();
         clearDrafts();
         stopRest();
+        clearSetTimer();
         setNavVisible(true);
         // After the last change Finish makes: Home is ready by Back.
         warmHome();

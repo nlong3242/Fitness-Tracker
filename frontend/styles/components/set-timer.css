@@ -1,0 +1,453 @@
+/* The set timer (components/setTimer.js) and the timed cards it's opened
+   from (components/exerciseCard.js .timed-sets). Loaded after the pages,
+   before the big buttons (whose !important shape it changes where it
+   must). */
+
+/* ---------- A timed card ----------
+   No boxes and no headings: a logged set is one button showing what's
+   logged ("0:45", "4.5 km · 24:10"), green like a logged row's boxes, and
+   a set not logged yet doesn't show at all. */
+.exercise-card .set-input-row.timed .set-input-cell {
+    display: none;
+}
+
+.exercise-card .set-input-row.timed:not(.has-values):not(.saved):not(.save-failed),
+.exercise-card.timed-sets .set-header-row {
+    display: none;
+}
+
+.exercise-card .set-timed-show,
+.exercise-card .set-timed-show:active {
+    flex: 1;
+    min-width: 0;
+    height: 54px;
+    padding: 0 14px;
+    border: none;
+    border-radius: 14px;
+    background: var(--input-bg);
+    color: var(--text-primary);
+    box-shadow: var(--glow-warm);
+    font-size: 1.15em;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    transform: none;
+}
+
+.exercise-card .set-input-row.timed.saved .set-timed-show {
+    background: #F5FAF0;
+    color: var(--action-text);
+    box-shadow: var(--glow-green);
+}
+
+.exercise-card .set-input-row.timed.save-failed .set-timed-show {
+    box-shadow: 0 0 0 2px var(--danger);
+}
+
+/* "⏱ Time set 2": the card's way to a new set, in the + Add look. */
+.exercise-card .add-set-btn.time-set-btn,
+.exercise-card .add-set-btn.time-set-btn:active {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 52px;
+    border: none;
+    border-radius: 16px;
+    background: rgba(255, 250, 242, 0.55);
+    box-shadow: 0 0 0 1.5px rgba(184, 102, 90, 0.45);
+    font-size: 1em;
+}
+
+.exercise-card .time-set-btn svg {
+    width: 18px;
+    height: 18px;
+    flex: none;
+}
+
+/* ---------- The sheet ---------- */
+.sheet.st-sheet {
+    border: none;
+    border-radius: 24px 24px 0 0;
+    box-shadow: 0 0 0 1.5px var(--border), 0 -8px 28px rgba(59, 39, 35, 0.16);
+    text-align: center;
+}
+
+.st-head {
+    margin-top: 2px;
+}
+
+.st-title {
+    margin: 0;
+    font-size: 1.45em;
+    line-height: 1.15;
+}
+
+.st-sub {
+    margin: 4px 0 0;
+    color: var(--text-muted);
+    font-size: 0.95em;
+}
+
+/* The dial: the time big in a glowing circle; a ring round it fills
+   toward last time's time while it counts. */
+.st-dial {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: min(210px, 52vw);
+    aspect-ratio: 1;
+    margin: 20px auto 14px;
+    border-radius: 50%;
+    background: var(--input-bg);
+    box-shadow: 0 0 0 2px #E6D3C2, 0 0 14px 2px rgba(205, 174, 158, 0.35);
+}
+
+.st-dial.run {
+    box-shadow: 0 0 0 3px var(--accent-pink-deep), 0 0 24px 4px rgba(184, 102, 90, 0.3);
+}
+
+.st-dial.ahead {
+    box-shadow: 0 0 0 3px #7FAE6E, 0 0 24px 4px rgba(127, 174, 110, 0.4);
+}
+
+.st-arc {
+    position: absolute;
+    inset: -10px;
+    width: calc(100% + 20px);
+    height: calc(100% + 20px);
+    transform: rotate(-90deg);
+    pointer-events: none;
+}
+
+.st-arc circle {
+    fill: none;
+    stroke-width: 2;
+}
+
+.st-arc-track {
+    stroke: transparent;
+}
+
+.st-dial.run .st-arc-track {
+    stroke: #EAD8CB;
+}
+
+.st-arc-fill {
+    stroke: var(--accent-pink-deep);
+    stroke-linecap: round;
+    transition: stroke-dasharray 0.25s linear;
+}
+
+.st-dial.ahead .st-arc-fill {
+    stroke: #7FAE6E;
+}
+
+.st-dial:not(.run) .st-arc-fill {
+    stroke: transparent;
+}
+
+.st-time,
+.st-time:active {
+    padding: 4px 10px;
+    border: none;
+    border-radius: 14px;
+    background: none;
+    box-shadow: none;
+    color: var(--text-primary);
+    font-family: inherit;
+    font-size: 3.2em;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+    transform: none;
+    cursor: default;
+}
+
+.st-dial.run .st-time {
+    color: var(--accent-pink-deep);
+}
+
+.st-dial.ahead .st-time {
+    color: #3F6E38;
+}
+
+/* Stopped: the time can be tapped to type a correction. */
+.st-time.editable {
+    cursor: pointer;
+    text-decoration: underline dotted 2px;
+    text-decoration-color: #D9C2B2;
+    text-underline-offset: 8px;
+}
+
+@media (hover: hover) {
+    .st-time:hover {
+        background: none;
+    }
+}
+
+.st-edit {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 1.6em;
+}
+
+.st-edit[hidden] {
+    display: none;
+}
+
+.st-edit input {
+    width: 64px;
+    height: 56px;
+    box-sizing: border-box;
+    border: none;
+    border-radius: 14px;
+    background: #fff;
+    color: var(--text-primary);
+    font: inherit;
+    text-align: center;
+    box-shadow: var(--glow-pink);
+}
+
+.st-edit input:focus {
+    outline: none;
+}
+
+/* Last time, and how this one compares: a capsule under the dial, big
+   enough to read at a glance; green once past last time. */
+/* Each part centred on the capsule's middle (the bigger time would
+   otherwise sit the words on its baseline, low in the capsule). */
+.st-line {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.3em;
+    width: fit-content;
+    max-width: 100%;
+    box-sizing: border-box;
+    min-height: 1.3em;
+    margin: 0 auto 18px;
+    padding: 9px 18px;
+    border-radius: 999px;
+    background: var(--accent-pink-light);
+    color: var(--text-primary);
+    font-size: 1.12em;
+    line-height: 1.25;
+}
+
+.st-line:empty {
+    visibility: hidden;
+}
+
+.st-line b {
+    line-height: 1;
+    font-weight: normal;
+    font-size: 1.15em;
+    color: var(--accent-pink-deep);
+}
+
+.st-line.ahead {
+    background: #E4F0DC;
+}
+
+.st-line.ahead b {
+    color: #3F6E38;
+}
+
+/* Weight before Start, distance after Stop. */
+.st-field {
+    display: block;
+    margin: 0 0 14px;
+    text-align: left;
+}
+
+.st-field[hidden] {
+    display: none;
+}
+
+.st-field-label {
+    display: block;
+    margin: 0 2px 8px;
+    font-size: 0.78em;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+}
+
+.st-field-box {
+    display: flex;
+    align-items: center;
+    height: 52px;
+    padding: 0 14px;
+    border-radius: 14px;
+    background: var(--input-bg);
+    box-shadow: var(--glow-warm);
+}
+
+.st-field-box:focus-within {
+    background: #fff;
+    box-shadow: var(--glow-pink);
+}
+
+.st-field-box input {
+    flex: 1;
+    min-width: 0;
+    height: 100%;
+    padding: 0;
+    border: none;
+    background: none;
+    color: var(--text-primary);
+    font: inherit;
+    font-size: 1.2em;
+    box-shadow: none;
+}
+
+.st-field-box input:focus {
+    outline: none;
+    border: none;
+    box-shadow: none;
+}
+
+.st-field-unit {
+    color: var(--text-muted);
+}
+
+.st-error {
+    margin: -4px 0 12px;
+    color: var(--danger);
+    font-size: 0.9em;
+}
+
+.st-error[hidden] {
+    display: none;
+}
+
+.st-actions {
+    display: flex;
+    gap: 10px;
+}
+
+/* Over big-buttons.css (.big-btn.full is a block, loaded later). */
+.st-sheet .st-actions .big-btn {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    min-height: 56px;
+    margin: 0;
+    font-size: 1.15em;
+}
+
+.st-sheet .st-actions .big-btn.quiet {
+    background-color: var(--surface);
+    color: var(--text-primary);
+}
+
+.st-actions .big-btn svg {
+    width: 20px;
+    height: 20px;
+}
+
+.st-sheet .st-actions .big-btn.st-stop {
+    background-color: var(--accent-pink-deep);
+    color: #fff;
+}
+
+.st-stop-sq {
+    flex: none;
+    width: 14px;
+    height: 14px;
+    border-radius: 3px;
+    background: #fff;
+}
+
+.st-type,
+.st-type:active {
+    margin: 12px auto 0;
+    padding: 6px 10px;
+    border: none;
+    background: none;
+    box-shadow: none;
+    color: var(--text-muted);
+    font-size: 0.9em;
+    text-decoration: underline;
+    transform: none;
+}
+
+.st-type[hidden] {
+    display: none;
+}
+
+@media (hover: hover) {
+    .st-type:hover {
+        background: none;
+        color: var(--text-primary);
+    }
+}
+
+/* ---------- The 3, 2, 1 ----------
+   Over everything, the page dimmed and blurred: big enough to read from
+   the floor. */
+.st-lead {
+    position: fixed;
+    inset: 0;
+    z-index: 2100;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 18px;
+    background: rgba(59, 39, 35, 0.72);
+    -webkit-backdrop-filter: blur(3px);
+    backdrop-filter: blur(3px);
+    color: #fff;
+    animation: st-lead-in 0.15s ease-out;
+}
+
+.st-lead-ring {
+    display: grid;
+    place-items: center;
+    width: 200px;
+    height: 200px;
+    border-radius: 50%;
+    background: var(--surface);
+    color: var(--accent-pink-deep);
+    box-shadow: 0 0 0 6px var(--accent-pink-deep), 0 0 40px 6px rgba(184, 102, 90, 0.45);
+    font-size: 6em;
+    line-height: 1;
+}
+
+.st-lead-title {
+    margin: 0;
+    color: #fff;
+    font-size: 1.5em;
+}
+
+.st-lead-sub {
+    margin: -10px 0 0;
+    opacity: 0.85;
+}
+
+.st-lead-cancel,
+.st-lead-cancel:active {
+    margin-top: 18px;
+    padding: 10px 26px;
+    border: none;
+    border-radius: 999px;
+    background: rgba(255, 250, 242, 0.18);
+    color: #fff;
+    box-shadow: 0 0 0 1.5px rgba(255, 250, 242, 0.5);
+    transform: none;
+}
+
+@keyframes st-lead-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .st-lead { animation: none; }
+    .st-arc-fill { transition: none; }
+}

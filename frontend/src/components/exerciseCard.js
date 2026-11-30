@@ -3,6 +3,9 @@ import { showExerciseReadOnlyModal } from "./modals.js";
 import { createNotesPanel } from "./notesPanel.js";
 import { createMoreButton } from "./actionMenu.js";
 import { escapeHtml, formatShortDate, formatCategoryLabel } from "../utils/format.js";
+import { logColumns, optionalColumns } from "../config.js";
+import { openSetTimer } from "./setTimer.js";
+import { STOPWATCH_ICON } from "./restTimer.js";
 
 /* An exercise's card on the set-logging page, shared by the live workout
    (views/activeWorkout.js) and editing a finished one (views/editSession.js). */
@@ -26,6 +29,71 @@ export function loggedSetsGo(n, name) {
         : `The ${n} sets you logged for ${name} are deleted.`;
 }
 
+/* A timed card (Plank, a run, a carry): its rows show only what's logged
+   (setInputRow.js .timed); "⏱ Time set n" opens the set timer for the
+   first set not logged yet, adding one when there's none, and a logged
+   set's row opens it to change that set. card._resumeTimer(saved) opens
+   it again on the set it was timing (setTimer.js resumeSetTimer). */
+function wireTimedSets(card, button, workout, exercise, i, columns) {
+    const isUnilateral = exercise.unilateral === true;
+    const optional = optionalColumns(exercise.logType);
+    const container = () => document.getElementById("sets-" + i);
+    const rows = () => Array.from(container().children).filter(c => !c.classList.contains("set-header-row"));
+    const isFree = r => !r.classList.contains("saved") && !r.classList.contains("has-values")
+        && !r.classList.contains("save-failed");
+    // Its place among its side's rows (from 0), and its name: "Set 2 · Left".
+    const posOf = r => rows().filter(x => (x.dataset.side || null) === (r.dataset.side || null)).indexOf(r);
+    const labelOf = r => `Set ${posOf(r) + 1}${r.dataset.side ? (r.dataset.side === "LEFT" ? " · Left" : " · Right") : ""}`;
+
+    function nextRow() {
+        return rows().find(isFree) || null;
+    }
+    function refresh() {
+        const next = nextRow();
+        let label;
+        if (next) {
+            label = labelOf(next);
+        } else {
+            const n = (isUnilateral ? rows().filter(r => r.dataset.side === "LEFT").length : rows().length) + 1;
+            label = `Set ${n}${isUnilateral ? " · Left" : ""}`;
+        }
+        button.innerHTML = `${STOPWATCH_ICON}<span>Time ${label.replace("Set", "set")}</span>`;
+    }
+    function open(row, resume) {
+        openSetTimer({
+            row, name: exercise.name, label: labelOf(row), columns, optional,
+            where: { workoutId: workout.id, exerciseId: exercise.id, side: row.dataset.side || null, pos: posOf(row) },
+            resume
+        });
+    }
+
+    button.classList.add("time-set-btn");
+    button.onclick = function() {
+        let row = nextRow();
+        if (!row) {
+            const c = container();
+            if (isUnilateral) {
+                c.appendChild(createInputRow(workout, exercise, i, "LEFT"));
+                c.appendChild(createInputRow(workout, exercise, i, "RIGHT"));
+            } else {
+                c.appendChild(createInputRow(workout, exercise, i, null));
+            }
+            updateHeaderVisibility(i);
+            renumberSetRows(i, exercise);
+            row = nextRow();
+        }
+        if (row) open(row);
+    };
+    card.addEventListener("setrowchange", refresh);
+    card.addEventListener("opentimer", e => open(e.detail.row));
+    card._resumeTimer = function(saved) {
+        const row = rows().filter(r => (r.dataset.side || null) === (saved.side || null))[saved.pos];
+        if (!row) return false;
+        open(row, saved);
+        return true;
+    };
+}
+
 /* Builds the card into cards (it must be on the page before its rows are
    numbered): the title (tap for details), an optional ⋮ (menu() returns its
    items), the "Last time: from …" note when the hints are from elsewhere,
@@ -37,6 +105,11 @@ export function appendExerciseCard(cards, workout, exercise, i, { saved, elsewhe
 
     const card = document.createElement("div");
     card.className = "exercise-card";
+    card.dataset.exerciseId = exercise.id;
+    // A live set with a time is timed, not typed (setTimer.js).
+    const columns = logColumns(exercise.logType);
+    const timedCard = !workout.pastSessionId && columns.includes("time");
+    if (timedCard) card.classList.add("timed-sets");
     // Under the name: its category and equipment ("Chest · Barbell").
     const sub = [exercise.category ? formatCategoryLabel(exercise.category) : null,
         exercise.equipment && exercise.equipment !== "None" ? exercise.equipment : null].filter(Boolean).join(" · ");
@@ -86,6 +159,7 @@ export function appendExerciseCard(cards, workout, exercise, i, { saved, elsewhe
     };
 
     card.querySelector(".exercise-sets-box").appendChild(addSetBtn);
+    if (timedCard) wireTimedSets(card, addSetBtn, workout, exercise, i, columns);
     // Notes in their box: "Notes  Add a note  ›", or the note itself.
     const notes = createNotesPanel(exercise);
     notes.querySelector(".notes-toggle-btn").innerHTML =

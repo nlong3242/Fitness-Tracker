@@ -101,13 +101,20 @@ export function createInputRow(workout, exercise, exerciseIndex, side, savedSet)
     const columns = logColumns(exercise.logType);
     const optional = optionalColumns(exercise.logType);
     const optionalTime = optional.includes("time");
+    /* A live set with a time is timed in the set timer's panel
+       (components/setTimer.js), not typed: the row shows what's logged as
+       one button that opens the panel, and its boxes stay hidden (the panel
+       fills them, and they save as typed ones do). Editing a finished
+       workout keeps the boxes. */
+    const timed = !isPast && columns.includes("time");
     const row = document.createElement("div");
-    row.className = "set-input-row";
+    row.className = "set-input-row" + (timed ? " timed" : "");
     if (side) row.dataset.side = side;
     row._savedSet = null;
     row._columns = columns;
     row.innerHTML = `
         <div class="set-input-num"></div>
+        ${timed ? `<button type="button" class="set-timed-show"></button>` : ""}
         ${columns.map(cellHtml).join("")}
         <button class="set-input-retry" aria-label="Retry">&#8635;</button>
         <button class="set-input-cancel">&#10005;</button>
@@ -209,6 +216,27 @@ export function createInputRow(workout, exercise, exerciseIndex, side, savedSet)
         row.classList.add("saved");
     }
     refreshTapState();
+
+    /* A timed row's button: what's in its boxes, "100 kg · 40 m · 0:45",
+       "4.5 km · 24:10", "0:45" ("no time" for an optional one left out). */
+    const timedShow = row.querySelector(".set-timed-show");
+    function refreshTimedShow() {
+        if (!timedShow) return;
+        const parts = [];
+        if (boxes.w && val("w") !== "") parts.push(`${val("w")} kg`);
+        if (boxes.mt && val("mt") !== "") parts.push(`${val("mt")} m`);
+        if (boxes.km && val("km") !== "") parts.push(`${val("km")} km`);
+        if (filled("time")) parts.push(formatSeconds(Number(val("m") || 0) * 60 + Number(val("s") || 0)));
+        else if (optionalTime && parts.length) parts.push("no time");
+        timedShow.textContent = parts.join(" · ");
+        row.classList.toggle("has-values", row._draftValues() !== null);
+    }
+    if (timedShow) {
+        timedShow.onclick = function() {
+            row.dispatchEvent(new CustomEvent("opentimer", { bubbles: true, detail: { row } }));
+        };
+    }
+    row._timed = timed;
 
     for (const box of Object.values(boxes)) {
         box.addEventListener("wheel", function() { this.blur(); });
@@ -314,6 +342,8 @@ export function createInputRow(workout, exercise, exerciseIndex, side, savedSet)
         return Object.keys(d).length ? d : null;
     };
 
+    refreshTimedShow();
+
     // Restore a draft into this (unsaved) row; a complete one was a failed
     // save, so it is retried.
     row._applyDraft = function(d) {
@@ -333,8 +363,22 @@ export function createInputRow(workout, exercise, exerciseIndex, side, savedSet)
         refreshKmBox();
         refreshTimeBoxes();
         refreshTapState();
+        refreshTimedShow();
         saveDraft();
+        // The card's "Time set n" follows (exerciseCard.js).
+        row.dispatchEvent(new Event("setrowchange", { bubbles: true }));
     }
+
+    /* From the set timer's panel: the row's boxes become values (the box
+       keys; "" or missing is empty) and it saves as if typed. */
+    row._logValues = function(values) {
+        for (const key of Object.keys(boxes)) boxes[key].value = values[key] ?? "";
+        onInputChange();
+        return persist();
+    };
+    // The row's last-time set (its hint), and its boxes' values.
+    row._prev = () => lookupPrev();
+    row._values = () => Object.fromEntries(Object.keys(boxes).map(k => [k, boxes[k].value]));
 
     /* Plain text boxes (so tapping in puts the cursor at the end, see
        utils/caretAtEnd.js), kept to numbers: weight and km take one decimal
@@ -688,4 +732,5 @@ export function renumberSetRows(exerciseIndex, exercise) {
             if (child._updateDeltas) child._updateDeltas();
         }
     }
+    container.dispatchEvent(new Event("setrowchange", { bubbles: true }));
 }

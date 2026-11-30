@@ -45,6 +45,9 @@
 @import url("./pages/active-workout.css");
 @import url("./pages/summary.css");
 
+/* The set timer and timed cards (components/set-timer.css). */
+@import url("./components/set-timer.css");
+
 /* The big buttons' shape, over the pages' own (components/big-buttons.css). */
 @import url("./components/big-buttons.css");
 

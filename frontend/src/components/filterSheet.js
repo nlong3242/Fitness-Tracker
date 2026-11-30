@@ -35,10 +35,12 @@ export const FILTER_ICON = pixelArt([
    outside, Esc, a drag down (from anywhere on it, except on parts matching
    noDragFrom, e.g. rows that are dragged to reorder) or close().
    fill(backdrop, close) fills it in before it's measured and shown;
-   onClose() runs as it goes. className is added to the sheet. Returns
+   onClose() runs as it goes. className is added to the sheet. While
+   canClose() says false (a set being timed), the handle, a tap outside,
+   Esc and a drag do nothing; close() still closes it. Returns
    { backdrop, sheet, close, refit } (refit: after its contents change
    size, so a too-tall body scrolls). */
-export function openSheet({ label, html, className, fill, noDragFrom, onClose }) {
+export function openSheet({ label, html, className, fill, noDragFrom, onClose, canClose }) {
     const backdrop = document.createElement("div");
     backdrop.className = "sheet-backdrop";
     backdrop.innerHTML = `
@@ -49,9 +51,11 @@ export function openSheet({ label, html, className, fill, noDragFrom, onClose })
     `;
     const sheet = backdrop.querySelector(".sheet");
     if (fill) fill(backdrop, close);
-    backdrop.querySelector(".sheet-handle").onclick = function() { close(); };
-    backdrop.onclick = function(e) { if (e.target === backdrop) close(); };
-    function onKey(e) { if (e.key === "Escape") close(); }
+    const closable = () => !canClose || canClose();
+    function closeByHand() { if (closable()) close(); }
+    backdrop.querySelector(".sheet-handle").onclick = closeByHand;
+    backdrop.onclick = function(e) { if (e.target === backdrop) closeByHand(); };
+    function onKey(e) { if (e.key === "Escape") closeByHand(); }
     document.addEventListener("keydown", onKey);
     document.body.appendChild(backdrop);
     function refit() {
@@ -70,6 +74,7 @@ export function openSheet({ label, html, className, fill, noDragFrom, onClose })
         // A body too tall to fit scrolls instead; then only the top drags.
         if (sheet.classList.contains("scrolls") && e.target.closest(".sheet-body")) return;
         if (noDragFrom && e.target.closest(noDragFrom)) return;
+        if (!closable()) return;
         drag = { id: e.pointerId, y: e.clientY, moved: false, dy: 0, samples: [{ y: e.clientY, t: e.timeStamp }] };
     });
     sheet.addEventListener("pointermove", function(e) {

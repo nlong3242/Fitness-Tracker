@@ -17,35 +17,45 @@ import { setRoute } from "../router.js";
 import { bodyWeightInRange, BODY_WEIGHT_RANGE_SHORT } from "../config.js";
 import { healthAvailable, stepsAsked, askForSteps, recentSteps, loadStepGoals, currentStepGoal } from "../utils/steps.js";
 
-// Bathroom scale: rose platform, readout window with a needle, feet.
 // The ▶ on a Start button (components/big-buttons.css .play-glyph).
 const PLAY = `<svg class="play-glyph" viewBox="0 0 10 12" aria-hidden="true"><path d="M0 0v12l10-6z"/></svg>`;
 
+// A digital bathroom scale from above: rounded corners, a readout at the
+// top with pink digits, and two foot pads.
 const SCALE = pixelArt([
-    ".oooooooooooo.",
-    "offffffffffffo",
-    "offfoooooofffo",
-    "offfodnndofffo",
-    "offfoddddofffo",
-    "offfoooooofffo",
-    "offffffffffffo",
-    "offffffffffffo",
-    "osssssssssssso",
-    ".oooooooooooo.",
-    ".oo........oo.",
+    "..oooooooooooo..",
+    ".offffffffffffo.",
+    "offfoooooooofffo",
+    "offfodndnndofffo",
+    "offfoooooooofffo",
+    "offffffffffffffo",
+    "offsssffffsssffo",
+    "offsssffffsssffo",
+    "offsssffffsssffo",
+    "offsssffffsssffo",
+    ".offffffffffffo.",
+    "..oooooooooooo..",
 ], { o: "#3B2723", f: "#E8B4A4", s: "#D29C8B", d: "#FFFDF8", n: "#B8665A" }, "home-tile-icon");
 
+// A running shoe, toe to the right: a padded heel collar, the tongue the
+// highest point, laces stepping down to a rounded toe, forward-leaning
+// stripes, a deeper rose along the bottom and heel, and a chunky off-white
+// sole. 12 pixels tall like the scale, so the two tiles share a pixel size.
 const SNEAKER = pixelArt([
-    "....ooo.......",
-    "...offo.......",
-    "...offfoo.....",
-    "..offwfffoo...",
-    "..offwfffffoo.",
-    ".offfffffffffo",
-    "oooooooooooooo",
-    "owwwwwwwwwwwwo",
-    "oooooooooooooo",
-], { o: "#3B2723", f: "#E8B4A4", w: "#FBF5EA" }, "home-tile-icon");
+    "........oooo............",
+    ".oooo..ollllo...........",
+    "olllloooffllwoo.........",
+    "omfffffffffwflwoo.......",
+    "omfffnfffnfffwflwoo.....",
+    "ommfnfffnffffffffffoo...",
+    "ommnmmmnmmmmmmmmmmmmmmo.",
+    "osssssssssssssssssssssso",
+    "oWWWWWWWWWWWWWWWWWWWWWWo",
+    "oWWeWWWeWWWeWWWeWWWeWWWo",
+    ".oWWWWWWWWWWWWWWWWWWWWo.",
+    "..oooooooooooooooooooo..",
+], { o: "#3B2723", f: "#E8B4A4", l: "#F2CDBF", m: "#CC8B78", s: "#D29C8B", n: "#B8665A", w: "#FBF5EA",
+     W: "#F7EFE6", e: "#E6D3C2" }, "home-tile-icon");
 
 // Settings: a line gear in the tab bar icons' style, 8 squared teeth
 // round a ring with a hole in the middle, drawn from points so it's even.

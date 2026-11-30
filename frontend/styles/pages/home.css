@@ -587,9 +587,10 @@
     min-width: 0;
 }
 
+/* Both 12 pixels tall: 2px a pixel, so the scale and the shoe match. */
 .home-tile-icon {
     flex: 0 0 auto;
-    height: 30px;
+    height: 24px;
     width: auto;
 }
 

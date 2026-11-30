@@ -84,13 +84,50 @@ function scheduleSheet(label, html, setup) {
             fill: function(backdrop, close) {
                 // Sized to what the keyboard leaves showing, like the pop-ups.
                 backdrop.classList.add("sch-backdrop");
-                setup(backdrop.querySelector(".sheet"), function(result) {
+                const sheet = backdrop.querySelector(".sheet");
+                setup(sheet, function(result) {
                     finish(result);
                     close();
                 }, function() { if (handle) handle.refit(); });
+                keepTypingInView(sheet);
             },
             onClose: function() { finish(null); }
         });
+    });
+}
+
+/* While a box is typed in (the note, Every n days), the keyboard leaves
+   the sheet little room: the line saying what will happen hides (.typing)
+   and the box is scrolled into view in the sheet's body, again each time
+   the keyboard changes what's showing. */
+function keepTypingInView(sheet) {
+    const body = sheet.querySelector(".sheet-body");
+    if (!body) return;
+    const typed = el => el && body.contains(el) && el.matches("textarea, input:not([type=date])");
+    function reveal() {
+        const el = document.activeElement;
+        if (!typed(el)) return;
+        const b = body.getBoundingClientRect();
+        const r = el.getBoundingClientRect();
+        const room = 12; // its glow
+        if (r.bottom + room > b.bottom) body.scrollTop += r.bottom + room - b.bottom;
+        else if (r.top - room < b.top) body.scrollTop -= b.top - (r.top - room);
+    }
+    const vv = window.visualViewport;
+    function onResize() {
+        if (!sheet.isConnected) { vv.removeEventListener("resize", onResize); return; }
+        requestAnimationFrame(reveal);
+    }
+    if (vv) vv.addEventListener("resize", onResize);
+    sheet.addEventListener("focusin", function(e) {
+        if (!typed(e.target)) return;
+        sheet.classList.add("typing");
+        requestAnimationFrame(reveal);
+        // iOS slides the keyboard up after the focus.
+        setTimeout(reveal, 350);
+    });
+    sheet.addEventListener("focusout", function() {
+        sheet.classList.remove("typing");
     });
 }
 

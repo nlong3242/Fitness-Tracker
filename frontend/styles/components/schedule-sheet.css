@@ -446,3 +446,19 @@
     height: 22px;
     color: var(--accent-pink-deep);
 }
+
+/* Typing (scheduleSheets.js keepTypingInView): the keyboard leaves little
+   room, so the line saying what will happen hides and the gap under the
+   button (kept for the home indicator, under the keyboard now) shrinks. */
+.sheet.sch-sheet.typing {
+    padding-bottom: 12px;
+}
+
+.sch-sheet.typing .sch-summary {
+    display: none;
+}
+
+/* The summary's room above the button, kept. */
+.sch-sheet.typing .sch-go {
+    margin-top: 12px;
+}

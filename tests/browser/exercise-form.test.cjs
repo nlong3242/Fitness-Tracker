@@ -1,7 +1,8 @@
 /* New / Edit Exercise as a screen (views/exerciseEdit.js,
    pages/exercise-form.css): no card, small capital labels, drop-downs as
-   boxes at the end of their rows, Create / Save kept at the bottom on a
-   page-like strip. Cues have a page of their own: a box per cue
+   boxes at the end of their rows, Cancel and the title pinned, Create /
+   Save floating in (raised, the page fading under it) only once the name
+   and category are in. Cues have a page of their own: a box per cue
    ("Cue #1"...), each with an ✕, + Add cue, Return starts the next one,
    pasted lines split into boxes, up to 10; ‹ Back returns to the form as
    it was, listing the cues, with Edit cues. Saved as one cue a line. */
@@ -40,35 +41,36 @@ run({ prefix: "exform", workoutName: "Form Day", exercises: 1 }, "#/home", async
         look.upper === "uppercase" && look.sections.join("|") === "Logging|Details · optional|Cues · optional", look.sections.join("|"));
     check("rows: Logged as, Unilateral, Type; muscles and equipment are boxes",
         look.rows.join("|") === "Logged as|Unilateral|Type" && look.cards.join("|") === "Primary muscle groups|Secondary muscle groups|Equipment"
-        && look.equipment === "Select equipment" && !look.select, JSON.stringify(look));
+        && look.equipment === "None" && !look.select, JSON.stringify(look));
     check("cues are a + Add cues button, not a text box", look.cuesBtn === "+ Add cues" && !look.textarea, look.cuesBtn);
 
-    // The button stays at the bottom, on a strip painted like the page.
-    const strip = () => page.evaluate(() => {
-        const f = document.querySelector(".exe-save-footer");
-        const b = document.getElementById("exe-save-btn").getBoundingClientRect();
-        const fr = f.getBoundingClientRect();
-        const [px, py] = getComputedStyle(f).backgroundPosition.split(" ").map(parseFloat);
-        const mod = v => ((Math.round(v) % 28) + 28) % 28;
-        const under = document.elementFromPoint(window.innerWidth / 2, fr.top + 4);
-        return { bottom: Math.round(fr.bottom) === window.innerHeight, btnShown: b.bottom <= window.innerHeight && b.top > 0,
-                 gridOk: mod(fr.left + px) === 0 && mod(fr.top + py) === 0, covers: !!under && !!under.closest(".exe-save-footer"),
-                 top: Math.round(b.top) };
+    // Create floats in only once the name and category are in.
+    const dock = () => page.evaluate(() => {
+        const d = document.getElementById("exe-dock"), r = d.getBoundingClientRect();
+        const fade = getComputedStyle(document.querySelector("#app-content .picker-fade")).opacity;
+        return { shown: d.classList.contains("shown") && getComputedStyle(d).visibility === "visible",
+                 gap: Math.round(innerHeight - r.bottom), top: Math.round(r.top), fade };
     });
-    const atTop = await strip();
+    const waitStill = () => t.waitFor(() => document.getAnimations().every(a => a.playState !== "running"));
+    let d = await dock();
+    check("nothing filled in: no Create button, no fade", !d.shown && d.fade === "0", JSON.stringify(d));
+    await page.type("#exe-name", "Aaa Form Row");
+    await waitStill();
+    check("a name alone: still no button", !(await dock()).shown);
+    await page.click('[data-category="BACK"]');
+    await waitStill();
+    d = await dock();
+    check("name and category in: Create floats in, raised, the page fading under it",
+        d.shown && d.gap >= 30 && d.gap <= 60 && d.fade === "1", JSON.stringify(d));
+    await t.shot("exercise-form-dock");
     await page.evaluate(() => document.getElementById("app-scroll").scrollTo(0, 5000));
     await t.settle();
-    const atBottom = await strip();
-    check("Create Exercise stays at the bottom on a page-like strip while scrolling",
-        atTop.bottom && atTop.btnShown && atTop.gridOk && atTop.covers && atBottom.top === atTop.top,
-        JSON.stringify({ atTop, atBottom }));
     const lastClear = await page.evaluate(() => document.getElementById("exe-cues-btn").getBoundingClientRect().bottom
-        <= document.querySelector(".exe-save-footer").getBoundingClientRect().top);
-    check("scrolled down, + Add cues clears the strip", lastClear);
-
+        <= document.getElementById("exe-dock").getBoundingClientRect().top);
+    check("scrolled down, + Add cues clears the button", lastClear);
+    const head = await page.evaluate(() => Math.round(document.querySelector(".exe-head").getBoundingClientRect().top));
+    check("Cancel and the title stay pinned", head <= 0, head);
     await page.evaluate(() => document.getElementById("app-scroll").scrollTo(0, 0));
-    await page.type("#exe-name", "Aaa Form Row");
-    await page.click('[data-category="BACK"]');
     await tapClear("#exe-primary-btn");
     await page.waitForSelector(".pick-btn");
     await page.evaluate(() => document.querySelector('.pick-btn[data-choice="Lats"]').click());

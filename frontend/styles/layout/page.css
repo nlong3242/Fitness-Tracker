@@ -323,3 +323,15 @@ body.swipe-left #app-scroll.swipe-back {
 .form-save-btn {
     margin-top: 6px;
 }
+
+
+/* Over soft panels (the exercise form, the live workout), whose soft ring
+   sits just outside them: the pinned top is a little wider than the page,
+   so a panel going under it doesn't show its ring past the top's sides. */
+.pinned-head.exe-head,
+#live-head.pinned-head {
+    margin-left: -4px;
+    margin-right: -4px;
+    padding-left: 4px;
+    padding-right: 4px;
+}

@@ -9,7 +9,7 @@ import {
     updateWorkoutExercise
 } from "../api.js";
 import { escapeHtml, formatCategoryLabel } from "../utils/format.js";
-import { alignPageStrips } from "../utils/pageStrip.js";
+import { alignPageStrips, alignPinnedHead } from "../utils/pageStrip.js";
 import { setRoute } from "../router.js";
 import { renderExercisePage } from "./exercisePage.js";
 
@@ -112,10 +112,12 @@ export function renderExerciseCreatePage(opts) {
    fills in the handlers. Save is off until the name and category are set
    and (unless alwaysSavable) something changed; onSave throwing shows an
    error and lets the user try again.
-   Laid out as a screen, not a card: Name and Category, then rows under
-   small headings (Logging, Details), each drop-down a small box at the
-   row's right end; Cues open a page of their own (openCuesPage); the
-   Create / Save button stays at the bottom on a .page-strip. */
+   Laid out as a screen, not a card, under a pinned Cancel and title:
+   Name and Category, then soft panels of rows under small headings
+   (Logging; Details: the muscles and equipment, each a row opening its
+   pick page, and Type), each drop-down a small box at the row's right
+   end; Cues open a page of their own (openCuesPage). Create / Save floats
+   in at the bottom, as the picker's Add does, once it can be pressed. */
 function renderExerciseForm(cfg) {
     /* Primary and secondary muscle groups, each a list picked on a page of
        its own (openMusclesPage). Read into the list's spelling ("tris" →
@@ -145,11 +147,15 @@ function renderExerciseForm(cfg) {
         ? [...EQUIPMENT, original.equipment] : EQUIPMENT;
 
     const container = document.getElementById("app-content");
+    // ‹ Cancel and the title stay put while the form scrolls under them
+    // (layout/page.css .pinned-head).
     container.innerHTML = `
+        <div class="pinned-head exe-head">
         <div class="page-actions page-top task-flow">
             <button type="button" class="back-link" id="exe-cancel-btn" data-nav="back"><svg class="back-glyph" viewBox="0 0 10 16" aria-hidden="true"><path d="M8 2 2 8l6 6"/></svg> Cancel</button>
         </div>
         <h2 class="exh-page-title">${escapeHtml(cfg.title)}</h2>
+        </div>
         <form class="exe-form" id="exe-form" novalidate>
             <div class="modal-field exe-field">
                 <label class="exe-label" for="exe-name">Name <span class="required">*</span></label>
@@ -209,12 +215,14 @@ function renderExerciseForm(cfg) {
             <button type="button" class="dashed-add-btn exe-cues-btn" id="exe-cues-btn">+ Add cues</button>
             <p class="auth-error" id="exe-error" role="alert" hidden></p>
         </form>
-        <div class="exe-save-footer page-strip">
-            <button type="button" class="big-btn auth-submit form-save-btn" id="exe-save-btn" disabled>${escapeHtml(cfg.saveLabel)}</button>
+        <div class="picker-fade" aria-hidden="true"></div>
+        <div class="cw-dock exe-dock" id="exe-dock">
+            <button type="button" class="big-btn full form-save-btn" id="exe-save-btn" disabled>${escapeHtml(cfg.saveLabel)}</button>
         </div>
     `;
     document.getElementById("app-scroll").scrollTo(0, 0);
     alignPageStrips();
+    alignPinnedHead(container.querySelector(".exe-head"));
 
     const nameInput = document.getElementById("exe-name");
     const primaryBtn = document.getElementById("exe-primary-btn");
@@ -231,6 +239,7 @@ function renderExerciseForm(cfg) {
     const cuesPreview = document.getElementById("exe-cues-preview");
     const cuesBtn = document.getElementById("exe-cues-btn");
     const saveBtn = document.getElementById("exe-save-btn");
+    const dock = document.getElementById("exe-dock");
     const errorEl = document.getElementById("exe-error");
     nameInput.value = original.name;
     let equipment = original.equipment;
@@ -269,7 +278,12 @@ function renderExerciseForm(cfg) {
     }
     function refresh() {
         const complete = nameInput.value.trim() !== "" && category !== null;
-        saveBtn.disabled = !(complete && (cfg.alwaysSavable || isDirty()));
+        const savable = complete && (cfg.alwaysSavable || isDirty());
+        saveBtn.disabled = !savable;
+        // Create / Save floats in (with the fade under it, as the picker's
+        // Add) only once the name and category are in, and, editing,
+        // something changed.
+        dock.classList.toggle("shown", savable);
         for (const b of container.querySelectorAll("[data-category]")) {
             b.classList.toggle("selected", b.dataset.category === category);
         }
@@ -279,12 +293,12 @@ function renderExerciseForm(cfg) {
         for (const b of container.querySelectorAll("[data-type]")) {
             b.classList.toggle("selected", b.dataset.type === exerciseType);
         }
-        // Each a box opening the muscles page: what's chosen, or Select ….
+        // Each a row opening the muscles page: what's chosen, or None.
         for (const [btn, value, chosen, group] of [[primaryBtn, primaryValue, primary, "primary"], [secondaryBtn, secondaryValue, secondary, "secondary"]]) {
-            value.textContent = chosen.join(", ") || `Select ${group} muscle groups`;
+            value.textContent = chosen.join(", ") || "None";
             btn.classList.toggle("unset", chosen.length === 0);
         }
-        equipmentValue.textContent = equipment || "Select equipment";
+        equipmentValue.textContent = equipment || "None";
         equipmentBtn.classList.toggle("unset", !equipment);
         logTypeField.hidden = category === "CARDIO";
         // Still waiting, or another change that will wait the same way.

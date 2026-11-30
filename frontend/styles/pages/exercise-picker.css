@@ -135,3 +135,13 @@
 #app-content:has(.picker-dock) {
     padding-bottom: calc(178px + env(safe-area-inset-bottom));
 }
+
+/* The exercise form's Create / Save (exerciseEdit.js .exe-dock) floats in
+   the same way, raised and with the same fade under it. */
+.cw-dock.exe-dock {
+    bottom: calc(max(14px, env(safe-area-inset-bottom)) + 28px);
+}
+
+#app-content:has(.exe-dock.shown) .picker-fade {
+    opacity: 1;
+}

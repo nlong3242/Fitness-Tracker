@@ -305,12 +305,19 @@
 /* An exercise's page: its pinned top (exercisePage.js .exp-head) kept
    slim, Back, the name and the tabs close together, as on a workout's
    page (workout-detail.css .wd-head). */
+.exe-head .page-top,
 .exp-head .page-top {
     margin-bottom: 6px;
 }
 
 .exp-head .exh-page-title {
     margin: 0 0 8px;
+}
+
+/* The exercise form (exerciseEdit.js): Cancel and the title pinned the same
+   way. */
+.exe-head .exh-page-title {
+    margin: 0 0 10px;
 }
 
 .exp-head .exp-tabs {

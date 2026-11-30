@@ -124,21 +124,10 @@
     margin-top: 8px;
 }
 
-/* Create Exercise / Save changes, kept at the bottom (no tab bar here). */
-.exe-save-footer {
-    bottom: 0;
-    padding: 12px max(20px, env(safe-area-inset-right))
-             calc(20px + env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
-}
-
-.exe-save-footer .form-save-btn {
-    display: block;
-    max-width: 460px;
-    margin: 0 auto;
-}
-
-#app-content:has(.exe-save-footer) {
-    padding-bottom: calc(110px + env(safe-area-inset-bottom));
+/* Room for the last part (Cues) to scroll up clear of the floating
+   Create / Save (exercise-picker.css .exe-dock). */
+#app-content:has(.exe-dock) {
+    padding-bottom: calc(150px + env(safe-area-inset-bottom));
 }
 
 /* The Cues page: a box per cue, its ✕ inside the box's right end. */
@@ -361,4 +350,180 @@
     .pick-btn:not(:disabled):hover {
         border-color: var(--accent-pink-deep);
     }
+}
+
+/* ---------- Soft look ----------
+   As the live workout (pages/active-workout.css): no hard outlines. The
+   name box glows (pink while typing); Category, Unilateral and Type are
+   capsules that light up pink; Logging, the muscles with Equipment, and
+   Type are each a soft panel of rows, a row's choice in pink on its right
+   with a › (None, muted, until something's picked). */
+.exe-form {
+    --glow-warm: 0 0 0 2px #E6D3C2, 0 0 10px 1px rgba(205, 174, 158, 0.35);
+    --glow-pink: 0 0 0 2.5px var(--accent-pink-deep), 0 0 14px 2px rgba(184, 102, 90, 0.3);
+    --panel-soft: 0 0 0 1.5px var(--border), 0 6px 16px rgba(59, 39, 35, 0.08);
+}
+
+.exe-form #exe-name {
+    height: 52px;
+    padding: 0 16px;
+    border: none;
+    border-radius: 14px;
+    box-shadow: var(--glow-warm);
+}
+
+.exe-form #exe-name:focus {
+    outline: none;
+    background-color: #FFFFFF;
+    box-shadow: var(--glow-pink);
+}
+
+.exe-form .modal-pill-row {
+    gap: 8px;
+}
+
+.exe-form .modal-pill,
+.exe-form .modal-pill:active {
+    padding: 8px 14px;
+    border: none;
+    border-radius: 999px;
+    background-color: var(--surface);
+    box-shadow: 0 0 0 1.5px var(--border), 0 2px 6px rgba(59, 39, 35, 0.06);
+    transform: none;
+}
+
+.exe-form .modal-pill.selected,
+.exe-form .modal-pill.selected:active {
+    background-color: var(--accent-pink-light);
+    color: var(--accent-pink-deep);
+    box-shadow: 0 0 0 2px var(--accent-pink-deep), 0 0 10px 1px rgba(184, 102, 90, 0.22);
+}
+
+@media (hover: hover) {
+    .exe-form .modal-pill:hover {
+        background-color: var(--accent-pink-light);
+    }
+}
+
+.exe-form .exe-row-select select {
+    border: none;
+    border-radius: 12px;
+    box-shadow: var(--glow-warm);
+}
+
+/* The panels: Logging and Type. */
+.exe-form .exe-rows.modal-field {
+    margin: 8px 0 0;
+    padding: 2px 14px;
+    border-radius: 18px;
+    background-color: var(--surface);
+    box-shadow: var(--panel-soft);
+}
+
+.exe-form .exe-row {
+    min-height: 54px;
+    border-bottom: 1.5px solid var(--border);
+}
+
+.exe-form .exe-row:last-child {
+    border-bottom: none;
+}
+
+/* The muscles and Equipment: one panel, a row each. */
+.exe-form .exe-pick-card,
+.exe-form .exe-pick-card:active {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 54px;
+    margin: 0;
+    padding: 0 36px 0 14px;
+    border: none;
+    border-radius: 0;
+    background-color: var(--surface);
+    box-shadow: 0 0 0 1.5px var(--border);
+    transform: none;
+}
+
+.exe-form .exe-pick-card + .exe-pick-card {
+    border-top: 1.5px solid var(--border);
+}
+
+.exe-form #exe-primary-btn {
+    margin-top: 8px;
+    border-radius: 18px 18px 0 0;
+}
+
+.exe-form #exe-equipment-btn {
+    margin-bottom: 12px;
+    border-radius: 0 0 18px 18px;
+    box-shadow: 0 0 0 1.5px var(--border), 0 6px 16px rgba(59, 39, 35, 0.08);
+}
+
+.exe-form .exe-pick-card-label {
+    flex: none;
+    margin: 0;
+    font-size: 1.05em;
+    letter-spacing: 0;
+    color: var(--text-primary);
+}
+
+.exe-form .exe-pick-card-value {
+    min-width: 0;
+    font-size: 0.95em;
+    font-weight: normal;
+    color: var(--accent-pink-deep);
+    text-align: right;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.exe-form .exe-pick-card.unset .exe-pick-card-value {
+    color: var(--text-muted);
+}
+
+.exe-form .exe-pick-card::after {
+    right: 16px;
+    border-color: var(--text-muted);
+}
+
+@media (hover: hover) {
+    .exe-form .exe-pick-card:hover {
+        background-color: var(--input-bg);
+    }
+}
+
+.exe-form .dashed-add-btn {
+    border-width: 1.5px;
+    border-radius: 14px;
+}
+
+/* Create / Save floats on its own: no card around it, just the button
+   with a soft shadow under it, over the fade. */
+.cw-dock.exe-dock {
+    left: max(20px, env(safe-area-inset-left));
+    right: max(20px, env(safe-area-inset-right));
+    padding: 0;
+    border: none;
+    background: none;
+    box-shadow: none;
+}
+
+.exe-dock .form-save-btn {
+    border: none;
+    border-radius: 16px;
+    box-shadow: 0 6px 18px rgba(184, 102, 90, 0.28), 0 2px 4px rgba(59, 39, 35, 0.08);
+}
+
+.exe-dock .form-save-btn:active {
+    box-shadow: 0 2px 8px rgba(184, 102, 90, 0.25);
+}
+
+/* The fade under Create / Save starts lower than the picker's: just above
+   the button. */
+#app-content:has(.exe-dock) .picker-fade {
+    --solid: calc(var(--lift) + 30px);
+    --clear: calc(var(--lift) + 95px);
 }

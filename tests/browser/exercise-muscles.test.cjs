@@ -82,10 +82,10 @@ run({ prefix: "exmuscle", workoutName: "Muscle Day", exercises: 1 }, "#/home", a
     await page.click("#library-create-btn");
     await page.waitForSelector("#exe-primary-btn");
     let r = await rows();
-    check("two boxes, Primary and Secondary muscle groups; no drop-down",
+    check("two rows, Primary and Secondary muscle groups; no drop-down",
         r.cards.length === 2 && !(await page.$("#exe-muscle")), JSON.stringify(r.cards));
-    check("each a small label over Select …, greyed",
-        r.cards.join("|") === "Primary muscle groups Select primary muscle groups|Secondary muscle groups Select secondary muscle groups"
+    check("each a row, None greyed until picked",
+        r.cards.join("|") === "Primary muscle groups None|Secondary muscle groups None"
         && r.primaryUnset && r.secondaryUnset, JSON.stringify(r));
     await page.type("#exe-name", "Aab New Press");
     await page.click('#exe-categories [data-category="CHEST"]');

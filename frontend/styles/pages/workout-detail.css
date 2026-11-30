@@ -345,3 +345,59 @@ ul#exercise-list[hidden] {
     margin-top: 0;
     margin-bottom: 6px;
 }
+
+/* ---------- Soft look ----------
+   No dark outlines (tokens in base/variables.css): the stats and the
+   exercises as soft panels with thin solid lines, the type a capsule, the
+   numbers pink circles, + Add Exercise a rounded button with a pink ring. */
+.wd-stats,
+ul#exercise-list {
+    border: none;
+    border-radius: 18px;
+    box-shadow: var(--panel-soft);
+}
+
+.wd-stats > div + div {
+    border-left: 1.5px solid var(--border);
+}
+
+#exercise-list li.exercise-row {
+    border-bottom: 1.5px solid var(--border);
+}
+
+#exercise-list li.exercise-row:last-child {
+    border-bottom: none;
+}
+
+.wd-num {
+    border: none;
+    border-radius: 50%;
+    background-color: var(--accent-pink-light);
+    color: var(--accent-pink-deep);
+}
+
+.wd-tags .type-chip,
+.wd-tags .type-chip:active,
+.wd-tags .type-chip.unset {
+    border: none;
+    border-radius: 999px;
+    box-shadow: 0 0 0 1.5px rgba(184, 102, 90, 0.55);
+}
+
+.wd-tags .type-chip.unset {
+    background-color: var(--surface);
+    box-shadow: var(--ring-soft);
+}
+
+/* Over components/big-buttons.css. */
+.wd-start-btn.big-btn {
+    border-radius: 16px;
+    box-shadow: var(--soft-btn-shadow) !important;
+}
+
+#workout-add-exercise-btn {
+    border: none;
+    border-radius: 16px;
+    background-color: rgba(255, 250, 242, 0.55);
+    box-shadow: 0 0 0 1.5px rgba(184, 102, 90, 0.45);
+}

@@ -419,3 +419,81 @@
         color: white;
     }
 }
+
+/* ---------- Soft look ----------
+   No dark outlines (tokens in base/variables.css): the month and the
+   day's plans as soft panels with thin solid lines, today's number in a
+   pink circle, the picked day a soft ring, round dots, + Plan a workout a
+   rounded button with a pink ring. */
+.calendar-card,
+.schedule-card {
+    border: none;
+    border-radius: 18px;
+    box-shadow: var(--panel-soft);
+}
+
+.calendar-card {
+    border-radius: 20px;
+}
+
+.calendar-header {
+    border-bottom: 1.5px solid var(--border);
+}
+
+.schedule-row {
+    border-bottom: 1.5px solid var(--border);
+}
+
+.schedule-row:last-child {
+    border-bottom: none;
+}
+
+.schedule-bar {
+    border-radius: 999px;
+}
+
+.calendar-cell {
+    border-radius: 12px;
+}
+
+.calendar-cell.selected {
+    box-shadow: 0 0 0 1.5px rgba(59, 39, 35, 0.6), 0 0 8px 1px rgba(59, 39, 35, 0.12);
+}
+
+.calendar-day-num {
+    border-radius: 999px;
+}
+
+.calendar-cell.today .calendar-day-num {
+    border: none;
+    background: var(--accent-pink-light);
+    color: var(--accent-pink-deep);
+    box-shadow: 0 0 0 1.5px rgba(184, 102, 90, 0.55);
+}
+
+.schedule-dot,
+.legend-dot {
+    border-radius: 50%;
+}
+
+.calendar-today-btn,
+.calendar-today-btn:active,
+.calendar-today-btn.here {
+    border: none;
+    border-radius: 999px;
+    background-color: var(--surface);
+    box-shadow: var(--ring-soft);
+}
+
+@media (hover: hover) {
+    .calendar-today-btn.here:hover {
+        background-color: var(--surface);
+    }
+}
+
+.day-detail-add-cta {
+    border: none;
+    border-radius: 16px;
+    background-color: rgba(255, 250, 242, 0.55);
+    box-shadow: 0 0 0 1.5px rgba(184, 102, 90, 0.45);
+}

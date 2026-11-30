@@ -66,7 +66,8 @@ export function renderFinishReview(target, workout, { onExerciseClick, onFinish,
 
 /* Its best set, by what it logs: the heaviest (then most reps) as
    "85 × 6", "12 reps" with no weight, the longest time or distance, and
-   for a carry the heaviest (then longest) as "100 kg × 40 m". */
+   for a carry the heaviest (then longest) as "100 kg × 40 m", and for a
+   hold the heaviest (then longest) as "20 kg × 0:45". */
 function bestOf(exercise) {
     const columns = logColumns(exercise.logType);
     const s = exercise.sets;
@@ -74,6 +75,12 @@ function bestOf(exercise) {
         const best = s.reduce((a, b) => (b.weight > a.weight
             || (b.weight === a.weight && (b.distanceKm || 0) > (a.distanceKm || 0))) ? b : a);
         return `${formatDecimal(best.weight)} kg × ${formatMetres(best.distanceKm)} m`;
+    }
+    if (exercise.logType === "WEIGHT_TIME") {
+        const best = s.reduce((a, b) => (b.weight > a.weight
+            || (b.weight === a.weight && (b.durationSeconds || 0) > (a.durationSeconds || 0))) ? b : a);
+        return best.weight > 0 ? `${formatDecimal(best.weight)} kg × ${formatDuration(best.durationSeconds)}`
+            : formatDuration(best.durationSeconds);
     }
     if (columns.includes("km") && s.some(x => x.distanceKm != null)) {
         const best = Math.max(...s.map(x => x.distanceKm || 0));

@@ -719,6 +719,8 @@ function prText(set, logType) {
         case "TIME": return formatDuration(set.durationSeconds);
         case "DISTANCE_TIME": return set.distanceKm != null ? `${decimal(set.distanceKm)} km` : formatDuration(set.durationSeconds);
         case "WEIGHT_DISTANCE": return `${decimal(set.weight)} kg × ${formatMetres(set.distanceKm)} m`;
+        case "WEIGHT_TIME": return set.weight > 0
+            ? `${decimal(set.weight)} kg × ${formatDuration(set.durationSeconds)}` : formatDuration(set.durationSeconds);
         default: return set.weight > 0 ? `${decimal(set.weight)} kg × ${set.reps}` : `${set.reps} reps`;
     }
 }

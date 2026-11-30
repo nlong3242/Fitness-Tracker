@@ -12,9 +12,9 @@ run({ prefix: "settimer", workoutName: "Unused", exercises: 1 }, "#/home", async
     const { page, check } = t;
     const all = await t.api("GET", "/exercises");
     const pick = n => all.find(e => e.name === n);
-    const plank = pick("Plank");
+    const plank = pick("Hollow Body Hold");   // a Time hold
     const tread = pick("Treadmill Run");
-    check("Plank is Time, Treadmill Run is Distance & time", plank.logType === "TIME" && tread.logType === "DISTANCE_TIME");
+    check("Hollow Body Hold is Time, Treadmill Run is Distance & time", plank.logType === "TIME" && tread.logType === "DISTANCE_TIME");
     const core = await t.api("POST", "/workouts", { name: "Core" });
     for (const e of [plank, tread]) await t.api("POST", `/workouts/${core.id}/exercises/${e.id}/link`);
     // Last time: Plank 0:45, 0:50, 0:40; the run 25:02 over 4.2 km.
@@ -54,8 +54,8 @@ run({ prefix: "settimer", workoutName: "Unused", exercises: 1 }, "#/home", async
     await page.click(`${card} .time-set-btn`);
     await page.waitForSelector(".sheet-backdrop.open .st-sheet");
     await t.settle();
-    check("panel: Plank, Set 1, 0:00, last time 0:45",
-        await text(".st-title") === "Plank" && await text(".st-sub") === "Set 1" && await dial() === "0:00"
+    check("panel: Hollow Body Hold, Set 1, 0:00, last time 0:45",
+        await text(".st-title") === "Hollow Body Hold" && await text(".st-sub") === "Set 1" && await dial() === "0:00"
         && await line() === "Last time 0:45", [await text(".st-sub"), await dial(), await line()].join(" | "));
     check("panel: Start and Type a time instead", await shown("#st-start") && await shown("#st-type"));
     await t.shot("set-timer-02-ready");

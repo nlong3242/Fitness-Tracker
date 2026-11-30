@@ -327,6 +327,11 @@ class ExerciseHistoryTest {
         // ... with a time, the quickest (earliest of equals) wins; one without a time is passed over.
         assertSameStar(LogType.WEIGHT_DISTANCE, new Double[][] {
             { 50.0, 0.1, 40.0 }, { 50.0, 0.1, null }, { 50.0, 0.1, 30.0 }, { 50.0, 0.1, 30.0 } }, 2);
+        // Weight & time: the heaviest, then the longest; a bodyweight (0 kg) hold counts.
+        assertSameStar(LogType.WEIGHT_TIME, new Double[][] {
+            { 0.0, null, 120.0 }, { 20.0, null, 40.0 }, { 20.0, null, 50.0 }, { 20.0, null, 50.0 } }, 2);
+        assertSameStar(LogType.WEIGHT_TIME, new Double[][] {
+            { 0.0, null, 60.0 }, { 0.0, null, 75.0 } }, 1);
         // Distance & time: the furthest, then the quicker; with no distance, the longest.
         assertSameStar(LogType.DISTANCE_TIME, new Double[][] {
             { 0.0, 5.0, 1500.0 }, { 0.0, 5.0, 1400.0 }, { 0.0, 5.0, 1400.0 }, { 0.0, 4.0, 900.0 } }, 1);

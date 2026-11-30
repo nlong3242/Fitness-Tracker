@@ -123,6 +123,24 @@ class LogTypeTest {
             .isInstanceOfSatisfying(ApiFieldException.class, e -> assertThat(e.getField()).isEqualTo("reps"));
     }
 
+    @Test
+    void aHoldTakesATimeAndMaybeAWeight() {
+        Exercise hold = inWorkout(exercise("Weighted Plank", ExerciseCategory.CORE, LogType.WEIGHT_TIME));
+        Session s = sessions.createSession(workout.getId());
+
+        assertThat(sessions.createSet(s.getId(), hold.getId(), new CreateSetRequest(20.0, null, 45, null, null)))
+            .extracting(ExerciseSet::getWeight, ExerciseSet::getDurationSeconds, ExerciseSet::getDistanceKm, ExerciseSet::getReps)
+            .containsExactly(20.0, 45, null, 0);
+        assertThat(sessions.createSet(s.getId(), hold.getId(), new CreateSetRequest(null, null, 60, null, null)).getWeight())
+            .isEqualTo(0.0);
+        assertThatThrownBy(() -> sessions.createSet(s.getId(), hold.getId(), new CreateSetRequest(20.0, null, null, null, null)))
+            .isInstanceOfSatisfying(ApiFieldException.class, e -> assertThat(e.getField()).isEqualTo("durationSeconds"));
+        assertThatThrownBy(() -> sessions.createSet(s.getId(), hold.getId(), new CreateSetRequest(20.0, null, 45, 0.04, null)))
+            .isInstanceOfSatisfying(ApiFieldException.class, e -> assertThat(e.getField()).isEqualTo("distanceKm"));
+        assertThatThrownBy(() -> sessions.createSet(s.getId(), hold.getId(), new CreateSetRequest(20.0, 10, 45, null, null)))
+            .isInstanceOfSatisfying(ApiFieldException.class, e -> assertThat(e.getField()).isEqualTo("reps"));
+    }
+
     // --- choosing the type ---
 
     @Test
@@ -309,6 +327,33 @@ class LogTypeTest {
         assertThat(h.trend())
             .satisfies(t -> assertThat(t.metric()).isEqualTo("KG"))
             .satisfies(t -> assertThat(t.points()).extracting(TrendPoint::value).containsExactly(100.0));
+    }
+
+    @Test
+    void aHoldRecordIsTheHeaviestThenTheLongestAndBodyweightCounts() {
+        Exercise hold = inWorkout(exercise("Weighted Plank", ExerciseCategory.CORE, LogType.WEIGHT_TIME));
+        finishedSession(hold, new CreateSetRequest(null, null, 120, null, null),   // longest, bodyweight
+                              new CreateSetRequest(20.0, null, 40, null, null),
+                              new CreateSetRequest(20.0, null, 50, null, null),    // heaviest, longer
+                              new CreateSetRequest(10.0, null, 90, null, null));
+
+        History h = history.history(hold.getId(), 0, 10);
+
+        assertThat(h.records().bestSet()).extracting(r -> r.weight(), r -> r.durationSeconds())
+            .containsExactly(20.0, 50);
+        assertThat(h.sessions().get(0).sets()).extracting(HistorySet::pr).containsExactly(false, false, true, false);
+        assertThat(h.trend())
+            .satisfies(t -> assertThat(t.metric()).isEqualTo("KG"))
+            .satisfies(t -> assertThat(t.points()).extracting(TrendPoint::value).containsExactly(20.0));
+
+        Exercise bodyweight = inWorkout(exercise("Wall Sit Hold", ExerciseCategory.LEGS, LogType.WEIGHT_TIME));
+        finishedSession(bodyweight, new CreateSetRequest(null, null, 60, null, null),
+                                    new CreateSetRequest(null, null, 75, null, null));
+        History b = history.history(bodyweight.getId(), 0, 10);
+        assertThat(b.records().bestSet()).extracting(r -> r.weight(), r -> r.durationSeconds()).containsExactly(0.0, 75);
+        assertThat(b.trend())
+            .satisfies(t -> assertThat(t.metric()).isEqualTo("SECONDS"))
+            .satisfies(t -> assertThat(t.points()).extracting(TrendPoint::value).containsExactly(75.0));
     }
 
     // --- the History chart's trend by type ---

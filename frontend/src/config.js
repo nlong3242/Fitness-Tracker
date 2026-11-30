@@ -49,7 +49,8 @@ export const LOG_TYPES = [
     { value: "REPS", label: "Reps" },
     { value: "TIME", label: "Time" },
     { value: "DISTANCE_TIME", label: "Distance & time" },
-    { value: "WEIGHT_DISTANCE", label: "Weight & distance" }
+    { value: "WEIGHT_DISTANCE", label: "Weight & distance" },
+    { value: "WEIGHT_TIME", label: "Weight & time" }
 ];
 
 /* The numbers a set has, by type: "time" is one value in seconds (typed
@@ -61,14 +62,17 @@ export const LOG_COLUMNS = {
     REPS: ["reps"],
     TIME: ["time"],
     DISTANCE_TIME: ["km", "time"],
-    WEIGHT_DISTANCE: ["weight", "metres", "time"]
+    WEIGHT_DISTANCE: ["weight", "metres", "time"],
+    WEIGHT_TIME: ["weight", "time"]
 };
 
-// The columns a set may leave empty: Distance & time's distance and
-// Weight & distance's time.
+// The columns a set may leave empty: Distance & time's distance, Weight &
+// distance's time and Weight & time's weight (none is bodyweight; the
+// server keeps it as 0 kg, and the app shows 0 kg there as no weight).
 const OPTIONAL_COLUMNS = {
     DISTANCE_TIME: ["km"],
-    WEIGHT_DISTANCE: ["time"]
+    WEIGHT_DISTANCE: ["time"],
+    WEIGHT_TIME: ["weight"]
 };
 
 export function logColumns(logType) {

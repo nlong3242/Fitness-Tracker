@@ -12,8 +12,8 @@ const HEADERS = { weight: "Kg", reps: "Reps", km: "km", metres: "m" };
 /* The raw box values ("" when empty) of a set's numbers, as a row shows
    them: w, r, the distance as km and as metres (mt; a row has only one of
    the two boxes), and the time as m and s. */
-function boxValues(set) {
-    const v = { w: String(set.weight), r: String(set.reps), km: "", mt: "", m: "", s: "" };
+function boxValues(set, optionalWeight) {
+    const v = { w: optionalWeight && !set.weight ? "" : String(set.weight), r: String(set.reps), km: "", mt: "", m: "", s: "" };
     if (set.distanceKm != null) {
         v.km = String(set.distanceKm);
         v.mt = formatMetres(set.distanceKm);
@@ -101,6 +101,8 @@ export function createInputRow(workout, exercise, exerciseIndex, side, savedSet)
     const columns = logColumns(exercise.logType);
     const optional = optionalColumns(exercise.logType);
     const optionalTime = optional.includes("time");
+    // Weight & time: no weight is bodyweight, sent and kept as 0 kg.
+    const optionalWeight = optional.includes("weight");
     /* A live set with a time is timed in the set timer's panel
        (components/setTimer.js), not typed: the row shows what's logged as
        one button that opens the panel, and its boxes stay hidden (the panel
@@ -157,7 +159,7 @@ export function createInputRow(workout, exercise, exerciseIndex, side, savedSet)
        or sec counts as 0 (2 min, sec blank = 2:00). */
     function numbers() {
         const n = {};
-        if (columns.includes("weight")) n.weight = val("w") === "" ? NaN : parseFloat(val("w"));
+        if (columns.includes("weight")) n.weight = val("w") === "" ? (optionalWeight ? 0 : NaN) : parseFloat(val("w"));
         if (columns.includes("reps")) n.reps = val("r") === "" ? NaN : Number(val("r"));
         if (columns.includes("km")) n.distanceKm = val("km") === "" ? null : parseFloat(val("km"));
         if (columns.includes("metres")) n.distanceKm = val("mt") === "" ? NaN : parseFloat(val("mt")) / 1000;
@@ -211,19 +213,20 @@ export function createInputRow(workout, exercise, exerciseIndex, side, savedSet)
     }
 
     if (savedSet) {
-        fill(boxValues(savedSet));
+        fill(boxValues(savedSet, optionalWeight));
         row._savedSet = savedSet;
         row.classList.add("saved");
     }
     refreshTapState();
 
     /* A timed row's button: what's in its boxes, "100 kg · 40 m · 0:45",
-       "4.5 km · 24:10", "0:45" ("no time" for an optional one left out). */
+       "4.5 km · 24:10", "20 kg · 0:45", "0:45" ("no time" for an optional
+       one left out). */
     const timedShow = row.querySelector(".set-timed-show");
     function refreshTimedShow() {
         if (!timedShow) return;
         const parts = [];
-        if (boxes.w && val("w") !== "") parts.push(`${val("w")} kg`);
+        if (boxes.w && val("w") !== "" && !(optionalWeight && Number(val("w")) === 0)) parts.push(`${val("w")} kg`);
         if (boxes.mt && val("mt") !== "") parts.push(`${val("mt")} m`);
         if (boxes.km && val("km") !== "") parts.push(`${val("km")} km`);
         if (filled("time")) parts.push(formatSeconds(Number(val("m") || 0) * 60 + Number(val("s") || 0)));
@@ -300,7 +303,7 @@ export function createInputRow(workout, exercise, exerciseIndex, side, savedSet)
     // in min and sec.
     let hint = {};
     row._setHint = function(prev) {
-        hint = prev ? boxValues(prev) : {};
+        hint = prev ? boxValues(prev, optionalWeight) : {};
         if (prev && prev.distanceKm == null) hint.km = "–";
         if (prev && optionalTime && prev.durationSeconds == null) { hint.m = "–"; hint.s = "–"; }
         for (const key of Object.keys(boxes)) boxes[key].placeholder = hint[key] ?? "";
@@ -598,7 +601,7 @@ export function createInputRow(workout, exercise, exerciseIndex, side, savedSet)
         const prev = lookupPrev();
         if (!prev) return;
         const before = JSON.stringify(row._draftValues());
-        const hint = boxValues(prev);
+        const hint = boxValues(prev, optionalWeight);
         if (filled("time")) { delete hint.m; delete hint.s; }
         fill(hint, true);
         if (JSON.stringify(row._draftValues()) === before) return;

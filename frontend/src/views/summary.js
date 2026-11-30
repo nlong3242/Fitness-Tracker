@@ -61,8 +61,10 @@ export async function viewSessionSummary(workoutId, sessionId, sessionDate, onBa
 const SUMMARY_COLUMNS = {
     weight: {
         header: `Weight <span class="stat-unit">(kg)</span>`,
-        value: s => s.weight,
-        delta: (s, p) => deltaSpan(s.weight - p.weight, formatDecimal)
+        // Weight & time's is optional: "–" for a bodyweight hold.
+        value: s => s.logType === "WEIGHT_TIME" && !s.weight ? "–" : s.weight,
+        delta: (s, p) => s.logType === "WEIGHT_TIME" && (!s.weight || !p.weight) ? ""
+            : deltaSpan(s.weight - p.weight, formatDecimal)
     },
     reps: {
         header: "Reps",

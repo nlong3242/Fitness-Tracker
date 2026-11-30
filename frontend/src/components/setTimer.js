@@ -93,7 +93,8 @@ export function openSetTimer({ row, name, label, columns, optional, where, resum
     const timeOptional = optional.includes("time");
     // The other boxes the set has: weight before Start, distance after.
     const fields = [
-        columns.includes("weight") && { key: "w", label: "Weight", unit: "kg", decimal: true, max: MAX_SET_WEIGHT_KG, before: true, need: true },
+        columns.includes("weight") && { key: "w", label: optional.includes("weight") ? "Weight (optional)" : "Weight", unit: "kg",
+            decimal: true, max: MAX_SET_WEIGHT_KG, before: true, need: !optional.includes("weight") },
         columns.includes("km") && { key: "km", label: "Distance", unit: "km", decimal: true, max: MAX_SET_DISTANCE_KM, need: !optional.includes("km") },
         columns.includes("metres") && { key: "mt", label: "Distance", unit: "m", decimal: true, max: MAX_SET_DISTANCE_KM * 1000, need: true }
     ].filter(Boolean);
@@ -199,7 +200,7 @@ export function openSetTimer({ row, name, label, columns, optional, where, resum
     function lastTimeLine() {
         if (!prev) return "";
         const parts = [];
-        if (prev.weight != null && columns.includes("weight")) parts.push(`${prev.weight} kg`);
+        if (prev.weight != null && columns.includes("weight") && !(optional.includes("weight") && !prev.weight)) parts.push(`${prev.weight} kg`);
         if (prev.distanceKm != null && columns.includes("metres")) parts.push(`${Math.round(prev.distanceKm * 1000)} m`);
         if (prev.distanceKm != null && columns.includes("km")) parts.push(`${prev.distanceKm} km`);
         if (!prevSeconds) return parts.length ? `Last time <b>${parts.join(" · ")}</b>` : "";

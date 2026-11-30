@@ -173,7 +173,9 @@ function addDays(iso, n) {
    and Best set. Reps: Most reps. Time: Longest time. Distance & time:
    Longest distance (Longest time if no set has a distance) and Fastest
    pace. Weight & distance: Best set, the most weight (then the longest
-   distance), with its time if it has one. A unilateral exercise's best gets a line per side in a wide card. */
+   distance), with its time if it has one. Weight & time: Best set, the
+   most weight then the longest ("20 kg × 0:45", or the time alone with no
+   weight). A unilateral exercise's best gets a line per side in a wide card. */
 function recordsHtml(records) {
     const card = (label, value, sub) => `
         <div class="exh-record">
@@ -212,6 +214,10 @@ function bestFormat(records) {
     } else if (type === "WEIGHT_DISTANCE") {
         best = { label: "Best set", value: r => `${kg(r.weight)}${unit("kg")} × ${formatMetres(r.distanceKm)}${unit("m")}`,
                  sub: r => `${r.durationSeconds != null ? formatDuration(r.durationSeconds) + " · " : ""}${shortDate(r.date)}` };
+    } else if (type === "WEIGHT_TIME") {
+        best = { label: "Best set", value: r => r.weight > 0 ? `${kg(r.weight)}${unit("kg")} × ${formatDuration(r.durationSeconds)}`
+                     : formatDuration(r.durationSeconds),
+                 sub: r => shortDate(r.date) };
     } else if (type === "REPS") {
         best = { label: "Most reps", value: r => `${r.reps}${unit("reps")}`, sub: r => shortDate(r.date) };
     } else if (type === "DISTANCE_TIME" && [records.bestSet, records.bestLeft, records.bestRight].some(r => r && r.distanceKm != null)) {
@@ -284,6 +290,8 @@ function setText(set, logType) {
         case "DISTANCE_TIME": return set.distanceKm != null
             ? `${kg(set.distanceKm)}${unit("km")} · ${formatDuration(set.durationSeconds)}`
             : formatDuration(set.durationSeconds);
+        case "WEIGHT_TIME": return set.weight > 0
+            ? `${kg(set.weight)}${unit("kg")} × ${formatDuration(set.durationSeconds)}` : formatDuration(set.durationSeconds);
         case "WEIGHT_DISTANCE": return `${kg(set.weight)}${unit("kg")} × ${formatMetres(set.distanceKm)}${unit("m")}`
             + (set.durationSeconds != null ? ` · ${formatDuration(set.durationSeconds)}` : "");
         default: return set.weight > 0 ? `${kg(set.weight)}${unit("kg")} × ${set.reps}` : `${set.reps} reps`;

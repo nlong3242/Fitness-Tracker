@@ -130,8 +130,8 @@ run({ prefix: "schsheet", workoutName: "Push Day", exercises: 1 }, "#/workouts",
     await page.waitForSelector(".calendar-cell.today");
     await t.settle();
     await page.click(".calendar-cell.today");
-    await page.waitForSelector("#day-add");
-    await page.click("#day-add");
+    await t.settle();
+    await t.tap("#day-add");   // (once it's on screen, not mid-way in)
     await page.waitForSelector(".sheet-backdrop.open .sch-sheet");
     await settled();
     s = await sheet();

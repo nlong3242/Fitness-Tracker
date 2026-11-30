@@ -15,18 +15,22 @@ run({ prefix: "swipe", workoutName: "Swipe Day", exercises: 2 }, "#/home", async
        touchscreen keeps a finger Chrome cancelled (a scroll, its own
        gesture), which makes every later swipe two-fingered. */
     const cdp = await page.createCDPSession();
-    const touch = (type, x, y) => cdp.send("Input.dispatchTouchEvent",
-        { type, touchPoints: type === "touchEnd" ? [] : [{ x, y, id: 1 }] });
+    /* Each touch stamped with when the finger was there (at, in ms), as a
+       phone's touches are: the speed of a flick then doesn't depend on how
+       long the page took to handle the touch before (slow on CI). */
+    const touch = (type, x, y, at) => cdp.send("Input.dispatchTouchEvent",
+        { type, touchPoints: type === "touchEnd" ? [] : [{ x, y, id: 1 }], timestamp: at / 1000 });
 
     // A finger from (x0, y) to (x1, y + dy) in steps, `ms` apart.
     const swipe = async (x0, x1, { y = 400, dy = 0, steps = 10, ms = 16, hold } = {}) => {
-        await touch("touchStart", x0, y);
+        const t0 = Date.now();
+        await touch("touchStart", x0, y, t0);
         for (let i = 1; i <= steps; i++) {
-            await touch("touchMove", x0 + (x1 - x0) * i / steps, y + dy * i / steps);
+            await touch("touchMove", x0 + (x1 - x0) * i / steps, y + dy * i / steps, t0 + ms * i);
             await pause(ms);
         }
         if (hold) await hold();
-        await touch("touchEnd");
+        await touch("touchEnd", 0, 0, Math.max(Date.now(), t0 + ms * steps));
     };
     const moved = () => page.evaluate(() => {
         const s = document.getElementById("app-scroll");

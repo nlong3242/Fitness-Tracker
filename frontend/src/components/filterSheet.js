@@ -133,15 +133,19 @@ export function openSheet({ label, html, className, fill, noDragFrom, onClose })
 }
 
 /* The Filters sheet (openSheet): a row of pills per section
-   (sections: [{ key, label, id, options: [[value, label]], small }]); one
-   pick in each section (picking the picked one unpicks it, back to
-   none[key]), the sections together. Every pick applies at once
+   (sections: [{ key, label, id, options: [[value, label]], small, multi }]);
+   one pick in each section (picking the picked one unpicks it, back to
+   none[key]), or with multi any number (the value is a list of the
+   picked, in the order shown; none picked is none[key], []); the sections
+   together. Every pick applies at once
    (onChange), the list behind it following, and it stays open until it's
    closed: "Show N <noun>", a tap outside, the handle, a drag down or Esc.
    count(filters) is how many would show; ids start with idPrefix. */
 export function openFilterSheet({ sections, start, none, onChange, count, noun, idPrefix }) {
     let filters = { ...start };
     const options = Object.fromEntries(sections.map(s => [s.key, s.options]));
+    const multi = Object.fromEntries(sections.map(s => [s.key, !!s.multi]));
+    const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
     let backdrop;
     function draw() {
         for (const row of backdrop.querySelectorAll("[data-section]")) {
@@ -150,16 +154,20 @@ export function openFilterSheet({ sections, start, none, onChange, count, noun, 
             for (const [value, label] of options[key]) {
                 const pill = document.createElement("button");
                 pill.type = "button";
-                pill.className = "filter-pill" + (filters[key] === value ? " selected" : "");
+                const picked = multi[key] ? filters[key].includes(value) : filters[key] === value;
+                pill.className = "filter-pill" + (picked ? " selected" : "");
                 pill.textContent = label;
+                pill.setAttribute("aria-pressed", String(picked));
                 pill.onclick = function() {
-                    filters = { ...filters, [key]: filters[key] === value ? none[key] : value };
+                    const next = !multi[key] ? (picked ? none[key] : value)
+                        : options[key].map(o => o[0]).filter(v => v === value ? !picked : filters[key].includes(v));
+                    filters = { ...filters, [key]: next };
                     changed();
                 };
                 row.appendChild(pill);
             }
         }
-        backdrop.querySelector(`#${idPrefix}-filter-clear`).disabled = sections.every(s => filters[s.key] === none[s.key]);
+        backdrop.querySelector(`#${idPrefix}-filter-clear`).disabled = sections.every(s => same(filters[s.key], none[s.key]));
         const n = count(filters);
         backdrop.querySelector(`#${idPrefix}-filter-show`).textContent =
             n === 0 ? `No ${noun[1]} match` : `Show ${n} ${n === 1 ? noun[0] : noun[1]}`;
@@ -170,6 +178,7 @@ export function openFilterSheet({ sections, start, none, onChange, count, noun, 
     }
     openSheet({
         label: "Filters",
+        className: "filter-sheet",
         html: `
             <div class="sheet-head">
                 <h2 class="sheet-title">Filters</h2>

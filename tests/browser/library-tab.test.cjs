@@ -1,6 +1,6 @@
 /* The Exercises tab (views/library.js, components/libraryList.js): no
    Back; a search box with a magnifier and the count; a Filters sheet
-   (category, muscle, sides, bodyweight); rows straight on the page (no
+   (categories and muscles, several each; one side; bodyweight); rows straight on the page (no
    box each) with the equipment and a Custom tag on a grey line; Create
    Exercise floating above the tab bar, never covering the last row. */
 const { run } = require("./harness.cjs");
@@ -136,17 +136,40 @@ run({ prefix: "libtab", workoutName: "Lib Day", exercises: 1 }, "#/home", async 
         (await chips()).join());
     check("the list behind follows", await rowCount() === chestCount, String(await rowCount()));
     check("Show counts what's left", await showLabel() === `Show ${chestCount} exercises`, await showLabel());
-    // Sections combine: Legs + Quadriceps + One side.
+    // Categories take several: Chest and Legs both show, each its own group.
     await pickIn("library-pill-row", "Legs");
+    await t.settle();
+    const legsCount = all.filter(e => e.category === "LEGS").length;
+    check("categories take several: Chest and Legs", (await chips()).join() === "Chest,Legs" && await rowCount() === chestCount + legsCount,
+        `${(await chips()).join()} / ${await rowCount()} vs ${chestCount + legsCount}`);
+    check("several are grouped", await page.$$eval(".library-group-heading", hs => hs.length) === 2);
+    const pressed = await page.$$eval("#library-pill-row .filter-pill[aria-pressed=true]", ps => ps.map(p => p.textContent));
+    check("each picked one shows as picked", pressed.length === 2, pressed.join());
+    // Picking a picked one again unpicks only it.
+    await pickIn("library-pill-row", "Chest");
+    await t.settle();
+    check("Chest again: unpicked, Legs stays", (await chips()).join() === "Legs", (await chips()).join());
+    // Muscles take several too: working any of them.
+    const works = (e, m) => `${e.muscles},${e.secondaryMuscles}`.includes(m);
     await pickIn("library-muscle-row", "Quadriceps");
+    await pickIn("library-muscle-row", "Hamstrings");
+    await t.settle();
+    const quadOrHam = all.filter(e => e.category === "LEGS" && (works(e, "Quadriceps") || works(e, "Hamstrings"))).length;
+    check("two muscles: either one", (await chips()).length === 3 && await rowCount() === quadOrHam, `${(await chips()).join()} / ${await rowCount()} vs ${quadOrHam}`);
+    await pickIn("library-muscle-row", "Hamstrings");
+    // Sections combine: Legs + Quadriceps + One side.
     await pickIn("library-side-row", "One side");
     await t.settle();
-    const legsOneQuad = all.filter(e => e.category === "LEGS" && e.unilateral && `${e.muscles},${e.secondaryMuscles}`.includes("Quadriceps")).length;
-    check("one per section: Legs replaced Chest", (await chips()).join() === "Legs,Quadriceps,One side", (await chips()).join());
+    const legsOneQuad = all.filter(e => e.category === "LEGS" && e.unilateral && works(e, "Quadriceps")).length;
+    check("sections combine: chips for each", (await chips()).join() === "Legs,Quadriceps,One side", (await chips()).join());
     check("they combine", legsOneQuad > 0 && await rowCount() === legsOneQuad, `${await rowCount()} vs ${legsOneQuad}`);
     await t.shot("library-filters-picked");
+    // Sides stay one pick: Both sides replaces One side.
+    await pickIn("library-side-row", "Both sides");
+    await t.settle();
+    check("sides: one pick, Both replaced One", (await chips()).join() === "Legs,Quadriceps,Both sides", (await chips()).join());
     // Picking the picked one unpicks it.
-    await pickIn("library-side-row", "One side");
+    await pickIn("library-side-row", "Both sides");
     await t.settle();
     check("the picked one again unpicks it", (await chips()).join() === "Legs,Quadriceps", (await chips()).join());
     await closeSheet();

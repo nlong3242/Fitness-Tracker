@@ -3,7 +3,7 @@ import { renderCustomToggle } from "../components/categoryPills.js";
 import { renderLibraryList } from "../components/libraryList.js";
 import { clearNavGuard } from "../components/bottomNav.js";
 import { SEARCH_ICON, FILTER_ICON } from "../components/filterSheet.js";
-import { NO_FILTERS, drawFilterChips, openExerciseFilters } from "../components/exerciseFilters.js";
+import { NO_FILTERS, normalizeFilters, oneCategory, drawFilterChips, openExerciseFilters } from "../components/exerciseFilters.js";
 import { renderExercisePage } from "./exercisePage.js";
 import { renderExerciseCreatePage } from "./exerciseEdit.js";
 import { setRoute } from "../router.js";
@@ -12,7 +12,7 @@ import { alignPinnedHead } from "../utils/pageStrip.js";
 /* What the library last showed (filters, search, Custom only), so coming
    back from an exercise or another tab returns to the same list, where it
    was scrolled (pageTransition.js keeps the scroll). */
-let lastView = { filters: { category: "ALL", muscle: null, side: null, bodyweight: false }, query: "", customOnly: false };
+let lastView = { filters: { category: [], muscle: [], side: null, bodyweight: false }, query: "", customOnly: false };
 
 // As it was left (lastView); view changes some of it ({ filters, query, customOnly }).
 export async function renderExerciseLibrary(view) {
@@ -41,16 +41,16 @@ export async function renderExerciseLibrary(view) {
     `;
     alignPinnedHead(container.querySelector(".pinned-head"));
 
-    let filters = { ...NO_FILTERS, ...shown.filters };
+    let filters = normalizeFilters(shown.filters);
     let customOnly = !!shown.customOnly;
 
     document.getElementById("library-create-btn").onclick = function() {
         renderExerciseCreatePage({
-            category: filters.category,
+            category: oneCategory(filters),
             onCancel: function() { renderExerciseLibrary(); },
             // Shown in its category, whatever else was filtered.
             onCreated: function(created) {
-                renderExerciseLibrary({ filters: { ...NO_FILTERS, category: created.category }, query: "" });
+                renderExerciseLibrary({ filters: { ...NO_FILTERS, category: [created.category] }, query: "" });
             }
         });
     };

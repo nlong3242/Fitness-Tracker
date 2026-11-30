@@ -19,7 +19,7 @@ import { viewWorkout, scheduleWorkout, repeatMenuItems, isoToday } from "./worko
 import { addExercise } from "./exercisePicker.js";
 import { renderExerciseCreatePage } from "./exerciseEdit.js";
 import { renderLibraryList, libraryRowTextHtml } from "../components/libraryList.js";
-import { NO_FILTERS as NO_EXERCISE_FILTERS, drawFilterChips, openExerciseFilters } from "../components/exerciseFilters.js";
+import { NO_FILTERS as NO_EXERCISE_FILTERS, normalizeFilters, oneCategory, drawFilterChips, openExerciseFilters } from "../components/exerciseFilters.js";
 import { alignPinnedHead } from "../utils/pageStrip.js";
 import { viewPastSessions } from "./pastSessions.js";
 import { startWorkout } from "./activeWorkout.js";
@@ -296,6 +296,7 @@ async function removeWorkout(workout) {
 export function renderCreateWorkoutPage(initialState, options) {
     const draft = initialState || { name: "", type: UNCATEGORISED, pendingExercises: [] };
     const chooser = draft.chooser || { filters: { ...NO_EXERCISE_FILTERS }, customOnly: false, query: "" };
+    chooser.filters = normalizeFilters(chooser.filters);
     draft.chooser = chooser;
     const container = document.getElementById("app-content");
     container.innerHTML = `
@@ -467,7 +468,7 @@ export function renderCreateWorkoutPage(initialState, options) {
     document.getElementById("cw-create-btn").onclick = function() {
         draft.name = nameInput.value;
         renderExerciseCreatePage({
-            category: chooser.filters.category,
+            category: oneCategory(chooser.filters),
             onCancel: function() { renderCreateWorkoutPage(draft, options); },
             onCreated: function(created) {
                 draft.pendingExercises.push(created);

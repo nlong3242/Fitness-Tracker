@@ -3,15 +3,27 @@ import { escapeHtml, formatCategoryLabel } from "../utils/format.js";
 import { openFilterSheet } from "./filterSheet.js";
 import { filterExercises } from "./libraryList.js";
 
-/* The exercise filters, shared by the Exercises tab (views/library.js) and
-   the Add / Replace picker (views/exercisePicker.js): one category, one
-   muscle, one side (or any), bodyweight only or not. NO_FILTERS shows
-   everything. */
-export const NO_FILTERS = { category: "ALL", muscle: null, side: null, bodyweight: false };
+/* The exercise filters, shared by the Exercises tab (views/library.js),
+   the Add / Replace picker (views/exercisePicker.js) and Create Workout:
+   any number of categories and of muscles (none picked: all), one side
+   (or any), bodyweight only or not. NO_FILTERS shows everything. */
+export const NO_FILTERS = { category: [], muscle: [], side: null, bodyweight: false };
 const SIDES = [["ONE", "One side"], ["BOTH", "Both sides"]];
 
+/* Filters as kept from before categories and muscles took several picks
+   (one value, "ALL" or null), or from now: always the current shape. */
+export function normalizeFilters(f) {
+    const list = (v, all) => Array.isArray(v) ? v : (v == null || v === all ? [] : [v]);
+    return { ...NO_FILTERS, ...(f || {}), category: list(f?.category, "ALL"), muscle: list(f?.muscle, null) };
+}
+
+// The one category picked, if exactly one (Create Exercise starts in it).
+export function oneCategory(f) {
+    return f.category.length === 1 ? f.category[0] : null;
+}
+
 export function filtersOn(f) {
-    return f.category !== "ALL" || f.muscle !== null || f.side !== null || f.bodyweight;
+    return f.category.length > 0 || f.muscle.length > 0 || f.side !== null || f.bodyweight;
 }
 
 // What's picked: a dot on the sliders, and a chip each that unpicks it.
@@ -22,8 +34,8 @@ export function drawFilterChips(filterBtn, activeFilters, filters, pick) {
     activeFilters.hidden = !on;
     activeFilters.innerHTML = "";
     const chips = [
-        filters.category !== "ALL" && [formatCategoryLabel(filters.category), { category: "ALL" }],
-        filters.muscle !== null && [filters.muscle, { muscle: null }],
+        ...filters.category.map(c => [formatCategoryLabel(c), { category: filters.category.filter(x => x !== c) }]),
+        ...filters.muscle.map(m => [m, { muscle: filters.muscle.filter(x => x !== m) }]),
         filters.side !== null && [SIDES.find(x => x[0] === filters.side)[1], { side: null }],
         filters.bodyweight && ["Bodyweight only", { bodyweight: false }]
     ].filter(Boolean);
@@ -44,8 +56,8 @@ export function drawFilterChips(filterBtn, activeFilters, filters, pick) {
 export function openExerciseFilters({ idPrefix, filters, exercises, query, customOnly, onChange }) {
     openFilterSheet({
         sections: [
-            { key: "category", label: "Category", id: `${idPrefix}-pill-row`, options: CATEGORY_ORDER.map(c => [c, formatCategoryLabel(c)]) },
-            { key: "muscle", label: "Muscle", id: `${idPrefix}-muscle-row`, small: true, options: MUSCLES.map(m => [m, m]) },
+            { key: "category", label: "Category", id: `${idPrefix}-pill-row`, multi: true, options: CATEGORY_ORDER.map(c => [c, formatCategoryLabel(c)]) },
+            { key: "muscle", label: "Muscle", id: `${idPrefix}-muscle-row`, small: true, multi: true, options: MUSCLES.map(m => [m, m]) },
             { key: "side", label: "Sides", id: `${idPrefix}-side-row`, options: SIDES },
             { key: "bodyweight", label: "Availability", id: `${idPrefix}-avail-row`, options: [[true, "Bodyweight only"]] }
         ],

@@ -2,20 +2,23 @@ import { escapeHtml, formatCategoryLabel } from "../utils/format.js";
 import { groupExercisesByCategory } from "./categoryPills.js";
 import { parseMuscles } from "../config.js";
 
-/* The exercises a list shows: those in the chosen pill (a muscle group or
-   "ALL"), only the user's own with Custom only on, whose name (or other
-   names, for a built-in) has every word typed in the search box, in any
-   order. Used by the library and the
-   picker. more (the library's other filters, optional): { muscle, side
-   ("ONE" | "BOTH"), bodyweight }, each null/false for any. */
-export function filterExercises(exercises, category, query, customOnly, more) {
+/* The exercises a list shows: those in any of the picked categories
+   (muscle groups; none picked: all), only the user's own with Custom only
+   on, whose name (or other names, for a built-in) has every word typed in
+   the search box, in any order. Used by the library and the picker. more
+   (the other filters, optional): { muscle (a list: working any of them),
+   side ("ONE" | "BOTH"), bodyweight }, each []/null/false for any. */
+export function filterExercises(exercises, categories, query, customOnly, more) {
     const words = (query || "").toLowerCase().split(/\s+/).filter(Boolean);
-    const { muscle = null, side = null, bodyweight = false } = more || {};
+    const { muscle = [], side = null, bodyweight = false } = more || {};
     return exercises.filter(function(e) {
         if (customOnly && e.builtIn) return false;
-        if (category !== "ALL" && (e.category || "CHEST") !== category) return false;
-        // Primary or secondary: a muscle it works either way.
-        if (muscle !== null && ![...parseMuscles(e.muscles), ...parseMuscles(e.secondaryMuscles)].includes(muscle)) return false;
+        if (categories.length > 0 && !categories.includes(e.category || "CHEST")) return false;
+        // Any of the picked muscles, primary or secondary: one it works either way.
+        if (muscle.length > 0) {
+            const works = [...parseMuscles(e.muscles), ...parseMuscles(e.secondaryMuscles)];
+            if (!muscle.some(m => works.includes(m))) return false;
+        }
         if (side !== null && (side === "ONE") !== (e.unilateral === true)) return false;
         if (bodyweight && (e.equipment || "").toLowerCase() !== "body only") return false;
         // A built-in's other names count too: "ohp" finds Overhead Press.
@@ -25,10 +28,10 @@ export function filterExercises(exercises, category, query, customOnly, more) {
 }
 
 // Nothing to show: say why.
-export function emptyListMessage(category, query, customOnly) {
+export function emptyListMessage(categories, query, customOnly) {
     const what = customOnly ? "Custom exercises" : "exercises";
     if (query && query.trim()) return `No ${what} match "${escapeHtml(query.trim())}".`;
-    if (category !== "ALL") return `No ${what} in ${formatCategoryLabel(category)}.`;
+    if (categories.length > 0) return `No ${what} in ${categories.map(formatCategoryLabel).join(", ")}.`;
     return `No ${what} yet.`;
 }
 
@@ -57,19 +60,20 @@ function buildLibraryRow(exercise, onRowClick) {
 
 /* buildRow(exercise) (optional): another kind of row, as the picker's
    with a tick box; onRowClick is then unused. */
-export function renderLibraryList(container, exercises, selectedCategory, onRowClick, query, customOnly, more, buildRow) {
+export function renderLibraryList(container, exercises, selectedCategories, onRowClick, query, customOnly, more, buildRow) {
     const rowFor = buildRow || (exercise => buildLibraryRow(exercise, onRowClick));
     container.innerHTML = "";
-    const shown = filterExercises(exercises, selectedCategory, query, customOnly, more);
+    const shown = filterExercises(exercises, selectedCategories, query, customOnly, more);
     if (shown.length === 0) {
-        const others = more && (more.muscle || more.side || more.bodyweight);
+        const others = more && ((more.muscle || []).length > 0 || more.side || more.bodyweight);
         container.innerHTML = `<div class="empty-sessions">${others && !(query && query.trim())
-            ? "No exercises match these filters." : emptyListMessage(selectedCategory, query, customOnly)}</div>`;
+            ? "No exercises match these filters." : emptyListMessage(selectedCategories, query, customOnly)}</div>`;
         return;
     }
 
-    // A single muscle group is one list; All is grouped.
-    if (selectedCategory === "ALL") {
+    // A single muscle group is one list; all or several are grouped.
+    const selectedCategory = selectedCategories.length === 1 ? selectedCategories[0] : null;
+    if (selectedCategory === null) {
         const grouped = groupExercisesByCategory(shown);
         for (const [category, list] of grouped) {
             if (list.length === 0) continue;

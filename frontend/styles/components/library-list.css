@@ -430,3 +430,76 @@
 .modal-field select.unset {
     color: var(--text-muted);
 }
+
+/* ---------- Soft filters ----------
+   The Filters sheet and the chips it leaves under the search, in the live
+   workout's soft look (pages/active-workout.css): no hard outlines, round
+   capsules. A pick is light pink with a soft pink ring and glow. */
+.sheet.filter-sheet {
+    border: none;
+    border-radius: 24px 24px 0 0;
+    box-shadow: 0 0 0 1.5px var(--border), 0 -8px 28px rgba(59, 39, 35, 0.16);
+}
+
+.filter-sheet .sheet-head {
+    border-bottom: 1.5px solid var(--border);
+}
+
+.filter-sheet .sheet-pills .filter-pill,
+.filter-sheet .sheet-pills .filter-pill:active {
+    border: none;
+    border-radius: 999px;
+    background-color: var(--surface);
+    color: var(--text-primary);
+    box-shadow: 0 0 0 1.5px var(--border), 0 2px 6px rgba(59, 39, 35, 0.06);
+    transform: none;
+}
+
+@media (hover: hover) {
+    .filter-sheet .sheet-pills .filter-pill:hover {
+        background-color: var(--accent-pink-light);
+    }
+}
+
+.filter-sheet .sheet-pills .filter-pill.selected,
+.filter-sheet .sheet-pills .filter-pill.selected:active {
+    background-color: var(--accent-pink-light);
+    color: var(--accent-pink-deep);
+    box-shadow: 0 0 0 2px var(--accent-pink-deep), 0 0 10px 1px rgba(184, 102, 90, 0.22);
+}
+
+.filter-chip,
+.filter-chip:active {
+    gap: 6px;
+    padding: 5px 8px 5px 12px;
+    border: none;
+    border-radius: 999px;
+    background-color: var(--accent-pink-light);
+    color: var(--accent-pink-deep);
+    box-shadow: 0 0 0 1.5px rgba(184, 102, 90, 0.45);
+    transform: none;
+}
+
+.filter-chip span {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background-color: rgba(184, 102, 90, 0.14);
+    font-size: 0.7em;
+}
+
+/* Several chips now: they wrap rather than run off the side. */
+.active-filters {
+    flex-wrap: wrap;
+}
+
+/* The pills' rings and glow are drawn outside them; the scrolling body
+   would cut them off at its edges (the first pill of each row lost its
+   left side), so it has room for them, pulled back out so nothing moves. */
+.filter-sheet .sheet-body {
+    margin: -6px -8px 0;
+    padding: 6px 8px 8px;
+}

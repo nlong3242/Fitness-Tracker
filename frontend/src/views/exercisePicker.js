@@ -11,7 +11,7 @@ import { renderExerciseCreatePage } from "./exerciseEdit.js";
 import { renderCustomToggle } from "../components/categoryPills.js";
 import { renderLibraryList, libraryRowTextHtml } from "../components/libraryList.js";
 import { SEARCH_ICON, FILTER_ICON } from "../components/filterSheet.js";
-import { NO_FILTERS, drawFilterChips, openExerciseFilters } from "../components/exerciseFilters.js";
+import { NO_FILTERS, normalizeFilters, oneCategory, drawFilterChips, openExerciseFilters } from "../components/exerciseFilters.js";
 import { viewWorkout } from "./workoutDetail.js";
 import { alignPinnedHead } from "../utils/pageStrip.js";
 import { openPickedSheet } from "../components/pickedSheet.js";
@@ -86,7 +86,7 @@ export async function renderMultiSelectExercisePicker(opts, kept) {
     const customNote = document.getElementById("picker-custom-note");
     const addBtn = document.getElementById("picker-add-btn");
 
-    let filters = { ...NO_FILTERS, ...(kept?.filters || {}) };
+    let filters = normalizeFilters(kept?.filters);
     let customOnly = !!kept?.customOnly;
     const selectedIds = new Set(kept?.selectedIds || []);
 
@@ -194,12 +194,12 @@ export async function renderMultiSelectExercisePicker(opts, kept) {
     document.getElementById("picker-create-btn").onclick = function() {
         const kept = { selectedIds: [...selectedIds], filters, customOnly, query: search.value };
         renderExerciseCreatePage({
-            category: filters.category,
+            category: oneCategory(filters),
             onCancel: function() { renderMultiSelectExercisePicker(opts, kept); },
             onCreated: function(created) {
                 renderMultiSelectExercisePicker(opts, {
                     selectedIds: opts.single ? [created.id] : [...kept.selectedIds, created.id],
-                    filters: { ...NO_FILTERS, category: created.category },
+                    filters: { ...NO_FILTERS, category: [created.category] },
                     customOnly: kept.customOnly,
                     query: ""   // so the new one shows
                 });

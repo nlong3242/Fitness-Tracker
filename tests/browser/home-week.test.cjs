@@ -97,8 +97,8 @@ run({ prefix: "homeweek", workoutName: "Week Day", exercises: 1 }, "#/workouts",
     // 2. Tap another day: it's selected, Today wakes up
     await page.click(`.home-day[data-date="${plannedDay}"]`);
     s = await strip();
-    const ring = await page.$eval(`.home-day[data-date="${plannedDay}"] .home-day-box`, b => getComputedStyle(b).outlineStyle);
-    check("tapped day is selected with a ring", /\bselected\b/.test(s.days.find(d => d.date === plannedDay).cls) && ring === "solid", ring);
+    const ring = await page.$eval(`.home-day[data-date="${plannedDay}"] .home-day-box`, b => getComputedStyle(b).boxShadow);
+    check("tapped day is selected with a ring", /\bselected\b/.test(s.days.find(d => d.date === plannedDay).cls) && ring.startsWith("rgb(59, 39, 35) 0px 0px 0px 2px"), ring);
     check("today keeps its pill, not selected", !/\bselected\b/.test(s.days.find(d => d.date === today).cls)
         && /\btoday\b/.test(s.days.find(d => d.date === today).cls));
     check("Today is no longer faded", !s.todayHere);

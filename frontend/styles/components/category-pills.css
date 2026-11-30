@@ -64,8 +64,9 @@
     margin: -4px 0 12px;
     padding: 6px 10px;
     background-color: var(--accent-pink-light);
-    border: 2px solid var(--accent-pink-shade);
-    border-radius: 3px;
+    border: none;
+    border-radius: 14px;
+    box-shadow: 0 0 0 1.5px rgba(184, 102, 90, 0.45);
     color: var(--text-primary);
     font-size: 1em;
 }

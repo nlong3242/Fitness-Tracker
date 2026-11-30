@@ -113,7 +113,7 @@ li.workout-card {
 
 /* Start / Resume across the card. */
 li.workout-card .workout-row-start,
-li.workout-card .workout-card-add {
+li.workout-card .big-btn.workout-card-add {
     width: 100%;
     margin: 0;
     justify-content: center;
@@ -122,7 +122,7 @@ li.workout-card .workout-card-add {
     font-size: 1.05em;
 }
 
-li.workout-card .workout-card-add {
+li.workout-card .big-btn.workout-card-add {
     background-color: var(--surface-sunk);
     color: var(--text-primary);
 }
@@ -508,3 +508,25 @@ li.workouts-empty {
     height: 14px;
 }
 
+
+/* ---------- Soft look ----------
+   The workout cards as soft panels (tokens in base/variables.css), their
+   buttons without the bevel. */
+li.workout-card {
+    padding: 14px 16px;
+    border: none;
+    border-radius: 18px;
+    box-shadow: var(--panel-soft);
+}
+
+li.workout-card .big-btn,
+li.workout-card .big-btn.workout-card-add {
+    border: none !important;
+    border-radius: 14px;
+    box-shadow: var(--soft-btn-shadow) !important;
+}
+
+li.workout-card .big-btn.workout-card-add {
+    background-color: var(--surface);
+    box-shadow: var(--ring-soft) !important;
+}

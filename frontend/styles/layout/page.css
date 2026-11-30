@@ -221,9 +221,9 @@ body.swipe-left #app-scroll.swipe-back {
 /* A small grey fact on a card ("6 exercises", "Last Mon 24 Nov"). */
 .chip {
     font-size: 0.82em;
-    padding: 2px 8px;
+    padding: 2px 10px;
     background-color: var(--surface-sunk);
-    border-radius: 3px;
+    border-radius: 999px;
     color: var(--text-muted);
     white-space: nowrap;
 }

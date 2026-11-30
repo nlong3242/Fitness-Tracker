@@ -923,3 +923,162 @@
         3px -3px 0 var(--frame), -3px 3px 0 var(--frame),
         0 7px 0 var(--shadow-hard);
 }
+
+/* ---------- Soft look ----------
+   The cards, the week strip and their small parts without dark outlines
+   (the tokens in base/variables.css), like the live workout and the
+   schedule sheets. */
+.home-card,
+.home-tile,
+.home-row {
+    border: none;
+    border-radius: 18px;
+    box-shadow: var(--panel-soft);
+}
+
+.home-card {
+    padding: 14px 16px;
+}
+
+.home-row {
+    padding: 12px 16px;
+}
+
+/* The card's button: soft, no bevel (over components/big-buttons.css). */
+.home-card .big-btn {
+    border: none !important;
+    border-radius: 14px;
+    box-shadow: var(--soft-btn-shadow) !important;
+}
+
+.home-card .big-btn.quiet {
+    border: none !important;
+    background-color: var(--surface);
+    box-shadow: var(--ring-soft) !important;
+}
+
+.home-tile-badge {
+    border: none;
+    border-radius: 999px;
+    padding: 2px 9px;
+}
+
+.home-tile-badge.planned {
+    background-color: var(--accent-pink-light);
+    color: var(--accent-pink-deep);
+}
+
+.home-tile-btn,
+.home-tile-btn:active {
+    border: none;
+    border-radius: 999px;
+    box-shadow: 0 0 0 1.5px rgba(184, 102, 90, 0.45);
+}
+
+.home-tile-btn.save {
+    box-shadow: 0 0 0 1.5px var(--action);
+}
+
+.home-tile-btn::before {
+    border-top-color: var(--border);
+}
+
+.home-meter {
+    height: 8px;
+    border: none;
+    border-radius: 999px;
+    overflow: hidden;
+    box-shadow: inset 0 0 0 1.5px var(--border);
+}
+
+.home-meter-fill {
+    border-radius: 999px;
+}
+
+.home-steps-streak {
+    border: none;
+    border-radius: 12px;
+    box-shadow: 0 0 0 1.5px rgba(184, 102, 90, 0.45);
+}
+
+.home-steps-streak.none {
+    box-shadow: 0 0 0 1.5px var(--border);
+}
+
+.home-weight-input {
+    border: none;
+    border-radius: 8px;
+    box-shadow: var(--glow-pink);
+}
+
+/* The week: rounded days with a soft ring. Done green with a green glow
+   and a round tick; planned light pink; the selected day a soft dark ring. */
+.home-day-box {
+    border: none;
+    border-radius: 12px;
+    background-color: var(--surface);
+    box-shadow: var(--ring-soft);
+}
+
+.home-day.planned .home-day-box {
+    background-color: var(--accent-pink-light);
+    color: var(--accent-pink-deep);
+    box-shadow: 0 0 0 1.5px rgba(184, 102, 90, 0.55);
+}
+
+.home-day.skipped .home-day-box {
+    background-color: var(--surface-sunk);
+    box-shadow: 0 0 0 1.5px var(--border);
+}
+
+.home-day.done .home-day-box {
+    background-color: var(--action);
+    color: var(--text-primary);
+    box-shadow: 0 0 0 1.5px rgba(94, 138, 80, 0.55), 0 0 10px 1px rgba(94, 138, 80, 0.25);
+}
+
+.home-day.selected .home-day-box {
+    outline: none;
+    box-shadow: 0 0 0 2px var(--frame), 0 0 10px 1px rgba(59, 39, 35, 0.18);
+}
+
+.home-day.done.selected .home-day-box {
+    box-shadow: 0 0 0 2px #5E8A50, 0 0 10px 1px rgba(94, 138, 80, 0.35);
+}
+
+.home-day:focus-visible .home-day-box {
+    outline-offset: 3px;
+    border-radius: 12px;
+}
+
+.home-day-badge {
+    top: -5px;
+    right: -5px;
+    width: 16px;
+    height: 16px;
+    border: none;
+    border-radius: 50%;
+    background-color: #5E8A50;
+    color: #ffffff;
+    box-shadow: 0 0 0 2px var(--bg);
+}
+
+.home-day.today .home-day-letter {
+    border-radius: 999px;
+    padding: 1px 8px;
+}
+
+.home-today-btn,
+.home-today-btn:active,
+.home-today-btn.here {
+    border: none;
+    border-radius: 999px;
+    background-color: var(--surface);
+    box-shadow: var(--ring-soft);
+}
+
+@media (hover: hover) {
+    .home-today-btn.here:hover {
+        background-color: var(--surface);
+    }
+}

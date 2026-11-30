@@ -60,6 +60,17 @@
     /* Rows and cells: outline + drop shadow only. */
     --row-shadow: 0 3px 0 var(--shadow-hard);
 
+    /* The soft look (the pages being moved onto it one by one): no dark
+       outlines. A panel is a beige ring with a light shadow; small things
+       (days, pills, quiet buttons) a thinner ring; inputs glow warm and
+       light pink while typing; a picked thing is lit pink. */
+    --panel-soft: 0 0 0 1.5px var(--border), 0 6px 16px rgba(59, 39, 35, 0.08);
+    --ring-soft: 0 0 0 1.5px var(--border), 0 2px 6px rgba(59, 39, 35, 0.06);
+    --glow-warm: 0 0 0 2px #E6D3C2, 0 0 10px 1px rgba(205, 174, 158, 0.35);
+    --glow-pink: 0 0 0 2.5px var(--accent-pink-deep), 0 0 14px 2px rgba(184, 102, 90, 0.3);
+    --lit-pink: 0 0 0 2px var(--accent-pink-deep), 0 0 10px 1px rgba(184, 102, 90, 0.22);
+    --soft-btn-shadow: 0 4px 12px rgba(184, 102, 90, 0.18), 0 1px 3px rgba(59, 39, 35, 0.06);
+
     /* "Workout open" light: nav-tab dot + the home Resume button. */
     --live: #6FCF5F;
     --live-bright: #B6F2A6;

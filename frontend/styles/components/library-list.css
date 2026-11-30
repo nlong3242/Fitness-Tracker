@@ -73,13 +73,14 @@
     padding: 0 12px;
     box-sizing: border-box;
     background-color: var(--input-bg);
-    border: 2px solid var(--frame);
-    border-radius: 3px;
+    border: none;
+    border-radius: 14px;
+    box-shadow: var(--glow-warm);
     cursor: text;
 }
 
 .search-box:focus-within {
-    border-color: var(--accent-pink-deep);
+    box-shadow: var(--glow-pink);
 }
 
 .search-box-icon {

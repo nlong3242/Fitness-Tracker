@@ -385,3 +385,47 @@
     flex-shrink: 0;
     margin-right: -8px;
 }
+
+/* ---------- Soft look ----------
+   No dark outlines (tokens in base/variables.css): the stats and each
+   exercise as soft panels with thin solid lines, the set numbers pink
+   circles like a workout page's exercise numbers. */
+.summary-stats,
+.summary-exercise-card {
+    border: none;
+    border-radius: 18px;
+    box-shadow: var(--panel-soft);
+}
+
+.stat-box:nth-child(even) {
+    border-left: 1.5px solid var(--border);
+}
+
+.stat-box:nth-child(n+3) {
+    border-top: 1.5px solid var(--border);
+}
+
+/* Pinned, the four in a row: a solid line, not the drawn dashes. */
+.pinned-head .stat-box + .stat-box {
+    background-image: none;
+    border-left: 1.5px solid var(--border);
+}
+
+.summary-exercise-head {
+    border-bottom: 1.5px solid var(--border);
+}
+
+.summary-set-row {
+    border-bottom: 1.5px solid var(--border);
+}
+
+.summary-set-row:has(+ .notes-wrapper),
+.summary-set-row:last-child {
+    border-bottom: none;
+}
+
+.summary-set-num span {
+    border-radius: 50%;
+    background: var(--accent-pink-light);
+    color: var(--accent-pink-deep);
+}

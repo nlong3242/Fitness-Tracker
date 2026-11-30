@@ -1098,3 +1098,40 @@ body:has(#app-content .task-flow) #exercise-nav-row {
     overflow: visible;
 }
 
+
+/* ---------- Soft review ----------
+   The review before Finish (views/finishReview.js): its exercises as a
+   soft panel with thin solid lines, a › on the rows that go back to their
+   exercise, and Finish Workout with a soft pink shadow, no bevel. */
+.finish-rows {
+    padding: 2px 16px;
+    border: none;
+    border-radius: 18px;
+    box-shadow: var(--panel-soft);
+}
+
+.finish-row {
+    border-bottom: 1.5px solid var(--border);
+}
+
+.finish-row:last-child {
+    border-bottom: none;
+}
+
+.finish-row-count {
+    display: inline-flex;
+    align-items: center;
+}
+
+.finish-row:not(.none) .finish-row-count::after {
+    content: "\203A";
+    margin-left: 8px;
+    font-size: 1.3em;
+    color: var(--text-muted);
+}
+
+/* Over components/big-buttons.css. */
+#summary-finish-btn.big-btn {
+    border-radius: 16px;
+    box-shadow: 0 6px 18px rgba(184, 102, 90, 0.28), 0 2px 4px rgba(59, 39, 35, 0.08) !important;
+}

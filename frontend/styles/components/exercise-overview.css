@@ -196,3 +196,23 @@
         opacity: 0.7;
     }
 }
+
+/* ---------- Soft look ----------
+   No dark outlines (tokens in base/variables.css): the stats and boxes as
+   soft panels, the steps' numbers pink circles with a light ring. */
+.exo-stat,
+.exo-box {
+    border: none;
+    border-radius: 18px;
+    background-color: var(--surface);
+    box-shadow: var(--panel-soft);
+}
+
+.exo-steps li::before {
+    top: 0;
+    border: none;
+    border-radius: 50%;
+    background-color: var(--accent-pink-light);
+    color: var(--accent-pink-deep);
+    box-shadow: 0 0 0 1.5px rgba(184, 102, 90, 0.45);
+}

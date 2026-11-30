@@ -114,3 +114,41 @@
     margin-top: 4px;
 }
 
+
+/* ---------- Soft look ----------
+   No dark outlines (tokens in base/variables.css): the month's sessions
+   as a soft panel with thin solid lines, the date tiles rounded with a
+   soft ring, Best volume a capsule. */
+.past-card {
+    border: none;
+    border-radius: 18px;
+    box-shadow: var(--panel-soft);
+}
+
+.session-row {
+    border-bottom: 1.5px solid var(--border);
+}
+
+.session-row:last-child {
+    border-bottom: none;
+}
+
+.session-day {
+    border: none;
+    border-radius: 12px;
+    background: var(--surface);
+    box-shadow: var(--ring-soft);
+}
+
+.best-tag {
+    padding: 1px 8px;
+    border-radius: 999px;
+}
+
+.past-older,
+.past-older:active {
+    border: none;
+    border-radius: 14px;
+    background-color: var(--surface);
+    box-shadow: var(--ring-soft);
+}

@@ -49,3 +49,24 @@
         color: var(--text-primary);
     }
 }
+
+/* ---------- Soft look ----------
+   The tabs (an exercise's Overview / History, here and in the live
+   workout's popup): a capsule track, the chosen tab a white pill in pink.
+   Bodyweight's ranges keep the old look until that page is done. */
+.tab-switch {
+    padding: 4px;
+    border-radius: 999px;
+}
+
+.tab-switch-btn,
+.tab-switch-btn:active {
+    border: none;
+    border-radius: 999px;
+}
+
+.tab-switch-btn.selected {
+    background: var(--surface);
+    color: var(--accent-pink-deep);
+    box-shadow: 0 0 0 1.5px var(--border), 0 2px 8px rgba(59, 39, 35, 0.1);
+}

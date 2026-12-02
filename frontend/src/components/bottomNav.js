@@ -4,11 +4,6 @@ import { renderCalendarPage } from "../views/calendar.js";
 import { renderExerciseLibrary } from "../views/library.js";
 import { tapHaptic } from "../utils/haptics.js";
 
-/* The tab bar's look, one word: "glass" (a floating frosted pill, icons
-   only) or "pixel" (a floating pixel-framed bar with labels). Both are in
-   bottom-nav.css; the space pages keep clear follows (variables.css). */
-const NAV_STYLE = "glass";
-
 const TABS = [
     {
         name: "home",
@@ -98,7 +93,8 @@ export function setNavVisible(visible) {
 
 export function renderBottomNav() {
     const nav = document.getElementById("bottom-nav");
-    document.body.classList.add(`nav-${NAV_STYLE}`);
+    // The look: a floating frosted pill, icons only (bottom-nav.css).
+    document.body.classList.add("nav-glass");
     // The label stays for screen readers when the look shows icons only.
     nav.innerHTML = `<div class="nav-bar">${TABS.map(t => `
         <button class="nav-tab" data-tab="${t.name}" aria-label="${t.label}">

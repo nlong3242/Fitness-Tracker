@@ -2,11 +2,10 @@
    A bar of 4 tabs (Home, Workouts, Calendar, Exercises) floating above the
    screen's bottom edge, centred on the 500px column like #app-content.
    Rendered once at bootstrap; only the .active class on each tab changes
-   thereafter. Its look is one class on <body> (bottomNav.js NAV_STYLE):
-   body.nav-glass, a frosted pill with icons only, or body.nav-pixel, a
-   pixel-framed bar with labels. Each look sets --nav-bar, its height,
-   which the space pages keep clear (--nav-height, variables.css) is
-   built from. */
+   thereafter. Its look hangs off body.nav-glass (set by bottomNav.js), a
+   frosted pill with icons only, which sets --nav-bar, its height, that
+   the space pages keep clear (--nav-height, variables.css) is built
+   from. */
 
 #bottom-nav {
     position: fixed;
@@ -141,40 +140,6 @@ body.nav-glass .nav-tab.active {
     body.nav-glass .nav-tab.active:hover {
         background-color: rgba(239, 196, 182, 0.55);
     }
-}
-
-/* --- Pixel: our outline and hard shadow, labels shown, the lit tab a
-   pressed key. 5 + 52 + 5 + 4 = 66px. --- */
-body.nav-pixel {
-    --nav-side: 12px;
-    --nav-bar: 66px;
-    --nav-height: calc(var(--nav-bar) + var(--nav-gap) + 8px);
-}
-
-body.nav-pixel .nav-bar {
-    padding: 5px;
-    gap: 4px;
-    background-color: var(--surface);
-    border: 2px solid var(--frame);
-    border-radius: 6px;
-    box-shadow: 0 4px 0 var(--shadow-hard);
-}
-
-body.nav-pixel .nav-tab {
-    padding: 7px 4px 6px;
-    border-radius: 3px;
-}
-
-/* Square caps and mitred joins read more "pixel" than round ones. */
-body.nav-pixel .nav-icon svg {
-    stroke-linecap: square;
-    stroke-linejoin: miter;
-}
-
-body.nav-pixel .nav-tab.active {
-    color: var(--text-primary);
-    background-color: var(--accent-pink);
-    box-shadow: inset 0 0 0 2px var(--frame), 0 2px 0 var(--shadow-hard);
 }
 
 /* Tab bar hidden in task flows, where leaving half-way loses work or

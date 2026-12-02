@@ -432,7 +432,13 @@ function run(seed, hash, body) {
             async startWorkout() {
                 const name = workout.name;
                 const selector = `[aria-label="Start ${name}"], [aria-label="Resume ${name}"]`;
-                // In a live workout there's no tab bar: ‹ Home first.
+                // In a live workout there's no tab bar: ‹ Home first. Just
+                // after a reload the app reopens the live workout a moment
+                // after it starts: wait for that page rather than catch the
+                // tab bar it's about to hide.
+                if (await page.evaluate(() => location.hash.startsWith("#/live"))) {
+                    await page.waitForSelector("#workout-home-btn", { visible: true });
+                }
                 const home = await page.$("#workout-home-btn");
                 if (home && await home.isVisible()) {
                     await home.click();
@@ -441,7 +447,7 @@ function run(seed, hash, body) {
                 // Nor on any page opened from a tab (a summary, an exercise,
                 // Settings and its pages…).
                 await t.backToTabs();
-                const tab =await page.waitForSelector('#bottom-nav [data-tab="workouts"]', { visible: true });
+                const tab = await page.waitForSelector('#bottom-nav [data-tab="workouts"]', { visible: true });
                 // The list draws twice (cache, then server): click once the
                 // server's list is in, or the click can land on a button
                 // that's about to be replaced and do nothing.

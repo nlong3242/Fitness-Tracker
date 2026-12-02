@@ -1,6 +1,6 @@
-/* Rest timer in the live workout (components/restTimer.js): the â± button
+/* Rest timer in the live workout (components/restTimer.js): the ⏱ button
    and quick times, the page dimmed behind the panel, the small and big
-   rings, âˆ’ / +, Stop, a reload mid-rest, the "Rest over" pop-up, and
+   rings, − / +, Stop, a reload mid-rest, the "Rest over" pop-up, and
    Discard. */
 const { run } = require("./harness.cjs");
 
@@ -36,7 +36,7 @@ run({ prefix: "timer", workoutName: "Timer Test", exercises: 2 }, "#/workouts", 
         await page.click(`.rest-timer-step[data-step="${d}"]`);
     };
     /* Where the pop-up is, against the highest of the bottom elements: the
-       given bar and the timer panel when it's open. Gap 20â€“28 px, centred,
+       given bar and the timer panel when it's open. Gap 20–28 px, centred,
        and not on top of anything below. Waits out its slide (and the
        panel's) first. */
     const popupPlace = async barId => { await t.waitFor(() =>
@@ -99,7 +99,7 @@ run({ prefix: "timer", workoutName: "Timer Test", exercises: 2 }, "#/workouts", 
         check(`${label}: Add Set can't be tapped`, (await tapTarget(".exercise-card.active button")) === "backdrop");
         check(`${label}: ‹ Home can't be tapped`, (await tapTarget("#workout-home-btn")) === "backdrop");
         check(`${label}: Next can be tapped`, (await tapTarget("#exercise-nav-next")) === "next");
-        check(`${label}: â± can be tapped`, (await tapTarget("#rest-timer-btn")) === "timer");
+        check(`${label}: ⏱ can be tapped`, (await tapTarget("#rest-timer-btn")) === "timer");
     };
     await blockedChecks("quick times");
     await tapOutside();
@@ -114,7 +114,7 @@ run({ prefix: "timer", workoutName: "Timer Test", exercises: 2 }, "#/workouts", 
     });
     await page.mouse.click(homeTab.x, homeTab.y);
     check("tap on the dimmed ‹ Home closes the panel", await panelHidden());
-    check("â€¦and stays on the workout", (await page.$("#rest-timer-btn")) !== null);
+    check("…and stays on the workout", (await page.$("#rest-timer-btn")) !== null);
 
     // 3. Start rest starts it, in the small ring only
     await clickChip(60);
@@ -131,14 +131,14 @@ run({ prefix: "timer", workoutName: "Timer Test", exercises: 2 }, "#/workouts", 
     check("tap outside closes the big ring", !(await panelShown()));
     check("rest keeps running after closing", (await btnTime()) !== "");
 
-    // 4. âˆ’ / + in 15 s steps
+    // 4. − / + in 15 s steps
     await step(15);
     check("+ adds 15 s", await barReads("01:15"), await btnTime());
     const card = await page.$eval("#rest-timer-panel", p => ({ length: p.querySelector("#rest-timer-length").textContent,
         buttons: [...p.querySelectorAll(".rest-timer-run-btns button")].map(b => b.textContent.trim()).join() }));
     check("card: Resting · 1:15, then −15s, +15s, Skip", card.length === "Resting · 1:15" && card.buttons === "−15s,+15s,Skip", JSON.stringify(card));
     await step(-15);
-    check("âˆ’ takes 15 s off", await barReads("01:00"), await btnTime());
+    check("− takes 15 s off", await barReads("01:00"), await btnTime());
     check("time reads like a clock", /^\d\d:\d\d$/.test(await btnTime()), await btnTime());
     const barLooks = await page.$eval("#rest-timer-btn", b => ({
         icon: getComputedStyle(b.querySelector(".rest-timer-icon")).display,
@@ -147,20 +147,20 @@ run({ prefix: "timer", workoutName: "Timer Test", exercises: 2 }, "#/workouts", 
     check("bar shows the small ring, not the icon, while resting",
         barLooks.icon === "none" && barLooks.ring !== "none", JSON.stringify(barLooks));
 
-    // 5. The rings empty as time passes: 0:30 rest, 10 s in â†’ about a third gone
+    // 5. The rings empty as time passes: 0:30 rest, 10 s in → about a third gone
     const ringGone = sel => page.$eval(`${sel} .rest-ring-arc`, a =>
         Number(a.getAttribute("stroke-dashoffset")) / Number(a.getAttribute("stroke-dasharray")));
     await restart(30);
     await openPanel();
-    await barReads("00:30");
+    check("0:30 rest on the bar", await barReads("00:30"), await btnTime());
     await page.waitForSelector(".rest-ring-big .rest-ring-arc");
     check("ring full at the start", (await ringGone(".rest-ring-big")) < 0.05);
     await clock.tick(10000);
-    await barReads("00:20");
-    await t.waitFor(() => {
+    check("10 s later: 0:20", await barReads("00:20"), await btnTime());
+    check("…the big ring has moved on", await t.waitFor(() => {
         const a = document.querySelector(".rest-ring-big .rest-ring-arc");
         return Number(a.getAttribute("stroke-dashoffset")) / Number(a.getAttribute("stroke-dasharray")) > 0.28;
-    });
+    }));
     const gone = await ringGone(".rest-ring-big");
     check("big ring a third empty after 10 s of 30", gone > 0.28 && gone < 0.42, gone.toFixed(2));
     const goneSmall = await ringGone("#rest-timer-btn");
@@ -172,7 +172,7 @@ run({ prefix: "timer", workoutName: "Timer Test", exercises: 2 }, "#/workouts", 
     // 6. Closing the panel, changing exercise
     await openPanel();
     await page.click("#rest-timer-btn");
-    check("â± closes the panel again", !(await panelShown()));
+    check("⏱ closes the panel again", !(await panelShown()));
     await t.shot("timer-04-bar-countdown");
     await page.click("#rest-timer-btn");
     await page.click("#exercise-nav-next");
@@ -180,6 +180,7 @@ run({ prefix: "timer", workoutName: "Timer Test", exercises: 2 }, "#/workouts", 
 
     // 7. A reload mid-rest keeps counting: 1:00 left, reload, 5 s pass
     await page.reload({ waitUntil: "domcontentloaded" });
+    await t.appStarted();
     await page.waitForSelector("#rest-timer-btn");
     await clock.tick(5000);
     check("reload keeps the countdown", await barReads("00:55"), await btnTime());
@@ -244,11 +245,11 @@ run({ prefix: "timer", workoutName: "Timer Test", exercises: 2 }, "#/workouts", 
     // 12. Ran out while the app was closed: pop-up if recent, nothing if long ago
     await page.evaluate(() => localStorage.setItem("restTimerEndsAt", String(Date.now() - 2000)));
     await page.reload({ waitUntil: "domcontentloaded" });
-    await page.waitForSelector("#bottom-nav");
+    await t.appStarted();
     check("recently ended rest shows the pop-up on reopen", await popupUp());
     await page.evaluate(() => localStorage.setItem("restTimerEndsAt", String(Date.now() - 10 * 60 * 1000)));
     await page.reload({ waitUntil: "domcontentloaded" });
-    await page.waitForSelector("#bottom-nav");
+    await t.appStarted();
     // Clearing it is the app having looked; only then can "no pop-up" mean anything.
     const cleared = await t.waitFor(() => localStorage.getItem("restTimerEndsAt") === null);
     check("long-ended rest shows nothing", (await popup()) === null);
@@ -258,7 +259,7 @@ run({ prefix: "timer", workoutName: "Timer Test", exercises: 2 }, "#/workouts", 
     await t.startWorkout();
     await clickChip(90);
     await page.click(".workout-title-row .more-btn");
-    await page.click(".action-menu-item.danger:last-child");
+    await t.tap(".action-menu-item.danger:last-child");
     await page.waitForSelector(".modal-confirm");
     await page.click(".modal-confirm");
     check("Discard clears the timer", await t.waitFor(() => localStorage.getItem("restTimerEndsAt") === null));

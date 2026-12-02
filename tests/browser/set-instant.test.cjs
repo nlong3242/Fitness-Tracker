@@ -55,6 +55,12 @@ run({ prefix: "instant", workoutName: "Instant Day", exercises: 1, restSeconds: 
             pending: !!(r._savedSet && r._savedSet.pending)
         };
     }, i);
+    // The row has the set's id: the app has read the server's answer, which
+    // can come a moment after the server has the set.
+    const rowHasId = i => t.waitFor(i => {
+        const r = document.querySelectorAll(".exercise-card.active .set-input-row")[i];
+        return !!(r._savedSet && r._savedSet.id != null && !r._savedSet.pending);
+    }, i);
     const restTime = () => page.$eval("#rest-timer-btn .rest-ring-time", el => el.textContent);
     const serverSets = async () => {
         const live = await t.api("GET", "/sessions/unfinished");
@@ -96,6 +102,7 @@ run({ prefix: "instant", workoutName: "Instant Day", exercises: 1, restSeconds: 
     await fillRow(1, 60, 6);
     check("a change on the way: the server ends with the new numbers, one set", (await serverHas("60x5,60x6")) === true,
         (await serverSets()).join(","));
+    await rowHasId(1);
     s = await rowState(1);
     check("…the row logged with its id", s.saved && s.id !== null && !s.pending, JSON.stringify(s));
 
@@ -116,6 +123,7 @@ run({ prefix: "instant", workoutName: "Instant Day", exercises: 1, restSeconds: 
     await t.shot("set-instant-02-failed");
     await page.click(".exercise-card.active .set-input-row.save-failed .set-input-retry");
     check("↻ saves it", (await serverHas("60x5,60x6,70x3")) === true, (await serverSets()).join(","));
+    await rowHasId(2);
     s = await rowState(2);
     check("…the row logged again", s.saved && !s.failed && s.id !== null, JSON.stringify(s));
 

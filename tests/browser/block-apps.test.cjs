@@ -30,7 +30,9 @@ run({ prefix: "blockapps", workoutName: "Focus Day", exercises: 1 }, "#/home", a
         await page.$eval("#settings-focus-btn-sub", e => e.textContent));
     check("…and nothing blocked with no workout", !(await focus()).blocking);
 
-    // 2. Turning it on: permission, then the picker (no apps yet), then on
+    // 2. Turning it on: permission, then the picker (no apps yet), then on.
+    // Settings fills in its rows after it draws; tap once they stop moving.
+    await t.settle();
     await page.click("#settings-focus-btn");
     await page.waitForSelector("#focus-switch");
     await t.waitFor(() => document.getElementById("focus-apps-sub").textContent !== "…");

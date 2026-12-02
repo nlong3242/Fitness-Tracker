@@ -1,0 +1,236 @@
+/* Not a test (npm test only runs *.test.cjs in tests/browser itself).
+   The refactor's "nothing changed" check (Refactor Plan.md, Phase 0).
+
+   Seeds the same account every time (every log type, a one-sided
+   exercise, RIR, schedules, bodyweight, steps), then opens every main
+   screen and saves, for each one, into BASELINE_OUT:
+     <screen>.png      what it looks like (top, and bottom if it scrolls)
+     <screen>.txt      every text on it, in order
+     <screen>.css.txt  every element's computed look (and ::before/::after)
+   plus api/*.json, the backend's answers to every GET, with the times of
+   day blanked (they differ between runs).
+
+   Run it on two trees on the same day and compare the folders with
+   extras/baseline-compare.cjs; extras/baseline-both.cjs does both. */
+const fs = require("fs");
+const path = require("path");
+const { run } = require("./harness.cjs");
+const { installHealthStub, dayIso } = require("./healthStub.cjs");
+
+const OUT = process.env.BASELINE_OUT;
+if (!OUT) throw new Error("Set BASELINE_OUT to the folder to write to.");
+fs.mkdirSync(path.join(OUT, "api"), { recursive: true });
+
+const STYLE_PROPS = ["display", "position", "top", "right", "bottom", "left", "width", "height",
+    "min-width", "max-width", "min-height", "max-height",
+    "margin-top", "margin-right", "margin-bottom", "margin-left",
+    "padding-top", "padding-right", "padding-bottom", "padding-left",
+    "border-top", "border-right", "border-bottom", "border-left", "border-radius", "outline",
+    "background-color", "background-image", "color", "opacity", "box-shadow", "filter", "transform",
+    "font-family", "font-size", "font-weight", "font-style", "line-height", "letter-spacing",
+    "text-align", "text-transform", "text-decoration-line", "white-space", "text-overflow",
+    "z-index", "overflow-x", "overflow-y", "visibility", "pointer-events", "cursor",
+    "flex-direction", "flex-wrap", "flex-grow", "flex-shrink", "flex-basis", "align-items",
+    "align-self", "justify-content", "gap", "order", "grid-template-columns", "grid-template-rows",
+    "grid-column", "grid-row", "object-fit", "content", "transition-property", "animation-name",
+    "-webkit-tap-highlight-color", "user-select", "fill", "stroke", "stroke-width"];
+
+// Text that changes between runs on its own: the account's email, times of
+// day, the live stopwatch.
+const MASK = [
+    [/[a-z]+\d+@test\.dev/g, "EMAIL@test.dev"],
+    [/\b\d{1,2}:\d\d\s?(AM|PM|am|pm)\b/g, "HH:MM"],
+    [/\b\d{4}-\d\d-\d\dT\d\d:\d\d(:\d\d(\.\d+)?)?(Z|[+-]\d\d:\d\d)?/g, m => m.slice(0, 10) + "T--:--"]
+];
+const mask = s => MASK.reduce((acc, [re, to]) => acc.replace(re, to), s);
+const sortKeys = v => Array.isArray(v) ? v.map(sortKeys)
+    : v && typeof v === "object" ? Object.fromEntries(Object.keys(v).sort().map(k => [k, sortKeys(v[k])])) : v;
+
+run({ prefix: "baseline", workoutName: "Mixed Day", exercises: 1, restSeconds: 90 }, "#/home", async t => {
+    const { page, workout } = t;
+    const today = dayIso(0);
+
+    // ---- Seed --------------------------------------------------------------
+    const all = await t.api("GET", "/exercises");
+    const byName = (a, b) => a.name.localeCompare(b.name);
+    const pick = (type, unilateral = false) => all.filter(e => (e.logType || "WEIGHT_REPS") === type && !!e.unilateral === unilateral)
+        .sort(byName)[0];
+    const extra = [pick("REPS"), pick("TIME"), pick("DISTANCE_TIME"), pick("WEIGHT_DISTANCE"), pick("WEIGHT_TIME"),
+        pick("WEIGHT_REPS", true)];
+    for (const e of extra) await t.api("POST", `/workouts/${workout.id}/exercises/${e.id}/link`);
+    const ex = await t.api("GET", `/workouts/${workout.id}/exercises`);
+    const setsFor = {
+        WEIGHT_REPS: [{ weight: 80, reps: 5, rir: 2 }, { weight: 82.5, reps: 4 }, { weight: 85, reps: 3, rir: 0 }],
+        REPS: [{ reps: 15, rir: 3 }, { reps: 12 }],
+        TIME: [{ durationSeconds: 60 }, { durationSeconds: 95 }],
+        DISTANCE_TIME: [{ durationSeconds: 1500, distanceKm: 5.2 }, { durationSeconds: 600 }],
+        WEIGHT_DISTANCE: [{ weight: 40, distanceKm: 0.05, durationSeconds: 45 }, { weight: 50, distanceKm: 0.03 }],
+        WEIGHT_TIME: [{ weight: 20, durationSeconds: 40 }, { durationSeconds: 30 }]
+    };
+    const logAll = async sessionId => {
+        for (const e of ex) {
+            const sets = setsFor[e.logType || "WEIGHT_REPS"];
+            for (const s of sets) {
+                if (e.unilateral) {
+                    for (const side of ["RIGHT", "LEFT"]) await t.api("POST", `/sessions/${sessionId}/sets?exerciseId=${e.id}`, { ...s, side });
+                } else await t.api("POST", `/sessions/${sessionId}/sets?exerciseId=${e.id}`, s);
+            }
+        }
+    };
+    const done = await t.api("POST", `/workouts/${workout.id}/sessions`, {});
+    await logAll(done.id);
+    await t.api("POST", `/sessions/${done.id}/finish`);
+
+    // Leg Day: repeats on today's weekday and three days on; some history.
+    const legs = all.filter(e => e.category === "LEGS" && (e.logType || "WEIGHT_REPS") === "WEIGHT_REPS" && !e.unilateral)
+        .sort(byName).slice(0, 3);
+    const leg = await t.api("POST", "/workouts", { name: "Leg Day" });
+    for (const e of legs) await t.api("POST", `/workouts/${leg.id}/exercises/${e.id}/link`);
+    const bit = n => 1 << ((new Date(Date.now() + n * 86400000).getDay() + 6) % 7);
+    await t.api("PUT", `/workouts/${leg.id}/repeat?today=${today}`, { weekdays: bit(1) | bit(4) });
+    await t.api("POST", "/scheduled-workouts", { date: dayIso(-7), workoutId: leg.id, status: "COMPLETED" });
+    await t.api("POST", "/scheduled-workouts", { date: dayIso(-3), workoutId: leg.id, status: "SKIPPED" });
+    await t.api("POST", "/scheduled-workouts", { date: dayIso(2), workoutId: workout.id });
+    for (const [d, kg] of [[-6, 74.2], [-3, 73.8], [0, 73.5]]) await t.api("PUT", `/bodyweight/${dayIso(d)}`, { weightKg: kg });
+
+    // ---- The API's answers ---------------------------------------------------
+    const exIds = ex.map(e => e.id);
+    const gets = {
+        "auth-me": "/auth/me", profile: "/profile", "step-goals": "/profile/step-goals",
+        bodyweight: "/bodyweight", "bodyweight-summary": "/bodyweight/summary",
+        exercises: "/exercises", workouts: "/workouts", "workout-exercises": `/workouts/${workout.id}/exercises`,
+        "workout-sessions": `/workouts/${workout.id}/sessions`, "workout-history-count": `/workouts/${workout.id}/history/count`,
+        "workout-repeat": `/workouts/${leg.id}/repeat`, "start-data": `/workouts/${workout.id}/start-data`,
+        "sessions-unfinished": "/sessions/unfinished", "sessions-overview": "/sessions/overview",
+        "sessions-week": `/sessions/week?weekStart=${dayIso(-((new Date().getDay() + 6) % 7))}`,
+        session: `/sessions/${done.id}`, "session-sets": `/sessions/${done.id}/sets`,
+        "session-exercises": `/sessions/${done.id}/exercises`,
+        "previous-totals": `/workouts/${workout.id}/sessions/${done.id}/previous-totals`,
+        scheduled: `/scheduled-workouts?from=${dayIso(-30)}&to=${dayIso(30)}`,
+        "scheduled-by-date": `/scheduled-workouts/by-date/${today}`
+    };
+    for (const id of exIds) {
+        gets[`exercise-${id}`] = `/exercises/${id}`;
+        gets[`exercise-${id}-history`] = `/exercises/${id}/history`;
+        gets[`exercise-${id}-history-count`] = `/exercises/${id}/history/count`;
+        gets[`exercise-${id}-last-done`] = `/exercises/${id}/last-done`;
+        gets[`exercise-${id}-last-sets`] = `/workouts/${workout.id}/exercises/${id}/last-sets`;
+    }
+    for (const [name, url] of Object.entries(gets)) {
+        let body;
+        try { body = await t.api("GET", url); } catch (e) { body = { error: String(e.message || e) }; }
+        fs.writeFileSync(path.join(OUT, "api", `${name}.json`), mask(JSON.stringify(sortKeys(body), null, 1)) + "\n");
+    }
+
+    // ---- The screens -----------------------------------------------------------
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await t.appStarted();
+    const steps = {};
+    [8200, 7400, 9100, 11800, 6900, 5400, 10300].forEach((n, i) => { steps[dayIso(-(i + 1))] = n; });
+    steps[today] = 6379;
+    await installHealthStub(page, { steps, asked: true });
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await t.appStarted();
+    await page.evaluate(() => document.fonts.ready);
+    const STILL = "* { transition: none !important; animation: none !important; caret-color: transparent !important; }";
+
+    async function capture(name) {
+        await t.settle();
+        await page.addStyleTag({ content: STILL });
+        await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
+        // Real time passing (the live stopwatch, how long the workout took
+        // on the summary): blanked in the picture and text.
+        await page.evaluate(() => document.querySelectorAll(".workout-stopwatch-time, #workout-stopwatch .time, [data-stopwatch], .summary-length-time")
+            .forEach(el => { el.textContent = "0:00"; }));
+        await page.screenshot({ path: path.join(OUT, `${name}.png`) });
+        const scroller = await page.$("#app-scroll");
+        const tall = scroller && await scroller.evaluate(s => s.scrollHeight > s.clientHeight + 4);
+        if (tall) {
+            await scroller.evaluate(s => { s.scrollTop = s.scrollHeight; });
+            await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
+            await page.screenshot({ path: path.join(OUT, `${name}-bottom.png`) });
+            await scroller.evaluate(s => { s.scrollTop = 0; });
+        }
+        const text = await page.evaluate(() => document.body.innerText);
+        fs.writeFileSync(path.join(OUT, `${name}.txt`), mask(text) + "\n");
+        const css = await page.evaluate(props => {
+            const lines = [];
+            const label = el => el.tagName.toLowerCase() + (el.id ? "#" + el.id : "")
+                + [...el.classList].map(c => "." + c).join("");
+            const walk = (el, at) => {
+                const look = (cs, extra) => props.map(p => `${p}:${cs.getPropertyValue(p)}`).join("; ");
+                lines.push(`${at}\t${look(getComputedStyle(el))}`);
+                for (const pseudo of ["::before", "::after"]) {
+                    const cs = getComputedStyle(el, pseudo);
+                    if (cs.content && cs.content !== "none" && cs.content !== "normal") lines.push(`${at}${pseudo}\t${look(cs)}`);
+                }
+                [...el.children].forEach((c, i) => walk(c, `${at} > ${i}:${label(c)}`));
+            };
+            walk(document.body, "body");
+            return lines.join("\n");
+        }, STYLE_PROPS);
+        fs.writeFileSync(path.join(OUT, `${name}.css.txt`), mask(css) + "\n");
+    }
+    async function open(name, hash) {
+        await page.evaluate(h => { location.hash = h; }, hash);
+        await page.waitForFunction(h => location.hash === h || location.hash.startsWith(h.split("?")[0]), { timeout: 10000 }, hash);
+        await capture(name);
+    }
+
+    const sessionDate = today;
+    const [first] = exIds;
+    const screens = [
+        ["home", "#/home"],
+        ["calendar-month", `#/calendar/${today.slice(0, 7)}`],
+        ["calendar-day", `#/calendar/${today}`],
+        ["calendar-session", `#/calendar/${today}/sessions/${done.id}?workout=${workout.id}`],
+        ["workouts", "#/workouts"],
+        ["workout-overview", `#/workouts/${workout.id}`],
+        ["workout-overview-leg", `#/workouts/${leg.id}`],
+        ["workout-sessions", `#/workouts/${workout.id}/sessions`],
+        ["workout-session", `#/workouts/${workout.id}/sessions/${done.id}?date=${sessionDate}`],
+        ["workout-session-edit", `#/workouts/${workout.id}/sessions/${done.id}/edit?date=${sessionDate}&exercise=${first}`],
+        ...exIds.flatMap((id, i) => [
+            [`workout-exercise-${i}`, `#/workouts/${workout.id}/exercises/${id}`],
+            [`workout-exercise-${i}-history`, `#/workouts/${workout.id}/exercises/${id}/history`]
+        ]),
+        ["workout-exercise-0-edit", `#/workouts/${workout.id}/exercises/${first}/edit`],
+        ["library", "#/exercises"],
+        ["library-exercise", `#/exercises/${first}`],
+        ["library-exercise-history", `#/exercises/${first}/history`],
+        ["bodyweight", "#/bodyweight"],
+        ["steps", "#/steps"],
+        ["steps-trends", "#/steps/trends"],
+        ["settings", "#/settings"],
+        ["settings-profile", "#/settings/profile"],
+        ["settings-rest", "#/settings/rest"],
+        ["settings-password", "#/settings/password"],
+        ["settings-delete-account", "#/settings/delete-account"],
+        ["settings-focus", "#/settings/focus"],
+        ["settings-permissions", "#/settings/permissions"],
+        ["settings-privacy", "#/settings/privacy"]
+    ];
+    for (const [name, hash] of screens) await open(name, hash);
+
+    // The live workout: every exercise's page (last time's numbers as
+    // hints), the review and the summary.
+    await page.evaluate(() => { location.hash = "#/workouts"; });
+    await t.startWorkout();
+    await t.clock.install();
+    for (let i = 0; i < ex.length; i++) {
+        await t.goToPill(i + 1);
+        await capture(`live-${i}`);
+    }
+    await t.goToPill(1);
+    await t.logSet(80, 5);
+    await capture("live-0-logged");
+    await page.click("#rest-timer-btn");
+    await capture("live-rest-panel");
+    await page.click("#rest-timer-btn");
+    await t.toReview();
+    await capture("finish-review");
+    await page.click("#summary-finish-btn");
+    await page.waitForSelector(".summary-exercise-card");
+    await capture("summary");
+    t.check("baseline written", true, OUT);
+});

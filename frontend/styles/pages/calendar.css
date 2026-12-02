@@ -59,8 +59,6 @@
     padding: 8px 8px 10px;
     background-color: var(--surface);
     border: 2px solid var(--frame);
-    border-radius: 4px;
-    box-shadow: var(--panel-shadow);
 }
 
 .calendar-header {
@@ -68,7 +66,6 @@
     align-items: center;
     justify-content: space-between;
     padding: 0 2px 8px;
-    border-bottom: 2px dashed var(--frame-soft);
 }
 
 .calendar-month-label {
@@ -128,7 +125,6 @@
     gap: 5px;
     padding-top: 6px;
     box-sizing: border-box;
-    border-radius: 3px;
     cursor: pointer;
     transition: transform 0.1s, background-color 0.15s;
 }
@@ -158,7 +154,6 @@
     font-size: 0.95em;
     line-height: 1;
     color: var(--text-primary);
-    border-radius: 3px;
 }
 
 .calendar-cell.today .calendar-day-num {
@@ -184,7 +179,6 @@
 .schedule-dot {
     width: 7px;
     height: 7px;
-    border-radius: 1px;
     flex-shrink: 0;
 }
 
@@ -224,7 +218,6 @@
 .legend-dot {
     width: 7px;
     height: 7px;
-    border-radius: 1px;
     display: inline-block;
 }
 
@@ -289,8 +282,6 @@
     padding: 2px 12px;
     background-color: var(--surface);
     border: 2px solid var(--frame);
-    border-radius: 4px;
-    box-shadow: var(--panel-shadow);
 }
 
 .schedule-card:last-child {
@@ -302,7 +293,6 @@
     align-items: center;
     gap: 12px;
     padding: 11px 0;
-    border-bottom: 2px dashed var(--frame-soft);
 }
 
 .schedule-row:last-child {
@@ -319,7 +309,6 @@
     flex-shrink: 0;
     width: 5px;
     align-self: stretch;
-    border-radius: 2px;
 }
 
 .schedule-row.status-planned .schedule-bar { background: var(--accent-pink-deep); }
@@ -409,8 +398,6 @@
     background: transparent;
     color: var(--accent-pink-deep);
     border: 2px dashed var(--accent-pink-deep);
-    border-radius: 4px;
-    box-shadow: none;
 }
 
 @media (hover: hover) {

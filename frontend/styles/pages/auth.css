@@ -16,28 +16,10 @@
              20px max(20px, env(safe-area-inset-left));
 }
 
-.auth-page {
-    max-width: 500px;
-    margin: 0 auto;
-    padding-top: 20px;
-}
-
 .auth-panel {
     background-color: var(--surface);
     border: 2px solid var(--frame);
-    border-radius: 4px;
-    box-shadow: var(--panel-shadow);
     padding: 20px;
-}
-
-.auth-tabs {
-    display: flex;
-    gap: 8px;
-    margin-bottom: 18px;
-}
-
-.auth-tab {
-    flex: 1;
 }
 
 .auth-field {
@@ -61,7 +43,6 @@
     background-color: var(--input-bg);
     color: var(--text-primary);
     border: 2px solid var(--frame);
-    border-radius: 3px;
 }
 
 .auth-field input:focus {

@@ -41,7 +41,6 @@
 .exh-record {
     background-color: var(--surface-sunk);
     border: 2px solid var(--frame);
-    border-radius: 3px;
     padding: 8px 10px;
     min-width: 0;
 }
@@ -96,7 +95,6 @@
 }
 
 .exh-session {
-    border-top: 2px dashed var(--frame-soft);
     padding: 10px 0;
 }
 
@@ -145,10 +143,7 @@
 }
 
 .exh-set {
-    background-color: var(--input-bg);
     border: 2px solid var(--frame-soft);
-    border-radius: 3px;
-    padding: 2px 8px;
     white-space: nowrap;
 }
 
@@ -183,16 +178,9 @@
     margin-bottom: 2px;
 }
 
-.exh-page-sub {
-    color: var(--text-on-bg-muted);
-    margin-bottom: 12px;
-}
-
 .exh-page-panel {
     background-color: var(--surface);
     border: 2px solid var(--frame);
-    border-radius: 4px;
-    box-shadow: var(--panel-shadow);
     padding: 14px 16px 10px;
     margin-bottom: 20px;
 }

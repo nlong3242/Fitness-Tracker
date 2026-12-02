@@ -7,9 +7,7 @@
 .bw-ranges {
     display: flex;
     gap: 4px;
-    padding: 3px;
     background: var(--surface-sunk);
-    border-radius: 4px;
 }
 
 .tab-switch-btn,

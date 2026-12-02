@@ -288,15 +288,6 @@ body.swipe-left #app-scroll.swipe-back {
     font-size: 0.95em;
 }
 
-/* A form's fields in one card, as on Profile (auth.css .auth-panel). */
-.form-card {
-    padding: 16px;
-    background-color: var(--surface);
-    border: 2px solid var(--frame);
-    border-radius: 4px;
-    box-shadow: var(--panel-shadow);
-}
-
 /* + Add …: something to add to the list above it (Create Workout's
    exercises, + Create Exercise, + Add cues). Rounded with a soft pink
    ring, like the calendar's + Plan a workout. */

@@ -11,12 +11,6 @@
     font-size: 1.25em;
 }
 
-/* Add Exercise: full width under the list, cream so it doesn't compete
-   with Start. */
-.wd-add-btn {
-    flex: 1;
-}
-
 /* "↻ Repeats Mon, Thu" under the title. */
 .wd-repeat {
     margin-bottom: 12px;
@@ -130,8 +124,6 @@
     margin-bottom: 12px;
     background: var(--surface);
     border: 2px solid var(--frame);
-    border-radius: 4px;
-    box-shadow: var(--panel-shadow);
 }
 
 .wd-stats > div {
@@ -140,10 +132,6 @@
     gap: 3px;
     min-width: 0;
     padding: 10px 12px;
-}
-
-.wd-stats > div + div {
-    border-left: 2px dashed var(--frame-soft);
 }
 
 .wd-label {
@@ -188,8 +176,6 @@ ul#exercise-list {
     padding: 2px 12px;
     background: var(--surface);
     border: 2px solid var(--frame);
-    border-radius: 4px;
-    box-shadow: var(--panel-shadow);
 }
 
 ul#exercise-list[hidden] {
@@ -205,7 +191,6 @@ ul#exercise-list[hidden] {
     padding: 8px 0;
     background: var(--surface);
     border: none;
-    border-bottom: 2px dashed var(--frame-soft);
     border-radius: 0;
     box-shadow: none;
     font-weight: normal;
@@ -225,7 +210,6 @@ ul#exercise-list[hidden] {
     box-sizing: border-box;
     font-size: 0.9em;
     border: 2px solid var(--frame);
-    border-radius: 3px;
 }
 
 .wd-row-text {

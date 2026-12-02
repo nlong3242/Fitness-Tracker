@@ -7,8 +7,6 @@
    (workoutStopwatch.js). A long name wraps; the time never does. */
 .workout-title-row {
     display: flex;
-    align-items: baseline;
-    gap: 12px;
 }
 
 .workout-title-row h2 {
@@ -41,10 +39,7 @@
    sets-${i} closures keep resolving). */
 #exercise-pills {
     display: flex;
-    gap: 8px;
     overflow-x: auto;
-    padding: 8px 4px;
-    margin: 8px 0 4px 0;
     scrollbar-width: none;
     -ms-overflow-style: none;
 }
@@ -55,7 +50,6 @@
 
 .exercise-pill {
     flex-shrink: 0;
-    width: 40px;
     height: 40px;
     border-radius: 3px;
     background-color: var(--surface);
@@ -101,9 +95,6 @@
     position: fixed;
     /* On top of the main nav (--nav-height, variables.css); the live
        workout hides that, so it's 0 here (bottom-nav.css body.nav-hidden). */
-    bottom: var(--nav-height);
-    left: 0;
-    right: 0;
     max-width: 500px;
     margin: 0 auto;
     z-index: 100;
@@ -112,7 +103,6 @@
     align-items: center;
     gap: 12px;
     padding: 6px 16px;
-    background-color: var(--surface-sunk);
     border-top: 2px solid var(--frame);
 }
 
@@ -170,13 +160,9 @@
 
 .exercise-card {
     display: none;
-    background-color: var(--surface);
     color: var(--text-primary);
-    padding: 18px;
     margin: 12px 0;
     border: 2px solid var(--frame);
-    border-radius: 4px;
-    box-shadow: var(--panel-shadow);
 }
 
 .exercise-card.active {
@@ -196,13 +182,10 @@
 /* The exercise's name, with its ⋮ (Replace / Remove) at the right. */
 .exercise-card-head {
     display: flex;
-    align-items: flex-start;
-    gap: 8px;
     margin-bottom: 10px;
 }
 
 .exercise-card-head .exercise-card-title {
-    flex: 1;
     min-width: 0;
     margin: 0;
     overflow-wrap: anywhere;
@@ -254,25 +237,6 @@
    preview restores all unsaved input state for free. */
 #preview-summary {
     margin: 12px 0;
-}
-
-/* Reorder modal list — components/modals.js#showReorderModal. */
-.modal-reorder-list {
-    list-style: none;
-    padding: 0;
-    margin: 0 0 12px 0;
-}
-
-.modal-reorder-row {
-    background-color: var(--surface);
-    color: var(--text-primary);
-    padding: 14px 16px;
-    margin: 8px 0;
-    border: 2px solid var(--frame);
-    border-radius: 4px;
-    box-shadow: var(--row-shadow);
-    font-weight: 600;
-    cursor: grab;
 }
 
 /* ---------- In the other pages' style (live workout and editing one) ----------
@@ -381,12 +345,7 @@
 }
 
 /* The card */
-.exercise-card {
-    padding: 14px;
-}
-
 .exercise-card-head {
-    align-items: flex-start;
     margin-bottom: 8px;
 }
 
@@ -435,7 +394,6 @@
 /* Notes: the card's last row. */
 .exercise-card .notes-wrapper {
     margin-top: 12px;
-    padding-top: 4px;
     border-top: 2px dashed var(--frame-soft);
 }
 
@@ -483,8 +441,6 @@
     padding: 2px 12px;
     background-color: var(--surface);
     border: 2px solid var(--frame);
-    border-radius: 4px;
-    box-shadow: var(--panel-shadow);
 }
 
 .finish-row,

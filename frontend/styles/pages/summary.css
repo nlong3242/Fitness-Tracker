@@ -48,8 +48,6 @@
     margin-bottom: 6px;
     background-color: var(--surface);
     border: 2px solid var(--frame);
-    border-radius: 4px;
-    box-shadow: var(--panel-shadow);
 }
 
 .stat-box {
@@ -135,7 +133,6 @@
 }
 
 .pinned-head .stat-box + .stat-box {
-    background-image: repeating-linear-gradient(to bottom, var(--frame-soft) 0 6px, transparent 6px 10px);
     background-size: 2px 100%;
     background-repeat: no-repeat;
     background-position: left top;
@@ -187,8 +184,6 @@
     padding: 10px 12px 8px;
     margin: 0 0 14px;
     border: 2px solid var(--frame);
-    border-radius: 4px;
-    box-shadow: var(--panel-shadow);
 }
 
 /* Preview mode — the whole card becomes a navigation button back to the
@@ -310,7 +305,6 @@
 
 .summary-set-row {
     font-size: 1.25em;
-    border-bottom: 2px dashed var(--frame-soft);
 }
 
 .summary-set-row:has(+ .notes-wrapper),
@@ -330,7 +324,6 @@
     font-size: 0.7em;
     color: var(--text-muted);
     background: var(--surface-sunk);
-    border-radius: 3px;
 }
 
 .summary-set-empty {

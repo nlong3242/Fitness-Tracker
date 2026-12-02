@@ -37,10 +37,7 @@
     min-height: 82px;
     padding: 10px 6px 12px;
     text-align: center;
-    background-color: var(--input-bg);
     border: 2px solid var(--frame);
-    border-radius: 4px;
-    box-shadow: 0 2px 0 var(--frame);
 }
 
 .exo-stat-label {
@@ -94,16 +91,13 @@
     content: counter(step);
     position: absolute;
     left: 0;
-    top: -1px;
     width: 26px;
     height: 26px;
     display: flex;
     align-items: center;
     justify-content: center;
     box-sizing: border-box;
-    background-color: var(--accent-pink);
     border: 2px solid var(--frame);
-    border-radius: 3px;
     font-size: 0.85em;
     font-weight: bold;
 }
@@ -113,10 +107,7 @@
     display: block;
     margin: 0 0 10px;
     padding: 12px 14px 14px;
-    background-color: var(--input-bg);
     border: 2px solid var(--frame);
-    border-radius: 4px;
-    box-shadow: 0 2px 0 var(--frame);
 }
 
 .exo-box-label {

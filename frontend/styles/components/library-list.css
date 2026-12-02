@@ -133,7 +133,6 @@
     padding: 11px 2px;
     background: none;
     border: none;
-    border-bottom: 2px dashed var(--frame-soft);
     border-radius: 0;
     box-shadow: none;
     gap: 10px;

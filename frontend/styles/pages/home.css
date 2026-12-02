@@ -202,17 +202,11 @@
 
 .home-day-badge {
     position: absolute;
-    top: -6px;
-    right: -6px;
     z-index: 1;
-    width: 15px;
-    height: 15px;
     display: flex;
     align-items: center;
     justify-content: center;
-    background-color: var(--surface);
     border: 2px solid var(--frame);
-    border-radius: 2px;
     color: var(--action-text);
     box-sizing: border-box;
 }
@@ -292,10 +286,8 @@
     display: flex;
     flex-direction: column;
     margin-bottom: 14px;
-    padding: 12px;
     background-color: var(--surface);
     border: 2px solid var(--frame);
-    border-radius: 4px;
     box-shadow: var(--panel-shadow);
     color: var(--text-primary);
 }
@@ -514,7 +506,6 @@
     gap: 6px;
     background-color: var(--surface);
     border: 2px solid var(--frame);
-    border-radius: 4px;
     box-shadow: var(--panel-shadow);
     /* clear of the tan inner line on every side */
     padding: 12px 14px;
@@ -542,8 +533,6 @@
     font-size: 0.66em;
     text-transform: uppercase;
     letter-spacing: 0.04em;
-    padding: 1px 5px;
-    border-radius: 2px;
     background-color: var(--surface-sunk);
     color: var(--text-muted);
     border: 1px solid var(--frame-soft);
@@ -552,12 +541,6 @@
 .home-tile-badge.logged {
     background-color: var(--action);
     color: var(--text-primary);
-    border-color: var(--frame);
-}
-
-.home-tile-badge.behind {
-    background-color: var(--accent-pink-deep);
-    color: #ffffff;
     border-color: var(--frame);
 }
 
@@ -600,10 +583,8 @@
 /* Pixel meter (steps): a sunk track with a rose fill. */
 .home-meter {
     position: relative;
-    height: 10px;
     background-color: var(--input-bg);
     border: 2px solid var(--frame);
-    border-radius: 2px;
 }
 
 .home-meter-fill {
@@ -633,7 +614,6 @@
     color: var(--text-primary);
     background-color: var(--input-bg);
     border: 2px solid var(--accent-pink-deep);
-    border-radius: 3px;
 }
 
 .home-weight-input:focus {
@@ -737,14 +717,11 @@
     padding: 4px 8px;
     background-color: var(--accent-pink-light);
     border: 2px solid var(--accent-pink-deep);
-    border-radius: 4px;
-    box-shadow: 0 2px 0 var(--accent-pink-deep);
 }
 
 .home-steps-streak.none {
     background-color: var(--surface-sunk);
     border-color: var(--frame);
-    box-shadow: 0 2px 0 var(--frame);
 }
 
 .home-steps-streak-flame {
@@ -786,11 +763,8 @@
     align-items: center;
     gap: 10px;
     margin-bottom: 10px;
-    padding: 10px 12px;
     background-color: var(--surface);
     border: 2px solid var(--frame);
-    border-radius: 4px;
-    box-shadow: var(--panel-shadow);
     color: var(--text-primary);
     font-weight: 400;
     text-align: left;
@@ -890,23 +864,6 @@
 .home-card.tappable:active:not(:has(button:active)) {
     transform: translateY(2px);
     box-shadow: 0 1px 0 var(--shadow-hard);
-}
-
-/* The big centred title on the login and profile set-up pages
-   (views/login.js, views/profile.js); Home's own is the small one above. */
-.home-hero {
-    text-align: center;
-    margin: 30px 0 24px 0;
-}
-
-.home-hero .home-title {
-    font-size: 3.4em;
-    text-shadow:
-        3px 0 0 var(--frame), -3px 0 0 var(--frame),
-        0 3px 0 var(--frame), 0 -3px 0 var(--frame),
-        3px 3px 0 var(--frame), -3px -3px 0 var(--frame),
-        3px -3px 0 var(--frame), -3px 3px 0 var(--frame),
-        0 7px 0 var(--shadow-hard);
 }
 
 /* ---------- Soft look ----------

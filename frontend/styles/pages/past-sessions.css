@@ -17,8 +17,6 @@
     padding: 2px 12px;
     background-color: var(--surface);
     border: 2px solid var(--frame);
-    border-radius: 4px;
-    box-shadow: var(--panel-shadow);
 }
 
 .session-row {
@@ -27,7 +25,6 @@
     gap: 12px;
     padding: 10px 0;
     color: var(--text-primary);
-    border-bottom: 2px dashed var(--frame-soft);
     cursor: pointer;
     transition: transform 0.1s;
 }
@@ -47,7 +44,6 @@
     box-sizing: border-box;
     background: var(--surface-sunk);
     border: 2px solid var(--frame);
-    border-radius: 3px;
     line-height: 1;
 }
 
@@ -102,10 +98,8 @@
     font-size: 0.6em;
     text-transform: uppercase;
     letter-spacing: 0.04em;
-    padding: 2px 5px;
     background: var(--action);
     color: #fff;
-    border-radius: 2px;
     white-space: nowrap;
 }
 

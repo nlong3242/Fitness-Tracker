@@ -7,8 +7,6 @@
     padding: 2px 12px;
     background-color: var(--surface);
     border: 2px solid var(--frame);
-    border-radius: 4px;
-    box-shadow: var(--panel-shadow);
 }
 
 .profile-row {
@@ -18,7 +16,6 @@
     gap: 12px;
     min-height: 58px;
     padding: 8px 0;
-    border-bottom: 2px dashed var(--frame-soft);
 }
 
 .profile-card > :last-child {
@@ -55,7 +52,6 @@ input.profile-input {
     color: var(--text-primary);
     background-color: var(--input-bg);
     border: 2px solid var(--frame);
-    border-radius: 3px;
 }
 
 input.profile-input:focus,

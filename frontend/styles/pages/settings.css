@@ -7,8 +7,6 @@
     padding: 2px 12px;
     background-color: var(--surface);
     border: 2px solid var(--frame);
-    border-radius: 4px;
-    box-shadow: var(--panel-shadow);
 }
 
 /* A row: its name with what's set under it, a › on the right. Drawn as
@@ -92,8 +90,6 @@ a.settings-row {
 }
 
 .settings-avatar {
-    width: 46px;
-    height: 46px;
     flex-shrink: 0;
     display: flex;
     align-items: center;
@@ -103,7 +99,6 @@ a.settings-row {
     color: var(--text-primary);
     background: var(--accent-pink);
     border: 2px solid var(--frame);
-    border-radius: 4px;
 }
 
 .settings-name {
@@ -134,13 +129,6 @@ a.settings-row {
 /* The Timers page's cards hold a switch or the rest controls. */
 .settings-panel {
     padding: 12px;
-}
-
-.settings-label {
-    display: block;
-    color: var(--text-muted);
-    font-size: 0.9em;
-    margin-bottom: 4px;
 }
 
 /* Rest timer page: − time + on top, the rest timer's 8 quick times
@@ -212,12 +200,8 @@ a.settings-row {
     position: absolute;
     top: 3px;
     left: 3px;
-    width: 20px;
-    height: 20px;
     background-color: var(--surface);
     border: 2px solid var(--frame);
-    border-radius: 2px;
-    box-shadow: 0 2px 0 var(--shadow-hard);
     transition: left 0.15s ease-out;
 }
 
@@ -236,7 +220,6 @@ a.settings-row {
 .rest-length {
     margin-top: 12px;
     padding-top: 12px;
-    border-top: 2px dashed var(--frame-soft);
 }
 
 .rest-length[hidden] {
@@ -407,8 +390,6 @@ div.perm-row:active {
     height: 38px;
     box-sizing: border-box;
     border: 2px solid var(--frame);
-    border-radius: 8px;
-    background-color: var(--surface-sunk);
 }
 
 .perm-icon svg {

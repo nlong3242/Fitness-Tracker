@@ -33,8 +33,6 @@
     padding: 12px;
     background-color: var(--surface);
     border: 2px solid var(--frame);
-    border-radius: 4px;
-    box-shadow: var(--panel-shadow);
 }
 
 .bw-now {
@@ -99,8 +97,6 @@
     padding: 2px 12px;
     background-color: var(--surface);
     border: 2px solid var(--frame);
-    border-radius: 4px;
-    box-shadow: var(--panel-shadow);
 }
 
 .bw-row {
@@ -108,7 +104,6 @@
     align-items: center;
     gap: 14px;
     padding: 9px 0;
-    border-bottom: 2px dashed var(--frame-soft);
     cursor: pointer;
     transition: transform 0.1s;
 }
@@ -132,7 +127,6 @@
     box-sizing: border-box;
     background: var(--surface-sunk);
     border: 2px solid var(--frame);
-    border-radius: 3px;
     line-height: 1;
 }
 

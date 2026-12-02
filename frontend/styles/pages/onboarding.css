@@ -168,7 +168,6 @@
     border-radius: 24px;
     overflow: hidden;
     background-color: var(--bg);
-    box-shadow: 0 4px 0 var(--shadow-hard);
 }
 
 .onb-phone img {
@@ -200,13 +199,10 @@
 }
 
 .onb-dot {
-    width: 10px;
-    height: 10px;
     border: 2px solid var(--frame);
 }
 
 .onb-dot.on {
-    width: 22px;
     border-color: var(--accent-pink-deep);
     background-color: var(--accent-pink-deep);
 }
@@ -273,10 +269,8 @@
 }
 
 .onb-progress {
-    height: 12px;
     box-sizing: border-box;
     border: 2px solid var(--frame);
-    border-radius: 6px;
     background-color: var(--input-bg);
     overflow: hidden;
     margin: 8px 0 26px;
@@ -371,7 +365,6 @@
     background-color: var(--input-bg);
     color: var(--text-primary);
     border: 2px solid var(--frame);
-    border-radius: 3px;
     white-space: nowrap;
     overflow: hidden;
 }
@@ -415,8 +408,6 @@
     justify-content: center;
     background-color: var(--surface);
     border: 2px solid var(--frame);
-    border-radius: 22px;
-    box-shadow: 0 3px 0 var(--frame);
 }
 
 .onb-privacy-lock svg { width: 52px; height: 52px; }
@@ -449,18 +440,12 @@
 
 .onb-privacy-icon {
     flex: 0 0 auto;
-    width: 36px;
-    height: 36px;
     box-sizing: border-box;
     display: flex;
     align-items: center;
     justify-content: center;
-    background-color: var(--surface);
     border: 2px solid var(--frame);
-    border-radius: 8px;
 }
-
-.onb-privacy-icon svg { width: 20px; height: 20px; }
 
 .onb-privacy-point b {
     display: block;
@@ -511,9 +496,7 @@
     width: 26px;
     height: 26px;
     box-sizing: border-box;
-    background-color: var(--input-bg);
     border: 2px solid var(--frame);
-    border-radius: 3px;
 }
 
 .onb-agree-box svg {
@@ -562,8 +545,6 @@
     background-color: var(--surface);
     color: var(--text-primary);
     border: 2px solid var(--frame);
-    border-radius: 4px;
-    box-shadow: var(--panel-shadow);
     padding: 16px 18px;
     margin: 0 0 16px;
 }

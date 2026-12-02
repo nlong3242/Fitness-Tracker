@@ -97,8 +97,6 @@
     max-width: calc(100vw - 16px);
     background-color: var(--surface);
     border: 2px solid var(--frame);
-    border-radius: 4px;
-    box-shadow: 0 3px 0 var(--frame), 0 6px 14px var(--shadow-hard);
     overflow: hidden;
 }
 

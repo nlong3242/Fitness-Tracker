@@ -20,7 +20,6 @@
     gap: 12px;
     margin: 0;
     padding: 11px 4px 11px 2px;
-    border-bottom: 2px dashed var(--frame-soft);
     color: var(--text-primary);
     cursor: pointer;
     -webkit-tap-highlight-color: transparent;

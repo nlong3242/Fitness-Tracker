@@ -63,8 +63,6 @@ ul.workout-cards {
 li.workout-card {
     display: block;
     margin: 0 0 12px;
-    padding: 12px 12px 12px 14px;
-    box-shadow: var(--panel-shadow);
     cursor: pointer;
 }
 
@@ -123,14 +121,7 @@ li.workout-card .big-btn.workout-card-add {
 }
 
 li.workout-card .big-btn.workout-card-add {
-    background-color: var(--surface-sunk);
     color: var(--text-primary);
-}
-
-.workout-card-arrow {
-    font-size: 1.25em;
-    line-height: 1;
-    margin-left: -1px;
 }
 
 li.workouts-empty {
@@ -292,9 +283,7 @@ li.workouts-empty {
     align-items: center;
     justify-content: center;
     box-sizing: border-box;
-    background-color: var(--input-bg);
     border: 2px solid var(--text-primary);
-    border-radius: 3px;
     color: #fff;
     font-size: 0.85em;
     line-height: 1;

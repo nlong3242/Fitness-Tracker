@@ -3,19 +3,13 @@
    pop-up. The quick-time chips are shared with Settings › Rest timer and
    Block apps' Unblock after (pages/settings.css restyles them there). */
 
-/* The bar's middle cell: the 2 / 5 counter on top, the Rest pill under
-   it, centred between Prev and Next. */
+/* The bar's middle cell: the Rest pill, centred between Prev and Next. */
 .rest-timer-middle {
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
     gap: 2px;
-}
-
-.rest-timer-middle #exercise-nav-counter {
-    min-width: 0;
-    line-height: 1;
 }
 
 /* ---------- The bar's Rest pill ----------
@@ -200,16 +194,11 @@ body.rest-timer-open #bottom-nav::after {
 .rest-timer-panel {
     --rest-chosen: #D3E6C6;
     position: absolute;
-    left: 12px;
-    right: 12px;
     bottom: calc(100% + 8px);
     padding: 12px 14px 14px;
     background-color: var(--surface);
     border: none;
     border-radius: 16px;
-    box-shadow:
-        0 3px 0 rgba(74, 42, 34, 0.18),
-        0 10px 24px rgba(74, 42, 34, 0.2);
     color: var(--text-primary);
 }
 

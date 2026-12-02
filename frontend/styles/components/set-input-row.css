@@ -21,7 +21,6 @@
 .set-input-num {
     flex: 0 0 auto;
     font-weight: bold;
-    min-width: 62px;
     font-size: 1.2em;
     transition: transform 0.1s, color 0.15s;
 }
@@ -33,7 +32,6 @@
     cursor: pointer;
     color: var(--action-text);
     text-decoration: underline dotted;
-    text-decoration-thickness: 2px;
     text-underline-offset: 5px;
     -webkit-user-select: none;
     user-select: none;

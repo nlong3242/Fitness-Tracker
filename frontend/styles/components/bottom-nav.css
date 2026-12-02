@@ -196,9 +196,3 @@ body:has(#app-content .task-flow) {
 
 /* Only part of the home-indicator inset: the bar's buttons sit clear of
    the indicator line without a tall empty band under them. */
-body.nav-hidden #exercise-nav-row,
-body:has(#app-content .task-flow) #exercise-nav-row {
-    padding-top: 4px;
-    padding-bottom: max(4px, calc(env(safe-area-inset-bottom) - 18px));
-}
-

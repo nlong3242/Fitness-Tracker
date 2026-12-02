@@ -52,6 +52,16 @@ run({ prefix: "overview", workoutName: "Over Day", exercises: 2 }, "#/workouts",
 
     check("no Past sessions row (it's in the ⋮)", (await page.$("#workout-past-btn")) === null);
 
+    // In progress: Resume, as on Home and the calendar, and it goes back in.
+    const liveSession = await t.api("POST", `/workouts/${workout.id}/sessions`, { startedAt: new Date().toISOString() });
+    await t.api("POST", `/sessions/${liveSession.id}/sets?exerciseId=${bench.id}`, { weight: 60, reps: 8 });
+    await open(workout.id);
+    const resume = await page.$eval("#workout-start-btn", b => ({ text: b.textContent.trim(), live: b.classList.contains("live"), off: b.disabled }));
+    check("in progress: ▶ Resume Workout", resume.text === "Resume Workout" && resume.live && !resume.off, JSON.stringify(resume));
+    await t.tap("#workout-start-btn");
+    check("Resume goes back into the workout", await t.waitFor(() => !!document.getElementById("workout-home-btn")));
+    await t.api("POST", `/sessions/${liveSession.id}/finish`, {});
+
     // An empty workout
     await open(empty.id);
     await page.waitForSelector("#exercise-list-empty:not([hidden])");

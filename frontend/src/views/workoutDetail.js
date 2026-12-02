@@ -19,6 +19,7 @@ import { showConfirmModal, showScheduleForWorkoutModal, showNoticeModal } from "
 import { clearNavGuard } from "../components/bottomNav.js";
 import { createMoreButton } from "../components/actionMenu.js";
 import { renderWorkouts, workoutMenu } from "./workouts.js";
+import { liveWorkout } from "../components/liveWorkout.js";
 import { addExercise, replaceExercise } from "./exercisePicker.js";
 import { startWorkout } from "./activeWorkout.js";
 import { viewPastSessions } from "./pastSessions.js";
@@ -40,6 +41,10 @@ export async function viewWorkout(workoutId) {
     const kept = keptWorkoutExercises(workoutId);
     let loaded = kept !== undefined;
     if (loaded) workout.exercises = kept;
+
+    // In progress (as on Home, the calendar and the workout list): Resume.
+    const live = liveWorkout();
+    const isLive = live !== null && live.id === workout.id;
 
     const container = document.getElementById("app-content");
     // Everything down to the Exercises heading stays put (layout/page.css
@@ -63,7 +68,7 @@ export async function viewWorkout(workoutId) {
             <div><span class="wd-label">Last done</span><span class="wd-big wd-mid" id="wd-last">${workout.lastDone ? formatLastDone(workout.lastDone) : "Never"}</span></div>
             <div><span class="wd-label">Took</span><span class="wd-big wd-mid" id="wd-took">–</span></div>
         </div>
-        <button class="big-btn wd-start-btn" id="workout-start-btn"><svg class="play-glyph" viewBox="0 0 10 12" aria-hidden="true"><path d="M0 0v12l10-6z"/></svg>Start Workout</button>
+        <button class="big-btn wd-start-btn${isLive ? " live" : ""}" id="workout-start-btn"><svg class="play-glyph" viewBox="0 0 10 12" aria-hidden="true"><path d="M0 0v12l10-6z"/></svg>${isLive ? "Resume Workout" : "Start Workout"}</button>
         <div class="section-label wd-section" id="wd-exercises-label">Exercises</div>
         </div>
         <ul id="exercise-list"></ul>
@@ -135,11 +140,11 @@ export async function viewWorkout(workoutId) {
         if (loaded) document.getElementById("wd-count").textContent = String(n);
         if (!loaded) {
             // Start loads the exercises itself, so it can be pressed already.
-            startBtn.disabled = !(workout.exerciseCount > 0);
+            startBtn.disabled = !(workout.exerciseCount > 0) && !isLive;
             for (let i = 0; i < (workout.exerciseCount || 0); i++) list.appendChild(placeholderRow());
             return;
         }
-        startBtn.disabled = workout.exercises.length === 0;
+        startBtn.disabled = workout.exercises.length === 0 && !isLive;
         if (workout.exercises.length === 0) {
             emptyState.innerHTML = `<span class="wd-empty-title">No exercises yet</span><span class="wd-sub">Add a few to start this workout.</span>`;
             emptyState.hidden = false;

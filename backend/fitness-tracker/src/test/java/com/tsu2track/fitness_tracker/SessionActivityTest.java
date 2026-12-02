@@ -13,6 +13,7 @@ import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jpa.test.autoconfigure.TestEntityManager;
 import org.springframework.context.annotation.Import;
 
+import com.tsu2track.fitness_tracker.security.AuthConfig;
 import com.tsu2track.fitness_tracker.dto.CreateSetRequest;
 import com.tsu2track.fitness_tracker.dto.UpdateSetRequest;
 import com.tsu2track.fitness_tracker.service.CalendarPlans;
@@ -24,7 +25,7 @@ import com.tsu2track.fitness_tracker.service.WeeklyGoals;
    every set change, and only then. */
 @DataJpaTest
 @ExtendWith(LoggedIn.class)
-@Import({ SessionService.class, ExerciseNotes.class, WeeklyGoals.class, CalendarPlans.class })
+@Import({ SessionService.class, ExerciseNotes.class, WeeklyGoals.class, CalendarPlans.class, AuthConfig.class })
 class SessionActivityTest {
 
     private static final Instant LONG_AGO = Instant.parse("2026-01-01T08:00:00Z");

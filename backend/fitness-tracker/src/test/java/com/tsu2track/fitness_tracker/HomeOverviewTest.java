@@ -13,6 +13,7 @@ import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jpa.test.autoconfigure.TestEntityManager;
 import org.springframework.context.annotation.Import;
 
+import com.tsu2track.fitness_tracker.security.AuthConfig;
 import com.tsu2track.fitness_tracker.service.CalendarPlans;
 import com.tsu2track.fitness_tracker.service.ExerciseNotes;
 import com.tsu2track.fitness_tracker.security.CurrentUser;
@@ -24,7 +25,7 @@ import com.tsu2track.fitness_tracker.service.WeeklyGoals;
    weekly goal) and the next plan. */
 @DataJpaTest
 @ExtendWith(LoggedIn.class)
-@Import({ SessionService.class, ExerciseNotes.class, WeeklyGoals.class, CalendarPlans.class })
+@Import({ SessionService.class, ExerciseNotes.class, WeeklyGoals.class, CalendarPlans.class, AuthConfig.class })
 class HomeOverviewTest {
 
     private static final LocalDate MONDAY = LocalDate.of(2026, 10, 19);

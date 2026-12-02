@@ -1,5 +1,6 @@
 package com.tsu2track.fitness_tracker.service;
 
+import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
@@ -56,6 +57,7 @@ public class SessionService {
     private final ExerciseNotes exerciseNotes;
     private final WeeklyGoals weeklyGoals;
     private final CalendarPlans calendarPlans;
+    private final Clock clock;
 
     public SessionService(SessionRepository sessionRepository,
                           WorkoutRepository workoutRepository,
@@ -66,7 +68,8 @@ public class SessionService {
                           ScheduledWorkoutRepository scheduledWorkoutRepository,
                           ExerciseNotes exerciseNotes,
                           WeeklyGoals weeklyGoals,
-                          CalendarPlans calendarPlans) {
+                          CalendarPlans calendarPlans,
+                          Clock clock) {
         this.sessionRepository = sessionRepository;
         this.workoutRepository = workoutRepository;
         this.exerciseRepository = exerciseRepository;
@@ -77,6 +80,7 @@ public class SessionService {
         this.exerciseNotes = exerciseNotes;
         this.weeklyGoals = weeklyGoals;
         this.calendarPlans = calendarPlans;
+        this.clock = clock;
     }
 
     /* Past sessions, newest first, a page at a time: each with its sets
@@ -242,7 +246,7 @@ public class SessionService {
        with its 409. */
     public Session createSession(Long workoutId, Instant startedAt, Long scheduledWorkoutId, LocalDate date) {
         Workout workout = ownedWorkout(workoutId);
-        Instant now = Instant.now();
+        Instant now = Instant.now(clock);
         boolean believable = startedAt != null && !startedAt.isAfter(now)
             && startedAt.isAfter(now.minus(MAX_START_AGE_HOURS, ChronoUnit.HOURS));
         Session session = new Session();
@@ -259,8 +263,8 @@ public class SessionService {
     }
 
     // The date sent by the phone if it's believable, else the server's.
-    static LocalDate sessionDate(LocalDate sent) {
-        LocalDate server = LocalDate.now();
+    LocalDate sessionDate(LocalDate sent) {
+        LocalDate server = LocalDate.now(clock);
         if (sent == null || Math.abs(ChronoUnit.DAYS.between(server, sent)) > MAX_DATE_SKEW_DAYS) return server;
         return sent;
     }
@@ -418,7 +422,7 @@ public class SessionService {
     // The end of both finishes: the end time, the history snapshot (the
     // given exercises, then any other with a set logged today), finished.
     private Session writeFinish(Session session, Map<Long, Exercise> exercisesById, Instant finishedAt, FinishCalendar calendar) {
-        Instant now = Instant.now();
+        Instant now = Instant.now(clock);
         Instant end = finishedAt == null || finishedAt.isAfter(now) ? now : finishedAt;
         if (session.getStartedAt() != null && end.isBefore(session.getStartedAt())) end = session.getStartedAt();
         session.setFinishedAt(end);
@@ -946,7 +950,7 @@ public class SessionService {
     // A finished workout edited later (editing history) isn't active again.
     private void touch(Session session) {
         if (session.isFinished()) return;
-        session.setLastActivityAt(Instant.now());
+        session.setLastActivityAt(Instant.now(clock));
         sessionRepository.save(session);
     }
 }

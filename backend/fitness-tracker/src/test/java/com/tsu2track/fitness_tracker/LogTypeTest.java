@@ -13,6 +13,7 @@ import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jpa.test.autoconfigure.TestEntityManager;
 import org.springframework.context.annotation.Import;
 
+import com.tsu2track.fitness_tracker.security.AuthConfig;
 import com.tsu2track.fitness_tracker.dto.CreateExerciseRequest;
 import com.tsu2track.fitness_tracker.dto.CreateSetRequest;
 import com.tsu2track.fitness_tracker.dto.UpdateExerciseRequest;
@@ -35,7 +36,7 @@ import com.tsu2track.fitness_tracker.service.WeeklyGoals;
 @DataJpaTest
 @ExtendWith(LoggedIn.class)
 @Import({ SessionService.class, ExerciseService.class, ExerciseHistoryService.class,
-          ExerciseNotes.class, HiddenExercises.class, WeeklyGoals.class, CalendarPlans.class })
+          ExerciseNotes.class, HiddenExercises.class, WeeklyGoals.class, CalendarPlans.class, AuthConfig.class })
 class LogTypeTest {
 
     @Autowired TestEntityManager em;

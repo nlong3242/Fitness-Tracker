@@ -1,9 +1,9 @@
 import { state, findWorkout, clearCurrentSession } from "../state.js";
-import { fetchSessionsPage, deleteSession } from "../api.js";
+import { fetchSessionsPage, deleteSession, assertGone } from "../api.js";
 import { formatSessionDate, formatDuration, escapeHtml } from "../utils/format.js";
 import { STOPWATCH_ICON } from "../components/restTimer.js";
 import { clearNavGuard } from "../components/bottomNav.js";
-import { showConfirmModal } from "../components/modals.js";
+import { showConfirmModal, showNoticeModal } from "../components/modals.js";
 import { createMoreButton } from "../components/actionMenu.js";
 import { viewWorkout } from "./workoutDetail.js";
 import { viewSessionSummary } from "./summary.js";
@@ -104,7 +104,12 @@ export async function viewPastSessions(workoutId, onBack) {
             "Delete"
         );
         if (!confirmed) return;
-        await deleteSession(session.id);
+        try {
+            assertGone(await deleteSession(session.id));
+        } catch (e) {
+            await showNoticeModal("Couldn't delete it. Check your connection and try again.");
+            return;
+        }
         if (state.currentSessionId === session.id) clearCurrentSession();
         viewPastSessions(workoutId, back);
     }

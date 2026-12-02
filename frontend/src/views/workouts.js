@@ -2,6 +2,8 @@ import { state, clearCurrentSession } from "../state.js";
 import { getStartedWorkoutId, clearStartedWorkout } from "../session.js";
 import { clearDrafts } from "../drafts.js";
 import {
+    assertGone,
+    assertOk,
     createWorkout,
     deleteWorkout,
     fetchWorkouts,
@@ -10,13 +12,13 @@ import {
     linkExerciseToWorkout,
     fetchExercises
 } from "../api.js";
-import { showConfirmModal } from "../components/modals.js";
+import { showConfirmModal, showNoticeModal } from "../components/modals.js";
 import { resetWorkout } from "../components/resetWorkout.js";
 import { createMoreButton } from "../components/actionMenu.js";
 import { liveWorkout } from "../components/liveWorkout.js";
 import { setNavGuard, clearNavGuard } from "../components/bottomNav.js";
 import { viewWorkout, scheduleWorkout, repeatMenuItems, isoToday } from "./workoutDetail.js";
-import { addExercise } from "./exercisePicker.js";
+import { addExercise, couldntAdd } from "./exercisePicker.js";
 import { renderExerciseCreatePage } from "./exerciseEdit.js";
 import { renderLibraryList, libraryRowTextHtml } from "../components/libraryList.js";
 import { NO_FILTERS as NO_EXERCISE_FILTERS, normalizeFilters, oneCategory, drawFilterChips, openExerciseFilters } from "../components/exerciseFilters.js";
@@ -256,7 +258,12 @@ export function workoutMenu(workout, actions) {
 async function removeWorkout(workout) {
     const confirmed = await showConfirmModal(`Delete workout "${workout.name}"?`, "Delete");
     if (!confirmed) return;
-    await deleteWorkout(workout.id);
+    try {
+        assertGone(await deleteWorkout(workout.id));
+    } catch (e) {
+        await showNoticeModal("Couldn't delete it. Check your connection and try again.");
+        return;
+    }
     // Its sessions go with it, including one still in progress.
     if (state.currentWorkoutId === workout.id) clearCurrentSession();
     if (getStartedWorkoutId() === workout.id) clearStartedWorkout();
@@ -490,9 +497,17 @@ export function renderCreateWorkoutPage(initialState, options) {
         }
         saveBtn.disabled = true;
         const newWorkout = await createWorkout({ name: name, type: draft.type || UNCATEGORISED });
+        // The workout is made by now: one that didn't link is said, and
+        // the workout opens with the ones that did.
+        let missed = 0;
         for (const exercise of draft.pendingExercises) {
-            await linkExerciseToWorkout(newWorkout.id, exercise.id);
+            try {
+                assertOk(await linkExerciseToWorkout(newWorkout.id, exercise.id));
+            } catch (e) {
+                missed++;
+            }
         }
+        if (missed) await showNoticeModal(couldntAdd(missed));
         state.workouts.push(newWorkout);
         clearNavGuard();
         if (options && options.onCreated) {

@@ -1,6 +1,6 @@
 import { state, clearCurrentSession, findWorkout } from "./state.js";
 import { showChoiceModal } from "./components/modals.js";
-import { createSession, deleteSession, ApiError } from "./api.js";
+import { createSession, deleteSession, ApiError, assertGone } from "./api.js";
 import { syncFocus } from "./utils/focus.js";
 import { remindIdle } from "./utils/reminders.js";
 
@@ -137,8 +137,7 @@ async function resolveOtherInProgress(other, create) {
         { label: "Discard it & log here", value: "discard" }
     ]);
     if (choice === "discard") {
-        const response = await deleteSession(other.id);
-        if (!response.ok && response.status !== 404) throw new ApiError(response);
+        assertGone(await deleteSession(other.id));
         return create();
     }
     if (choice === "go" && otherWorkout) {
@@ -178,8 +177,7 @@ export async function maybeCleanupOrphanSession(workout) {
    workout is never silently left half-discarded. */
 export async function abandonSession() {
     if (state.currentSessionId !== null) {
-        const response = await deleteSession(state.currentSessionId);
-        if (!response.ok && response.status !== 404) throw new ApiError(response);
+        assertGone(await deleteSession(state.currentSessionId));
         clearCurrentSession();
     }
 }

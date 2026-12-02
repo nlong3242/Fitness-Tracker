@@ -1,7 +1,7 @@
 import { findWorkout } from "../state.js";
 import { fetchSessionExercises, fetchSessionSets, fetchLastSets, fetchLastDone,
          addSessionExercises, removeSessionExercise, replaceSessionExercise, removeSessionIfEmpty, deleteSession,
-         ApiError } from "../api.js";
+         ApiError, assertGone } from "../api.js";
 import { setHints, appendExerciseCard, loggedSetsGo } from "../components/exerciseCard.js";
 import { createMoreButton } from "../components/actionMenu.js";
 import { showConfirmModal, showNoticeModal } from "../components/modals.js";
@@ -211,7 +211,7 @@ export async function editPastSession(workoutId, sessionId, sessionDate, options
         if (!(await showConfirmModal(
                 `Delete the session from ${formatSessionDate(sessionDate)}? Its sets are removed permanently.`, "Delete"))) return;
         try {
-            await deleteSession(sessionId);
+            assertGone(await deleteSession(sessionId));
         } catch (e) {
             await showNoticeModal("Couldn't delete it. Check your connection and try again.");
             return;

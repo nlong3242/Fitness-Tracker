@@ -1,4 +1,5 @@
 import {
+    assertOk,
     fetchExercises,
     fetchWorkoutExercises,
     linkExerciseToWorkout,
@@ -239,6 +240,11 @@ export async function renderMultiSelectExercisePicker(opts, kept) {
     };
 }
 
+// A link that failed (the rest went in).
+export function couldntAdd(missed) {
+    return `Couldn't add ${missed === 1 ? "one exercise" : `${missed} exercises`}. Check your connection and try again.`;
+}
+
 // onDone: where Cancel and Add go (default the workout's page).
 export async function addExercise(workoutId, onDone) {
     const done = onDone || function() { viewWorkout(workoutId); };
@@ -251,9 +257,15 @@ export async function addExercise(workoutId, onDone) {
         excludedIds: excludedIds,
         onCancel: done,
         onConfirm: async function(selected) {
+            let missed = 0;
             for (const ex of selected) {
-                await linkExerciseToWorkout(workout.id, ex.id);
+                try {
+                    assertOk(await linkExerciseToWorkout(workout.id, ex.id));
+                } catch (e) {
+                    missed++;
+                }
             }
+            if (missed) await showNoticeModal(couldntAdd(missed));
             done();
         }
     });

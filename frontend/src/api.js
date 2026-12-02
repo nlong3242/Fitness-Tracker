@@ -205,6 +205,17 @@ async function requestJson(method, path, body) {
     return response.json();
 }
 
+/* For a helper that answers the raw response (some callers look at the
+   status): assertGone for a delete, where 404 means it's already gone;
+   assertOk for anything else. Each throws ApiError on a failure. */
+export function assertGone(response) {
+    if (!response.ok && response.status !== 404) throw new ApiError(response);
+}
+
+export function assertOk(response) {
+    if (!response.ok) throw new ApiError(response);
+}
+
 // For endpoints whose callers only need success/failure.
 async function requestOk(method, path, body) {
     const response = await request(method, path, body);

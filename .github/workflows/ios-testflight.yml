@@ -1,0 +1,128 @@
+# Builds the iPhone app and uploads it to TestFlight, on GitHub's Macs (free
+# for a public repo), in place of codemagic.yaml's TestFlight workflows.
+# Manual only: Actions > iOS TestFlight > Run workflow, choosing the server.
+#
+# Uses Codemagic's open-source command-line tools (codemagic-cli-tools) for
+# signing and the upload, so the steps match codemagic.yaml.
+#
+# Repository secrets (Settings > Secrets and variables > Actions), once:
+#   APP_STORE_CONNECT_ISSUER_ID       App Store Connect > Users and Access >
+#   APP_STORE_CONNECT_KEY_IDENTIFIER    Integrations > App Store Connect API:
+#   APP_STORE_CONNECT_PRIVATE_KEY       the issuer ID, the key's ID, and the
+#                                       whole .p8 file (role: App Manager)
+#   CERTIFICATE_PRIVATE_KEY           an RSA key (PEM) for the iOS
+#                                       Distribution certificate; the first run
+#                                       makes a certificate for it if none
+#                                       matches
+#   APP_STORE_APPLE_ID                the app's numeric Apple ID (App Store
+#                                       Connect > App Information)
+#   API_BASE_PRODUCTION               https://<production server>
+#   API_BASE_STAGING                  https://<staging server> (only for
+#                                       staging builds)
+# Secrets are never given to workflows run from forks, and only people with
+# write access can start this one.
+name: iOS TestFlight
+
+on:
+  workflow_dispatch:
+    inputs:
+      server:
+        description: Which server the app talks to
+        type: choice
+        options: [production, staging]
+        default: production
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-testflight
+  cancel-in-progress: false
+
+jobs:
+  testflight:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: mobile
+    env:
+      APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+      APP_STORE_CONNECT_KEY_IDENTIFIER: ${{ secrets.APP_STORE_CONNECT_KEY_IDENTIFIER }}
+      APP_STORE_CONNECT_PRIVATE_KEY: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY }}
+      APP_STORE_APPLE_ID: ${{ secrets.APP_STORE_APPLE_ID }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+
+      # Like Codemagic's "xcode: latest": the newest Xcode on the machine
+      # (App Store uploads must use a recent SDK).
+      - name: Use the newest Xcode
+        run: |
+          XCODE=$(ls -d /Applications/Xcode_*.app | grep -v -i beta | sort -V | tail -1)
+          sudo xcode-select -s "$XCODE"
+          xcodebuild -version
+
+      - name: Install codemagic-cli-tools
+        run: |
+          python3 -m venv "$RUNNER_TEMP/cm"
+          "$RUNNER_TEMP/cm/bin/pip" install --quiet codemagic-cli-tools
+          echo "$RUNNER_TEMP/cm/bin" >> "$GITHUB_PATH"
+
+      - name: Install Capacitor
+        run: npm ci
+
+      - name: Copy ../frontend into the iOS project
+        run: npx cap sync ios
+
+      - name: Write the backend address into the bundled front end
+        env:
+          API_BASE: ${{ inputs.server == 'staging' && secrets.API_BASE_STAGING || secrets.API_BASE_PRODUCTION }}
+          APP_DEBUG_BUILD: "false"
+        run: node scripts/set-api-base.cjs
+
+      - name: Signing certificate and App Store profile
+        env:
+          CERTIFICATE_PRIVATE_KEY: ${{ secrets.CERTIFICATE_PRIVATE_KEY }}
+        run: |
+          keychain initialize
+          app-store-connect fetch-signing-files com.tsu2track.app --type IOS_APP_STORE --create
+          keychain add-certificates
+
+      - name: Use the signing profiles on the Xcode project
+        run: xcode-project use-profiles
+
+      - name: Build the signed Release ipa
+        run: |
+          # TestFlight needs a build number higher than the last upload.
+          LATEST=$(app-store-connect get-latest-testflight-build-number "$APP_STORE_APPLE_ID" || echo 0)
+          NEXT=$(( LATEST + 1 ))
+          echo "Build number $NEXT"
+          xcode-project build-ipa \
+            --project ios/App/App.xcodeproj \
+            --scheme App \
+            --config Release \
+            --archive-xcargs "COMPILER_INDEX_STORE_ENABLE=NO CURRENT_PROJECT_VERSION=$NEXT"
+
+      # Upload only, as codemagic.yaml: internal testers get it in TestFlight
+      # without a beta review.
+      - name: Upload to App Store Connect
+        run: app-store-connect publish --path "build/ios/ipa/*.ipa"
+
+      - name: Keep the ipa
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: Tsu2Track-ipa
+          path: mobile/build/ios/ipa/*.ipa
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Remove the signing keychain
+        if: always()
+        run: keychain use-login || true

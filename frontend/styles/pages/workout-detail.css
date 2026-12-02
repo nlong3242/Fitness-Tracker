@@ -373,12 +373,6 @@ ul#exercise-list {
     box-shadow: var(--ring-soft);
 }
 
-/* Over components/big-buttons.css. */
-.wd-start-btn.big-btn {
-    border-radius: 16px;
-    box-shadow: var(--soft-btn-shadow) !important;
-}
-
 #workout-add-exercise-btn {
     border: none;
     border-radius: 16px;

@@ -1098,9 +1098,3 @@ body:has(#app-content .task-flow) #exercise-nav-row {
     font-size: 1.3em;
     color: var(--text-muted);
 }
-
-/* Over components/big-buttons.css. */
-#summary-finish-btn.big-btn {
-    border-radius: 16px;
-    box-shadow: 0 6px 18px rgba(184, 102, 90, 0.28), 0 2px 4px rgba(59, 39, 35, 0.08) !important;
-}

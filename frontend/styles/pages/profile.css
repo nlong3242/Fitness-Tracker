@@ -203,9 +203,3 @@ input.profile-input:focus,
 #profile-goal {
     border: none;
 }
-
-/* Over components/big-buttons.css. */
-.profile-save.big-btn {
-    border-radius: 16px;
-    box-shadow: var(--soft-btn-shadow) !important;
-}

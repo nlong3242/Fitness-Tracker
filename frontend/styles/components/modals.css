@@ -300,11 +300,6 @@
 }
 
 /* Over components/big-buttons.css. */
-.modal-actions .big-btn {
-    border: none !important;
-    border-radius: 999px;
-}
-
 .modal-actions .big-btn.quiet {
     border: none !important;
     background-color: var(--surface);

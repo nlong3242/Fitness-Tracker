@@ -508,13 +508,6 @@ li.workout-card {
     box-shadow: var(--panel-soft);
 }
 
-li.workout-card .big-btn,
-li.workout-card .big-btn.workout-card-add {
-    border: none !important;
-    border-radius: 14px;
-    box-shadow: var(--soft-btn-shadow) !important;
-}
-
 li.workout-card .big-btn.workout-card-add {
     background-color: var(--surface);
     box-shadow: var(--ring-soft) !important;

@@ -115,9 +115,3 @@
     padding: 10px 12px;
     box-shadow: var(--glow-pink);
 }
-
-/* Over components/big-buttons.css. */
-.auth-submit.big-btn {
-    border-radius: 16px;
-    box-shadow: var(--soft-btn-shadow) !important;
-}

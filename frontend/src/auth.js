@@ -33,7 +33,7 @@ export function hasLoggedInHere() {
     try { return localStorage.getItem(LOGGED_IN_BEFORE_KEY) === "1"; } catch (e) { return false; }
 }
 
-export function clearToken() {
+function clearToken() {
     try { localStorage.removeItem(TOKEN_KEY); } catch (e) { /* ignore */ }
 }
 

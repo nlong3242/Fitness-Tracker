@@ -19,7 +19,7 @@ const CHECK_EVERY_MS = 60 * 1000;
 
 let ending = false;
 
-export async function endIdleWorkout() {
+async function endIdleWorkout() {
     if (ending || state.currentSessionId === null || state.currentLastActivityAt === null) return;
     if (Date.now() - state.currentLastActivityAt < IDLE_LIMIT_MS) return;
 

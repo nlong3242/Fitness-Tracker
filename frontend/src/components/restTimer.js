@@ -40,9 +40,9 @@ const TOTAL_KEY = "restTimerTotal";
 const SECONDS_KEY = "restTimerMySeconds";
 const OLD_SECONDS_KEY = "restTimerSeconds";
 const SIDE_SECONDS_KEY = "restTimerSideSeconds";
-export const DEFAULT_SIDE_REST_SECONDS = 30;
+const DEFAULT_SIDE_REST_SECONDS = 30;
 export const QUICK_TIMES = [30, 45, 60, 90, 120, 180, 240, 300];
-export const DEFAULT_REST_SECONDS = 180;
+const DEFAULT_REST_SECONDS = 180;
 export const MIN_REST_SECONDS = 15;
 export const MAX_REST_SECONDS = 600;
 export const STEP_SECONDS = 15;
@@ -120,7 +120,7 @@ export function restAfterSet(firstSide) {
     else startRest();
 }
 
-export function isResting() {
+function isResting() {
     return endsAt !== null;
 }
 
@@ -152,7 +152,7 @@ function formatClock(seconds) {
 
 /* Starts (or restarts) rest. With no argument it uses my time; a number is
    a quick time picked for this rest only. */
-export function startRest(seconds) {
+function startRest(seconds) {
     const length = seconds !== undefined ? seconds : getRestSeconds();
     totalMs = length * 1000;
     endsAt = Date.now() + totalMs;
@@ -165,7 +165,7 @@ export function startRest(seconds) {
 }
 
 // − / + while resting. Taking it to 0:00 ends the rest.
-export function adjustRest(deltaSeconds) {
+function adjustRest(deltaSeconds) {
     if (endsAt === null) return;
     endsAt += deltaSeconds * 1000;
     totalMs = Math.max(1, totalMs + deltaSeconds * 1000);

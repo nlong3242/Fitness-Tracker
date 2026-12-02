@@ -34,9 +34,9 @@ import { healthAvailable, stepsAsked, askForSteps, dailyStepTotals } from "./hea
 
 export { healthAvailable, stepsAsked, askForSteps };
 
-export const DEFAULT_STEP_GOAL = 10000;
+const DEFAULT_STEP_GOAL = 10000;
 // The longest range read at once (Best streak and Trends' 1Y look back a year).
-export const MAX_STEP_DAYS = 365;
+const MAX_STEP_DAYS = 365;
 
 // --- Days ---
 

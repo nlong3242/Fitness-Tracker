@@ -60,7 +60,7 @@ function formHtml(saveLabel) {
 // "12 Mar 1998 · 28", or "Pick a date".
 // The privacy policy's minimum age; sign-up asks them to confirm it, and a
 // Date of Birth (here and in set-up) can't be later than this many years ago.
-export const MIN_AGE = 16;
+const MIN_AGE = 16;
 export const TOO_YOUNG = "You must be 16 or older to use Tsu2Track.";
 export function youngestBirth(today) {
     return localIso(new Date(today.getFullYear() - MIN_AGE, today.getMonth(), today.getDate()));

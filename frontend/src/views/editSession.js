@@ -283,7 +283,7 @@ export async function editPastSession(workoutId, sessionId, sessionDate, options
     return true;
 }
 
-export function editSessionRoute(workoutId, sessionId, sessionDate, exerciseId, backRoute) {
+function editSessionRoute(workoutId, sessionId, sessionDate, exerciseId, backRoute) {
     return `#/workouts/${workoutId}/sessions/${sessionId}/edit?date=${sessionDate}&exercise=${exerciseId}`
         + (backRoute ? `&back=${backRoute}` : "");
 }

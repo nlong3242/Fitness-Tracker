@@ -18,13 +18,13 @@ import { createNotesPanel } from "../components/notesPanel.js";
 import { clearNavGuard } from "../components/bottomNav.js";
 import { viewWorkout } from "./workoutDetail.js";
 import { setRoute } from "../router.js";
-import { alignPageStrips, alignPinnedHead } from "../utils/pageStrip.js";
+import { alignPinnedHead } from "../utils/pageStrip.js";
 import { editPastSession } from "./editSession.js";
 import { renderMultiSelectExercisePicker } from "./exercisePicker.js";
 
 /* route: where the summary was opened from, as a hash route (router.js);
    defaults to the workout's past sessions. One with done=1 is the summary
-   right after Finish (justFinished below), e.g. reloaded. */
+   right after Finish, e.g. reloaded. */
 export async function viewSessionSummary(workoutId, sessionId, sessionDate, onBack, route) {
     clearNavGuard();
     const workout = findWorkout(workoutId);
@@ -52,7 +52,6 @@ export async function viewSessionSummary(workoutId, sessionId, sessionDate, onBa
     await renderWorkoutSummary(workout, sessionId, sessionDate, {
         load: load,
         onBack: back,
-        justFinished: /[?&]done=1(&|$)/.test(route || ""),
         // Back from editing it: this summary again, opened the same way.
         reopen: function() { return viewSessionSummary(workoutId, sessionId, sessionDate, onBack, route); }
     });
@@ -121,35 +120,18 @@ export function sessionSummaryRoute(workoutId, sessionId, sessionDate) {
     return `#/workouts/${workoutId}/sessions/${sessionId}?date=${sessionDate}`;
 }
 
-/* options: { onBack, load?, target?, mode?, onFinish?, backLabel?, headingPrefix?,
-              onExerciseClick?, reopen?, justFinished? }
+/* A finished workout's summary, in #app-content (task-flow: no tab bar).
+   options: { onBack, load?, reopen? }
    - load(): the exercises with their sets, fetched while the page's frame
      already shows (else workout.exercises is used); throws if it fails
-   - justFinished: the summary right after Finish. Still part of the
-     workout, so no tab bar (bottom-nav.css .task-flow)
-   - target: element to write into (defaults to #app-content)
-   - onExerciseClick(exercise): the live review's box tap (back to that
-     exercise). Without it, a finished summary's box opens it for editing
-     (editSession.js), and reopen() is where its Back / Next return
-     (default: this summary, reloaded)
-   - mode: "final" (default) or "preview" — preview adds a Finish button and
-     skips the previous-totals fetch (no completed session to compare against)
-   - onFinish: required when mode is "preview"
-   - headingPrefix: text before workout name (default none)
-   - onExerciseClick(exercise): when provided, each summary exercise card
-     becomes clickable and calls this with the exercise reference instead
-     of opening the read-only modal */
+   - reopen(): where a box's editing page (editSession.js) goes back to
+     (default: this summary, reloaded) */
 export async function renderWorkoutSummary(workout, sessionId, sessionDate, options) {
     const opts = options || {};
     const onBack = opts.onBack;
-    const target = opts.target || document.getElementById("app-content");
-    const mode = opts.mode || "final";
-    const onFinish = opts.onFinish;
-    const onExerciseClick = opts.onExerciseClick;
-    const backLabel = opts.backLabel || "Back";
-    const headingPrefix = opts.headingPrefix ? `${opts.headingPrefix} ` : "";
+    const target = document.getElementById("app-content");
 
-    if (mode === "final") clearNavGuard();
+    clearNavGuard();
 
     /* Drawn at once: Back, title, date and the stat boxes (blank until the
        sets are in, when the session is loaded here). Everything else is
@@ -158,7 +140,7 @@ export async function renderWorkoutSummary(workout, sessionId, sessionDate, opti
        by one. */
     const exercisesReady = opts.load ? opts.load() : Promise.resolve(workout.exercises);
     // Last time's totals and the stopwatch's length; failing just leaves them out.
-    const extrasReady = mode === "final" && sessionId !== null
+    const extrasReady = sessionId !== null
         ? Promise.all([fetchPreviousTotals(workout.id, sessionId), fetchSession(sessionId).catch(() => null)])
             .then(async ([prevResponse, session]) => ({
                 prev: prevResponse.ok ? await prevResponse.json() : null,
@@ -170,23 +152,8 @@ export async function renderWorkoutSummary(workout, sessionId, sessionDate, opti
     const formattedDate = sessionDate ? formatSessionDate(sessionDate) : "";
     const known = opts.load ? null : totalsOf(workout.exercises);
 
-    // Fixed at the bottom, in reach wherever the review is scrolled: the
-    // picker's pink Add bar, on a solid strip the page scrolls under.
-    const actionsHtml = mode === "preview"
-        ? `
-            <div class="summary-finish-footer page-strip">
-                <div class="summary-finish-bar">
-                    <button class="big-btn floating" id="summary-finish-btn">Finish Workout</button>
-                </div>
-            </div>
-        `
-        : "";
-
-    // "‹ Back" on top, like every page's (the live workout's preview: only
-    // with an onBack).
-    const topBackHtml = mode === "preview"
-        ? (onBack ? `<button type="button" class="back-link" id="summary-top-back-btn"><svg class="back-glyph" viewBox="0 0 10 16" aria-hidden="true"><path d="M8 2 2 8l6 6"/></svg> Back</button>` : "")
-        : `<div class="page-actions page-top task-flow"><button type="button" class="back-link" id="summary-back-btn"><svg class="back-glyph" viewBox="0 0 10 16" aria-hidden="true"><path d="M8 2 2 8l6 6"/></svg> ${backLabel}</button></div>`;
+    // "‹ Back" on top, like every page's.
+    const topBackHtml = `<div class="page-actions page-top task-flow"><button type="button" class="back-link" id="summary-back-btn"><svg class="back-glyph" viewBox="0 0 10 16" aria-hidden="true"><path d="M8 2 2 8l6 6"/></svg> Back</button></div>`;
 
     const statBox = (label, key) => `
             <div class="stat-box">
@@ -196,12 +163,11 @@ export async function renderWorkoutSummary(workout, sessionId, sessionDate, opti
 
     // Back, the name, the date and the four boxes stay put on a page of its
     // own (layout/page.css .pinned-head); the exercises scroll under them.
-    const pin = target.id === "app-content";
     target.innerHTML = `
-        <div class="${pin ? "pinned-head summary-pinned" : "summary-head"}">
+        <div class="pinned-head summary-pinned">
         ${topBackHtml}
         <div class="summary-title-row">
-            <h2 class="page-title summary-title">${headingPrefix}${escapeHtml(workout.name)}</h2>
+            <h2 class="page-title summary-title">${escapeHtml(workout.name)}</h2>
         </div>
         ${formattedDate ? `
             <div class="summary-date-row">
@@ -216,71 +182,63 @@ export async function renderWorkoutSummary(workout, sessionId, sessionDate, opti
         </div>
         <div class="summary-vs" id="summary-vs" hidden></div>
         <div id="summary-exercises"></div>
-        ${actionsHtml}
     `;
     const heading = target.querySelector(".page-title");
-    if (pin) alignPinnedHead(target.querySelector(".pinned-head"));
+    alignPinnedHead(target.querySelector(".pinned-head"));
 
-    if (mode === "preview") {
-        alignPageStrips();
-        target.querySelector("#summary-finish-btn").onclick = onFinish;
-        const topBack = target.querySelector("#summary-top-back-btn");
-        if (topBack) topBack.onclick = onBack;
-    } else {
-        target.querySelector("#summary-back-btn").onclick = onBack;
-        // A finished session: a ⋮ by the name with Add exercise (picked,
-        // then its editing page opens on the first of them) and Delete
-        // (asks first, then goes where Back goes).
-        if (sessionId !== null) {
-            const reopenSummary = opts.reopen || function() {
-                return viewSessionSummary(workout.id, sessionId, sessionDate, onBack);
-            };
-            const addExercises = async function() {
-                let have;
-                try {
-                    have = await exercisesReady;
-                } catch (e) {
-                    have = [];
-                }
-                renderMultiSelectExercisePicker({
-                    title: `Add to ${workout.name} - ${formatShortDate(sessionDate)}`,
-                    excludedIds: have.map(e => e.id),
-                    confirmLabel: n => n === 1 ? "Add 1 exercise" : `Add ${n} exercises`,
-                    onCancel: reopenSummary,
-                    onConfirm: async function(selected) {
-                        try {
-                            await addSessionExercises(sessionId, selected.map(e => e.id));
-                        } catch (e) {
-                            await showNoticeModal("Couldn't change the workout. Check your connection and try again.");
-                            return reopenSummary();
-                        }
-                        const opened = await editPastSession(workout.id, sessionId, sessionDate,
-                            { exerciseId: selected[0].id, onBack: reopenSummary, onDone: reopenSummary });
-                        if (!opened) reopenSummary();
-                    }
-                });
-            };
-            const more = createMoreButton("Session options", function() {
-                return [{ label: "Add exercise", onSelect: addExercises },
-                        { label: "Delete session", danger: true, onSelect: async function() {
-                    const when = sessionDate ? ` from ${formatSessionDate(sessionDate)}` : "";
-                    const confirmed = await showConfirmModal(
-                        `Delete the session${when}? Its sets are removed permanently.`, "Delete");
-                    if (!confirmed) return;
+    target.querySelector("#summary-back-btn").onclick = onBack;
+    // A finished session: a ⋮ by the name with Add exercise (picked,
+    // then its editing page opens on the first of them) and Delete
+    // (asks first, then goes where Back goes).
+    if (sessionId !== null) {
+        const reopenSummary = opts.reopen || function() {
+            return viewSessionSummary(workout.id, sessionId, sessionDate, onBack);
+        };
+        const addExercises = async function() {
+            let have;
+            try {
+                have = await exercisesReady;
+            } catch (e) {
+                have = [];
+            }
+            renderMultiSelectExercisePicker({
+                title: `Add to ${workout.name} - ${formatShortDate(sessionDate)}`,
+                excludedIds: have.map(e => e.id),
+                confirmLabel: n => n === 1 ? "Add 1 exercise" : `Add ${n} exercises`,
+                onCancel: reopenSummary,
+                onConfirm: async function(selected) {
                     try {
-                        await deleteSession(sessionId);
+                        await addSessionExercises(sessionId, selected.map(e => e.id));
                     } catch (e) {
-                        await showNoticeModal("Couldn't delete it. Check your connection and try again.");
-                        return;
+                        await showNoticeModal("Couldn't change the workout. Check your connection and try again.");
+                        return reopenSummary();
                     }
-                    if (state.currentSessionId === sessionId) clearCurrentSession();
-                    onBack();
-                } }];
+                    const opened = await editPastSession(workout.id, sessionId, sessionDate,
+                        { exerciseId: selected[0].id, onBack: reopenSummary, onDone: reopenSummary });
+                    if (!opened) reopenSummary();
+                }
             });
-            more.classList.add("plain");
-            more.id = "summary-more-btn";
-            target.querySelector(".summary-title-row").appendChild(more);
-        }
+        };
+        const more = createMoreButton("Session options", function() {
+            return [{ label: "Add exercise", onSelect: addExercises },
+                    { label: "Delete session", danger: true, onSelect: async function() {
+                const when = sessionDate ? ` from ${formatSessionDate(sessionDate)}` : "";
+                const confirmed = await showConfirmModal(
+                    `Delete the session${when}? Its sets are removed permanently.`, "Delete");
+                if (!confirmed) return;
+                try {
+                    await deleteSession(sessionId);
+                } catch (e) {
+                    await showNoticeModal("Couldn't delete it. Check your connection and try again.");
+                    return;
+                }
+                if (state.currentSessionId === sessionId) clearCurrentSession();
+                onBack();
+            } }];
+        });
+        more.classList.add("plain");
+        more.id = "summary-more-btn";
+        target.querySelector(".summary-title-row").appendChild(more);
     }
 
     const exercisesContainer = target.querySelector("#summary-exercises");
@@ -362,10 +320,10 @@ export async function renderWorkoutSummary(workout, sessionId, sessionDate, opti
         }
 
         // A finished workout: tapping its box edits it (editSession.js).
-        const editable = !onExerciseClick && mode === "final" && sessionId !== null;
+        const editable = sessionId !== null;
         const exerciseCard = document.createElement("div");
         exerciseCard.className = "summary-exercise-card";
-        if (onExerciseClick || editable) exerciseCard.classList.add("clickable");
+        if (editable) exerciseCard.classList.add("clickable");
         exerciseCard.innerHTML = `
             <div class="summary-exercise-head">
                 <div class="summary-exercise-name">${escapeHtml(exercise.name)}</div>
@@ -374,27 +332,23 @@ export async function renderWorkoutSummary(workout, sessionId, sessionDate, opti
             ${elsewhere ? `<p class="last-done-note">Compared with ${escapeHtml(elsewhere.workoutName || "another workout")}, ${formatShortDate(elsewhere.date)}</p>` : ""}
             ${setsTableHtml}
         `;
-        if (onExerciseClick) {
-            exerciseCard.onclick = function() { onExerciseClick(exercise); };
-        } else {
-            // The name still opens its details, and the notes panel works as
-            // before: neither opens the editing page.
-            exerciseCard.querySelector(".summary-exercise-name").onclick = function(e) {
-                e.stopPropagation();
-                showExerciseReadOnlyModal(exercise);
+        // The name still opens its details, and the notes panel works as
+        // before: neither opens the editing page.
+        exerciseCard.querySelector(".summary-exercise-name").onclick = function(e) {
+            e.stopPropagation();
+            showExerciseReadOnlyModal(exercise);
+        };
+        const notes = createNotesPanel(exercise);
+        notes.addEventListener("click", function(e) { e.stopPropagation(); });
+        exerciseCard.appendChild(notes);
+        if (editable) {
+            const reopen = opts.reopen || function() {
+                return viewSessionSummary(workout.id, sessionId, sessionDate, onBack);
             };
-            const notes = createNotesPanel(exercise);
-            notes.addEventListener("click", function(e) { e.stopPropagation(); });
-            exerciseCard.appendChild(notes);
-            if (editable) {
-                const reopen = opts.reopen || function() {
-                    return viewSessionSummary(workout.id, sessionId, sessionDate, onBack);
-                };
-                exerciseCard.onclick = function() {
-                    editPastSession(workout.id, sessionId, sessionDate,
-                        { exerciseId: exercise.id, onBack: reopen, onDone: reopen });
-                };
-            }
+            exerciseCard.onclick = function() {
+                editPastSession(workout.id, sessionId, sessionDate,
+                    { exerciseId: exercise.id, onBack: reopen, onDone: reopen });
+            };
         }
 
         cards.appendChild(exerciseCard);

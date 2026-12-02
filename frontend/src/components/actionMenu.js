@@ -69,7 +69,7 @@ export function showActionMenu(anchor, items) {
     openMenu = { backdrop, menu, anchor, onKey };
 }
 
-export function closeActionMenu() {
+function closeActionMenu() {
     if (!openMenu) return;
     openMenu.backdrop.remove();
     openMenu.menu.remove();

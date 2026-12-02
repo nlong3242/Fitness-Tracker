@@ -32,7 +32,7 @@ export function filterExercises(exercises, categories, query, customOnly, more) 
 }
 
 // Nothing to show: say why.
-export function emptyListMessage(categories, query, customOnly) {
+function emptyListMessage(categories, query, customOnly) {
     const what = customOnly ? "Custom exercises" : "exercises";
     if (query && query.trim()) return `No ${what} match "${escapeHtml(query.trim())}".`;
     if (categories.length > 0) return `No ${what} in ${categories.map(formatCategoryLabel).join(", ")}.`;

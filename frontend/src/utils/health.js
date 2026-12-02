@@ -80,12 +80,3 @@ export async function dailyStepTotals(fromIso, toIso) {
     }
     return totals;
 }
-
-/* The step totals of the last `days` days, today last (as
-   dailyStepTotals, from midnight days - 1 ago until now). */
-export async function recentDailySteps(days) {
-    const now = new Date();
-    const first = startOfDay(now);
-    first.setDate(first.getDate() - (days - 1));
-    return dailyStepTotals(first.toLocaleDateString("en-CA"), now.toLocaleDateString("en-CA"));
-}

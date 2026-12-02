@@ -268,7 +268,7 @@ function serverMessage(result) {
     return "Something went wrong. Please try again.";
 }
 
-export function backRow(extra = "") {
+function backRow(extra = "") {
     return `<div class="onb-top">
         <button type="button" class="back-link" id="onb-back">${BACK_GLYPH} Back</button>${extra}
     </div>`;

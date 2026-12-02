@@ -13,7 +13,7 @@ import {
    if no apps are picked yet. */
 
 // As many as WorkoutFocus.swift's Apple picker lets through (its Done waits).
-export const MAX_ALLOWED_APPS = 5;
+const MAX_ALLOWED_APPS = 5;
 
 // "On · 2h 30m · 4 apps allowed" / "Off", under the row on Settings.
 export function blockAppsSummary(status) {

@@ -680,7 +680,6 @@ export async function startWorkout(workoutId, options) {
         setRoute(route);
         await renderWorkoutSummary(workout, sessionId, sessionDate, {
             onBack: onComplete,
-            justFinished: true,
             reopen: function() { return viewSessionSummary(workout.id, sessionId, sessionDate, onComplete, route); }
         });
     }

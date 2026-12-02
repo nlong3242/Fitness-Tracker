@@ -14,7 +14,7 @@ function localIso(d) {
 }
 
 // Index into WEEKDAY_NAMES of a yyyy-mm-dd date.
-export function weekdayIndex(iso) {
+function weekdayIndex(iso) {
     return (localDate(iso).getDay() + 6) % 7;
 }
 

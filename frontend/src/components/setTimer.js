@@ -23,7 +23,7 @@ import { escapeHtml } from "../utils/format.js";
 import { MAX_SET_WEIGHT_KG, MAX_SET_DISTANCE_KM } from "../config.js";
 
 const KEY = "setTimer";
-export const LEAD_MS = 3000;
+const LEAD_MS = 3000;
 // The ring's length in the dial's SVG (r = 48).
 const RING = 2 * Math.PI * 48;
 

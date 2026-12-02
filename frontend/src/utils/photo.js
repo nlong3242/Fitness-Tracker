@@ -3,7 +3,7 @@
    server takes up to 64 KB and re-encodes it again). Drawing it through an
    <img> turns a phone photo the right way up (its orientation is applied)
    and reads whatever the phone can show, HEIC included on an iPhone. */
-export const PHOTO_SIZE = 256;
+const PHOTO_SIZE = 256;
 const MAX_BYTES = 60 * 1024;
 
 export async function squarePhoto(file) {

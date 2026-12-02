@@ -749,7 +749,7 @@ export function renumberSetRows(exerciseIndex, exercise) {
                 label = `R${rightCount}`;
                 prev = exercise.previousRSets[rightCount - 1];
             }
-            const numEl = child.querySelector(".set-num, .set-input-num");
+            const numEl = child.querySelector(".set-input-num");
             if (numEl) numEl.textContent = label;
             if (numEl) numEl.classList.toggle("has-hint", Boolean(prev));
             if (child._setHint) child._setHint(prev);
@@ -762,7 +762,7 @@ export function renumberSetRows(exerciseIndex, exercise) {
             position++;
             const label = String(position);
             const prev = exercise.previousSets[position - 1];
-            const numEl = child.querySelector(".set-num, .set-input-num");
+            const numEl = child.querySelector(".set-input-num");
             if (numEl) numEl.textContent = label;
             if (numEl) numEl.classList.toggle("has-hint", Boolean(prev));
             if (child._setHint) child._setHint(prev);

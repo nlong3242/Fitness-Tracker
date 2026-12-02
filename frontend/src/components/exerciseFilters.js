@@ -29,7 +29,7 @@ export function oneCategory(f) {
     return f.category.length === 1 ? f.category[0] : null;
 }
 
-export function filtersOn(f) {
+function filtersOn(f) {
     return f.category.length > 0 || f.muscle.length > 0 || f.type !== null || f.equipment.length > 0
         || f.logType.length > 0 || f.side !== null;
 }

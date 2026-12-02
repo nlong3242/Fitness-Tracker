@@ -46,7 +46,7 @@ const PERMISSIONS = [
 
 /* [{ key, label, why, state }] for those this phone has; state: "on",
    "off" (not asked), "denied", or "asked" (steps: asked, answer unknown). */
-export async function permissionStates() {
+async function permissionStates() {
     if (!healthAvailable()) return [];
     const [notify, focus] = await Promise.all([remindersStatus(), focusStatus()]);
     const states = {

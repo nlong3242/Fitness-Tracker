@@ -1315,12 +1315,3 @@ function addDays(yyyyMmDd, n) {
 function localIso(d) {
     return d.toLocaleDateString("en-CA"); // YYYY-MM-DD in local time
 }
-
-// "24 Oct", with the year added when it isn't this year ("24 Oct 2025").
-function shortDate(yyyyMmDd) {
-    const [y, m, d] = yyyyMmDd.split("-").map(Number);
-    const date = new Date(y, m - 1, d);
-    const opts = { day: "numeric", month: "short" };
-    if (y !== new Date().getFullYear()) opts.year = "numeric";
-    return date.toLocaleDateString("en-GB", opts);
-}

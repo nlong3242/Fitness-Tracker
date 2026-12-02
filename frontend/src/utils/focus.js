@@ -32,7 +32,7 @@ const MINUTES_KEY = "fitness.blockAppsMinutes";
 // How long a block lasts, from the workout's start: the choices, and the
 // one until another is picked.
 export const BLOCK_MINUTES = [60, 90, 120, 150, 180];
-export const DEFAULT_BLOCK_MINUTES = 150;
+const DEFAULT_BLOCK_MINUTES = 150;
 
 function native() {
     const cap = window.Capacitor;

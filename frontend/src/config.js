@@ -58,7 +58,7 @@ export const LOG_TYPES = [
    in km for cardio and in metres for carries and sleds. "rir" is reps in
    reserve, 0 to 10, on rep sets only, and may be left blank. A set row's boxes
    (components/setInputRow.js) and the summary's columns follow this. */
-export const LOG_COLUMNS = {
+const LOG_COLUMNS = {
     WEIGHT_REPS: ["weight", "reps", "rir"],
     REPS: ["reps", "rir"],
     TIME: ["time"],
@@ -155,8 +155,8 @@ export const MAX_SET_DISTANCE_KM = 1000;
 
 /* A weigh-in: 20 to 500 kg once rounded to one decimal, as the server
    does it (BodyWeightService): 19.96 is 20.0 and fine, 19.94 is not. */
-export const MIN_BODY_WEIGHT_KG = 20;
-export const MAX_BODY_WEIGHT_KG = 500;
+const MIN_BODY_WEIGHT_KG = 20;
+const MAX_BODY_WEIGHT_KG = 500;
 // The tile on Home has room for the short one.
 export const BODY_WEIGHT_RANGE_SHORT = `Must be ${MIN_BODY_WEIGHT_KG}–${MAX_BODY_WEIGHT_KG} kg`;
 export const BODY_WEIGHT_RANGE_MESSAGE =

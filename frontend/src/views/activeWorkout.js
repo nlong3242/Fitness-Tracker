@@ -34,6 +34,7 @@ import { warmHome } from "./home.js";
 import { setRoute } from "../router.js";
 import { resetExercise } from "../components/resetExercise.js";
 import { resetWorkout } from "../components/resetWorkout.js";
+import { lastLoggedExerciseId } from "../components/resumeWorkout.js";
 import { escapeHtml, exerciseInitials } from "../utils/format.js";
 import { mountRestTimer, closeRestPanel, stopRest } from "../components/restTimer.js";
 import { resumeSetTimer, clearSetTimer } from "../components/setTimer.js";
@@ -152,7 +153,8 @@ async function prepareStart(workoutId, options) {
      after the "no session logged" early exit AND from the Back button on
      the workout summary. Default is renderWorkouts.
    - exerciseId: the exercise to open on (the router passes the one that
-     was showing before a reload); default is the first.
+     was showing before a reload); default is the one whose set was logged
+     last (components/resumeWorkout.js), or the first if none was.
 
    Resume: if a session is already in progress for this workout (still open
    from earlier, or restored at boot from GET /sessions/unfinished), its
@@ -565,7 +567,10 @@ export async function startWorkout(workoutId, options) {
     }
 
     restoreDrafts();
-    const startIndex = workout.exercises.findIndex(e => e.id === (options && options.exerciseId));
+    // Asked for (a reload's page, or reopen); else resuming lands on the
+    // exercise logged last (components/resumeWorkout.js), a fresh start on the first.
+    const openOn = options && options.exerciseId != null ? options.exerciseId : lastLoggedExerciseId(resumedSets);
+    const startIndex = workout.exercises.findIndex(e => e.id === openOn);
     setActive(Math.max(startIndex, 0));
     // A set being timed before a reload (setTimer.js) opens again.
     resumeSetTimer(workout.id);

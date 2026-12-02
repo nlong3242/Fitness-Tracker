@@ -14,8 +14,24 @@ run({ prefix: "liblong", workoutName: "Long Lib", exercises: 1 }, "#/home", asyn
     };
     const rows = () => page.evaluate(() => document.querySelectorAll(".library-row").length);
 
+    /* How many rows there were when the first ones appeared: counted by an
+       observer, which runs straight after the drawing code, before the next
+       frame's chunk (counting from the test afterwards can come after every
+       chunk under load). */
+    await page.evaluate(() => {
+        window.__firstRows = null;
+        const content = document.getElementById("app-content");
+        const watch = new MutationObserver(function() {
+            const n = content.querySelectorAll(".library-row").length;
+            if (n > 0 && window.__firstRows === null) {
+                window.__firstRows = n;
+                watch.disconnect();
+            }
+        });
+        watch.observe(content, { childList: true, subtree: true });
+    });
     await openTab();
-    const first = await rows();
+    const first = await page.evaluate(() => window.__firstRows);
     check("the first rows draw straight away, not all 800+", first > 0 && first < all.length, `${first} of ${all.length}`);
     check("then every row arrives",
         await t.waitFor(() => document.querySelectorAll(".library-row").length === Number(document.getElementById("library-search")

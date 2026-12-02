@@ -4,6 +4,7 @@ import { fetchOverview, fetchWeek, fetchBodyWeightSummary, keptOverview, keptWee
 import { state, findWorkout } from "../state.js";
 import { startWorkout } from "./activeWorkout.js";
 import { liveWorkout } from "../components/liveWorkout.js";
+import { resumeLiveWorkout } from "../components/resumeWorkout.js";
 import { renderBodyWeightPage } from "./bodyweight.js";
 import { renderStepsPage } from "./steps.js";
 import { renderSettingsPage } from "./settings.js";
@@ -1014,10 +1015,7 @@ function wireDayCard() {
         const action = btn.dataset.action;
         if (action === "workouts") setActiveTab("workouts");
         if (action === "calendar") navigateToCalendarDay(selected);
-        if (action === "resume") {
-            const live = liveWorkout();
-            if (live) startWorkout(live.id, { button: btn, onComplete: function() { setActiveTab("home"); } });
-        }
+        if (action === "resume") resumeLiveWorkout({ button: btn });
         if (action === "start") {
             const today = localIso(new Date());
             const next = overview && overview.nextPlanned;

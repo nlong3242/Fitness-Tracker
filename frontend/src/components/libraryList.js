@@ -62,10 +62,22 @@ function buildLibraryRow(exercise, onRowClick) {
     return li;
 }
 
+/* A long list draws its first rows straight away and the rest a chunk per
+   frame after, so a slow phone shows the page without waiting for 800+
+   rows, and nothing waits long enough to stall a tap or a scroll. The
+   whole list is in within a few frames, well inside the 2 s a restored
+   scroll keeps trying for. */
+const FIRST_ROWS = 100;
+const CHUNK_ROWS = 100;
+const drawing = new WeakMap(); // container → the frame drawing its next chunk
+
 /* buildRow(exercise) (optional): another kind of row, as the picker's
    with a tick box; onRowClick is then unused. */
 export function renderLibraryList(container, exercises, selectedCategories, onRowClick, query, customOnly, more, buildRow) {
     const rowFor = buildRow || (exercise => buildLibraryRow(exercise, onRowClick));
+    // A new search or filter replaces a list still being drawn.
+    cancelAnimationFrame(drawing.get(container));
+    drawing.delete(container);
     container.innerHTML = "";
     const shown = filterExercises(exercises, selectedCategories, query, customOnly, more);
     if (shown.length === 0) {
@@ -78,33 +90,47 @@ export function renderLibraryList(container, exercises, selectedCategories, onRo
 
     // A single muscle group is one list; all or several are grouped.
     const selectedCategory = selectedCategories.length === 1 ? selectedCategories[0] : null;
-    if (selectedCategory === null) {
-        const grouped = groupExercisesByCategory(shown);
-        for (const [category, list] of grouped) {
-            if (list.length === 0) continue;
-            const groupDiv = document.createElement("div");
-            groupDiv.className = "library-group";
-            const heading = document.createElement("h3");
-            heading.className = "library-group-heading section-label";
-            heading.innerHTML = `${formatCategoryLabel(category)} <span class="section-count">${list.length}</span>`;
-            groupDiv.appendChild(heading);
+    const sections = selectedCategory === null
+        ? [...groupExercisesByCategory(shown)].filter(([, list]) => list.length > 0)
+            .map(([category, list]) => ({ category, list, grouped: true }))
+        : [{ category: selectedCategory, list: shown, grouped: false }];
 
-            const ul = document.createElement("ul");
-            for (const exercise of list) {
-                ul.appendChild(rowFor(exercise));
-            }
-            groupDiv.appendChild(ul);
-            container.appendChild(groupDiv);
-        }
-    } else {
+    // A section's heading (count and all) and its empty list, added as its
+    // first row is drawn.
+    function startSection({ category, list, grouped }) {
         const heading = document.createElement("h3");
         heading.className = "library-group-heading section-label";
-        heading.innerHTML = `${formatCategoryLabel(selectedCategory)} <span class="section-count">${shown.length}</span>`;
-        container.appendChild(heading);
+        heading.innerHTML = `${formatCategoryLabel(category)} <span class="section-count">${list.length}</span>`;
         const ul = document.createElement("ul");
-        for (const exercise of shown) {
-            ul.appendChild(rowFor(exercise));
+        if (grouped) {
+            const groupDiv = document.createElement("div");
+            groupDiv.className = "library-group";
+            groupDiv.append(heading, ul);
+            container.appendChild(groupDiv);
+        } else {
+            container.append(heading, ul);
         }
-        container.appendChild(ul);
+        return ul;
     }
+
+    let s = 0, i = 0, ul = null;
+    function draw(rows) {
+        while (rows > 0 && s < sections.length) {
+            const section = sections[s];
+            if (i === 0) ul = startSection(section);
+            ul.appendChild(rowFor(section.list[i]));
+            rows--;
+            if (++i === section.list.length) { s++; i = 0; }
+        }
+        if (s < sections.length) {
+            drawing.set(container, requestAnimationFrame(function() {
+                // Left the page: no one to draw for.
+                if (container.isConnected) draw(CHUNK_ROWS);
+                else drawing.delete(container);
+            }));
+        } else {
+            drawing.delete(container);
+        }
+    }
+    draw(FIRST_ROWS);
 }

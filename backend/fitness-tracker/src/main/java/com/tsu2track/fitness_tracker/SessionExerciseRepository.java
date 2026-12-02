@@ -10,7 +10,6 @@ import org.springframework.data.repository.query.Param;
 
 public interface SessionExerciseRepository extends JpaRepository<SessionExercise, Long> {
     List<SessionExercise> findBySession_IdOrderByPositionAsc(Long sessionId);
-    boolean existsBySession_Id(Long sessionId);
     // A finished workout's record of the exercise (adding a set to it later).
     Optional<SessionExercise> findFirstBySession_IdAndExercise_Id(Long sessionId, Long exerciseId);
 

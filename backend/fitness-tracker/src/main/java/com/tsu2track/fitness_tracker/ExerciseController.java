@@ -91,6 +91,10 @@ public class ExerciseController {
         return exerciseService.findByWorkout(workoutId);
     }
 
+    /* Deprecated: today's app makes the exercise, then links it (/link).
+       Kept for installed app builds that still call it (each build carries its own
+       front end); remove only once none is in use. */
+    @Deprecated
     @PostMapping("/workouts/{workoutId}/exercises")
     public Exercise createAndLinkExercise(@RequestBody @Valid CreateExerciseRequest req, @PathVariable Long workoutId) {
         return exerciseService.createAndLinkToWorkout(workoutId, req);

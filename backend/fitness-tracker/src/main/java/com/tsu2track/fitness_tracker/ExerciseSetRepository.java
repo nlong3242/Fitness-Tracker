@@ -14,8 +14,6 @@ public interface ExerciseSetRepository extends JpaRepository<ExerciseSet, Long> 
     Optional<ExerciseSet> findByIdAndSession_UserId(Long id, Long userId);
     // In logging (id) order. Without the ORDER BY, Postgres returns an
     // edited set after the others (H2 happened to keep id order).
-    @Query("SELECT s FROM ExerciseSet s WHERE s.exercise.id = :exerciseId AND s.session.id = :sessionId ORDER BY s.id")
-    List<ExerciseSet> findByExercise_IdAndSession_Id(@Param("exerciseId") Long exerciseId, @Param("sessionId") Long sessionId);
     @Query("SELECT s FROM ExerciseSet s WHERE s.session.id = :sessionId ORDER BY s.id")
     List<ExerciseSet> findBySession_Id(@Param("sessionId") Long sessionId);
 

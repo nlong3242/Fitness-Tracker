@@ -11,5 +11,7 @@ public record UpdateScheduledWorkoutRequest(
     @InDateWindow LocalDate date,
     ScheduleStatus status,
     @Size(max = 255) String notes,
+    // Deprecated: only older app builds send it (they linked a finished
+    // session themselves). Kept for installed builds.
     Long sessionId
 ) {}

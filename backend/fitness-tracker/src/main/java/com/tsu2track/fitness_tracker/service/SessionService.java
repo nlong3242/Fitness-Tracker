@@ -223,11 +223,7 @@ public class SessionService {
     static final long MAX_START_AGE_HOURS = 24;
 
     public Session createSession(Long workoutId, Instant startedAt) {
-        return createSession(workoutId, startedAt, null);
-    }
-
-    public Session createSession(Long workoutId, Instant startedAt, Long scheduledWorkoutId) {
-        return createSession(workoutId, startedAt, scheduledWorkoutId, null);
+        return createSession(workoutId, startedAt, null, null);
     }
 
     // The phone's date for a new session is believed this many days either
@@ -559,10 +555,6 @@ public class SessionService {
        loses the exercise's sets but keeps the exercise and itself, even
        with no sets left (its page tidies it up on leaving if still empty:
        removeIfEmpty). */
-    public HistoryCount resetExerciseHistory(Long exerciseId) {
-        return resetExerciseHistory(exerciseId, null);
-    }
-
     @Transactional
     public HistoryCount resetExerciseHistory(Long exerciseId, Long keepSessionId) {
         List<ExerciseSet> sets = finishedSetsOf(exerciseId);

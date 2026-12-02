@@ -161,6 +161,9 @@ public class SessionController {
         Optional<Session> open = sessionService.findUnfinishedSession();
         if (open.isPresent()) return ResponseEntity.status(HttpStatus.CONFLICT).body(open.get());
         try {
+            // No body (deprecated): today's app always sends one with the date.
+            // Kept for installed app builds that still call it (each build carries its own
+            // front end); remove only once none is in use.
             Session created = body == null ? sessionService.createSession(workoutId, null)
                 : sessionService.createSession(workoutId, body.getStartedAt(), body.getScheduledWorkoutId(), body.getDate());
             return ResponseEntity.ok(created);
@@ -218,6 +221,10 @@ public class SessionController {
 
     @PostMapping("/sessions/{sessionId}/finish")
     public Session finishSession(@PathVariable Long sessionId, @RequestBody(required = false) @Valid FinishBody body) {
+        // No body, or syncCalendar false (deprecated): today's app always sends
+        // syncCalendar true; older builds ticked the calendar themselves.
+        // Kept for installed app builds that still call it (each build carries its own
+        // front end); remove only once none is in use.
         if (body == null) return sessionService.finishSession(sessionId, null, null);
         SessionService.FinishCalendar calendar = body.isSyncCalendar()
             ? new SessionService.FinishCalendar(body.getScheduledWorkoutId()) : null;

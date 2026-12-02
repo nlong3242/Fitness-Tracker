@@ -25,15 +25,17 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
+import com.tsu2track.fitness_tracker.security.AuthConfig;
 import com.tsu2track.fitness_tracker.security.SecurityConfig;
 import com.tsu2track.fitness_tracker.service.ExerciseHistoryService;
 import com.tsu2track.fitness_tracker.service.SessionService;
+import com.tsu2track.fitness_tracker.validation.DateWindow;
 
 /* HTTP layer only (service mocked): ValidationExceptionHandler's error
    shape for both exception branches, and the session-history paging clamp.
    Runs through the real security chain, so requests carry a login token. */
 @WebMvcTest(controllers = { SessionController.class, ExerciseSetController.class })
-@Import({ SecurityConfig.class, TestAuth.class })
+@Import({ SecurityConfig.class, TestAuth.class, DateWindow.class, AuthConfig.class })
 class WebLayerTest {
 
 
@@ -74,6 +76,19 @@ class WebLayerTest {
             .andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.errors[0].field").value("reps"))
             .andExpect(jsonPath("$.errors[0].message").value("invalid value"));
+    }
+
+    // Home's dates go through DateWindow but keep the overview's own wording
+    // (installed apps may show it).
+    @Test
+    void overviewDatesOutsideTheWindowKeepTheirWording() throws Exception {
+        mvc.perform(get("/sessions/overview").param("weekStart", "1899-12-25").header("Authorization", TestAuth.BEARER))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.errors[0].field").value("weekStart"))
+            .andExpect(jsonPath("$.errors[0].message").value("must be from 1900-01-01 to 10 years from today"));
+        mvc.perform(get("/sessions/week").param("weekStart", "2999-01-07").header("Authorization", TestAuth.BEARER))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.errors[0].field").value("weekStart"));
     }
 
     @Test

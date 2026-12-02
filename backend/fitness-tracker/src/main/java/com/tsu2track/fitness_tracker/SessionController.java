@@ -21,6 +21,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.tsu2track.fitness_tracker.service.ExerciseHistoryService;
 import com.tsu2track.fitness_tracker.service.SessionService;
+import com.tsu2track.fitness_tracker.validation.DateWindow;
 
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Size;
@@ -34,10 +35,13 @@ public class SessionController {
 
     private final SessionService sessionService;
     private final ExerciseHistoryService exerciseHistoryService;
+    private final DateWindow dateWindow;
 
-    public SessionController(SessionService sessionService, ExerciseHistoryService exerciseHistoryService) {
+    public SessionController(SessionService sessionService, ExerciseHistoryService exerciseHistoryService,
+                             DateWindow dateWindow) {
         this.sessionService = sessionService;
         this.exerciseHistoryService = exerciseHistoryService;
+        this.dateWindow = dateWindow;
     }
 
     // A row on Past sessions. bestVolume: the workout's most volume (finished).
@@ -92,17 +96,14 @@ public class SessionController {
                                long lastSessionSets, LocalDate nextLastDone,
                                ExerciseHistoryService.LatestPr latestPr) {}
 
-    // The dates Home sends (weekStart, today) must fall from 1900 to ten
-    // years ahead; others are 400 rather than a search of centuries.
-    static final LocalDate EARLIEST_DATE = LocalDate.of(1900, 1, 1);
-    static final int LATEST_DATE_YEARS_AHEAD = 10;
+    // The dates Home sends (weekStart, today) must fall in DateWindow (1900
+    // to ten years ahead); others are 400 rather than a search of
+    // centuries. Home's own wording, which installed apps may show.
+    static final String DATE_MESSAGE =
+        "must be from " + DateWindow.EARLIEST + " to " + DateWindow.YEARS_AHEAD + " years from today";
 
-    static void checkDate(String field, LocalDate date) {
-        if (date == null) return;
-        if (date.isBefore(EARLIEST_DATE) || date.isAfter(LocalDate.now().plusYears(LATEST_DATE_YEARS_AHEAD))) {
-            throw new ApiFieldException(HttpStatus.BAD_REQUEST, field,
-                "must be from " + EARLIEST_DATE + " to " + LATEST_DATE_YEARS_AHEAD + " years from today");
-        }
+    private void checkDate(String field, LocalDate date) {
+        dateWindow.check(field, date, DATE_MESSAGE);
     }
 
     // today defaults to the server's date for pages cached before it was sent.
@@ -111,7 +112,7 @@ public class SessionController {
                                     @RequestParam(required = false) LocalDate today) {
         checkDate("weekStart", weekStart);
         checkDate("today", today);
-        ScheduledWorkout next = sessionService.findNextPlanned(today != null ? today : LocalDate.now()).orElse(null);
+        ScheduledWorkout next = sessionService.findNextPlanned(today != null ? today : dateWindow.today()).orElse(null);
         Session last = sessionService.findLastFinishedSession().orElse(null);
         return new HomeOverview(
             sessionService.countFinishedInWeek(weekStart),

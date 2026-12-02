@@ -47,8 +47,14 @@ public class DateWindow {
     // The date itself (null passes: required-ness is checked elsewhere), or
     // a 400 for `field` when it's outside the window.
     public LocalDate check(String field, LocalDate date) {
+        return check(field, date, MESSAGE);
+    }
+
+    // The same with the caller's own message (Home's overview keeps its
+    // older wording).
+    public LocalDate check(String field, LocalDate date, String message) {
         if (date != null && !contains(date)) {
-            throw new ApiFieldException(HttpStatus.BAD_REQUEST, field, MESSAGE);
+            throw new ApiFieldException(HttpStatus.BAD_REQUEST, field, message);
         }
         return date;
     }

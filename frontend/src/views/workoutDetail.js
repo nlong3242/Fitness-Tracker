@@ -87,7 +87,8 @@ export async function viewWorkout(workoutId) {
         return workoutMenu(workout, {
             pastSessions: function() { viewPastSessions(workoutId); },
             repeatItems: repeatItems,
-            afterReset: function() { viewWorkout(workoutId); }
+            afterReset: function() { viewWorkout(workoutId); },
+            afterDiscard: function() { viewWorkout(workoutId); }
         });
     });
     workoutMore.classList.add("plain");

@@ -480,27 +480,8 @@ export async function startWorkout(workoutId, options) {
         });
     }
 
-    // Red menu items always ask first, even before any set is logged.
     async function discardWorkout() {
-        const hasSets = state.currentSessionId !== null;
-        const confirmed = await showConfirmModal(hasSets
-            ? "Discard this workout? The sets you logged are deleted."
-            : "Discard this workout?", "Discard");
-        if (!confirmed) return;
-        if (hasSets) {
-            try {
-                await abandonSession();
-            } catch (e) {
-                await showNoticeModal("Couldn't discard. Check your connection and try again.");
-                return;
-            }
-        }
-        clearStartedWorkout();
-        clearDrafts();
-        stopRest();
-        clearSetTimer();
-        setNavVisible(true);
-        onComplete();
+        if (await discardOpenWorkout()) onComplete();
     }
 
     /* Handle a pill drag-to-reorder. The helper leaves the dragged pill in
@@ -698,4 +679,31 @@ export async function startWorkout(workoutId, options) {
             reopen: function() { return viewSessionSummary(workout.id, sessionId, sessionDate, onComplete, route); }
         });
     }
+}
+
+/* Discards the workout in progress (the live workout's ⋮, and the ⋮ of
+   that workout on the Workouts tab, its overview and the calendar): asks
+   first (red menu items always do, even before any set is logged), then
+   deletes its sets and forgets it on this device. True if it went; false
+   on Cancel, or if the delete failed (it says so and keeps the workout). */
+export async function discardOpenWorkout() {
+    const hasSets = state.currentSessionId !== null;
+    const confirmed = await showConfirmModal(hasSets
+        ? "Discard this workout? The sets you logged are deleted."
+        : "Discard this workout?", "Discard");
+    if (!confirmed) return false;
+    if (hasSets) {
+        try {
+            await abandonSession();
+        } catch (e) {
+            await showNoticeModal("Couldn't discard. Check your connection and try again.");
+            return false;
+        }
+    }
+    clearStartedWorkout();
+    clearDrafts();
+    stopRest();
+    clearSetTimer();
+    setNavVisible(true);
+    return true;
 }

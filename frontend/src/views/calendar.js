@@ -5,7 +5,8 @@ import {
     showConfirmModal
 } from "../components/modals.js";
 import { renderCreateWorkoutPage } from "./workouts.js";
-import { startWorkout } from "./activeWorkout.js";
+import { startWorkout, discardOpenWorkout } from "./activeWorkout.js";
+import { liveWorkout } from "../components/liveWorkout.js";
 import { viewSessionSummary } from "./summary.js";
 import { viewWorkout } from "./workoutDetail.js";
 import { escapeHtml } from "../utils/format.js";
@@ -463,7 +464,7 @@ function renderScheduleRow(s, index, todayIso) {
     const count = workoutExerciseCount(s.workoutId);
     const sub = s._sessionLabel
         || (displayStatus === "PLANNED" ? `${count} ${count === 1 ? "exercise" : "exercises"}` : "");
-    const live = isStartable && state.currentWorkoutId === s.workoutId && state.currentSessionId != null;
+    const live = isStartable && isLiveWorkout(s.workoutId);
     // Start like the Workouts tab's (pink, ›); Done / Skipped as a word.
     const right = isStartable
         ? `<button type="button" class="big-btn schedule-start${live ? " live" : ""}" data-action="start"><svg class="play-glyph" viewBox="0 0 10 12" aria-hidden="true"><path d="M0 0v12l10-6z"/></svg>${live ? "Resume" : "Start"}</button>`
@@ -481,6 +482,12 @@ function renderScheduleRow(s, index, todayIso) {
     `;
 }
 
+// The workout open right now (sets logged or not, as Home counts it).
+function isLiveWorkout(workoutId) {
+    const live = liveWorkout();
+    return live !== null && live.id === workoutId;
+}
+
 /* Taps on a row (open its summary or workout) and its Start go through
    one listener; each row gets its ⋮: Reschedule, Skip, Delete, as they
    apply. */
@@ -494,6 +501,12 @@ function wireScheduleRowActions(listEl, schedules, dayIso, todayIso) {
            a repeat rule's unsaved day has nothing to delete, Skip it. */
         if (status !== "COMPLETED") items.push({ label: "Reschedule", action: "reschedule", onSelect: () => rescheduleSchedule(schedule, dayIso) });
         if (status === "PLANNED") items.push({ label: "Skip", action: "skip", onSelect: () => skipSchedule(schedule, dayIso) });
+        // In progress (its Start says Resume): Discard, as in the workout itself.
+        if (row.querySelector(".schedule-start.live")) {
+            items.push({ label: "Discard workout", action: "discard", danger: true, onSelect: async () => {
+                if (await discardOpenWorkout()) redraw(dayIso);
+            } });
+        }
         if (schedule.id !== null) items.push({ label: "Delete", action: "delete", danger: true, onSelect: () => deleteScheduleAction(schedule, dayIso) });
         if (items.length === 0) return;
         const more = createMoreButton(`Options for ${workoutNameById(schedule.workoutId)}`, () => items);

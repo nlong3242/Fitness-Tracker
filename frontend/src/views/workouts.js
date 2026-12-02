@@ -22,7 +22,7 @@ import { renderLibraryList, libraryRowTextHtml } from "../components/libraryList
 import { NO_FILTERS as NO_EXERCISE_FILTERS, normalizeFilters, oneCategory, drawFilterChips, openExerciseFilters } from "../components/exerciseFilters.js";
 import { alignPinnedHead } from "../utils/pageStrip.js";
 import { viewPastSessions } from "./pastSessions.js";
-import { startWorkout } from "./activeWorkout.js";
+import { startWorkout, discardOpenWorkout } from "./activeWorkout.js";
 import { escapeHtml, lastDoneText } from "../utils/format.js";
 import { pixelArt } from "../utils/pixelArt.js";
 import { workoutTypeTag, attachTypeSelect, workoutTypeLabel, UNCATEGORISED, WORKOUT_TYPES } from "../components/workoutType.js";
@@ -194,7 +194,8 @@ function drawWorkoutRows(list, view) {
                 addExercise: function() { addExercise(workout.id, renderWorkouts); },
                 pastSessions: function() { viewPastSessions(workout.id, renderWorkouts); },
                 repeatItems: repeatMenuItems(workout, repeats.get(workout.id), today, renderWorkouts),
-                afterReset: renderWorkouts
+                afterReset: renderWorkouts,
+                afterDiscard: renderWorkouts
             });
         }));
         item.appendChild(top);
@@ -235,11 +236,16 @@ function drawWorkoutRows(list, view) {
    (workoutDetail.js repeatMenuItems). afterReset() redraws the page it was opened from once
    Reset workout has gone through. Delete always ends on the list. */
 export function workoutMenu(workout, actions) {
+    const live = liveWorkout();
     return [
         ...(actions.addExercise ? [{ label: "Add exercise", onSelect: actions.addExercise }] : []),
         { label: "Past sessions", onSelect: actions.pastSessions },
         { label: "Schedule", onSelect: function() { scheduleWorkout(workout); } },
         ...(actions.repeatItems || []),
+        // In progress: Discard, as in the workout itself.
+        ...(live !== null && live.id === workout.id ? [{ label: "Discard workout", danger: true, onSelect: async function() {
+            if (await discardOpenWorkout() && actions.afterDiscard) actions.afterDiscard();
+        } }] : []),
         { label: "Reset workout", danger: true, onSelect: async function() {
             if (await resetWorkout(workout) && actions.afterReset) actions.afterReset();
         } },

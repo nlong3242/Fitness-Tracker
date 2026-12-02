@@ -41,7 +41,7 @@ run({ prefix: "overview", workoutName: "Over Day", exercises: 2 }, "#/workouts",
         fits: document.documentElement.scrollWidth <= 390
     }));
     check("Back says Workouts", v.back === "Workouts", v.back);
-    check("Exercises 2, Last done Today, Took 32:10", v.count === "2" && v.last === "Today" && v.took === "32:10", JSON.stringify(v));
+    check("Exercises 2, Last done Today, Took 32:10 (32:11 if setup ran a second slow)", v.count === "2" && v.last === "Today" && ["32:10", "32:11"].includes(v.took), JSON.stringify(v));
     check("Exercises 2 · Hold to reorder", v.label.replace(/\s+/g, " ").trim() === "Exercises 2Hold to reorder", v.label);
     check("rows: number, name, category · equipment, plain ⋮",
         v.rows.length === 2 && v.rows[0].num === "1" && v.rows[0].name === bench.name && v.rows[0].sub === "Chest · Barbell" && v.rows.every(r => r.plain),

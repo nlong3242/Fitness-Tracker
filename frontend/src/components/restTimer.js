@@ -24,6 +24,8 @@
 
 import { remind, forget } from "../utils/reminders.js";
 import { state } from "../state.js";
+import { liveWorkout } from "./liveWorkout.js";
+import { resumeLiveWorkout } from "./resumeWorkout.js";
 
 const ENDS_AT_KEY = "restTimerEndsAt";
 const TOTAL_KEY = "restTimerTotal";
@@ -412,8 +414,11 @@ function buildPanel(resting) {
 }
 
 /* ---------- "Rest's over" pop-up ----------
-   A slim green pill, centred just above the bottom bar; a tap or 10 s
-   closes it. (Off screen, the phone's notification says it instead.) */
+   A slim green pill, centred just above the bottom bar; 10 s or a tap
+   closes it. Tapped on another page, it also goes back into the workout,
+   on the exercise logged last (components/resumeWorkout.js); in the
+   workout it only closes, leaving you on the exercise you moved to. (Off
+   screen, the phone's notification says it instead.) */
 
 function showPopup() {
     hidePopup();
@@ -422,12 +427,17 @@ function showPopup() {
     popup.className = "rest-timer-popup";
     popup.id = "rest-timer-popup";
     popup.setAttribute("role", "status");
-    popup.setAttribute("aria-label", "Rest's over, next set. Tap to close");
+    const away = !location.hash.startsWith("#/live") && liveWorkout() !== null;
+    popup.setAttribute("aria-label", away ? "Rest's over, next set. Tap to go back to the workout" : "Rest's over, next set. Tap to close");
     popup.innerHTML = `
         ${STOPWATCH_ICON}
         <strong>Rest's over</strong>
         <span class="rest-timer-popup-sub">· next set</span>`;
-    popup.onclick = hidePopup;
+    popup.onclick = function() {
+        hidePopup();
+        // Read now: the page may have changed since it showed.
+        if (!location.hash.startsWith("#/live") && liveWorkout() !== null) resumeLiveWorkout();
+    };
     document.body.appendChild(popup);
     placePopup();
     popupTimer = setTimeout(hidePopup, POPUP_MS);

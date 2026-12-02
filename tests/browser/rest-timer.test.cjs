@@ -214,6 +214,7 @@ run({ prefix: "timer", workoutName: "Timer Test", exercises: 2 }, "#/workouts", 
     await t.shot("timer-05-popup");
     await page.click("#rest-timer-popup");
     check("tapping the pop-up closes it", await popupGone());
+    check("in the workout it only closes: still on this page", await page.evaluate(() => location.hash.startsWith("#/live")));
 
     // 10. The pop-up leaves by itself after 10 s
     await clickChip(30);
@@ -237,6 +238,8 @@ run({ prefix: "timer", workoutName: "Timer Test", exercises: 2 }, "#/workouts", 
     check("on Home it sits just above the tab bar, centred", place.above && place.centred, JSON.stringify(place));
     await t.shot("timer-06-popup-home");
     await page.click("#rest-timer-popup");
+    check("tapped on Home, it goes back into the workout (nothing logged: the first exercise)",
+        await t.waitFor(() => !!document.querySelector(".exercise-pill.active") && document.querySelector(".exercise-pill:first-child").classList.contains("active")));
 
     // 12. Ran out while the app was closed: pop-up if recent, nothing if long ago
     await page.evaluate(() => localStorage.setItem("restTimerEndsAt", String(Date.now() - 2000)));

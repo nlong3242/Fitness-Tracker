@@ -1,8 +1,9 @@
 /* Going back into the workout in progress (components/resumeWorkout.js)
    lands on the exercise whose set was logged last, not wherever the page
    was left: Resume on Home, the Workouts tab, the overview and the
-   calendar. Nothing logged yet: the first. A reload still reopens the page
-   that was showing. */
+   calendar, and the rest-over pop-up tapped on another page. Nothing
+   logged yet: the first. A reload still reopens the page that was
+   showing. */
 const { run } = require("./harness.cjs");
 
 run({ prefix: "resumelast", workoutName: "Last Day", exercises: 3 }, "#/home", async t => {
@@ -80,4 +81,13 @@ run({ prefix: "resumelast", workoutName: "Last Day", exercises: 3 }, "#/home", a
     await reloadOn("#/home");
     await page.click('.home-card-btn[data-action="resume"]');
     check("after a newer set on the first: the first", (await showing()) === first.name, await showing());
+
+    // The "Rest's over" pop-up, tapped on Home: the same rule
+    await goHome();
+    await t.api("POST", `/sessions/${s.id}/sets?exerciseId=${third.id}`, { weight: 50, reps: 6 });
+    await page.evaluate(() => localStorage.setItem("restTimerEndsAt", String(Date.now() - 2000)));
+    await reloadOn("#/home");
+    await page.waitForSelector("#rest-timer-popup");
+    await page.click("#rest-timer-popup");
+    check("the rest-over pop-up on Home: the exercise logged last", (await showing()) === third.name, await showing());
 });

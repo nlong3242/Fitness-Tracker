@@ -26,6 +26,8 @@ public class ExerciseSet {
     private int reps;
     private Integer durationSeconds;
     private Double distanceKm;
+    // Reps in reserve, 0 to 10, on rep sets only (V31); null = not recorded.
+    private Integer rir;
 
     @Enumerated(EnumType.STRING)
     @JdbcTypeCode(SqlTypes.VARCHAR)
@@ -84,6 +86,14 @@ public class ExerciseSet {
 
     public void setDistanceKm(Double distanceKm) {
         this.distanceKm = distanceKm;
+    }
+
+    public Integer getRir() {
+        return rir;
+    }
+
+    public void setRir(Integer rir) {
+        this.rir = rir;
     }
 
     public LogType getLogType() {

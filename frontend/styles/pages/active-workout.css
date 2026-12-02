@@ -1011,6 +1011,18 @@ body:has(#app-content .task-flow) #exercise-nav-row {
     max-width: none;
 }
 
+/* RIR (reps in reserve, 0–10): two digits at most, so a narrower box after
+   reps; weight, reps and RIR still fit a phone. Shrinks with the rest. */
+.exercise-card .set-input-cell[data-col="rir"],
+.exercise-card .set-header-cell[data-col="rir"] {
+    flex: 0 1 var(--rir-box, 56px);
+}
+
+/* Otherwise a box like the others, its number centred. */
+.exercise-card .set-input.rir-input {
+    text-align: center;
+}
+
 .exercise-card .set-input-cell + .set-input-cell,
 .exercise-card .set-header-cell + .set-header-cell {
     margin-left: calc(var(--cell-gap) - 8px);

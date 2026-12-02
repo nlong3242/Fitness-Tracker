@@ -876,7 +876,7 @@ public class SessionService {
         }
         ExerciseSet set = new ExerciseSet();
         set.setLogType(logType);
-        setNumbers(set, req.weight(), req.reps(), req.durationSeconds(), req.distanceKm());
+        setNumbers(set, req.weight(), req.reps(), req.durationSeconds(), req.distanceKm(), req.rir());
         set.setSide(req.side());
         set.setExercise(exercise);
         set.setSession(session);
@@ -887,7 +887,7 @@ public class SessionService {
     // 404 for a set that isn't in one of the account's sessions (or is gone).
     public ExerciseSet updateSet(Long setId, UpdateSetRequest req) {
         ExerciseSet set = ownedSet(setId);
-        setNumbers(set, req.weight(), req.reps(), req.durationSeconds(), req.distanceKm());
+        setNumbers(set, req.weight(), req.reps(), req.durationSeconds(), req.distanceKm(), req.rir());
         if (set.getSession() != null) touch(set.getSession());
         return exerciseSetRepository.save(set);
     }
@@ -907,9 +907,10 @@ public class SessionService {
     /* Puts the numbers on a set, checked against its logType: each type
        needs its own numbers and takes no others. Optional: Distance &
        time's distance, Weight & distance's time and Weight & time's weight.
-       Unused (or left out) weight and reps are stored as 0. */
+       Unused (or left out) weight and reps are stored as 0. RIR: rep sets
+       only, and optional there. */
     private static void setNumbers(ExerciseSet set, Double weight, Integer reps,
-                                   Integer durationSeconds, Double distanceKm) {
+                                   Integer durationSeconds, Double distanceKm, Integer rir) {
         LogType type = set.getLogType();
         boolean carried = type == LogType.WEIGHT_DISTANCE;
         boolean held = type == LogType.WEIGHT_TIME;
@@ -921,10 +922,12 @@ public class SessionService {
         checkNumber("reps", reps, counted, true, type);
         checkNumber("durationSeconds", durationSeconds, timed, !carried, type);
         checkNumber("distanceKm", distanceKm, distanced, carried, type);
+        checkNumber("rir", rir, counted, false, type);
         set.setWeight(weighted && weight != null ? weight : 0);
         set.setReps(counted ? reps : 0);
         set.setDurationSeconds(durationSeconds);
         set.setDistanceKm(distanceKm);
+        set.setRir(rir);
     }
 
     private static void checkNumber(String field, Object value, boolean used, boolean required, LogType type) {

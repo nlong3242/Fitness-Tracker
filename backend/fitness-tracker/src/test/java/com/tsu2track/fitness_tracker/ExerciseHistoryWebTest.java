@@ -40,7 +40,7 @@ class ExerciseHistoryWebTest {
     void returnsRecordsAndOnePageOfSessions() throws Exception {
         Record top = new Record(80, 5, null, null, DAY);
         when(service.history(3L, 0, 10)).thenReturn(new History(new Records(LogType.WEIGHT_REPS, top, top, null, top, null),
-            List.of(new HistorySession(7L, DAY, 2L, LogType.WEIGHT_REPS, List.of(new HistorySet(80, 5, null, null, null, true)))), true,
+            List.of(new HistorySession(7L, DAY, 2L, LogType.WEIGHT_REPS, List.of(new HistorySet(80, 5, null, null, 2, null, true)))), true,
             new Trend("MAX_KG", List.of(new TrendPoint(DAY, null, 93.3)))));
 
         mvc.perform(get("/exercises/3/history").header("Authorization", TestAuth.BEARER))
@@ -51,6 +51,7 @@ class ExerciseHistoryWebTest {
             .andExpect(jsonPath("$.records.bestRight.reps").value(5))
             .andExpect(jsonPath("$.sessions[0].workoutId").value(2))
             .andExpect(jsonPath("$.sessions[0].sets[0].reps").value(5))
+            .andExpect(jsonPath("$.sessions[0].sets[0].rir").value(2))
             .andExpect(jsonPath("$.sessions[0].sets[0].pr").value(true))
             .andExpect(jsonPath("$.hasMore").value(true))
             .andExpect(jsonPath("$.trend.metric").value("MAX_KG"))

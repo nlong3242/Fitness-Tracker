@@ -3,17 +3,18 @@ import { createSet, updateSet, deleteSet, ApiError } from "../api.js";
 import { startRest, restTimerOn } from "./restTimer.js";
 import { ensureCurrentSession, maybeCleanupOrphanSession, touchActivity, markWorkoutStarted } from "../session.js";
 import { saveExerciseDrafts } from "../drafts.js";
-import { logColumns, optionalColumns, MAX_SET_WEIGHT_KG, MAX_SET_DISTANCE_KM } from "../config.js";
+import { logColumns, optionalColumns, MAX_SET_WEIGHT_KG, MAX_SET_DISTANCE_KM, MAX_RIR } from "../config.js";
 import { formatMetres } from "../utils/format.js";
 
 // A row's boxes are its exercise's logColumns; time's headings are min, sec.
-const HEADERS = { weight: "Kg", reps: "Reps", km: "km", metres: "m" };
+const HEADERS = { weight: "Kg", reps: "Reps", rir: "RIR", km: "km", metres: "m" };
 
 /* The raw box values ("" when empty) of a set's numbers, as a row shows
-   them: w, r, the distance as km and as metres (mt; a row has only one of
-   the two boxes), and the time as m and s. */
+   them: w, r, rir (reps in reserve), the distance as km and as metres (mt;
+   a row has only one of the two boxes), and the time as m and s. */
 function boxValues(set, optionalWeight) {
-    const v = { w: optionalWeight && !set.weight ? "" : String(set.weight), r: String(set.reps), km: "", mt: "", m: "", s: "" };
+    const v = { w: optionalWeight && !set.weight ? "" : String(set.weight), r: String(set.reps),
+        rir: set.rir != null ? String(set.rir) : "", km: "", mt: "", m: "", s: "" };
     if (set.distanceKm != null) {
         v.km = String(set.distanceKm);
         v.mt = formatMetres(set.distanceKm);
@@ -76,6 +77,7 @@ function cellHtml(col) {
     const input = {
         weight: `<input type="text" inputmode="decimal" autocomplete="off" maxlength="6" class="set-input weight-input">`,
         reps: `<input type="text" inputmode="numeric" autocomplete="off" maxlength="3" class="set-input reps-input">`,
+        rir: `<input type="text" inputmode="numeric" autocomplete="off" maxlength="2" class="set-input rir-input" aria-label="Reps in reserve">`,
         km: `<input type="text" inputmode="decimal" autocomplete="off" maxlength="6" class="set-input km-input">`,
         metres: `<input type="text" inputmode="decimal" autocomplete="off" maxlength="6" class="set-input metres-input">`
     }[col];
@@ -126,6 +128,7 @@ export function createInputRow(workout, exercise, exerciseIndex, side, savedSet)
     const boxes = {
         w: row.querySelector(".weight-input"),
         r: row.querySelector(".reps-input"),
+        rir: row.querySelector(".rir-input"),
         km: row.querySelector(".km-input"),
         mt: row.querySelector(".metres-input"),
         m: row.querySelector(".min-input"),
@@ -144,6 +147,7 @@ export function createInputRow(workout, exercise, exerciseIndex, side, savedSet)
     function filled(col) {
         if (col === "weight") return val("w") !== "";
         if (col === "reps") return val("r") !== "";
+        if (col === "rir") return val("rir") !== "";
         if (col === "km") return val("km") !== "";
         if (col === "metres") return val("mt") !== "";
         return Number(val("m") || 0) * 60 + Number(val("s") || 0) > 0;
@@ -155,12 +159,13 @@ export function createInputRow(workout, exercise, exerciseIndex, side, savedSet)
 
     /* The row's numbers, as the API takes them: only the type's own, with
        NaN for one that isn't a valid number and null for a blank optional
-       one (km, or Weight & distance's time). Metres go as km. A blank min
+       one (km, RIR, or Weight & distance's time). Metres go as km. A blank min
        or sec counts as 0 (2 min, sec blank = 2:00). */
     function numbers() {
         const n = {};
         if (columns.includes("weight")) n.weight = val("w") === "" ? (optionalWeight ? 0 : NaN) : parseFloat(val("w"));
         if (columns.includes("reps")) n.reps = val("r") === "" ? NaN : Number(val("r"));
+        if (columns.includes("rir")) n.rir = val("rir") === "" ? null : Number(val("rir"));
         if (columns.includes("km")) n.distanceKm = val("km") === "" ? null : parseFloat(val("km"));
         if (columns.includes("metres")) n.distanceKm = val("mt") === "" ? NaN : parseFloat(val("mt")) / 1000;
         if (columns.includes("time")) n.durationSeconds = filled("time")
@@ -170,6 +175,7 @@ export function createInputRow(workout, exercise, exerciseIndex, side, savedSet)
     function isValid(n) {
         if ("weight" in n && !(n.weight >= 0 && n.weight <= MAX_SET_WEIGHT_KG)) return false;
         if ("reps" in n && !(Number.isInteger(n.reps) && n.reps > 0)) return false;
+        if ("rir" in n && n.rir !== null && !(Number.isInteger(n.rir) && n.rir >= 0 && n.rir <= MAX_RIR)) return false;
         if ("durationSeconds" in n && n.durationSeconds !== null && !(n.durationSeconds > 0)) return false;
         if ("distanceKm" in n && n.distanceKm !== null && !(n.distanceKm > 0 && n.distanceKm <= MAX_SET_DISTANCE_KM)) return false;
         return true;
@@ -288,6 +294,8 @@ export function createInputRow(workout, exercise, exerciseIndex, side, savedSet)
         const prev = lookupPrev();
         const n = numbers();
         for (const col of columns) {
+            // RIR isn't compared: more or less in reserve isn't better or worse.
+            if (!COMPARE[col]) continue;
             const el = deltaFor(col);
             const [now, then, format] = COMPARE[col];
             const a = now(n), b = prev ? then(prev) : null;
@@ -309,7 +317,15 @@ export function createInputRow(workout, exercise, exerciseIndex, side, savedSet)
         for (const key of Object.keys(boxes)) boxes[key].placeholder = hint[key] ?? "";
         refreshKmBox();
         refreshTimeBoxes();
+        refreshRirBox();
     };
+
+    /* RIR left blank shows "–": always on a logged set (last time's would
+       look logged), and as the hint when last time had none either. */
+    function refreshRirBox() {
+        if (!boxes.rir) return;
+        boxes.rir.placeholder = row._savedSet ? "–" : (hint.rir || "–");
+    }
 
     /* An optional time left empty on a logged set shows "–" (dark, like a
        value) rather than last time's time, which would look logged. */
@@ -364,6 +380,7 @@ export function createInputRow(workout, exercise, exerciseIndex, side, savedSet)
         updateDeltas();
         refreshSavedClass();
         refreshKmBox();
+        refreshRirBox();
         refreshTimeBoxes();
         refreshTapState();
         refreshTimedShow();
@@ -391,7 +408,8 @@ export function createInputRow(workout, exercise, exerciseIndex, side, savedSet)
        row says why on its error line until the next change. */
     const LIMITS = {
         w: [MAX_SET_WEIGHT_KG, `Weight can be at most ${MAX_SET_WEIGHT_KG} kg`],
-        km: [MAX_SET_DISTANCE_KM, `Distance can be at most ${MAX_SET_DISTANCE_KM} km`]
+        km: [MAX_SET_DISTANCE_KM, `Distance can be at most ${MAX_SET_DISTANCE_KM} km`],
+        rir: [MAX_RIR, `RIR can be at most ${MAX_RIR}`]
     };
     function keepNumber(input, key, decimal) {
         let v = input.value;
@@ -468,7 +486,7 @@ export function createInputRow(workout, exercise, exerciseIndex, side, savedSet)
         rerun = false;
         let again = false;
         let failed = false;
-        const FIELDS = ["weight", "reps", "durationSeconds", "distanceKm"];
+        const FIELDS = ["weight", "reps", "durationSeconds", "distanceKm", "rir"];
         const saved = row._savedSet;
         const before = saved ? Object.fromEntries(FIELDS.map(k => [k, saved[k]])) : null;
         let pending = null;
@@ -490,6 +508,7 @@ export function createInputRow(workout, exercise, exerciseIndex, side, savedSet)
         clearFailed();
         refreshKmBox();
         refreshTimeBoxes();
+        refreshRirBox();
         if (!isPast) touchActivity();
         try {
             if (saved) {
@@ -526,6 +545,7 @@ export function createInputRow(workout, exercise, exerciseIndex, side, savedSet)
                 setFailed("Not saved", persist);
                 refreshKmBox();
                 refreshTimeBoxes();
+                refreshRirBox();
                 saveDraft();
             }
         } finally {
@@ -577,6 +597,7 @@ export function createInputRow(workout, exercise, exerciseIndex, side, savedSet)
         // instead of updating the one being deleted.
         row._savedSet = null;
         row.classList.remove("saved");
+        refreshRirBox();
         try {
             await deleteSet(saved.id);
             if (!isPast) touchActivity();
@@ -691,7 +712,7 @@ function createHeaderRow(columns) {
                 <span class="set-time-colon" aria-hidden="true">:</span>
                 <span class="set-time-head">sec</span>
             </div>
-        </div>` : `<div class="set-header-cell">${HEADERS[col]}</div>`).join("")}
+        </div>` : `<div class="set-header-cell" data-col="${col}">${HEADERS[col]}</div>`).join("")}
     `;
     return row;
 }

@@ -90,6 +90,31 @@ class InputLimitsWebTest {
         call(put("/sets/" + set), "{\"weight\": 50, \"reps\": 99999}").andExpect(status().isBadRequest());
     }
 
+    // RIR (reps in reserve): 0 to 10, a whole number, optional; kept, changed and cleared.
+    @Test
+    void rirIsZeroToTen() throws Exception {
+        long session = id(call(post("/workouts/" + workout + "/sessions"), "{}"));
+        String url = "/sessions/" + session + "/sets?exerciseId=" + exercise;
+
+        call(post(url), "{\"weight\": 60, \"reps\": 5, \"rir\": 0}").andExpect(status().isOk())
+            .andExpect(jsonPath("$.rir").value(0));
+        long set = id(call(post(url), "{\"weight\": 60, \"reps\": 5, \"rir\": 10}"));
+        call(post(url), "{\"weight\": 60, \"reps\": 5, \"rir\": 11}").andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.errors[0].field").value("rir"));
+        call(post(url), "{\"weight\": 60, \"reps\": 5, \"rir\": -1}").andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.errors[0].field").value("rir"));
+        expectInvalid(call(post(url), "{\"weight\": 60, \"reps\": 5, \"rir\": 1.5}"), "rir");
+        call(post(url), "{\"weight\": 60, \"reps\": 5}").andExpect(status().isOk())
+            .andExpect(jsonPath("$.rir").doesNotExist());
+
+        call(put("/sets/" + set), "{\"weight\": 60, \"reps\": 5, \"rir\": 3}").andExpect(status().isOk())
+            .andExpect(jsonPath("$.rir").value(3));
+        call(put("/sets/" + set), "{\"weight\": 60, \"reps\": 5, \"rir\": 12}").andExpect(status().isBadRequest());
+        // Every number is replaced: left out, it's cleared.
+        call(put("/sets/" + set), "{\"weight\": 60, \"reps\": 5}").andExpect(status().isOk())
+            .andExpect(jsonPath("$.rir").doesNotExist());
+    }
+
     // --- whole numbers stay whole: 5.5 reps was cut to 5, 150.5 cm taken ---
 
     @Test

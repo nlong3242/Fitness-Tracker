@@ -279,13 +279,14 @@ function dividerHtml(logType, above) {
     return `<div class="exh-divider"><span>Logged as ${logTypeLabel(logType)} before ${when}</span></div>`;
 }
 
-// A set as its session logged it: "80 kg × 4" (0 kg: "10 reps"), "15 reps",
+// A set as its session logged it: "80 kg × 4" (0 kg: "10 reps"), "15 reps"
+// (either with " · RIR 2" when recorded),
 // "1:30", "5.2 km · 28:45" (no distance: just the time), or "100 kg × 40 m
 // · 0:45" (no time: without it).
 function setText(set, logType) {
     const unit = u => `<span class="exh-unit"> ${u}</span>`;
     switch (logType) {
-        case "REPS": return `${set.reps} reps`;
+        case "REPS": return `${set.reps} reps${rirText(set)}`;
         case "TIME": return formatDuration(set.durationSeconds);
         case "DISTANCE_TIME": return set.distanceKm != null
             ? `${kg(set.distanceKm)}${unit("km")} · ${formatDuration(set.durationSeconds)}`
@@ -294,8 +295,12 @@ function setText(set, logType) {
             ? `${kg(set.weight)}${unit("kg")} × ${formatDuration(set.durationSeconds)}` : formatDuration(set.durationSeconds);
         case "WEIGHT_DISTANCE": return `${kg(set.weight)}${unit("kg")} × ${formatMetres(set.distanceKm)}${unit("m")}`
             + (set.durationSeconds != null ? ` · ${formatDuration(set.durationSeconds)}` : "");
-        default: return set.weight > 0 ? `${kg(set.weight)}${unit("kg")} × ${set.reps}` : `${set.reps} reps`;
+        default: return (set.weight > 0 ? `${kg(set.weight)}${unit("kg")} × ${set.reps}` : `${set.reps} reps`) + rirText(set);
     }
+}
+
+function rirText(set) {
+    return set.rir != null ? `<span class="exh-unit"> · RIR ${set.rir}</span>` : "";
 }
 
 // index: its place in the list when it can be opened (tapped), else null.

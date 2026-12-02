@@ -73,6 +73,12 @@ const SUMMARY_COLUMNS = {
         value: s => s.reps,
         delta: (s, p) => deltaSpan(s.reps - p.reps)
     },
+    // Reps in reserve: "–" when not recorded; not compared with last time.
+    rir: {
+        header: "RIR",
+        value: s => s.rir ?? "–",
+        delta: () => ""
+    },
     km: {
         header: `Distance <span class="stat-unit">(km)</span>`,
         value: s => s.distanceKm != null ? formatDecimal(s.distanceKm) : "–",

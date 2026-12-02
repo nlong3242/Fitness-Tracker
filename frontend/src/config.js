@@ -55,11 +55,12 @@ export const LOG_TYPES = [
 
 /* The numbers a set has, by type: "time" is one value in seconds (typed
    as min : sec). "km" and "metres" are both the set's distanceKm, shown
-   in km for cardio and in metres for carries and sleds. A set row's boxes
+   in km for cardio and in metres for carries and sleds. "rir" is reps in
+   reserve, 0 to 10, on rep sets only, and may be left blank. A set row's boxes
    (components/setInputRow.js) and the summary's columns follow this. */
 export const LOG_COLUMNS = {
-    WEIGHT_REPS: ["weight", "reps"],
-    REPS: ["reps"],
+    WEIGHT_REPS: ["weight", "reps", "rir"],
+    REPS: ["reps", "rir"],
     TIME: ["time"],
     DISTANCE_TIME: ["km", "time"],
     WEIGHT_DISTANCE: ["weight", "metres", "time"],
@@ -68,12 +69,18 @@ export const LOG_COLUMNS = {
 
 // The columns a set may leave empty: Distance & time's distance, Weight &
 // distance's time and Weight & time's weight (none is bodyweight; the
-// server keeps it as 0 kg, and the app shows 0 kg there as no weight).
+// server keeps it as 0 kg, and the app shows 0 kg there as no weight), and
+// RIR.
 const OPTIONAL_COLUMNS = {
+    WEIGHT_REPS: ["rir"],
+    REPS: ["rir"],
     DISTANCE_TIME: ["km"],
     WEIGHT_DISTANCE: ["time"],
     WEIGHT_TIME: ["weight"]
 };
+
+// The most RIR a set can have (the server's limit).
+export const MAX_RIR = 10;
 
 export function logColumns(logType) {
     return LOG_COLUMNS[logType] || LOG_COLUMNS.WEIGHT_REPS;

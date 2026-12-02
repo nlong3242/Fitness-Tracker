@@ -58,7 +58,7 @@ class LogTypeTest {
         Exercise bench = inWorkout(exercise("Bench Press", ExerciseCategory.CHEST, null));
         Session s = sessions.createSession(workout.getId());
 
-        assertThatThrownBy(() -> sessions.createSet(s.getId(), bench.getId(), new CreateSetRequest(20.0, null, null, null, null)))
+        assertThatThrownBy(() -> sessions.createSet(s.getId(), bench.getId(), new CreateSetRequest(20.0, null, null, null, null, null)))
             .isInstanceOfSatisfying(ApiFieldException.class, e -> assertThat(e.getField()).isEqualTo("reps"));
     }
 
@@ -67,16 +67,16 @@ class LogTypeTest {
         Exercise plank = inWorkout(exercise("Plank", ExerciseCategory.CORE, LogType.TIME));
         Session s = sessions.createSession(workout.getId());
 
-        ExerciseSet set = sessions.createSet(s.getId(), plank.getId(), new CreateSetRequest(null, null, 90, null, null));
+        ExerciseSet set = sessions.createSet(s.getId(), plank.getId(), new CreateSetRequest(null, null, 90, null, null, null));
 
         assertThat(set.getLogType()).isEqualTo(LogType.TIME);
         assertThat(set).extracting(ExerciseSet::getDurationSeconds, ExerciseSet::getWeight, ExerciseSet::getReps)
             .containsExactly(90, 0.0, 0);
-        assertThatThrownBy(() -> sessions.createSet(s.getId(), plank.getId(), new CreateSetRequest(null, 10, 90, null, null)))
+        assertThatThrownBy(() -> sessions.createSet(s.getId(), plank.getId(), new CreateSetRequest(null, 10, 90, null, null, null)))
             .isInstanceOfSatisfying(ApiFieldException.class, e -> assertThat(e.getField()).isEqualTo("reps"));
-        assertThatThrownBy(() -> sessions.createSet(s.getId(), plank.getId(), new CreateSetRequest(null, null, null, null, null)))
+        assertThatThrownBy(() -> sessions.createSet(s.getId(), plank.getId(), new CreateSetRequest(null, null, null, null, null, null)))
             .isInstanceOfSatisfying(ApiFieldException.class, e -> assertThat(e.getField()).isEqualTo("durationSeconds"));
-        assertThatThrownBy(() -> sessions.updateSet(set.getId(), new UpdateSetRequest(null, null, 60, 1.0)))
+        assertThatThrownBy(() -> sessions.updateSet(set.getId(), new UpdateSetRequest(null, null, 60, 1.0, null)))
             .isInstanceOfSatisfying(ApiFieldException.class, e -> assertThat(e.getField()).isEqualTo("distanceKm"));
     }
 
@@ -85,10 +85,31 @@ class LogTypeTest {
         Exercise pushUp = inWorkout(exercise("Push-up", ExerciseCategory.CHEST, LogType.REPS));
         Session s = sessions.createSession(workout.getId());
 
-        assertThat(sessions.createSet(s.getId(), pushUp.getId(), new CreateSetRequest(null, 15, null, null, null)).getReps())
+        assertThat(sessions.createSet(s.getId(), pushUp.getId(), new CreateSetRequest(null, 15, null, null, null, null)).getReps())
             .isEqualTo(15);
-        assertThatThrownBy(() -> sessions.createSet(s.getId(), pushUp.getId(), new CreateSetRequest(0.0, 15, null, null, null)))
+        assertThatThrownBy(() -> sessions.createSet(s.getId(), pushUp.getId(), new CreateSetRequest(0.0, 15, null, null, null, null)))
             .isInstanceOfSatisfying(ApiFieldException.class, e -> assertThat(e.getField()).isEqualTo("weight"));
+    }
+
+    // RIR: on rep sets (Weight & reps, Reps) only, optional there.
+    @Test
+    void rirOnlyOnRepSets() {
+        Exercise bench = inWorkout(exercise("Bench Press", ExerciseCategory.CHEST, null));
+        Exercise pushUp = inWorkout(exercise("Push-up", ExerciseCategory.CHEST, LogType.REPS));
+        Exercise plank = inWorkout(exercise("Plank", ExerciseCategory.CORE, LogType.TIME));
+        Session s = sessions.createSession(workout.getId());
+
+        assertThat(sessions.createSet(s.getId(), bench.getId(), new CreateSetRequest(80.0, 5, null, null, 2, null)).getRir())
+            .isEqualTo(2);
+        assertThat(sessions.createSet(s.getId(), pushUp.getId(), new CreateSetRequest(null, 15, null, null, 0, null)).getRir())
+            .isEqualTo(0);
+        assertThat(sessions.createSet(s.getId(), bench.getId(), new CreateSetRequest(80.0, 5, null, null, null, null)).getRir())
+            .isNull();
+        assertThatThrownBy(() -> sessions.createSet(s.getId(), plank.getId(), new CreateSetRequest(null, null, 60, null, 1, null)))
+            .isInstanceOfSatisfying(ApiFieldException.class, e -> assertThat(e.getField()).isEqualTo("rir"));
+        ExerciseSet held = sessions.createSet(s.getId(), plank.getId(), new CreateSetRequest(null, null, 60, null, null, null));
+        assertThatThrownBy(() -> sessions.updateSet(held.getId(), new UpdateSetRequest(null, null, 60, null, 1)))
+            .isInstanceOfSatisfying(ApiFieldException.class, e -> assertThat(e.getField()).isEqualTo("rir"));
     }
 
     @Test
@@ -96,11 +117,11 @@ class LogTypeTest {
         Exercise rope = inWorkout(exercise("Rope Jumping", ExerciseCategory.CARDIO, null));
         Session s = sessions.createSession(workout.getId());
 
-        assertThat(sessions.createSet(s.getId(), rope.getId(), new CreateSetRequest(null, null, 600, null, null)).getDistanceKm())
+        assertThat(sessions.createSet(s.getId(), rope.getId(), new CreateSetRequest(null, null, 600, null, null, null)).getDistanceKm())
             .isNull();
-        assertThat(sessions.createSet(s.getId(), rope.getId(), new CreateSetRequest(null, null, 1725, 5.2, null)).getDistanceKm())
+        assertThat(sessions.createSet(s.getId(), rope.getId(), new CreateSetRequest(null, null, 1725, 5.2, null, null)).getDistanceKm())
             .isEqualTo(5.2);
-        assertThatThrownBy(() -> sessions.createSet(s.getId(), rope.getId(), new CreateSetRequest(null, null, null, 5.2, null)))
+        assertThatThrownBy(() -> sessions.createSet(s.getId(), rope.getId(), new CreateSetRequest(null, null, null, 5.2, null, null)))
             .isInstanceOfSatisfying(ApiFieldException.class, e -> assertThat(e.getField()).isEqualTo("durationSeconds"));
     }
 
@@ -109,17 +130,17 @@ class LogTypeTest {
         Exercise carry = inWorkout(exercise("Farmer's Carry", ExerciseCategory.OTHER, LogType.WEIGHT_DISTANCE));
         Session s = sessions.createSession(workout.getId());
 
-        ExerciseSet untimed = sessions.createSet(s.getId(), carry.getId(), new CreateSetRequest(40.0, null, null, 0.04, null));
+        ExerciseSet untimed = sessions.createSet(s.getId(), carry.getId(), new CreateSetRequest(40.0, null, null, 0.04, null, null));
         assertThat(untimed).extracting(ExerciseSet::getWeight, ExerciseSet::getDistanceKm, ExerciseSet::getDurationSeconds,
                 ExerciseSet::getReps)
             .containsExactly(40.0, 0.04, null, 0);
-        assertThat(sessions.createSet(s.getId(), carry.getId(), new CreateSetRequest(100.0, null, 45, 0.05, null))
+        assertThat(sessions.createSet(s.getId(), carry.getId(), new CreateSetRequest(100.0, null, 45, 0.05, null, null))
             .getDurationSeconds()).isEqualTo(45);
-        assertThatThrownBy(() -> sessions.createSet(s.getId(), carry.getId(), new CreateSetRequest(40.0, null, 45, null, null)))
+        assertThatThrownBy(() -> sessions.createSet(s.getId(), carry.getId(), new CreateSetRequest(40.0, null, 45, null, null, null)))
             .isInstanceOfSatisfying(ApiFieldException.class, e -> assertThat(e.getField()).isEqualTo("distanceKm"));
-        assertThatThrownBy(() -> sessions.createSet(s.getId(), carry.getId(), new CreateSetRequest(null, null, null, 0.04, null)))
+        assertThatThrownBy(() -> sessions.createSet(s.getId(), carry.getId(), new CreateSetRequest(null, null, null, 0.04, null, null)))
             .isInstanceOfSatisfying(ApiFieldException.class, e -> assertThat(e.getField()).isEqualTo("weight"));
-        assertThatThrownBy(() -> sessions.createSet(s.getId(), carry.getId(), new CreateSetRequest(40.0, 10, null, 0.04, null)))
+        assertThatThrownBy(() -> sessions.createSet(s.getId(), carry.getId(), new CreateSetRequest(40.0, 10, null, 0.04, null, null)))
             .isInstanceOfSatisfying(ApiFieldException.class, e -> assertThat(e.getField()).isEqualTo("reps"));
     }
 
@@ -128,16 +149,16 @@ class LogTypeTest {
         Exercise hold = inWorkout(exercise("Weighted Plank", ExerciseCategory.CORE, LogType.WEIGHT_TIME));
         Session s = sessions.createSession(workout.getId());
 
-        assertThat(sessions.createSet(s.getId(), hold.getId(), new CreateSetRequest(20.0, null, 45, null, null)))
+        assertThat(sessions.createSet(s.getId(), hold.getId(), new CreateSetRequest(20.0, null, 45, null, null, null)))
             .extracting(ExerciseSet::getWeight, ExerciseSet::getDurationSeconds, ExerciseSet::getDistanceKm, ExerciseSet::getReps)
             .containsExactly(20.0, 45, null, 0);
-        assertThat(sessions.createSet(s.getId(), hold.getId(), new CreateSetRequest(null, null, 60, null, null)).getWeight())
+        assertThat(sessions.createSet(s.getId(), hold.getId(), new CreateSetRequest(null, null, 60, null, null, null)).getWeight())
             .isEqualTo(0.0);
-        assertThatThrownBy(() -> sessions.createSet(s.getId(), hold.getId(), new CreateSetRequest(20.0, null, null, null, null)))
+        assertThatThrownBy(() -> sessions.createSet(s.getId(), hold.getId(), new CreateSetRequest(20.0, null, null, null, null, null)))
             .isInstanceOfSatisfying(ApiFieldException.class, e -> assertThat(e.getField()).isEqualTo("durationSeconds"));
-        assertThatThrownBy(() -> sessions.createSet(s.getId(), hold.getId(), new CreateSetRequest(20.0, null, 45, 0.04, null)))
+        assertThatThrownBy(() -> sessions.createSet(s.getId(), hold.getId(), new CreateSetRequest(20.0, null, 45, 0.04, null, null)))
             .isInstanceOfSatisfying(ApiFieldException.class, e -> assertThat(e.getField()).isEqualTo("distanceKm"));
-        assertThatThrownBy(() -> sessions.createSet(s.getId(), hold.getId(), new CreateSetRequest(20.0, 10, 45, null, null)))
+        assertThatThrownBy(() -> sessions.createSet(s.getId(), hold.getId(), new CreateSetRequest(20.0, 10, 45, null, null, null)))
             .isInstanceOfSatisfying(ApiFieldException.class, e -> assertThat(e.getField()).isEqualTo("reps"));
     }
 
@@ -190,7 +211,7 @@ class LogTypeTest {
         assertThat(plank.getLogType()).isEqualTo(LogType.REPS);
         assertThat(plank.getPendingLogType()).isEqualTo(LogType.TIME);
         // The workout being done still logs it as reps.
-        assertThat(sessions.createSet(s.getId(), plank.getId(), new CreateSetRequest(null, 20, null, null, null)).getLogType())
+        assertThat(sessions.createSet(s.getId(), plank.getId(), new CreateSetRequest(null, 20, null, null, null, null)).getLogType())
             .isEqualTo(LogType.REPS);
 
         sessions.finishSession(s.getId(), null);
@@ -239,14 +260,14 @@ class LogTypeTest {
     @Test
     void lastTimeAndRecordsStartFreshAfterAChange() {
         Exercise plank = inWorkout(exercise("Plank", ExerciseCategory.CORE, LogType.REPS));
-        Session reps = finishedSession(plank, new CreateSetRequest(null, 20, null, null, null));
+        Session reps = finishedSession(plank, new CreateSetRequest(null, 20, null, null, null, null));
         update(plank, ExerciseCategory.CORE, LogType.TIME);
 
         // Nothing logged as a time yet: no "last time", no records.
         assertThat(sessions.findLastSets(workout.getId(), plank.getId(), null)).isEmpty();
         assertThat(history.history(plank.getId(), 0, 10).records().bestSet()).isNull();
 
-        Session time = finishedSession(plank, new CreateSetRequest(null, null, 90, null, null));
+        Session time = finishedSession(plank, new CreateSetRequest(null, null, 90, null, null, null));
 
         assertThat(sessions.findLastSets(workout.getId(), plank.getId(), null))
             .extracting(ExerciseSet::getDurationSeconds).containsExactly(90);
@@ -271,25 +292,25 @@ class LogTypeTest {
     @Test
     void repsAndTimeRecordsAreTheMostAndTheLongest() {
         Exercise pushUp = inWorkout(exercise("Push-up", ExerciseCategory.CHEST, LogType.REPS));
-        finishedSession(pushUp, new CreateSetRequest(null, 20, null, null, null),
-                                new CreateSetRequest(null, 25, null, null, null),
-                                new CreateSetRequest(null, 15, null, null, null));
+        finishedSession(pushUp, new CreateSetRequest(null, 20, null, null, null, null),
+                                new CreateSetRequest(null, 25, null, null, null, null),
+                                new CreateSetRequest(null, 15, null, null, null, null));
         assertThat(history.history(pushUp.getId(), 0, 10).records())
             .satisfies(r -> assertThat(r.bestSet().reps()).isEqualTo(25))
             .satisfies(r -> assertThat(r.heaviest()).isNull());
 
         Exercise plank = inWorkout(exercise("Plank", ExerciseCategory.CORE, LogType.TIME));
-        finishedSession(plank, new CreateSetRequest(null, null, 60, null, null),
-                               new CreateSetRequest(null, null, 105, null, null));
+        finishedSession(plank, new CreateSetRequest(null, null, 60, null, null, null),
+                               new CreateSetRequest(null, null, 105, null, null, null));
         assertThat(history.history(plank.getId(), 0, 10).records().bestSet().durationSeconds()).isEqualTo(105);
     }
 
     @Test
     void distanceRecordsAreTheLongestDistanceAndTheFastestPace() {
         Exercise run = inWorkout(exercise("Treadmill Run", ExerciseCategory.CARDIO, null));
-        finishedSession(run, new CreateSetRequest(null, null, 1800, 5.0, null),    // 6:00 / km
-                             new CreateSetRequest(null, null, 1100, 2.0, null),    // 9:10 / km
-                             new CreateSetRequest(null, null, 1000, 3.0, null));   // 5:33 / km
+        finishedSession(run, new CreateSetRequest(null, null, 1800, 5.0, null, null),    // 6:00 / km
+                             new CreateSetRequest(null, null, 1100, 2.0, null, null),    // 9:10 / km
+                             new CreateSetRequest(null, null, 1000, 3.0, null, null));   // 5:33 / km
 
         History h = history.history(run.getId(), 0, 10);
 
@@ -301,8 +322,8 @@ class LogTypeTest {
     @Test
     void withoutADistanceTheLongestTimeIsBest() {
         Exercise rope = inWorkout(exercise("Rope Jumping", ExerciseCategory.CARDIO, null));
-        finishedSession(rope, new CreateSetRequest(null, null, 300, null, null),
-                              new CreateSetRequest(null, null, 600, null, null));
+        finishedSession(rope, new CreateSetRequest(null, null, 300, null, null, null),
+                              new CreateSetRequest(null, null, 600, null, null, null));
 
         History h = history.history(rope.getId(), 0, 10);
 
@@ -313,10 +334,10 @@ class LogTypeTest {
     @Test
     void aCarryRecordIsTheMostWeightThenTheLongestThenTheQuickest() {
         Exercise sled = inWorkout(exercise("Sled Push", ExerciseCategory.OTHER, LogType.WEIGHT_DISTANCE));
-        finishedSession(sled, new CreateSetRequest(80.0, null, null, 0.1, null),     // longest, lighter
-                              new CreateSetRequest(100.0, null, 40, 0.05, null),
-                              new CreateSetRequest(100.0, null, 30, 0.05, null),     // heaviest, quicker
-                              new CreateSetRequest(100.0, null, null, 0.04, null));
+        finishedSession(sled, new CreateSetRequest(80.0, null, null, 0.1, null, null),     // longest, lighter
+                              new CreateSetRequest(100.0, null, 40, 0.05, null, null),
+                              new CreateSetRequest(100.0, null, 30, 0.05, null, null),     // heaviest, quicker
+                              new CreateSetRequest(100.0, null, null, 0.04, null, null));
 
         History h = history.history(sled.getId(), 0, 10);
 
@@ -332,10 +353,10 @@ class LogTypeTest {
     @Test
     void aHoldRecordIsTheHeaviestThenTheLongestAndBodyweightCounts() {
         Exercise hold = inWorkout(exercise("Weighted Plank", ExerciseCategory.CORE, LogType.WEIGHT_TIME));
-        finishedSession(hold, new CreateSetRequest(null, null, 120, null, null),   // longest, bodyweight
-                              new CreateSetRequest(20.0, null, 40, null, null),
-                              new CreateSetRequest(20.0, null, 50, null, null),    // heaviest, longer
-                              new CreateSetRequest(10.0, null, 90, null, null));
+        finishedSession(hold, new CreateSetRequest(null, null, 120, null, null, null),   // longest, bodyweight
+                              new CreateSetRequest(20.0, null, 40, null, null, null),
+                              new CreateSetRequest(20.0, null, 50, null, null, null),    // heaviest, longer
+                              new CreateSetRequest(10.0, null, 90, null, null, null));
 
         History h = history.history(hold.getId(), 0, 10);
 
@@ -347,8 +368,8 @@ class LogTypeTest {
             .satisfies(t -> assertThat(t.points()).extracting(TrendPoint::value).containsExactly(20.0));
 
         Exercise bodyweight = inWorkout(exercise("Wall Sit Hold", ExerciseCategory.LEGS, LogType.WEIGHT_TIME));
-        finishedSession(bodyweight, new CreateSetRequest(null, null, 60, null, null),
-                                    new CreateSetRequest(null, null, 75, null, null));
+        finishedSession(bodyweight, new CreateSetRequest(null, null, 60, null, null, null),
+                                    new CreateSetRequest(null, null, 75, null, null, null));
         History b = history.history(bodyweight.getId(), 0, 10);
         assertThat(b.records().bestSet()).extracting(r -> r.weight(), r -> r.durationSeconds()).containsExactly(0.0, 75);
         assertThat(b.trend())
@@ -361,15 +382,15 @@ class LogTypeTest {
     @Test
     void repsAndTimeTrendsAreTheMostAndTheLongest() {
         Exercise pushUp = inWorkout(exercise("Push-up", ExerciseCategory.CHEST, LogType.REPS));
-        finishedSession(pushUp, new CreateSetRequest(null, 20, null, null, null),
-                                new CreateSetRequest(null, 25, null, null, null));
+        finishedSession(pushUp, new CreateSetRequest(null, 20, null, null, null, null),
+                                new CreateSetRequest(null, 25, null, null, null, null));
         assertThat(history.history(pushUp.getId(), 0, 10).trend())
             .satisfies(t -> assertThat(t.metric()).isEqualTo("REPS"))
             .satisfies(t -> assertThat(t.points()).extracting(TrendPoint::value).containsExactly(25.0));
 
         Exercise plank = inWorkout(exercise("Plank", ExerciseCategory.CORE, LogType.TIME));
-        finishedSession(plank, new CreateSetRequest(null, null, 60, null, null),
-                               new CreateSetRequest(null, null, 105, null, null));
+        finishedSession(plank, new CreateSetRequest(null, null, 60, null, null, null),
+                               new CreateSetRequest(null, null, 105, null, null, null));
         assertThat(history.history(plank.getId(), 0, 10).trend())
             .satisfies(t -> assertThat(t.metric()).isEqualTo("SECONDS"))
             .satisfies(t -> assertThat(t.points()).extracting(TrendPoint::value).containsExactly(105.0));
@@ -378,9 +399,9 @@ class LogTypeTest {
     @Test
     void aDistanceTrendLeavesOutSessionsWithNoDistance() {
         Exercise run = inWorkout(exercise("Treadmill Run", ExerciseCategory.CARDIO, null));
-        finishedSession(run, new CreateSetRequest(null, null, 1800, 5.0, null),
-                             new CreateSetRequest(null, null, 900, 2.5, null));
-        finishedSession(run, new CreateSetRequest(null, null, 720, null, null));   // no distance: no point
+        finishedSession(run, new CreateSetRequest(null, null, 1800, 5.0, null, null),
+                             new CreateSetRequest(null, null, 900, 2.5, null, null));
+        finishedSession(run, new CreateSetRequest(null, null, 720, null, null, null));   // no distance: no point
 
         assertThat(history.history(run.getId(), 0, 10).trend())
             .satisfies(t -> assertThat(t.metric()).isEqualTo("KM"))
@@ -390,8 +411,8 @@ class LogTypeTest {
     @Test
     void withNoDistancesTheTrendIsTime() {
         Exercise rope = inWorkout(exercise("Rope Jumping", ExerciseCategory.CARDIO, null));
-        finishedSession(rope, new CreateSetRequest(null, null, 300, null, null));
-        finishedSession(rope, new CreateSetRequest(null, null, 600, null, null));
+        finishedSession(rope, new CreateSetRequest(null, null, 300, null, null, null));
+        finishedSession(rope, new CreateSetRequest(null, null, 600, null, null, null));
 
         // Both sessions are today: one point, the longer.
         assertThat(history.history(rope.getId(), 0, 10).trend())
@@ -402,11 +423,11 @@ class LogTypeTest {
     @Test
     void theTrendStartsFreshAfterATypeChange() {
         Exercise plank = inWorkout(exercise("Plank", ExerciseCategory.CORE, LogType.REPS));
-        finishedSession(plank, new CreateSetRequest(null, 20, null, null, null));
+        finishedSession(plank, new CreateSetRequest(null, 20, null, null, null, null));
         update(plank, ExerciseCategory.CORE, LogType.TIME);
         assertThat(history.history(plank.getId(), 0, 10).trend().points()).isEmpty();
 
-        finishedSession(plank, new CreateSetRequest(null, null, 90, null, null));
+        finishedSession(plank, new CreateSetRequest(null, null, 90, null, null, null));
         assertThat(history.history(plank.getId(), 0, 10).trend().points())
             .extracting(TrendPoint::value).containsExactly(90.0);
     }

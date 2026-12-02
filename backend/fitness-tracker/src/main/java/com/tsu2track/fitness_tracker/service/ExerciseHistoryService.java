@@ -55,7 +55,7 @@ public class ExerciseHistoryService {
     }
 
     public record HistorySet(double weight, int reps, Integer durationSeconds, Double distanceKm,
-                             Side side, boolean pr) {}
+                             Integer rir, Side side, boolean pr) {}
     public record HistorySession(Long sessionId, LocalDate date, Long workoutId, LogType logType,
                                  List<HistorySet> sets) {}
     public record Record(double weight, int reps, Integer durationSeconds, Double distanceKm, LocalDate date) {}
@@ -122,7 +122,7 @@ public class ExerciseHistoryService {
             sessions.computeIfAbsent(session.getId(), id ->
                     new HistorySession(id, session.getDate(), session.getWorkoutId(), set.getLogType(), new ArrayList<>()))
                 .sets().add(new HistorySet(set.getWeight(), set.getReps(), set.getDurationSeconds(),
-                    set.getDistanceKm(), set.getSide(), starred.contains(set.getId())));
+                    set.getDistanceKm(), set.getRir(), set.getSide(), starred.contains(set.getId())));
         }
 
         List<HistorySession> newestFirst = new ArrayList<>(sessions.values());

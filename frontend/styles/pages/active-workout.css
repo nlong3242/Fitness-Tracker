@@ -982,7 +982,8 @@ body:has(#app-content .task-flow) #exercise-nav-row {
     --time-box: calc(var(--box) * 0.68);
 }
 
-.exercise-card [id^="sets-"]:has([data-col="weight"]):has([data-col="reps"]) {
+/* Rep sets (Kg, Reps, RIR or Reps, RIR): 16px between the boxes. */
+.exercise-card [id^="sets-"]:has([data-col="reps"]) {
     --cell-gap: 16px;
 }
 

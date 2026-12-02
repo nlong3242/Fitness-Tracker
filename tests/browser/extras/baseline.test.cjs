@@ -16,6 +16,10 @@ const fs = require("fs");
 const path = require("path");
 const { run } = require("./harness.cjs");
 const { installHealthStub, dayIso } = require("./healthStub.cjs");
+// CSS_USAGE=1: also note which CSS declarations do anything (cssUsage.cjs),
+// written to css-usage.json for css-prune.cjs.
+const cssUsage = process.env.CSS_USAGE ? require("./extras/cssUsage.cjs") : null;
+const cssTotal = {};
 
 const OUT = process.env.BASELINE_OUT;
 if (!OUT) throw new Error("Set BASELINE_OUT to the folder to write to.");
@@ -77,7 +81,10 @@ run({ prefix: "baseline", workoutName: "Mixed Day", exercises: 1, restSeconds: 9
             }
         }
     };
-    const done = await t.api("POST", `/workouts/${workout.id}/sessions`, {});
+    // Started ten minutes ago, so its length reads "10 min" however long
+    // the seeding takes (a second either side of a minute changed the text).
+    const done = await t.api("POST", `/workouts/${workout.id}/sessions`,
+        { startedAt: new Date(Date.now() - 10 * 60000).toISOString() });
     await logAll(done.id);
     await t.api("POST", `/sessions/${done.id}/finish`);
 
@@ -94,6 +101,18 @@ run({ prefix: "baseline", workoutName: "Mixed Day", exercises: 1, restSeconds: 9
     for (const [d, kg] of [[-6, 74.2], [-3, 73.8], [0, 73.5]]) await t.api("PUT", `/bodyweight/${dayIso(d)}`, { weightKg: kg });
 
     // ---- The API's answers ---------------------------------------------------
+    // A workout's length (not a set's) in whole minutes: its seconds depend
+    // on how long the seeding took.
+    const wholeMinutes = v => {
+        if (Array.isArray(v)) return v.map(wholeMinutes);
+        if (!v || typeof v !== "object") return v;
+        const o = {};
+        for (const [k, x] of Object.entries(v)) {
+            o[k] = k === "durationSeconds" && "finished" in v && typeof x === "number"
+                ? `${Math.floor(x / 60)} min` : wholeMinutes(x);
+        }
+        return o;
+    };
     const exIds = ex.map(e => e.id);
     const gets = {
         "auth-me": "/auth/me", profile: "/profile", "step-goals": "/profile/step-goals",
@@ -119,7 +138,7 @@ run({ prefix: "baseline", workoutName: "Mixed Day", exercises: 1, restSeconds: 9
     for (const [name, url] of Object.entries(gets)) {
         let body;
         try { body = await t.api("GET", url); } catch (e) { body = { error: String(e.message || e) }; }
-        fs.writeFileSync(path.join(OUT, "api", `${name}.json`), mask(JSON.stringify(sortKeys(body), null, 1)) + "\n");
+        fs.writeFileSync(path.join(OUT, "api", `${name}.json`), mask(JSON.stringify(sortKeys(wholeMinutes(body)), null, 1)) + "\n");
     }
 
     // ---- The screens -----------------------------------------------------------
@@ -136,6 +155,7 @@ run({ prefix: "baseline", workoutName: "Mixed Day", exercises: 1, restSeconds: 9
 
     async function capture(name) {
         await t.settle();
+        if (cssUsage) cssUsage.merge(cssTotal, await cssUsage.usage(page));
         await page.addStyleTag({ content: STILL });
         await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
         // Real time passing (the live stopwatch, how long the workout took
@@ -212,6 +232,29 @@ run({ prefix: "baseline", workoutName: "Mixed Day", exercises: 1, restSeconds: 9
     ];
     for (const [name, hash] of screens) await open(name, hash);
 
+    // Pop-ups, sheets and menus (each closed by reloading the page).
+    async function reopen(hash) {
+        await page.evaluate(h => { location.hash = h; }, hash);
+        await page.reload({ waitUntil: "domcontentloaded" });
+        await t.appStarted();
+        await t.settle();
+    }
+    await reopen("#/workouts");
+    await page.waitForSelector(".workout-row .more-btn");
+    await page.evaluate(() => document.querySelector(".workout-row .more-btn").click());
+    await page.waitForSelector(".action-menu-item");
+    await capture("menu-workout");
+    await reopen("#/exercises");
+    await page.waitForSelector("#library-filter-btn");
+    await page.click("#library-filter-btn");
+    await page.waitForSelector(".sheet-backdrop.open");
+    await capture("sheet-filter");
+    await reopen(`#/calendar/${today}`);
+    await page.waitForSelector("#day-add");
+    await t.tap("#day-add");
+    await page.waitForSelector(".sheet-backdrop.open .sch-sheet");
+    await capture("sheet-plan");
+
     // The live workout: every exercise's page (last time's numbers as
     // hints), the review and the summary.
     await page.evaluate(() => { location.hash = "#/workouts"; });
@@ -227,10 +270,45 @@ run({ prefix: "baseline", workoutName: "Mixed Day", exercises: 1, restSeconds: 9
     await page.click("#rest-timer-btn");
     await capture("live-rest-panel");
     await page.click("#rest-timer-btn");
+    // The workout's ⋮, Discard's confirm (cancelled), Add exercise's picker.
+    await page.click(".workout-title-row .more-btn");
+    await page.waitForSelector(".action-menu-item");
+    await capture("live-menu");
+    await t.tap(".action-menu-item.danger:last-child");
+    await page.waitForSelector(".modal-confirm");
+    await capture("modal-discard");
+    await page.click(".modal-cancel");
+    await page.waitForFunction(() => !document.querySelector(".modal-confirm"));
+    await page.click(".workout-title-row .more-btn");
+    await page.waitForSelector(".action-menu-item");
+    await t.tap(".action-menu-item:first-child");
+    await page.waitForSelector("#picker-list .picker-checkbox");
+    await capture("picker");
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await t.appStarted();
+    await page.waitForSelector("#workout-home-btn", { visible: true });
+    await page.waitForSelector(".exercise-card.active");
     await t.toReview();
     await capture("finish-review");
     await page.click("#summary-finish-btn");
     await page.waitForSelector(".summary-exercise-card");
     await capture("summary");
+
+    // Logged out (having logged in before, so Log in first), Create an
+    // account's first page, and the welcome.
+    await page.evaluate(() => { localStorage.removeItem("fitness.authToken"); location.hash = ""; });
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await page.waitForSelector("#auth-password");
+    await page.evaluate(() => document.fonts.ready);
+    await capture("login");
+    await page.click("#onb-to-signup");
+    await page.waitForFunction(() => !document.getElementById("auth-password"));
+    await capture("signup-privacy");
+    await page.click("#onb-back");
+    await page.waitForSelector("#auth-password");
+    await page.click("#onb-back");
+    await page.waitForSelector("#onb-start");
+    await capture("welcome");
+    if (cssUsage) fs.writeFileSync(path.join(OUT, "css-usage.json"), JSON.stringify(cssTotal));
     t.check("baseline written", true, OUT);
 });

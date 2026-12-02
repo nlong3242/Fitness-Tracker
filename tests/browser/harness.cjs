@@ -12,6 +12,12 @@
 const fs = require("fs");
 const path = require("path");
 const puppeteer = require("puppeteer-core");
+/* CSS_USAGE_DIR: at every t.shot(), also note which CSS declarations do
+   anything on screen (extras/cssUsage.cjs), into <dir>/<prefix>.json, for
+   extras/css-prune.cjs. Off in normal runs. */
+const CSS_USAGE_DIR = process.env.CSS_USAGE_DIR;
+const cssUsage = CSS_USAGE_DIR ? require("./extras/cssUsage.cjs") : null;
+const cssTotal = {};
 
 const API = process.env.API;
 const APP = process.env.APP || "http://127.0.0.1:5591/";
@@ -381,6 +387,13 @@ function run(seed, hash, body) {
             // Windows can briefly lock a just-written image (a preview pane,
             // a virus scan), so a failed save is tried again before giving up.
             async shot(name) {
+                if (cssUsage) {
+                    try {
+                        cssUsage.merge(cssTotal, await cssUsage.usage(page));
+                        fs.mkdirSync(CSS_USAGE_DIR, { recursive: true });
+                        fs.writeFileSync(path.join(CSS_USAGE_DIR, `${seed.prefix}.json`), JSON.stringify(cssTotal));
+                    } catch (e) { /* a page mid-reload: this shot just isn't counted */ }
+                }
                 for (let tries = 1; ; tries++) {
                     try {
                         return await page.screenshot({ path: path.join(SHOTS, `${name}.png`) });

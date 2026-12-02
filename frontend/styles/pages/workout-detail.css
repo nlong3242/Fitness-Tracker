@@ -401,3 +401,22 @@ ul#exercise-list {
     background-color: rgba(255, 250, 242, 0.55);
     box-shadow: 0 0 0 1.5px rgba(184, 102, 90, 0.45);
 }
+
+/* Resume (the workout is in progress): green with the live light before
+   it, as Home's Resume; no ▶. */
+.wd-start-btn.live {
+    background-color: var(--action);
+}
+
+.wd-start-btn.live::before {
+    content: "";
+    display: inline-block;
+    margin-right: 12px;
+    vertical-align: 1px;
+}
+
+@media (hover: hover) {
+    .wd-start-btn.live:hover {
+        background-color: var(--action-hover);
+    }
+}

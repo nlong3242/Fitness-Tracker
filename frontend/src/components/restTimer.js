@@ -24,12 +24,14 @@
      Off, both sides get my time. The rest timer switch turns both off.
    - When rest is over, a pop-up on the right, just above the bottom bars
      (and the panel when open, moving as it opens or closes), says so on
-     whatever page is showing. It goes after 10 s, or at once when tapped. */
+     whatever page is showing, with a small buzz (utils/haptics.js). It goes
+     after 10 s, or at once when tapped. */
 
 import { remind, forget } from "../utils/reminders.js";
 import { state } from "../state.js";
 import { liveWorkout } from "./liveWorkout.js";
 import { inLiveWorkout, returnToWorkout } from "./resumeWorkout.js";
+import { doneHaptic } from "../utils/haptics.js";
 
 const ENDS_AT_KEY = "restTimerEndsAt";
 const TOTAL_KEY = "restTimerTotal";
@@ -48,6 +50,8 @@ const POPUP_MS = 10000;
 // A rest that ran out while the app was closed still gets its pop-up when
 // the app comes back soon after; much later it's no news, so it's dropped.
 const LATE_POPUP_MS = 5 * 60 * 1000;
+// Within this of its end, a rest's pop-up is on time (the app was open).
+const ON_TIME_MS = 2000;
 
 let endsAt = null;
 // The rest's full length in ms (what a full ring stands for).
@@ -218,7 +222,9 @@ function tick() {
         clear();
         // Panel back to quick times first: the pop-up is placed above it.
         render();
-        if (overFor < LATE_POPUP_MS) showPopup();
+        // Buzzes only when it ends now, with the app open: one that ran out
+        // while it was hidden already buzzed as the phone's notification.
+        if (overFor < LATE_POPUP_MS) showPopup(overFor < ON_TIME_MS);
         return;
     }
     render();
@@ -450,7 +456,7 @@ function buildPanel(resting) {
    workout it only closes, leaving you on the exercise you moved to. (Off
    screen, the phone's notification says it instead.) */
 
-function showPopup() {
+function showPopup(buzz) {
     hidePopup();
     const popup = document.createElement("button");
     popup.type = "button";
@@ -469,6 +475,8 @@ function showPopup() {
     };
     document.body.appendChild(popup);
     placePopup();
+    // A small buzz with it, as the notification would give off screen.
+    if (buzz) doneHaptic();
     popupTimer = setTimeout(hidePopup, POPUP_MS);
     // Follows what is under it while it shows: the panel opening or closing
     // (render places it at once), or another page with other bars.

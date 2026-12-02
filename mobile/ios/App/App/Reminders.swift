@@ -23,7 +23,9 @@ import UserNotifications
      refused before can be turned on (iOS asks only once).
    - schedule { id, at (ms since 1970), title, body }: one notification;
      the same id again replaces it. A time already past is skipped.
-   - cancel { ids }: those not yet shown don't come. */
+   - cancel { ids }: those not yet shown don't come.
+   - haptic: the "done" tap (iOS's success haptic), for what the app
+     shows on screen in place of a notification: the Rest's over pop-up. */
 @objc(RemindersPlugin)
 public class RemindersPlugin: CAPPlugin, CAPBridgedPlugin, NotificationHandlerProtocol {
     public let identifier = "RemindersPlugin"
@@ -33,7 +35,8 @@ public class RemindersPlugin: CAPPlugin, CAPBridgedPlugin, NotificationHandlerPr
         CAPPluginMethod(name: "request", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "openSettings", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "schedule", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "cancel", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "cancel", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "haptic", returnType: CAPPluginReturnPromise)
     ]
 
     override public func load() {
@@ -49,6 +52,13 @@ public class RemindersPlugin: CAPPlugin, CAPBridgedPlugin, NotificationHandlerPr
     public func didReceive(response: UNNotificationResponse) {
         guard response.actionIdentifier == UNNotificationDefaultActionIdentifier else { return }
         notifyListeners("tapped", data: ["id": response.notification.request.identifier], retainUntilConsumed: true)
+    }
+
+    @objc func haptic(_ call: CAPPluginCall) {
+        DispatchQueue.main.async {
+            UINotificationFeedbackGenerator().notificationOccurred(.success)
+            call.resolve()
+        }
     }
 
     @objc func status(_ call: CAPPluginCall) {

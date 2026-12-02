@@ -26,3 +26,21 @@ export function tapHaptic() {
         label.remove();
     } catch (e) { /* no haptics here */ }
 }
+
+/* The "done" haptic (iOS's success tap, a short double buzz), when
+   something finishes while the app is on screen: the Rest's over pop-up.
+   The iPhone app asks its Reminders plugin (Reminders.swift), since iOS
+   has no web vibration and the switch trick above needs a tap; elsewhere
+   navigator.vibrate where it exists. An older build without the method,
+   or a browser without vibration: nothing. */
+export function doneHaptic() {
+    try {
+        const cap = window.Capacitor;
+        if (cap && typeof cap.isNativePlatform === "function" && cap.isNativePlatform()
+                && typeof cap.nativePromise === "function") {
+            cap.nativePromise("Reminders", "haptic", {}).catch(() => {});
+            return;
+        }
+        if (typeof navigator.vibrate === "function") navigator.vibrate([40, 60, 40]);
+    } catch (e) { /* no haptics here */ }
+}

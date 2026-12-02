@@ -31,6 +31,7 @@ run({ prefix: "liveauto", workoutName: "Live Auto", exercises: 3 }, "#/workouts"
         Array.isArray(body.exerciseIds) && body.exerciseIds.length === 2 && body.updateWorkout === false, JSON.stringify(body));
     await page.waitForSelector(".modal-confirm");
     check("it says it ended the workout", (await page.$eval(".modal-message", e => e.textContent)).includes("ended automatically"));
+    check("…with OK only (nothing to cancel)", (await page.$(".modal-cancel")) === null);
 
     const past = await t.api("GET", `/workouts/${workout.id}/sessions`);
     const last = (past.content || past)[0];

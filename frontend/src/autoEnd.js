@@ -4,7 +4,7 @@ import { clearStartedWorkout } from "./session.js";
 import { clearDrafts, loadLiveExercises } from "./drafts.js";
 import { setActiveTab } from "./components/bottomNav.js";
 import { updateLiveIndicator } from "./components/liveWorkout.js";
-import { showConfirmModal } from "./components/modals.js";
+import { showNoticeModal } from "./components/modals.js";
 import { renderHomePage, warmHome } from "./views/home.js";
 import { IDLE_END_MS } from "./utils/reminders.js";
 
@@ -53,10 +53,8 @@ async function endIdleWorkout() {
 
     const workout = findWorkout(workoutId);
     const name = workout ? workout.name : "Your workout";
-    await showConfirmModal(
-        `${name} was ended automatically — nothing was logged for 5 hours. Your sets are saved.`,
-        "OK"
-    );
+    await showNoticeModal(
+        `${name} was ended automatically — nothing was logged for 5 hours. Your sets are saved.`);
     ending = false;
 }
 

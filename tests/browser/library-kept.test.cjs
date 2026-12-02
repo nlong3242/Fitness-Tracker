@@ -9,6 +9,18 @@ run({ prefix: "libkept", workoutName: "Kept Day", exercises: 1 }, "#/home", asyn
     const { page, check } = t;
     const KEY = "fitness.exerciseLibrary";
     const stored = () => page.evaluate(k => JSON.parse(localStorage.getItem(k) || "null"), KEY);
+    /* The rows once all are drawn: the list draws 100 first, then 100 a
+       frame (components/libraryList.js), so a count straight away can be
+       short on a slow machine. Done when the count holds for a few frames. */
+    const allRows = () => page.evaluate(() => new Promise(resolve => {
+        let last = -1, same = 0;
+        (function look() {
+            const n = document.querySelectorAll(".library-row").length;
+            same = n === last ? same + 1 : 0;
+            last = n;
+            if (same >= 5) resolve(n); else requestAnimationFrame(look);
+        })();
+    }));
     const openLibrary = async () => {
         await page.click('#bottom-nav [data-tab="exercises"]');
         await page.waitForSelector(".library-row");
@@ -20,7 +32,7 @@ run({ prefix: "libkept", workoutName: "Kept Day", exercises: 1 }, "#/home", asyn
     const first = await stored();
     check("kept on the device with a tag", !!first && typeof first.etag === "string" && first.list.length > 100,
         first ? `${first.etag} ${first.list.length}` : "nothing kept");
-    const rows = await page.$$eval(".library-row", r => r.length);
+    const rows = await allRows();
 
     // The server says "unchanged" for that tag (also through CORS, as the iOS app asks).
     const status = await page.evaluate(async (api, etag) => {
@@ -43,7 +55,8 @@ run({ prefix: "libkept", workoutName: "Kept Day", exercises: 1 }, "#/home", asyn
     const shown = await page.waitForSelector(".library-row", { timeout: 3000 }).then(() => true, () => false);
     check("after a reload the list shows at once", shown);
     check("while its check is still held", held.length > 0, `${held.length} held`);
-    check("the same rows as before", await page.$$eval(".library-row", r => r.length) === rows);
+    const again = await allRows();
+    check("the same rows as before", again === rows, `${again} of ${rows}`);
     t.setOnRequest(() => false);
     held.splice(0).forEach(go => go());
     await t.settle();

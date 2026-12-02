@@ -531,7 +531,7 @@ function wireScheduleRowActions(listEl, schedules, dayIso, todayIso) {
         if (!row.classList.contains("clickable")) return;
         const target = row.dataset.clickTarget;
         if (target === "summary") openSessionSummaryFromSchedule(schedule, dayIso);
-        else if (target === "workout") openWorkoutDetailFromSchedule(schedule);
+        else if (target === "workout") openWorkoutDetailFromSchedule(schedule, dayIso);
     };
 }
 
@@ -563,17 +563,14 @@ function openSessionSummaryFromSchedule(schedule, dayIso) {
     }, `#/calendar/${dayIso}/sessions/${schedule.sessionId}?workout=${schedule.workoutId}`);
 }
 
-/* Cross-tab navigation: setActiveTab first so the bottom-nav highlights
-   the Workouts tab (otherwise Calendar stays highlighted while the user
-   is looking at workoutDetail). viewWorkout immediately overrides the
-   default workouts-list paint, same trick navigateToCalendarDay uses. */
-async function openWorkoutDetailFromSchedule(schedule) {
+/* The workout's overview, whose ‹ Calendar comes back to the day page or
+   the month it was opened from (Calendar stays lit). */
+function openWorkoutDetailFromSchedule(schedule, dayIso) {
     if (!findWorkout(schedule.workoutId)) {
         showErrorBanner("Couldn't find this workout — it may have been deleted.");
         return;
     }
-    await setActiveTab("workouts");
-    viewWorkout(schedule.workoutId);
+    viewWorkout(schedule.workoutId, { from: onDayPage ? `calendar/${dayIso}` : `calendar/${dayIso.slice(0, 7)}` });
 }
 
 function startFromSchedule(schedule, dayIso, btn) {

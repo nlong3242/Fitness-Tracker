@@ -16,7 +16,7 @@ import { attachTypeSelect, workoutTypeLabel, UNCATEGORISED } from "../components
 import { attachLongPressDrag } from "../utils/dragDrop.js";
 import { alignPinnedHead } from "../utils/pageStrip.js";
 import { showConfirmModal, showScheduleForWorkoutModal, showNoticeModal } from "../components/modals.js";
-import { clearNavGuard } from "../components/bottomNav.js";
+import { clearNavGuard, highlightTab } from "../components/bottomNav.js";
 import { createMoreButton } from "../components/actionMenu.js";
 import { renderWorkouts, workoutMenu } from "./workouts.js";
 import { liveWorkout } from "../components/liveWorkout.js";
@@ -25,15 +25,48 @@ import { startWorkout } from "./activeWorkout.js";
 import { viewPastSessions } from "./pastSessions.js";
 import { renderExercisePage } from "./exercisePage.js";
 import { editExercise } from "./exerciseEdit.js";
-import { navigateToCalendarDay } from "./calendar.js";
+import { navigateToCalendarDay, navigateToCalendarMonth } from "./calendar.js";
+import { backToHome } from "./home.js";
 import { escapeHtml, formatCategoryLabel, formatDuration, formatShortDate } from "../utils/format.js";
 import { repeatLabel, repeatDates } from "../utils/repeat.js";
 import { setRoute } from "../router.js";
 
-export async function viewWorkout(workoutId) {
+/* Where the overview was opened from, when not the Workouts list: Home
+   ("home") or the calendar, a day ("calendar/2026-12-03") or a month
+   ("calendar/2026-12"). Its ‹ goes back there, its tab stays lit, and the
+   route carries it (?back=) so a reload keeps it. The overview's own pages
+   (an exercise, past sessions, the picker) come back to it without saying,
+   so they keep it; the Workouts list opens with none. */
+const ORIGIN = /^(home|calendar\/\d{4}-\d{2}(-\d{2})?)$/;
+let origin = null;
+
+function originLabel(route) {
+    return route === "home" ? "Home" : "Calendar";
+}
+
+// ‹ Home or ‹ Calendar: that page again (the calendar on its day or month).
+function goBackTo(route) {
+    origin = null;
+    if (route === "home") return backToHome();
+    const when = route.slice("calendar/".length);
+    if (when.length > 7) return navigateToCalendarDay(when);
+    const [y, m] = when.split("-").map(Number);
+    return navigateToCalendarMonth(y, m - 1);
+}
+
+/* options.from: where it's opened from (a route as above, or null for the
+   Workouts list). Left out, it keeps the one it had for this workout. */
+export async function viewWorkout(workoutId, options) {
     clearNavGuard();
     const workout = findWorkout(workoutId);
-    setRoute(`#/workouts/${workoutId}`);
+    if (options && "from" in options) {
+        origin = options.from && ORIGIN.test(options.from) ? { workoutId, route: options.from } : null;
+    } else if (origin && origin.workoutId !== workoutId) {
+        origin = null;
+    }
+    const from = origin ? origin.route : null;
+    setRoute(`#/workouts/${workoutId}` + (from ? `?back=${from}` : ""));
+    highlightTab(from === "home" ? "home" : from ? "calendar" : "workouts");
     /* Drawn at once, without waiting for the server: the list as last
        fetched this session if it was, else a blank row per exercise (the
        workout list has the count) so nothing jumps when it comes. Then
@@ -54,7 +87,7 @@ export async function viewWorkout(workoutId) {
     container.innerHTML = `
         <div class="pinned-head wd-head">
         <div class="page-actions page-top wd-top task-flow">
-            <button type="button" class="back-link" id="workout-back-btn"><svg class="back-glyph" viewBox="0 0 10 16" aria-hidden="true"><path d="M8 2 2 8l6 6"/></svg> Workouts</button>
+            <button type="button" class="back-link" id="workout-back-btn"><svg class="back-glyph" viewBox="0 0 10 16" aria-hidden="true"><path d="M8 2 2 8l6 6"/></svg> ${from ? originLabel(from) : "Workouts"}</button>
         </div>
         <div class="wd-title-row">
             <h2 class="page-title wd-title">${escapeHtml(workout.name)}</h2>
@@ -95,7 +128,7 @@ export async function viewWorkout(workoutId) {
     container.querySelector(".page-top").appendChild(workoutMore);
     const startBtn = document.getElementById("workout-start-btn");
     startBtn.onclick = function() { startWorkout(workoutId, { button: startBtn }); };
-    document.getElementById("workout-back-btn").onclick = renderWorkouts;
+    document.getElementById("workout-back-btn").onclick = from ? function() { goBackTo(from); } : renderWorkouts;
 
     const list = document.getElementById("exercise-list");
 

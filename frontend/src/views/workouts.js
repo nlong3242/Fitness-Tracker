@@ -181,7 +181,7 @@ function drawWorkoutRows(list, view) {
     for (const workout of shown) {
         const item = document.createElement("li");
         item.className = "workout-row workout-card";
-        item.onclick = function() { viewWorkout(workout.id); };
+        item.onclick = function() { viewWorkout(workout.id, { from: null }); };
 
         const count = workout.exerciseCount || 0;
         const isLive = live !== null && live.id === workout.id;
@@ -498,7 +498,7 @@ export function renderCreateWorkoutPage(initialState, options) {
         if (options && options.onCreated) {
             options.onCreated(newWorkout);
         } else {
-            viewWorkout(newWorkout.id);
+            viewWorkout(newWorkout.id, { from: null });
         }
     };
 

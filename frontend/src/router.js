@@ -31,6 +31,7 @@ import { renderExerciseEditPage } from "./views/exerciseEdit.js";
      #/settings/delete-account               #/settings/focus  (Block apps)
      #/settings/permissions                  #/settings/privacy
      #/workouts                              #/workouts/12
+       #/workouts/12?back=home (or back=calendar/2026-10-25, calendar/2026-10): opened from there
      #/workouts/12/sessions                  #/workouts/12/sessions/345?date=2026-10-24
      #/workouts/12/sessions/345/edit?date=2026-10-24&exercise=7  (editing a finished workout)
        either session route + &back=exercises/7/history: opened from that History tab (&back=home: from Home)
@@ -197,7 +198,8 @@ async function openWorkouts(parts, params) {
             return true;
         } catch (e) { /* exercise gone: show the workout instead */ }
     }
-    await viewWorkout(workoutId);
+    // ?back=: opened from Home or the calendar (workoutDetail.js checks it).
+    await viewWorkout(workoutId, { from: params.get("back") });
     return true;
 }
 

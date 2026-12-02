@@ -2,8 +2,9 @@
    (auth.js clearAccountStorage): a login the server turns down while the
    app is open (another device's Log out everywhere), and Log out in
    Settings, each leave only fitness.loggedInBefore and fitness.apiBase of
-   the app's keys (every fitness.* and restTimer* key goes, and all of
-   sessionStorage), then open fresh on Log in with no route in the URL. */
+   the app's keys (every fitness.* and restTimer* key goes, the set timer,
+   and all of sessionStorage), then open fresh on Log in with no route in
+   the URL. */
 const { run } = require("./harness.cjs");
 
 run({ prefix: "acctstore", workoutName: "Store Day", exercises: 1 }, "#/workouts", async t => {
@@ -18,7 +19,7 @@ run({ prefix: "acctstore", workoutName: "Store Day", exercises: 1 }, "#/workouts
         localStorage.setItem("fitness.setDrafts", JSON.stringify({ 1: {} }));
         localStorage.setItem("fitness.lastRoute", JSON.stringify({ hash: "#/settings", at: Date.now() }));
         localStorage.setItem("restTimerMySeconds", "90");
-        localStorage.setItem("restTimerSeconds", "90");
+        localStorage.setItem("setTimer", JSON.stringify({ sessionId: 1, exerciseId: 1 }));
         localStorage.setItem("fitness.apiBase", "http://127.0.0.1:8080");
         localStorage.setItem("someone.else", "kept");
         sessionStorage.setItem("fitness.homeDay", "x");

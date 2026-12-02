@@ -36,9 +36,8 @@ import { doneHaptic } from "../utils/haptics.js";
 const ENDS_AT_KEY = "restTimerEndsAt";
 const TOTAL_KEY = "restTimerTotal";
 // The account's rest time as last seen, for when the profile couldn't be
-// loaded (offline start). The old key held the last quick time picked.
+// loaded (offline start).
 const SECONDS_KEY = "restTimerMySeconds";
-const OLD_SECONDS_KEY = "restTimerSeconds";
 const SIDE_SECONDS_KEY = "restTimerSideSeconds";
 const DEFAULT_SIDE_REST_SECONDS = 30;
 export const QUICK_TIMES = [30, 45, 60, 90, 120, 180, 240, 300];
@@ -234,7 +233,6 @@ function tick() {
    a cold start, and catches one that ran out while the app was hidden
    (iOS pauses timers in the background). */
 export function initRestTimer() {
-    write(OLD_SECONDS_KEY, null);
     const saved = readNumber(ENDS_AT_KEY);
     if (saved !== null) {
         endsAt = saved;

@@ -13,9 +13,6 @@ const TOKEN_KEY = "fitness.authToken";
    a logged-out app opens on Log in rather than the first-time Welcome. */
 const LOGGED_IN_BEFORE_KEY = "fitness.loggedInBefore";
 
-// The shared key used before accounts; nothing reads it any more.
-try { localStorage.removeItem("fitness.apiKey"); } catch (e) { /* ignore */ }
-
 export function getToken() {
     try { return localStorage.getItem(TOKEN_KEY); } catch (e) { return null; }
 }
@@ -40,7 +37,9 @@ function clearToken() {
 /* Everything an account leaves on this device, for Log out, Delete account
    and a login the server turned down (api.js): every fitness.* key (the
    token, drafts, the started workout, today's exercise changes, the last
-   route, ...), every restTimer* key, and all of sessionStorage (Home's day,
+   route, ...), every restTimer* key, the set timer (setTimer.js; a set
+   being timed at Log out would carry into the next account), and all of
+   sessionStorage (Home's day,
    the Bodyweight range). Kept: fitness.loggedInBefore (a logged-out app
    opens on Log in, not Welcome) and fitness.apiBase (which server, not
    whose data). The caller reloads, so nothing is left in memory either. */
@@ -52,7 +51,7 @@ export function clearAccountStorage() {
         for (let i = 0; i < localStorage.length; i++) {
             const key = localStorage.key(i);
             if (key === null || KEEP_KEYS.includes(key)) continue;
-            if (key.startsWith("fitness.") || key.startsWith("restTimer")) doomed.push(key);
+            if (key.startsWith("fitness.") || key.startsWith("restTimer") || key === "setTimer") doomed.push(key);
         }
         for (const key of doomed) localStorage.removeItem(key);
     } catch (e) { /* storage unavailable: nothing to clear */ }

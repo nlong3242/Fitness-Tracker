@@ -25,7 +25,7 @@
 import { remind, forget } from "../utils/reminders.js";
 import { state } from "../state.js";
 import { liveWorkout } from "./liveWorkout.js";
-import { resumeLiveWorkout } from "./resumeWorkout.js";
+import { inLiveWorkout, returnToWorkout } from "./resumeWorkout.js";
 
 const ENDS_AT_KEY = "restTimerEndsAt";
 const TOTAL_KEY = "restTimerTotal";
@@ -427,7 +427,7 @@ function showPopup() {
     popup.className = "rest-timer-popup";
     popup.id = "rest-timer-popup";
     popup.setAttribute("role", "status");
-    const away = !location.hash.startsWith("#/live") && liveWorkout() !== null;
+    const away = !inLiveWorkout() && liveWorkout() !== null;
     popup.setAttribute("aria-label", away ? "Rest's over, next set. Tap to go back to the workout" : "Rest's over, next set. Tap to close");
     popup.innerHTML = `
         ${STOPWATCH_ICON}
@@ -435,8 +435,7 @@ function showPopup() {
         <span class="rest-timer-popup-sub">· next set</span>`;
     popup.onclick = function() {
         hidePopup();
-        // Read now: the page may have changed since it showed.
-        if (!location.hash.startsWith("#/live") && liveWorkout() !== null) resumeLiveWorkout();
+        returnToWorkout();
     };
     document.body.appendChild(popup);
     placePopup();

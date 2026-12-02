@@ -9,13 +9,14 @@ import { restoreRoute } from "./router.js";
 import { tidyLeftSessions } from "./views/editSession.js";
 import { initLiveWorkout } from "./components/liveWorkout.js";
 import { initRestTimer } from "./components/restTimer.js";
+import { returnToWorkout } from "./components/resumeWorkout.js";
 import { startIdleWatch } from "./autoEnd.js";
 import { keepCaretAtEnd } from "./utils/caretAtEnd.js";
 import { initPageTransitions } from "./utils/pageTransition.js";
 import { initSwipeBack } from "./utils/swipeBack.js";
 import { initPageCopies } from "./utils/pageCopies.js";
 import { initFocus } from "./utils/focus.js";
-import { remindIdle } from "./utils/reminders.js";
+import { remindIdle, onReminderTapped } from "./utils/reminders.js";
 
 // Pick up a workout left in progress (page reloaded, iOS closed the app...)
 // so the home page can offer to resume it. Best-effort: skipped if this fails.
@@ -111,6 +112,12 @@ async function bootstrap() {
     initLiveWorkout();
     initRestTimer();
     await restoreRoute();
+    // Tapping "Rest's over" or "Still training?" goes back into the workout,
+    // as the rest pop-up does (a tap that opened the app arrives now, after
+    // the page it was on came back). "Apps unblocked" only opens the app.
+    onReminderTapped(function(id) {
+        if (id === "rest" || id === "idle") returnToWorkout();
+    });
     // The iPhone app's first start: its permissions, all at once. A new
     // account gets them after the sign-up steps (views/setup.js).
     if (!needsProfile) showPermissionsIntro();

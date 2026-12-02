@@ -6,11 +6,12 @@ import { setActiveTab } from "./bottomNav.js";
    whose set was logged last (where you're up to), not wherever the page was
    left. Nothing logged yet: the first exercise. The one rule for every way
    back in: the Resume buttons (Home, the Workouts tab, a workout's overview,
-   the calendar), and to come, the rest-over pop-up and tapping the phone's
-   notification (resumeLiveWorkout).
+   the calendar), the rest-over pop-up and tapping the phone's
+   notification (returnToWorkout).
 
-   Not a reload or cold start: that reopens the very page that was showing
-   (router.js #/live?exercise=). */
+   Not a reload or cold start by itself: that reopens the very page that
+   was showing (router.js #/live?exercise=); a notification tap that
+   started the app then goes on into the workout. */
 
 /* The exercise of the set logged last among `sets` (the session's sets as
    the server has them; ids only grow), or null if none. */
@@ -29,4 +30,17 @@ export function resumeLiveWorkout(options) {
     const live = liveWorkout();
     if (!live) return Promise.resolve(false);
     return startWorkout(live.id, { onComplete: function() { setActiveTab("home"); }, ...options });
+}
+
+// On the workout in progress's own page right now.
+export function inLiveWorkout() {
+    return location.hash.startsWith("#/live");
+}
+
+/* From outside the workout (the rest-over pop-up, the phone's notification):
+   back into it by the rule. Already in it, or none in progress: nothing
+   (you stay on the exercise you moved to). Resolves whether it opened. */
+export function returnToWorkout() {
+    if (inLiveWorkout() || liveWorkout() === null) return Promise.resolve(false);
+    return resumeLiveWorkout();
 }

@@ -65,6 +65,16 @@ export function remind(id, at, title, body) {
     call("schedule", { id, at, title, body }).catch(function() { /* a build without it */ });
 }
 
+/* fn(id) when one of these notifications is tapped (the app opening from
+   it, cold start included: the plugin keeps the tap until this listens).
+   Nothing in a browser or a build without it. */
+export function onReminderTapped(fn) {
+    if (!native() || typeof window.Capacitor.addListener !== "function") return;
+    try {
+        window.Capacitor.addListener(PLUGIN, "tapped", function(data) { fn(data && data.id); });
+    } catch (e) { /* a build without it */ }
+}
+
 export function forget(...ids) {
     if (!native()) return;
     call("cancel", { ids }).catch(function() { /* a build without it */ });

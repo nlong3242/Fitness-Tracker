@@ -63,7 +63,13 @@ async function request(method, urlPath, token, body) {
     return text ? JSON.parse(text) : null;
 }
 
-const BRANDS = /^(Hammer Strength|Life Fitness|Cybex|Technogym|Hoist|Nautilus|Atlantis|Panatta|Prime|Arsenal Strength) /;
+/* The seeded workout's exercises, by name: the ones the tests were written
+   against (the first alphabetically before the list grew to 800+), so new
+   built-ins sorting earlier don't change every test's workout. All weight
+   & reps and two-sided. */
+const SEED_EXERCISES = ["Barbell Bench Press", "Arnold Press", "Assisted Dip", "Assisted Pull-Up",
+    "Barbell Back Squat", "Barbell Curl", "Barbell Floor Press", "Barbell Glute Bridge",
+    "Barbell Hip Thrust", "Barbell Row", "Barbell Shrug", "Behind-the-Neck Press"];
 
 /* A new account with a profile, and a workout of `exercises` built-in
    weight & reps exercises (two-sided ones, so a set is one row). */
@@ -75,11 +81,12 @@ async function seedAccount({ prefix, workoutName, exercises = 1, restSeconds }) 
     if (restSeconds !== undefined) await request("PUT", "/profile/rest-seconds", token, { seconds: restSeconds });
     const workout = await request("POST", "/workouts", token, { name: workoutName });
     const all = await request("GET", "/exercises", token);
-    // Not the brand machines (batch 5–6): their long names sort first and
-    // would take over every test's workout.
-    const usable = all.filter(e => (e.logType || "WEIGHT_REPS") === "WEIGHT_REPS" && !e.unilateral && !BRANDS.test(e.name));
-    const picks = [usable.find(e => /bench press/i.test(e.name)) || usable[0],
-        ...usable.filter(e => !/bench press/i.test(e.name))].slice(0, exercises);
+    if (exercises > SEED_EXERCISES.length) throw new Error(`at most ${SEED_EXERCISES.length} seeded exercises`);
+    const picks = SEED_EXERCISES.slice(0, exercises).map(name => {
+        const e = all.find(x => x.name === name);
+        if (!e) throw new Error(`seed exercise missing: ${name}`);
+        return e;
+    });
     for (const e of picks) await request("POST", `/workouts/${workout.id}/exercises/${e.id}/link`, token);
     return { token, workout };
 }

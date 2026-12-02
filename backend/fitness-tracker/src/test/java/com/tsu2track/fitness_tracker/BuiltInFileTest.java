@@ -41,7 +41,7 @@ class BuiltInFileTest {
 
     @Test
     void theWholeListIsThere() {
-        assertThat(entries).hasSize(813);
+        assertThat(entries).hasSize(883);
         Set<String> ids = new HashSet<>();
         Set<String> names = new HashSet<>();
         for (Entry e : entries) {
@@ -78,7 +78,7 @@ class BuiltInFileTest {
     void carriesAndSledsAreLoggedAsWeightAndDistance() {
         assertThat(entries.stream().filter(e -> "WEIGHT_DISTANCE".equals(e.logType())).map(Entry::id))
             .containsExactlyInAnyOrder("farmers-carry", "suitcase-carry", "overhead-carry", "sandbag-carry",
-                "sled-push", "sled-pull");
+                "sled-push", "sled-pull", "trap-bar-carry");
     }
 
     // The strings of `export const NAME = [ ... ];` in config.js.

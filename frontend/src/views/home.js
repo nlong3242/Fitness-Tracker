@@ -12,6 +12,7 @@ import { navigateToCalendarDay } from "./calendar.js";
 import { viewSessionSummary, sessionSummaryRoute } from "./summary.js";
 import { getWorkoutStartedAt } from "../session.js";
 import { renderExercisePage } from "./exercisePage.js";
+import { viewWorkout } from "./workoutDetail.js";
 import { formatDuration, formatMetres, escapeHtml } from "../utils/format.js";
 import { pixelArt } from "../utils/pixelArt.js";
 import { setRoute } from "../router.js";
@@ -901,7 +902,10 @@ function setRow(row, opens, onOpen) {
    "Nothing planned today" with Next up and Start a Workout. Another day:
    what was done (one: View Summary; more: a line each), or what's planned
    (View in Calendar), or skipped, or nothing. Skipped follows the
-   calendar: a plan marked skipped, or a past day's plan never done. */
+   calendar: a plan marked skipped, or a past day's plan never done.
+   A card with a workout to do (in progress or planned) opens that
+   workout's overview when tapped outside its buttons (c.opens); done
+   days keep their summary buttons, the rest don't open anything. */
 function renderDayCard() {
     const el = document.getElementById("home-day-card");
     if (!el) return;
@@ -916,7 +920,7 @@ function renderDayCard() {
     let c;
 
     if (live) {
-        c = { badge: "In progress", badgeClass: "logged", name: live.name, sub: "In progress",
+        c = { badge: "In progress", badgeClass: "logged", name: live.name, sub: "In progress", opens: live.id,
             foot: `<button type="button" class="big-btn home-card-btn live" data-action="resume">Resume ${escapeHtml(live.name)}</button>` };
     } else if (!info) {
         // Still loading: nothing to say yet, and Start waits (today may have
@@ -950,7 +954,7 @@ function renderDayCard() {
             foot: startAnyButton() };
     } else if (plans.length) {
         const plan = plans[0];
-        c = { badge: "Planned", badgeClass: "planned", name: plan.workoutName,
+        c = { badge: "Planned", badgeClass: "planned", name: plan.workoutName, opens: plan.workoutId,
             sub: exerciseCount(plan.workoutId) + moreLink(plans.length - 1),
             foot: `<button type="button" class="big-btn quiet home-card-btn secondary" data-action="calendar">View in Calendar</button>` };
     } else {
@@ -958,7 +962,20 @@ function renderDayCard() {
             sub: selected < today ? "No workout done this day" : "No workout planned this day" };
     }
 
-    el.className = "home-card" + (c.muted ? " muted" : "");
+    // A workout that's gone (deleted on another device) opens nothing.
+    const opens = c.opens != null && findWorkout(c.opens) ? c.opens : null;
+    el.className = "home-card" + (c.muted ? " muted" : "") + (opens !== null ? " tappable" : "");
+    if (opens !== null) {
+        el.dataset.opens = opens;
+        el.setAttribute("role", "button");
+        el.tabIndex = 0;
+        el.setAttribute("aria-label", `${c.name}: open the workout`);
+    } else {
+        delete el.dataset.opens;
+        el.removeAttribute("role");
+        el.removeAttribute("tabindex");
+        el.removeAttribute("aria-label");
+    }
     el.innerHTML = `
         <div class="home-tile-head">
             <span class="home-card-head">${DUMBBELL}<span class="home-tile-title">${cardTitle(selected, today)}</span></span>
@@ -995,7 +1012,7 @@ function todayPlanCard(plans, sessions, today) {
         sub = exerciseCount(workoutId) + (lastDone ? ` · last done ${dayHeading(lastDone)}` : "") + more;
     }
     const canStart = workout && workout.exerciseCount > 0;
-    return { badge: "Planned", badgeClass: "planned", name, sub,
+    return { badge: "Planned", badgeClass: "planned", name, sub, opens: workoutId,
         foot: canStart
             ? `<button type="button" class="big-btn home-card-btn" data-action="start" data-workout="${workoutId}">${PLAY}Start ${escapeHtml(name)}</button>`
             : `<button type="button" class="big-btn quiet home-card-btn secondary" data-action="calendar">View in Calendar</button>` };
@@ -1009,9 +1026,22 @@ function startAnyButton(waiting) {
 // The card's buttons, wired once: the card is redrawn on every change.
 function wireDayCard() {
     const el = document.getElementById("home-day-card");
+    // Elsewhere on a card with a workout to do: its overview, whose ‹ Home
+    // comes back here (on the day shown).
+    function openWorkout() {
+        const workoutId = Number(el.dataset.opens);
+        if (!findWorkout(workoutId)) return;
+        viewWorkout(workoutId, { from: "home" });
+    }
+    el.onkeydown = function(e) {
+        if (e.target === el && e.key === "Enter" && el.dataset.opens) openWorkout();
+    };
     el.onclick = function(e) {
         const btn = e.target.closest("[data-action]");
-        if (!btn) return;
+        if (!btn) {
+            if (el.dataset.opens && !e.target.closest("button, a")) openWorkout();
+            return;
+        }
         const action = btn.dataset.action;
         if (action === "workouts") setActiveTab("workouts");
         if (action === "calendar") navigateToCalendarDay(selected);

@@ -878,13 +878,16 @@
     }
 }
 
-/* The Bodyweight tile opens its history page (but not when the press is
-   on its own button or input). */
-.home-tile.tappable {
+/* The Bodyweight and Steps tiles open their pages, and the day card its
+   workout's overview while it has one to do (but not when the press is
+   on their own buttons or input). */
+.home-tile.tappable,
+.home-card.tappable {
     cursor: pointer;
 }
 
-.home-tile.tappable:active:not(:has(button:active, input:not([hidden]))) {
+.home-tile.tappable:active:not(:has(button:active, input:not([hidden]))),
+.home-card.tappable:active:not(:has(button:active)) {
     transform: translateY(2px);
     box-shadow: 0 1px 0 var(--shadow-hard);
 }

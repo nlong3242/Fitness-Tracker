@@ -282,9 +282,27 @@ run({ prefix: "libtab", workoutName: "Lib Day", exercises: 1 }, "#/home", async 
     check("a › on the row", custom && custom.chevron);
     const bare = await row("Aab Bare Move");
     check("no equipment: just the tag", bare && bare.sub === "Custom", JSON.stringify(bare));
-    const builtIn = all.find(e => e.builtIn && e.equipment);
+    const builtIn = all.find(e => e.builtIn && e.equipment && !e.unilateral);
     const builtInRow = await row(builtIn.name);
     check("built-in: equipment, no tag", builtInRow && builtInRow.sub === builtIn.equipment && !builtInRow.tag, JSON.stringify(builtInRow));
+    // One-sided: "Equipment · One side", the words in green.
+    const oneSided = all.find(e => e.builtIn && e.equipment && e.unilateral && e.category === "CHEST");
+    const oneRow = await page.evaluate(name => {
+        const r = [...document.querySelectorAll(".library-row")].find(x => x.querySelector(".library-name").textContent === name);
+        const side = r && r.querySelector(".library-side");
+        const probe = document.createElement("span");
+        probe.style.color = "var(--action)";
+        document.body.appendChild(probe);
+        const green = getComputedStyle(probe).color;
+        probe.remove();
+        return r && { sub: r.querySelector(".library-sub").textContent, green: !!side && getComputedStyle(side).color === green };
+    }, oneSided.name);
+    check("one-sided built-in: Equipment · One side, in the Custom tag's green",
+        oneRow && oneRow.sub === `${oneSided.equipment}·One side` && oneRow.green, JSON.stringify({ name: oneSided.name, oneRow }));
+    const oneSidedCount = all.filter(e => e.unilateral).length;
+    check("only the one-sided ones say so, every one of them",
+        await t.waitFor(n => document.querySelectorAll(".library-row .library-side").length === n, oneSidedCount),
+        `${await page.$$eval(".library-row .library-side", x => x.length)} of ${oneSidedCount}`);
 
     const heading = await page.$eval(".library-group-heading", h => h.textContent.replace(/\s+/g, " ").trim());
     const chest = all.filter(e => e.category === "CHEST").length;

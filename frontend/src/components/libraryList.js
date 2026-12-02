@@ -39,12 +39,16 @@ export function emptyListMessage(categories, query, customOnly) {
     return `No ${what} yet.`;
 }
 
-/* A row's text: the name, and under it a grey line with the equipment and
-   a Custom tag on the user's own (no line when there's neither). The
-   muscle group isn't repeated: it's the heading. nameClass: more classes
-   for the name (the picker's). */
+/* A row's text: the name, and under it a grey line with the equipment,
+   "· One side" in green on one-sided exercises (each side logged on its
+   own; the Filters sheet's words) and a Custom tag on the user's own (no
+   line when there's none of them). The muscle group isn't repeated: it's
+   the heading. nameClass: more classes for the name (the picker's). */
 export function libraryRowTextHtml(exercise, nameClass) {
+    const oneSide = exercise.unilateral === true;
     const sub = (exercise.equipment ? escapeHtml(exercise.equipment) : "")
+        + (oneSide && exercise.equipment ? `<span class="library-dot" aria-hidden="true">·</span>` : "")
+        + (oneSide ? `<span class="library-side">One side</span>` : "")
         + (exercise.builtIn ? "" : `<span class="library-tag">Custom</span>`);
     return `<div class="library-row-text"><span class="library-name${nameClass ? " " + nameClass : ""}">${escapeHtml(exercise.name)}</span>`
         + (sub ? `<span class="library-sub">${sub}</span>` : "")

@@ -18,6 +18,10 @@
      (profile.restSeconds; 3:00 until set). Logging a set starts rest with
      it (startRest() with no argument). A time chosen in the card is for this
      one rest only; it doesn't change my time.
+   - The one-side rest (Settings; on, 0:30 until set): on a one-sided
+     exercise, logging the first side of a set (R1 before L1) starts this
+     shorter rest instead; the other side gets my time, as a finished set.
+     Off, both sides get my time. The rest timer switch turns both off.
    - When rest is over, a pop-up on the right, just above the bottom bars
      (and the panel when open, moving as it opens or closes), says so on
      whatever page is showing. It goes after 10 s, or at once when tapped. */
@@ -33,6 +37,8 @@ const TOTAL_KEY = "restTimerTotal";
 // loaded (offline start). The old key held the last quick time picked.
 const SECONDS_KEY = "restTimerMySeconds";
 const OLD_SECONDS_KEY = "restTimerSeconds";
+const SIDE_SECONDS_KEY = "restTimerSideSeconds";
+export const DEFAULT_SIDE_REST_SECONDS = 30;
 export const QUICK_TIMES = [30, 45, 60, 90, 120, 180, 240, 300];
 export const DEFAULT_REST_SECONDS = 180;
 export const MIN_REST_SECONDS = 15;
@@ -84,6 +90,30 @@ export function getRestSeconds() {
         return fromProfile;
     }
     return readNumber(SECONDS_KEY) || DEFAULT_REST_SECONDS;
+}
+
+// Whether the first side of a one-sided set gets the one-side rest (Settings; on until turned off).
+export function sideRestOn() {
+    return !state.profile || state.profile.sideRestOn !== false;
+}
+
+// The one-side rest's length from Settings (0:30 until set).
+export function getSideRestSeconds() {
+    const fromProfile = state.profile && state.profile.sideRestSeconds;
+    if (fromProfile) {
+        if (readNumber(SIDE_SECONDS_KEY) !== fromProfile) write(SIDE_SECONDS_KEY, fromProfile);
+        return fromProfile;
+    }
+    return readNumber(SIDE_SECONDS_KEY) || DEFAULT_SIDE_REST_SECONDS;
+}
+
+/* The rest after logging a set: the one-side rest when it's the first side
+   of a set (firstSide) and that rest is on, otherwise my time. Nothing
+   when the rest timer is off. */
+export function restAfterSet(firstSide) {
+    if (!restTimerOn()) return;
+    if (firstSide && sideRestOn()) startRest(getSideRestSeconds());
+    else startRest();
 }
 
 export function isResting() {

@@ -1,12 +1,12 @@
 import { setActiveTab, clearNavGuard } from "../components/bottomNav.js";
 import { showConfirmModal } from "../components/modals.js";
 import { setRoute } from "../router.js";
-import { fetchMe, logout, logoutEverywhere, changePassword, deleteAccount, saveRestSeconds, saveShowWorkoutTimer, saveRestTimerOn, fetchBodyWeightSummary, keptBodyWeightSummary,
+import { fetchMe, logout, logoutEverywhere, changePassword, deleteAccount, saveRestSeconds, saveShowWorkoutTimer, saveRestTimerOn, saveSideRest, fetchBodyWeightSummary, keptBodyWeightSummary,
     keptPhoto, fetchPhoto, uploadPhoto, deletePhoto } from "../api.js";
 import { showActionMenu } from "../components/actionMenu.js";
 import { squarePhoto } from "../utils/photo.js";
 import {
-    getRestSeconds, restTimerOn, turnRestTimerOff, formatRest, QUICK_TIMES, STEP_SECONDS, MIN_REST_SECONDS, MAX_REST_SECONDS
+    getRestSeconds, restTimerOn, turnRestTimerOff, getSideRestSeconds, sideRestOn, formatRest, QUICK_TIMES, STEP_SECONDS, MIN_REST_SECONDS, MAX_REST_SECONDS
 } from "../components/restTimer.js";
 import { showWorkoutTimer } from "../components/workoutStopwatch.js";
 import { clearAccountAndReload } from "../auth.js";
@@ -130,9 +130,10 @@ async function showBlockAppsRow() {
     rowEl.hidden = false;
 }
 
-// "Rest 3:00 · stopwatch on", under Timers.
+// "Rest 3:00 · one side 0:30 · stopwatch on", under Timers.
 function timersSummary() {
-    const rest = restTimerOn() ? `Rest ${formatRest(getRestSeconds())}` : "Rest off";
+    const rest = !restTimerOn() ? "Rest off"
+        : `Rest ${formatRest(getRestSeconds())}` + (sideRestOn() ? ` · one side ${formatRest(getSideRestSeconds())}` : "");
     return `${rest} · stopwatch ${showWorkoutTimer() ? "on" : "off"}`;
 }
 
@@ -186,6 +187,8 @@ function daysAgoText(iso, today) {
      way. When on, its length: − / + in 15 s steps (0:15 to 10:00) or one
      of the 8 quick times. Each change shows at once and saves shortly
      after the last tap, so tapping + four times is one save.
+   - One-side rest: the same card, for the rest after the first side of a
+     one-sided set (on, 0:30 until set); shown while the rest timer is on.
    Needs the profile they're saved on; if that couldn't be loaded (offline
    start), it says so. The route stays #/settings/rest (the page's old
    name) so saved links and the last-route restore keep working. */
@@ -215,35 +218,12 @@ export function renderRestTimerPage() {
             <span class="rest-settings-status" id="stopwatch-status" role="status"></span>
         </div>
         <div class="section-label">Between sets</div>
-        <div class="settings-card settings-panel rest-settings" id="rest-settings">
-            <div class="settings-switch-row">
-                <span class="settings-row-text">
-                    <span class="settings-row-label" id="rest-switch-label">Rest timer</span>
-                    <span class="settings-row-sub">Start a rest after each set</span>
-                </span>
-                <button type="button" class="settings-switch" id="rest-switch" role="switch"
-                        aria-checked="true" aria-labelledby="rest-switch-label">
-                    <span class="settings-switch-knob"></span>
-                </button>
-            </div>
-            <div class="rest-length" id="rest-length">
-                <div class="rest-settings-row">
-                    <span class="rest-length-label">Length</span>
-                    <span class="rest-stepper">
-                        <button type="button" class="rest-settings-step" id="rest-settings-minus"
-                                aria-label="15 seconds less">−</button>
-                        <span class="rest-settings-value" id="rest-settings-value" aria-live="polite"></span>
-                        <button type="button" class="rest-settings-step" id="rest-settings-plus"
-                                aria-label="15 seconds more">+</button>
-                    </span>
-                </div>
-                <div class="rest-timer-chips" id="rest-settings-chips"></div>
-            </div>
-            <span class="rest-settings-status" id="rest-settings-status" role="status"></span>
-        </div>
+        ${restCardHtml("rest", "Rest timer", "Start a rest after each set")}
+        ${restCardHtml("side-rest", "One-side rest", "Between the two sides of a set")}
     `;
     document.getElementById("rest-back-btn").onclick = function() { renderSettingsPage(); };
     if (!state.profile) {
+        document.getElementById("side-rest-settings").remove();
         for (const id of ["stopwatch-settings", "rest-settings"]) {
             document.getElementById(id).innerHTML =
                 `<span class="rest-settings-status error">Couldn't load your settings. Check your connection and try again.</span>`;
@@ -287,16 +267,87 @@ function setUpStopwatchSetting() {
     draw(showWorkoutTimer());
 }
 
-function setUpRestSettings() {
-    const toggle = document.getElementById("rest-switch");
-    const length = document.getElementById("rest-length");
-    const value = document.getElementById("rest-settings-value");
-    const minus = document.getElementById("rest-settings-minus");
-    const plus = document.getElementById("rest-settings-plus");
-    const chips = document.getElementById("rest-settings-chips");
-    const status = document.getElementById("rest-settings-status");
+/* A rest card: its switch, and while on its length (− / + and the quick
+   times). Both rests use it; its ids start with the prefix. */
+function restCardHtml(prefix, label, sub) {
+    return `
+        <div class="settings-card settings-panel rest-settings" id="${prefix}-settings">
+            <div class="settings-switch-row">
+                <span class="settings-row-text">
+                    <span class="settings-row-label" id="${prefix}-switch-label">${label}</span>
+                    <span class="settings-row-sub">${sub}</span>
+                </span>
+                <button type="button" class="settings-switch" id="${prefix}-switch" role="switch"
+                        aria-checked="true" aria-labelledby="${prefix}-switch-label">
+                    <span class="settings-switch-knob"></span>
+                </button>
+            </div>
+            <div class="rest-length" id="${prefix}-length">
+                <div class="rest-settings-row">
+                    <span class="rest-length-label">Length</span>
+                    <span class="rest-stepper">
+                        <button type="button" class="rest-settings-step" id="${prefix}-settings-minus"
+                                aria-label="15 seconds less">−</button>
+                        <span class="rest-settings-value" id="${prefix}-settings-value" aria-live="polite"></span>
+                        <button type="button" class="rest-settings-step" id="${prefix}-settings-plus"
+                                aria-label="15 seconds more">+</button>
+                    </span>
+                </div>
+                <div class="rest-timer-chips" id="${prefix}-settings-chips"></div>
+            </div>
+            <span class="rest-settings-status" id="${prefix}-settings-status" role="status"></span>
+        </div>`;
+}
 
-    let saved = getRestSeconds();
+/* The two rests. The one-side rest card only shows while the rest timer
+   is on: with it off, no set starts a rest. */
+function setUpRestSettings() {
+    const sideCard = document.getElementById("side-rest-settings");
+    setUpRestCard("rest", {
+        isOn: restTimerOn,
+        seconds: getRestSeconds,
+        saveOn: async on => {
+            if (!on) turnRestTimerOff();
+            return (await saveRestTimerOn(on)).restTimerOn;
+        },
+        saveSeconds: async seconds => (await saveRestSeconds(seconds)).restSeconds,
+        keepOn: on => {
+            if (state.profile) state.profile.restTimerOn = on;
+            sideCard.hidden = !on;
+        },
+        keepSeconds: seconds => {
+            if (state.profile) state.profile.restSeconds = seconds;
+            getRestSeconds(); // keeps the offline copy in step
+        }
+    });
+    setUpRestCard("side-rest", {
+        isOn: sideRestOn,
+        seconds: getSideRestSeconds,
+        saveOn: async on => (await saveSideRest({ on })).sideRestOn,
+        saveSeconds: async seconds => (await saveSideRest({ seconds })).sideRestSeconds,
+        keepOn: on => { if (state.profile) state.profile.sideRestOn = on; },
+        keepSeconds: seconds => {
+            if (state.profile) state.profile.sideRestSeconds = seconds;
+            getSideRestSeconds();
+        }
+    });
+    sideCard.hidden = !restTimerOn();
+}
+
+/* One rest card. A switch tap shows at once and saves at once; if the
+   save fails it goes back. A length change shows at once and saves shortly
+   after the last tap, so tapping + four times is one save. keepOn and
+   keepSeconds put a value on the profile (and the offline copy). */
+function setUpRestCard(prefix, { isOn, seconds, saveOn, saveSeconds, keepOn, keepSeconds }) {
+    const toggle = document.getElementById(`${prefix}-switch`);
+    const length = document.getElementById(`${prefix}-length`);
+    const value = document.getElementById(`${prefix}-settings-value`);
+    const minus = document.getElementById(`${prefix}-settings-minus`);
+    const plus = document.getElementById(`${prefix}-settings-plus`);
+    const chips = document.getElementById(`${prefix}-settings-chips`);
+    const status = document.getElementById(`${prefix}-settings-status`);
+
+    let saved = seconds();
     let shown = saved;
     let timer = null;
 
@@ -317,8 +368,8 @@ function setUpRestSettings() {
         status.classList.toggle("error", isError);
     }
 
-    function choose(seconds) {
-        shown = Math.min(MAX_REST_SECONDS, Math.max(MIN_REST_SECONDS, seconds));
+    function choose(next) {
+        shown = Math.min(MAX_REST_SECONDS, Math.max(MIN_REST_SECONDS, next));
         draw();
         setStatus("");
         clearTimeout(timer);
@@ -327,12 +378,9 @@ function setUpRestSettings() {
 
     async function save() {
         if (shown === saved) return;
-        const seconds = shown;
         try {
-            const profile = await saveRestSeconds(seconds);
-            saved = profile.restSeconds;
-            if (state.profile) state.profile.restSeconds = saved;
-            getRestSeconds(); // keeps the offline copy in step
+            saved = await saveSeconds(shown);
+            keepSeconds(saved);
         } catch (e) {
             // Back to what the account has, so the screen never shows a
             // time the timer won't use.
@@ -352,22 +400,20 @@ function setUpRestSettings() {
         if (switching) return;
         const on = toggle.getAttribute("aria-checked") !== "true";
         drawSwitch(on);
-        if (state.profile) state.profile.restTimerOn = on;
-        if (!on) turnRestTimerOff();
+        keepOn(on);
         setStatus("");
         switching = true;
         try {
-            const profile = await saveRestTimerOn(on);
-            if (state.profile) state.profile.restTimerOn = profile.restTimerOn;
+            keepOn(await saveOn(on));
         } catch (e) {
             drawSwitch(!on);
-            if (state.profile) state.profile.restTimerOn = !on;
+            keepOn(!on);
             if (status.isConnected) setStatus("Couldn't save. Check your connection and try again.", true);
         } finally {
             switching = false;
         }
     };
-    drawSwitch(restTimerOn());
+    drawSwitch(isOn());
 
     minus.onclick = function() { choose(shown - STEP_SECONDS); };
     plus.onclick = function() { choose(shown + STEP_SECONDS); };

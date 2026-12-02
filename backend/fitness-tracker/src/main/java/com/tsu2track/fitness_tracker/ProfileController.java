@@ -6,6 +6,7 @@ import java.util.List;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.format.annotation.DateTimeFormat.ISO;
 import org.springframework.http.CacheControl;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -20,6 +21,7 @@ import org.springframework.web.context.request.WebRequest;
 import com.tsu2track.fitness_tracker.dto.ProfileRequest;
 import com.tsu2track.fitness_tracker.dto.RestSecondsRequest;
 import com.tsu2track.fitness_tracker.dto.RestTimerRequest;
+import com.tsu2track.fitness_tracker.dto.SideRestRequest;
 import com.tsu2track.fitness_tracker.dto.StepGoalRequest;
 import com.tsu2track.fitness_tracker.dto.WorkoutTimerRequest;
 import com.tsu2track.fitness_tracker.service.ProfilePhotoService;
@@ -118,6 +120,16 @@ public class ProfileController {
 
     private static String etag(long version) {
         return "\"" + version + "\"";
+    }
+
+    /* The one-side rest (Settings): on or off and/or its length. 400 when
+       the body has neither. */
+    @PutMapping("/side-rest")
+    public UserProfile saveSideRest(@Valid @RequestBody SideRestRequest body) {
+        if (body.on() == null && body.seconds() == null) {
+            throw new ApiFieldException(HttpStatus.BAD_REQUEST, "on", "Choose on or off, or a rest time.");
+        }
+        return profileService.saveSideRest(body.on(), body.seconds());
     }
 
     // Start a rest after each set or not (Settings); on by default.

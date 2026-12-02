@@ -45,7 +45,7 @@ run({ prefix: "setpages", workoutName: "Set Day", exercises: 1 }, "#/home", asyn
     check("Privacy policy: a row like the ones around it", privacy.tag === "BUTTON" && privacy.sameSize, JSON.stringify(privacy));
     check("Bodyweight says the latest", s.bw === "72.6 kg · 2 days ago", s.bw);
     check("Steps in a browser: just the goal", s.steps === "Goal 10,000", s.steps);
-    check("Timers says what's set", /^Rest \d+:\d\d · stopwatch (on|off)$/.test(s.timers), s.timers);
+    check("Timers says what's set", /^Rest \d+:\d\d · one side \d+:\d\d · stopwatch (on|off)$/.test(s.timers), s.timers);
     check("Log out and Delete account rows in red", s.danger.join() === "Log out,Log out everywhere,Delete account");
     check("fits at 390px", s.fits);
     await t.shot("settings");

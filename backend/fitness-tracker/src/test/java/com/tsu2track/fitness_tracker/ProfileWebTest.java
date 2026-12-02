@@ -223,6 +223,59 @@ class ProfileWebTest {
             .andExpect(jsonPath("$.restSeconds").value(180));
     }
 
+    // ----- One-side rest (Settings) -----
+
+    @Test
+    void sideRestIsOnAndThirtySecondsUntilSet() throws Exception {
+        save(bearer, "{\"name\": \"Long\"}")
+            .andExpect(jsonPath("$.sideRestOn").value(true))
+            .andExpect(jsonPath("$.sideRestSeconds").value(30));
+    }
+
+    @Test
+    void sideRestSwitchAndTimeAreSavedSeparately() throws Exception {
+        save(bearer, "{\"name\": \"Long\"}");
+        saveSideRest(bearer, "{\"seconds\": 45}")
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.sideRestSeconds").value(45))
+            .andExpect(jsonPath("$.sideRestOn").value(true));
+        saveSideRest(bearer, "{\"on\": false}")
+            .andExpect(jsonPath("$.sideRestOn").value(false))
+            .andExpect(jsonPath("$.sideRestSeconds").value(45));
+        // Neither touches the normal rest, and saving the profile keeps both.
+        save(bearer, "{\"name\": \"Long\", \"weeklyGoal\": 4}")
+            .andExpect(jsonPath("$.sideRestOn").value(false))
+            .andExpect(jsonPath("$.sideRestSeconds").value(45))
+            .andExpect(jsonPath("$.restSeconds").value(180));
+    }
+
+    @Test
+    void sideRestIsBetweenFifteenSecondsAndTenMinutes() throws Exception {
+        save(bearer, "{\"name\": \"Long\"}");
+        for (String body : new String[] { "{\"seconds\": 14}", "{\"seconds\": 601}" }) {
+            saveSideRest(bearer, body)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[0].message").value("Rest time must be between 0:15 and 10:00."));
+        }
+        saveSideRest(bearer, "{}")
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.errors[0].message").value("Choose on or off, or a rest time."));
+        saveSideRest(bearer, "{\"seconds\": 15}").andExpect(status().isOk());
+        saveSideRest(bearer, "{\"seconds\": 600}").andExpect(status().isOk());
+    }
+
+    @Test
+    void sideRestNeedsAProfile() throws Exception {
+        saveSideRest(bearer, "{\"on\": false}").andExpect(status().isNotFound());
+        mvc.perform(put("/profile/side-rest").contentType(MediaType.APPLICATION_JSON).content("{\"on\": false}"))
+            .andExpect(status().isUnauthorized());
+    }
+
+    private ResultActions saveSideRest(String bearer, String body) throws Exception {
+        return mvc.perform(put("/profile/side-rest").header("Authorization", bearer)
+            .contentType(MediaType.APPLICATION_JSON).content(body));
+    }
+
     // ----- Daily step goal (the Steps page) -----
 
     private static final LocalDate STEP_DAY = LocalDate.of(2026, 10, 21);

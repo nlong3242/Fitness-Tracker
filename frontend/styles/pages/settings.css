@@ -159,22 +159,6 @@ a.settings-row {
     margin: 6px 0 14px;
 }
 
-.rest-settings-step {
-    width: 52px;
-    height: 52px;
-    padding: 0;
-    font-size: 1.8em;
-    line-height: 1;
-}
-
-.rest-settings-value {
-    text-align: center;
-    font-size: 2.6em;
-    line-height: 1;
-    font-variant-numeric: tabular-nums;
-    color: var(--text-primary);
-}
-
 .rest-settings-status {
     display: block;
     min-height: 1.2em;
@@ -245,9 +229,10 @@ a.settings-row {
     .settings-switch-knob { transition: none; }
 }
 
-/* The rest card: its switch, then (while on) a dashed line, Length with
-   a small − time + on the right, and the 8 quick times as pills like the
-   app's others, the picked one pink. */
+/* The rest cards (the rest timer and the one-side rest): a switch, then
+   (while on) a dashed line, Length with a small round − time + on the
+   right, and the 8 quick times as soft pills, the picked one pink. Block
+   apps' Unblock after uses the same pills. */
 .rest-length {
     margin-top: 12px;
     padding-top: 12px;
@@ -258,7 +243,7 @@ a.settings-row {
     display: none;
 }
 
-#rest-settings .rest-settings-row {
+:is(#rest-settings, #side-rest-settings) .rest-settings-row {
     display: flex;
     justify-content: space-between;
     margin: 0 0 12px;
@@ -275,37 +260,39 @@ a.settings-row {
     gap: 4px;
 }
 
-#rest-settings .rest-settings-step,
-#rest-settings .rest-settings-step:active {
+:is(#rest-settings, #side-rest-settings) .rest-settings-step,
+:is(#rest-settings, #side-rest-settings) .rest-settings-step:active {
     width: 36px;
     height: 36px;
     padding: 0;
     font-size: 1.3em;
     line-height: 1;
     color: var(--text-primary);
-    background: var(--surface);
-    border: 2px solid var(--frame);
-    border-radius: 3px;
-    box-shadow: 0 2px 0 var(--shadow-hard);
+    background-color: var(--surface);
+    border: none;
+    border-radius: 50%;
+    box-shadow: var(--ring-soft);
 }
 
-#rest-settings .rest-settings-step:active {
+:is(#rest-settings, #side-rest-settings) .rest-settings-step:active {
     transform: translateY(2px);
-    box-shadow: none;
 }
 
-#rest-settings .rest-settings-step:disabled {
+:is(#rest-settings, #side-rest-settings) .rest-settings-step:disabled {
     opacity: 0.4;
     transform: none;
-    box-shadow: 0 2px 0 var(--shadow-hard);
 }
 
-#rest-settings .rest-settings-value {
+:is(#rest-settings, #side-rest-settings) .rest-settings-value {
     min-width: 3.4ch;
+    text-align: center;
     font-size: 1.7em;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+    color: var(--text-primary);
 }
 
-#rest-settings .rest-timer-chips,
+:is(#rest-settings, #side-rest-settings) .rest-timer-chips,
 #focus-time .rest-timer-chips {
     gap: 6px;
 }
@@ -315,32 +302,33 @@ a.settings-row {
     grid-template-columns: repeat(5, minmax(0, 1fr));
 }
 
-#rest-settings .rest-timer-chip,
+:is(#rest-settings, #side-rest-settings) .rest-timer-chip,
 #focus-time .rest-timer-chip {
     min-height: 34px;
     padding: 4px 0;
     font-size: 0.95em;
     color: var(--text-primary);
-    background-color: transparent;
-    border: 2px solid var(--frame);
-    border-radius: 3px;
-    box-shadow: 0 2px 0 var(--shadow-hard);
+    background-color: var(--surface);
+    border: none;
+    border-radius: 999px;
+    box-shadow: var(--ring-soft);
 }
 
-#rest-settings .rest-timer-chip.mine,
+:is(#rest-settings, #side-rest-settings) .rest-timer-chip.mine,
 #focus-time .rest-timer-chip.mine {
-    background-color: var(--accent-pink);
-    box-shadow: inset -2px -2px 0 var(--accent-pink-shade), inset 2px 2px 0 var(--accent-pink-light);
+    background-color: var(--accent-pink-light);
+    color: var(--accent-pink-deep);
+    box-shadow: var(--lit-pink);
 }
 
-#rest-settings .rest-settings-status:empty,
+:is(#rest-settings, #side-rest-settings) .rest-settings-status:empty,
 #stopwatch-settings .rest-settings-status:empty,
 #focus-settings .rest-settings-status:empty {
     display: none;
 }
 
 #stopwatch-settings .settings-switch-row .settings-row-label,
-#rest-settings .settings-switch-row .settings-row-label {
+:is(#rest-settings, #side-rest-settings) .settings-switch-row .settings-row-label {
     font-size: 1.08em;
 }
 
@@ -556,29 +544,6 @@ div.perm-row:active {
     border: none;
     border-radius: 50%;
     box-shadow: 0 1px 4px rgba(59, 39, 35, 0.25);
-}
-
-#rest-settings .rest-settings-step,
-#rest-settings .rest-settings-step:active {
-    border: none;
-    border-radius: 50%;
-    background-color: var(--surface);
-    box-shadow: var(--ring-soft);
-}
-
-#rest-settings .rest-timer-chip,
-#focus-time .rest-timer-chip {
-    border: none;
-    border-radius: 999px;
-    background-color: var(--surface);
-    box-shadow: var(--ring-soft);
-}
-
-#rest-settings .rest-timer-chip.mine,
-#focus-time .rest-timer-chip.mine {
-    background-color: var(--accent-pink-light);
-    color: var(--accent-pink-deep);
-    box-shadow: var(--lit-pink);
 }
 
 /* A row that can't be used yet (Allowed apps without the iPhone app):

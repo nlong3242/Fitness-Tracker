@@ -128,6 +128,16 @@ public class ProfileService {
         return profileRepository.save(profile);
     }
 
+    // The one-side rest's switch and/or length, from Settings.
+    @Transactional
+    public UserProfile saveSideRest(Boolean on, Integer seconds) {
+        UserProfile profile = existing();
+        if (on != null) profile.setSideRestOn(on);
+        if (seconds != null) profile.setSideRestSeconds(seconds);
+        profile.setUpdatedAt(LocalDateTime.now(clock));
+        return profileRepository.save(profile);
+    }
+
     // Settings need a profile first (the app asks for one before anything).
     private UserProfile existing() {
         return profileRepository.findById(CurrentUser.id())

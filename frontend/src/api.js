@@ -163,6 +163,11 @@ export function saveShowWorkoutTimer(show) {
     return requestJson("PUT", "/profile/workout-timer", { show });
 }
 
+// The one-side rest (Settings): { on } and/or { seconds } (15–600). Answers the whole profile.
+export function saveSideRest(change) {
+    return requestJson("PUT", "/profile/side-rest", change);
+}
+
 // Start a rest after each set or not (Settings). Answers the whole profile.
 export function saveRestTimerOn(on) {
     return requestJson("PUT", "/profile/rest-timer", { on });

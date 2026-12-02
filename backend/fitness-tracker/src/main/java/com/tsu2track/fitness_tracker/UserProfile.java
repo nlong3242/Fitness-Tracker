@@ -14,6 +14,8 @@ import jakarta.persistence.Id;
 public class UserProfile {
     // The rest timer's length until one is set: 3:00.
     public static final int DEFAULT_REST_SECONDS = 180;
+    // The one-side rest's length until one is set: 0:30.
+    public static final int DEFAULT_SIDE_REST_SECONDS = 30;
     // The daily step goal until one is set.
     public static final int DEFAULT_STEP_GOAL = 10000;
 
@@ -39,6 +41,11 @@ public class UserProfile {
     // Whether logging a set starts the rest timer (V22), set in Settings.
     // Null = on.
     private Boolean restTimerOn;
+
+    // The one-side rest (V32), set in Settings: after the first side of a
+    // one-sided set, before the other side. Null = 0:30 and on.
+    private Integer sideRestSeconds;
+    private Boolean sideRestOn;
 
     // The daily step goal (V28), set on the Steps page; its history is in
     // step_goal_change. Null = 10,000. PUT /profile leaves it alone.
@@ -72,6 +79,11 @@ public class UserProfile {
 
     public boolean getRestTimerOn() { return restTimerOn == null || restTimerOn; }
     public void setRestTimerOn(Boolean restTimerOn) { this.restTimerOn = restTimerOn; }
+    // Never null in the JSON: the defaults when none was set.
+    public int getSideRestSeconds() { return sideRestSeconds != null ? sideRestSeconds : DEFAULT_SIDE_REST_SECONDS; }
+    public void setSideRestSeconds(Integer sideRestSeconds) { this.sideRestSeconds = sideRestSeconds; }
+    public boolean getSideRestOn() { return sideRestOn == null || sideRestOn; }
+    public void setSideRestOn(Boolean sideRestOn) { this.sideRestOn = sideRestOn; }
     // Never null in the JSON: the default when none was set.
     public int getStepGoal() { return stepGoal != null ? stepGoal : DEFAULT_STEP_GOAL; }
     public void setStepGoal(Integer stepGoal) { this.stepGoal = stepGoal; }

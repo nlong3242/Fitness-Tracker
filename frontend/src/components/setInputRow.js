@@ -1,6 +1,6 @@
 import { state, clearCurrentSession } from "../state.js";
 import { createSet, updateSet, deleteSet, ApiError } from "../api.js";
-import { startRest, restTimerOn } from "./restTimer.js";
+import { restAfterSet } from "./restTimer.js";
 import { ensureCurrentSession, maybeCleanupOrphanSession, touchActivity, markWorkoutStarted } from "../session.js";
 import { saveExerciseDrafts } from "../drafts.js";
 import { logColumns, optionalColumns, MAX_SET_WEIGHT_KG, MAX_SET_DISTANCE_KM, MAX_RIR } from "../config.js";
@@ -498,11 +498,12 @@ export function createInputRow(workout, exercise, exerciseIndex, side, savedSet)
             if (side) pending.side = side;
             row._savedSet = pending;
             exercise.sets.push(pending);
-            // A set just logged: rest starts with my time, in the bar's
-            // small ring (the big one only opens when it's tapped).
-            // Editing a saved set doesn't restart it; nor does a set
-            // when the rest timer is off in Settings.
-            if (!isPast && restTimerOn()) startRest();
+            // A set just logged: rest starts, in the bar's small ring (the
+            // big one only opens when it's tapped): the one-side rest after
+            // the first side of a set, otherwise my time. Editing a saved
+            // set doesn't restart it; nor does a set when the rest timer
+            // is off in Settings.
+            if (!isPast) restAfterSet(side ? !partnerLogged() : false);
         }
         row.classList.add("saved");
         clearFailed();
@@ -558,6 +559,18 @@ export function createInputRow(workout, exercise, exerciseIndex, side, savedSet)
             return persistNow();
         }
         rerun = false;
+    }
+
+    /* A one-sided row's partner, the other side of the same set (R2's is
+       L2), and whether it's logged: if not, this is the set's first side. */
+    function partnerLogged() {
+        const container = document.getElementById("sets-" + exerciseIndex);
+        if (!container) return false;
+        const rows = Array.from(container.children).filter(c => !c.classList.contains("set-header-row"));
+        const position = rows.filter(r => r.dataset.side === side).indexOf(row);
+        const other = side === "LEFT" ? "RIGHT" : "LEFT";
+        const partner = rows.filter(r => r.dataset.side === other)[position];
+        return Boolean(partner && partner._savedSet);
     }
 
     /* After a 404: a saved set that's gone becomes an unsaved row, so the

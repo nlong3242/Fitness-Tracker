@@ -41,7 +41,7 @@ class BuiltInFileTest {
 
     @Test
     void theWholeListIsThere() {
-        assertThat(entries).hasSize(393);
+        assertThat(entries).hasSize(813);
         Set<String> ids = new HashSet<>();
         Set<String> names = new HashSet<>();
         for (Entry e : entries) {

@@ -63,6 +63,8 @@ async function request(method, urlPath, token, body) {
     return text ? JSON.parse(text) : null;
 }
 
+const BRANDS = /^(Hammer Strength|Life Fitness|Cybex|Technogym|Hoist|Nautilus|Atlantis|Panatta|Prime|Arsenal Strength) /;
+
 /* A new account with a profile, and a workout of `exercises` built-in
    weight & reps exercises (two-sided ones, so a set is one row). */
 async function seedAccount({ prefix, workoutName, exercises = 1, restSeconds }) {
@@ -73,7 +75,9 @@ async function seedAccount({ prefix, workoutName, exercises = 1, restSeconds }) 
     if (restSeconds !== undefined) await request("PUT", "/profile/rest-seconds", token, { seconds: restSeconds });
     const workout = await request("POST", "/workouts", token, { name: workoutName });
     const all = await request("GET", "/exercises", token);
-    const usable = all.filter(e => (e.logType || "WEIGHT_REPS") === "WEIGHT_REPS" && !e.unilateral);
+    // Not the brand machines (batch 5–6): their long names sort first and
+    // would take over every test's workout.
+    const usable = all.filter(e => (e.logType || "WEIGHT_REPS") === "WEIGHT_REPS" && !e.unilateral && !BRANDS.test(e.name));
     const picks = [usable.find(e => /bench press/i.test(e.name)) || usable[0],
         ...usable.filter(e => !/bench press/i.test(e.name))].slice(0, exercises);
     for (const e of picks) await request("POST", `/workouts/${workout.id}/exercises/${e.id}/link`, token);

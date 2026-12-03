@@ -1,3 +1,5 @@
+import { escapeHtml } from "../utils/format.js";
+
 /* A sheet up from the bottom over a dimmed page (library-list.css
    .sheet): its handle, then html. It closes with the handle, a tap
    outside, Esc, a drag down (from anywhere on it, except on parts matching
@@ -7,13 +9,14 @@
    canClose() says false (a set being timed), the handle, a tap outside,
    Esc and a drag do nothing; close() still closes it. Returns
    { backdrop, sheet, close, refit } (refit: after its contents change
-   size, so a too-tall body scrolls). */
+   size, so a too-tall body scrolls). label may be the user's own text (an
+   exercise's name): it's escaped here. */
 export function openSheet({ label, html, className, fill, noDragFrom, onClose, canClose }) {
     const backdrop = document.createElement("div");
     backdrop.className = "sheet-backdrop";
     backdrop.innerHTML = `
-        <div class="sheet${className ? " " + className : ""}" role="dialog" aria-label="${label}">
-            <button type="button" class="sheet-handle" aria-label="Close ${label.toLowerCase()}"></button>
+        <div class="sheet${className ? " " + className : ""}" role="dialog" aria-label="${escapeHtml(label)}">
+            <button type="button" class="sheet-handle" aria-label="Close ${escapeHtml(label.toLowerCase())}"></button>
             ${html}
         </div>
     `;

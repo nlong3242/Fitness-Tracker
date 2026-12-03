@@ -152,10 +152,24 @@ class CrossAccountIsolationTest {
         deny("last-sets B workout / builtin / before A session", "GET",
             "/workouts/" + wb + "/exercises/" + bi + "/last-sets?beforeSessionId=" + sa2);
         deny("last-done builtin before A session", "GET", "/exercises/" + bi + "/last-done?beforeSessionId=" + sa2);
+        deny("start-data A workout", "GET", "/workouts/" + wa + "/start-data");
+        deny("start-data A workout / A ids", "GET", "/workouts/" + wa + "/start-data?ids=" + ea + "," + ea2 + "," + bi);
+        deny("start-data A workout / before A session", "GET", "/workouts/" + wa + "/start-data?beforeSessionId=" + sa2);
+        deny("start-data B workout / before A session", "GET", "/workouts/" + wb + "/start-data?beforeSessionId=" + sa2);
+        deny("start-data B workout / builtin / before A session", "GET",
+            "/workouts/" + wb + "/start-data?ids=" + bi + "&beforeSessionId=" + sa);
 
         // ---------- B's own views show only B's ----------
         own("last-done builtin: B's only", "GET", "/exercises/" + bi + "/last-done", null,
             r -> r.status() == 200 && num(r.json("$.sessionId")) == sb && !r.body().contains("100.0"));
+        // A's exercises among the ids are left out; the built-in's last
+        // time is B's own.
+        own("start-data B workout w/ A ids: B's only", "GET",
+            "/workouts/" + wb + "/start-data?ids=" + ea + "," + ea2 + "," + bi, null,
+            r -> r.status() == 200 && ((List<?>) r.json("$.exercises")).size() == 1
+                && num(r.json("$.exercises[0].id")) == bi
+                && num(r.json("$.lastSets['" + bi + "'][0].weight")) == 40
+                && ((List<?>) r.json("$.sessionSets")).isEmpty() && !r.body().contains("100.0"));
         own("history builtin: B's only", "GET", "/exercises/" + bi + "/history", null,
             r -> r.status() == 200 && ((List<?>) r.json("$.sessions")).size() == 1
                 && num(r.json("$.sessions[0].sessionId")) == sb);

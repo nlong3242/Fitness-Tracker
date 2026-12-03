@@ -104,8 +104,9 @@ public class ProfileController {
 
     /* A new photo: the image itself as the body (JPEG or PNG, under the
        64 KB body limit). The server keeps its own re-encoded copy
-       (ProfilePhotoService); 400 when it isn't a usable photo. Answers 204
-       with the new ETag. */
+       (ProfilePhotoService); 400 when it isn't a usable photo (or is over
+       2048 pixels a side), 429 when others are being decoded and none
+       finishes within a second. Answers 204 with the new ETag. */
     @PutMapping(value = "/photo", consumes = { MediaType.IMAGE_JPEG_VALUE, MediaType.IMAGE_PNG_VALUE })
     public ResponseEntity<Void> savePhoto(@RequestBody byte[] image) {
         long version = photos.save(image);

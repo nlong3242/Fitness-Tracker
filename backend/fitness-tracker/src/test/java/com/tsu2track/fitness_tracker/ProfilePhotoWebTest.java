@@ -16,6 +16,7 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.Random;
+import java.util.concurrent.Semaphore;
 
 import javax.imageio.ImageIO;
 
@@ -27,21 +28,26 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.util.AopTestUtils;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.jayway.jsonpath.JsonPath;
+import com.tsu2track.fitness_tracker.service.ProfilePhotoService;
 
 /* GET / PUT / DELETE /profile/photo (ProfilePhotoService): an upload is
    kept as the server's own 256 × 256 JPEG, re-encoded (nothing of the
    original's data kept); a version ETag for the app's check; 400 for what
-   isn't a JPEG or PNG; only the account's own. Full stack. */
+   isn't a JPEG or PNG or is over 2048 a side; 429 while every decode is
+   taken; only the account's own. Full stack. */
 @SpringBootTest
 @AutoConfigureMockMvc
 @Transactional
 class ProfilePhotoWebTest {
 
     @Autowired MockMvc mvc;
+    @Autowired ProfilePhotoService photos;
 
     private String a;
     private String b;
@@ -110,6 +116,50 @@ class ProfilePhotoWebTest {
         // Not an image type at all.
         upload(a, png(50, 50), MediaType.APPLICATION_JSON).andExpect(status().isUnsupportedMediaType());
         call(a, get("/profile/photo")).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void aPictureOver2048ASideIsRefused() throws Exception {
+        byte[] big = png(2049, 2049);
+        assertThat(big.length).isLessThan(64 * 1024);   // small file, big picture
+        upload(a, big, MediaType.IMAGE_PNG)
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.errors[0].field").value("photo"));
+        upload(a, png(300, 2049), MediaType.IMAGE_PNG).andExpect(status().isBadRequest());
+        call(a, get("/profile/photo")).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void whatTheAppSendsAndABigPictureUnderTheCapAreKept() throws Exception {
+        // The app's own: a 256 × 256 JPEG.
+        upload(a, jpeg(256, 256, null), MediaType.IMAGE_JPEG).andExpect(status().isNoContent());
+        // 2048 × 1536 is read with every 2nd pixel, and still comes out
+        // centre-cropped at 256 × 256.
+        upload(a, png(2048, 1536), MediaType.IMAGE_PNG).andExpect(status().isNoContent());
+        byte[] kept = call(a, get("/profile/photo")).andReturn().getResponse().getContentAsByteArray();
+        BufferedImage image = ImageIO.read(new ByteArrayInputStream(kept));
+        assertThat(image.getWidth()).isEqualTo(256);
+        assertThat(image.getHeight()).isEqualTo(256);
+        Color corner = new Color(image.getRGB(4, 4));
+        assertThat(corner.getRed()).isGreaterThan(200);
+        assertThat(corner.getBlue()).isLessThan(60);
+    }
+
+    @Test
+    void whileEveryDecodeIsTakenAnUploadIsA429() throws Exception {
+        ProfilePhotoService target = AopTestUtils.getTargetObject(photos);
+        Semaphore decodes = (Semaphore) ReflectionTestUtils.getField(target, "decodes");
+        int all = decodes.availablePermits();
+        decodes.acquire(all);
+        try {
+            upload(a, png(300, 300), MediaType.IMAGE_PNG)
+                .andExpect(status().isTooManyRequests())
+                .andExpect(jsonPath("$.errors[0].field").value("(rate)"));
+        } finally {
+            decodes.release(all);
+        }
+        call(a, get("/profile/photo")).andExpect(status().isNotFound());
+        upload(a, png(300, 300), MediaType.IMAGE_PNG).andExpect(status().isNoContent());
     }
 
     @Test

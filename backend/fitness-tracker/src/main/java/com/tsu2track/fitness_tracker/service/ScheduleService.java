@@ -77,7 +77,7 @@ public class ScheduleService {
         scheduled.setWorkout(workout);
         scheduled.setNotes(body.notes());
         scheduled.setStatus(status);
-        if (body.sessionId() != null) scheduled.setSession(bodySession(body.sessionId()));
+        if (body.sessionId() != null) scheduled.setSession(bodySession(body.sessionId(), null));
         return scheduledWorkoutRepository.save(scheduled);
     }
 
@@ -95,7 +95,7 @@ public class ScheduleService {
         scheduled.setDate(newDate);
         scheduled.setStatus(newStatus);
         if (body.notes() != null) scheduled.setNotes(body.notes());
-        if (body.sessionId() != null) scheduled.setSession(bodySession(body.sessionId()));
+        if (body.sessionId() != null) scheduled.setSession(bodySession(body.sessionId(), id));
         return scheduledWorkoutRepository.save(scheduled);
     }
 
@@ -112,9 +112,16 @@ public class ScheduleService {
     }
 
     // A session named in a request body: another account's is a bad
-    // request (400), not a missing entry.
-    private Session bodySession(Long sessionId) {
-        return sessionRepository.findByIdAndUserId(sessionId, CurrentUser.id())
+    // request (400), not a missing entry. A session is on one entry only
+    // (session_id is unique): already on another (not entryId) is a 409.
+    private Session bodySession(Long sessionId, Long entryId) {
+        Session session = sessionRepository.findByIdAndUserId(sessionId, CurrentUser.id())
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Session not found"));
+        scheduledWorkoutRepository.findBySession_Id(sessionId)
+            .filter(other -> !other.getId().equals(entryId))
+            .ifPresent(other -> {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "That workout is already on the calendar");
+            });
+        return session;
     }
 }

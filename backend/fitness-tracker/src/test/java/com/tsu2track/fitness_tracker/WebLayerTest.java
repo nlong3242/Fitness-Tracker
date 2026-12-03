@@ -18,6 +18,7 @@ import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.MediaType;
@@ -107,6 +108,23 @@ class WebLayerTest {
             .andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.errors[0].field").value("side"))
             .andExpect(jsonPath("$.errors[0].message").value("must be one of [LEFT, RIGHT]"));
+    }
+
+    // --- DataIntegrityViolationException branch ---
+
+    // A save the database turns down (a unique row raced) is a 409 in the
+    // usual shape, not a 500.
+    @Test
+    void aConflictingSaveIsA409() throws Exception {
+        when(setService.createSet(anyLong(), anyLong(), any()))
+            .thenThrow(new DataIntegrityViolationException("duplicate key"));
+        mvc.perform(createSet("{\"weight\": 20, \"reps\": 5}"))
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath("$.status").value(409))
+            .andExpect(jsonPath("$.error").value("Conflict"))
+            .andExpect(jsonPath("$.path").value("/sessions/1/sets"))
+            .andExpect(jsonPath("$.errors[0].field").value("(request)"))
+            .andExpect(jsonPath("$.errors[0].message").value("That's already saved."));
     }
 
     @Test

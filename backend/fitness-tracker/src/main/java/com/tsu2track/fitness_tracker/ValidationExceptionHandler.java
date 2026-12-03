@@ -9,6 +9,7 @@ import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.MessageSourceResolvable;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
@@ -133,6 +134,21 @@ public class ValidationExceptionHandler {
         HttpStatusCode status = ex.getStatusCode();
         String message = ex.getReason() != null ? ex.getReason() : phrase(status);
         return error(status, request, List.of(new FieldErrorDetail(NO_FIELD, message)));
+    }
+
+    /* A save the database turned down because of what's already there: a
+       second row where one is allowed (two taps adding the same exercise
+       to a workout at once, a session already on another calendar entry).
+       409, as a conflict with saved data. Places that expect one (sign-up,
+       starting a workout) catch it themselves first. */
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ResponseEntity<ValidationErrorResponse> handleDataIntegrity(
+            DataIntegrityViolationException ex,
+            HttpServletRequest request) {
+        log.warn("Conflicting save on {} {}: {}", request.getMethod(), request.getRequestURI(),
+            ex.getMostSpecificCause().getMessage());
+        return error(HttpStatus.CONFLICT, request,
+            List.of(new FieldErrorDetail(NO_FIELD, "That's already saved.")));
     }
 
     /* Everything else. Spring's own errors (unknown path 404, wrong method

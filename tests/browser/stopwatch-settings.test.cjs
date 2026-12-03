@@ -80,6 +80,7 @@ run({ prefix: "swset", workoutName: "Switch Test" }, "#/settings", async t => {
 
     // 5. Off: the live workout has no stopwatch
     await page.click("#rest-back-btn");
+    await page.waitForSelector("#settings-rest-btn");
     await t.startWorkout();
     check("off: no stopwatch in the workout", await stopwatchHidden(true));
 

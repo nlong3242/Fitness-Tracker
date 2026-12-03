@@ -1,4 +1,5 @@
-import { createInputRow, updateHeaderVisibility, renumberSetRows, setRows } from "./setInputRow.js";
+import { createInputRow } from "./setInputRow.js";
+import { updateHeaderVisibility, renumberSetRows, setRows } from "./setRows.js";
 import { showExerciseReadOnlyModal } from "./modals.js";
 import { createNotesPanel } from "./notesPanel.js";
 import { createMoreButton } from "./actionMenu.js";

@@ -10,12 +10,8 @@ import {
 import { showConfirmModal, showChoiceModal, showNoticeModal } from "../components/modals.js";
 import { createMoreButton } from "../components/actionMenu.js";
 import { setHints, appendExerciseCard, loggedSetsGo } from "../components/exerciseCard.js";
-import {
-    createInputRow,
-    updateHeaderVisibility,
-    renumberSetRows,
-    settleSaves
-} from "../components/setInputRow.js";
+import { createInputRow, settleSaves } from "../components/setInputRow.js";
+import { updateHeaderVisibility, renumberSetRows } from "../components/setRows.js";
 import { attachLongPressDrag } from "../utils/dragDrop.js";
 import { clearNavGuard, setNavVisible, highlightTab, setActiveTab } from "../components/bottomNav.js";
 import {

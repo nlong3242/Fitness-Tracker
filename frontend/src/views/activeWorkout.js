@@ -1,40 +1,28 @@
-import { state, findWorkout, clearCurrentSession } from "../state.js";
-import {
-    fetchStartData,
-    finishSession,
-    saveRepeatDay,
-    setWorkoutExerciseList,
-    deleteSet,
-    ApiError
-} from "../api.js";
-import { showConfirmModal, showChoiceModal, showNoticeModal } from "../components/modals.js";
+import { state, findWorkout } from "../state.js";
+import { fetchStartData, saveRepeatDay, deleteSet, ApiError } from "../api.js";
+import { showConfirmModal, showNoticeModal } from "../components/modals.js";
 import { createMoreButton } from "../components/actionMenu.js";
 import { setHints, appendExerciseCard, loggedSetsGo } from "../components/exerciseCard.js";
 import { createInputRow, settleSaves } from "../components/setInputRow.js";
 import { updateHeaderVisibility, renumberSetRows } from "../components/setRows.js";
 import { attachLongPressDrag } from "../utils/dragDrop.js";
 import { clearNavGuard, setNavVisible, highlightTab, setActiveTab } from "../components/bottomNav.js";
-import {
-    abandonSession, markWorkoutStarted, clearStartedWorkout, getStartedWorkoutId,
-    touchActivity, maybeCleanupOrphanSession, workoutPlanId
-} from "../session.js";
-import {
-    loadDrafts, clearDrafts, sideKey, dropExerciseDrafts, loadLiveExercises, saveLiveExercises
-} from "../drafts.js";
+import { abandonSession, markWorkoutStarted, clearStartedWorkout, getStartedWorkoutId, touchActivity,
+    maybeCleanupOrphanSession, workoutPlanId } from "../session.js";
+
+import { loadDrafts, clearDrafts, sideKey, dropExerciseDrafts, loadLiveExercises, saveLiveExercises } from "../drafts.js";
 import { renderMultiSelectExercisePicker } from "./exercisePicker.js";
 import { renderWorkouts } from "./workouts.js";
-import { renderWorkoutSummary, viewSessionSummary } from "./summary.js";
-import { sessionSummaryRoute } from "../utils/routes.js";
 import { renderFinishReview } from "./finishReview.js";
+import { finishWorkout, endLocalWorkout } from "./finishWorkout.js";
 import { alignPinnedHead } from "../utils/pageStrip.js";
-import { warmHome } from "./home/warm.js";
 import { setRoute } from "../router.js";
 import { resetExercise } from "../components/resetExercise.js";
 import { resetWorkout } from "../components/resetWorkout.js";
 import { lastLoggedExerciseId } from "../components/resumeWorkout.js";
 import { escapeHtml, exerciseInitials } from "../utils/format.js";
-import { mountRestTimer, closeRestPanel, stopRest } from "../components/restTimer.js";
-import { resumeSetTimer, clearSetTimer } from "../components/setTimer.js";
+import { mountRestTimer, closeRestPanel } from "../components/restTimer.js";
+import { resumeSetTimer } from "../components/setTimer.js";
 import { mountWorkoutStopwatch } from "../components/workoutStopwatch.js";
 import { BACK_GLYPH, backLinkHtml } from "../components/backLink.js";
 
@@ -183,12 +171,6 @@ export async function startWorkout(workoutId, options) {
     // the given exercise. Typed values come back from the drafts.
     function reopen(exerciseId) {
         startWorkout(workout.id, { exerciseId, onComplete });
-    }
-
-    // Today's exercises or their order aren't the workout's own.
-    function changedFromWorkout(ids) {
-        const live = loadLiveExercises(workout.id);
-        return live !== null && ids.join(",") !== live.workoutIds.join(",");
     }
 
     function saveTodaysList() {
@@ -379,7 +361,7 @@ export async function startWorkout(workoutId, options) {
             navCounter.hidden = true;
             renderFinishReview(previewArea, workout, {
                 statsTarget: reviewStats,
-                onFinish: function() { commitFinish(); },
+                onFinish: function() { finishWorkout(workout, cards, scheduledWorkoutId, onComplete); },
                 onExerciseClick: function(exercise) {
                     const idx = workout.exercises.indexOf(exercise);
                     if (idx >= 0) setActive(idx);
@@ -564,7 +546,7 @@ export async function startWorkout(workoutId, options) {
         });
     }
 
-    restoreDrafts();
+    restoreDrafts(workout);
     // Asked for (a reload's page, or reopen); else resuming lands on the
     // exercise logged last (components/resumeWorkout.js), a fresh start on the first.
     const openOn = options && options.exerciseId != null ? options.exerciseId : lastLoggedExerciseId(resumedSets);
@@ -573,108 +555,6 @@ export async function startWorkout(workoutId, options) {
     // A set being timed before a reload (setTimer.js) opens again.
     resumeSetTimer(workout.id);
     return true;
-
-    /* Typed-but-unsaved values from before a reload go into the first
-       unsaved rows of their exercise and side, adding rows if needed. */
-    function restoreDrafts() {
-        const drafts = loadDrafts(workout.id);
-        workout.exercises.forEach(function(exercise, i) {
-            const bySide = drafts[exercise.id];
-            if (!bySide) return;
-            const container = document.getElementById("sets-" + i);
-            const unsavedRows = key => Array.from(container.querySelectorAll(".set-input-row"))
-                .filter(r => !r._savedSet && sideKey(r.dataset.side) === key);
-            for (const key of Object.keys(bySide)) {
-                const list = bySide[key];
-                while (unsavedRows(key).length < list.length) {
-                    if (exercise.unilateral === true) {
-                        container.appendChild(createInputRow(workout, exercise, i, "LEFT"));
-                        container.appendChild(createInputRow(workout, exercise, i, "RIGHT"));
-                    } else {
-                        container.appendChild(createInputRow(workout, exercise, i, null));
-                    }
-                }
-                updateHeaderVisibility(i);
-                renumberSetRows(i, exercise);
-                const rows = unsavedRows(key);
-                list.forEach((d, k) => rows[k]._applyDraft(d));
-            }
-        });
-    }
-
-    /* Exercises added, replaced or removed today: ask whether that was for
-       today only or the workout from now on. "none" when nothing changed,
-       null for Cancel, otherwise "today" or "update". */
-    async function askAboutChanges(ids) {
-        if (!changedFromWorkout(ids)) return "none";
-        return showChoiceModal(
-            `You changed the exercises in ${workout.name} today. Keep the changes for today only, or update ${workout.name} from now on?`,
-            [
-                { label: "Today only", value: "today" },
-                { label: `Update ${workout.name}`, value: "update" }
-            ]);
-    }
-
-    async function commitFinish() {
-        /* Sets show logged before the server has them (setInputRow.js):
-           wait for any still on their way, and don't finish without one
-           that failed. */
-        await settleSaves();
-        if (cards.querySelector(".set-input-row.save-failed")) {
-            await showNoticeModal("A set didn't save. Tap ↻ on it to try again, then finish.");
-            return;
-        }
-        const ids = workout.exercises.map(e => e.id);
-        // Either answer finishes; Cancel stays on the review.
-        const choice = await askAboutChanges(ids);
-        if (choice === null) return;
-        if (state.currentSessionId === null) {
-            // Nothing logged, so nothing to save as a session, but the
-            // changes can still go into the workout.
-            if (choice === "update") {
-                try {
-                    await setWorkoutExerciseList(workout.id, ids);
-                } catch (e) {
-                    await showNoticeModal(`Couldn't update ${workout.name}. Check your connection and try again.`);
-                    return;
-                }
-            }
-            clearStartedWorkout();
-            endLocalWorkout();
-            onComplete();
-            return;
-        }
-        const sessionId = state.currentSessionId;
-        const sessionDate = state.currentSessionDate;
-        let exact = null;
-        if (choice !== "none") {
-            exact = { exerciseIds: ids, updateWorkout: choice === "update" };
-        } else if (loadLiveExercises(workout.id)) {
-            // Changed and changed back (e.g. dragged away and back again):
-            // the workout's own list, so nothing to ask.
-            exact = { exerciseIds: ids, updateWorkout: false };
-        }
-        try {
-            // One request: the session and the calendar (the plan it was
-            // started from, the day's plan, or a new Done entry).
-            await finishSession(sessionId, ids, undefined, exact, scheduledWorkoutId);
-        } catch (e) {
-            // Keep the session in progress (resumable) and stay on the preview.
-            await showNoticeModal("Couldn't finish the workout. Check your connection and try again.");
-            return;
-        }
-        clearCurrentSession();
-        endLocalWorkout();
-        // After the last change Finish makes: Home is ready by Back.
-        warmHome();
-        // done=1: a reload comes back to this same just-finished summary.
-        const route = `${sessionSummaryRoute(workout.id, sessionId, sessionDate)}&done=1`;
-        setRoute(route);
-        await renderWorkoutSummary(workout, sessionId, sessionDate, {
-            onBack: onComplete,
-            reopen: function() { return viewSessionSummary(workout.id, sessionId, sessionDate, onComplete, route); }
-        });
-    }
 }
 
 /* Discards the workout in progress (the live workout's ⋮, and the ⋮ of
@@ -701,13 +581,30 @@ export async function discardOpenWorkout() {
     return true;
 }
 
-// What the phone keeps for a workout in progress, once it ends (finished,
-// discarded, or left with nothing logged): the typed sets and the list,
-// the rest and set timers; the tab bar comes back. The session itself is
-// the caller's to clear.
-function endLocalWorkout() {
-    clearDrafts();
-    stopRest();
-    clearSetTimer();
-    setNavVisible(true);
+/* Typed-but-unsaved values from before a reload go into the first
+   unsaved rows of their exercise and side, adding rows if needed. */
+function restoreDrafts(workout) {
+    const drafts = loadDrafts(workout.id);
+    workout.exercises.forEach(function(exercise, i) {
+        const bySide = drafts[exercise.id];
+        if (!bySide) return;
+        const container = document.getElementById("sets-" + i);
+        const unsavedRows = key => Array.from(container.querySelectorAll(".set-input-row"))
+            .filter(r => !r._savedSet && sideKey(r.dataset.side) === key);
+        for (const key of Object.keys(bySide)) {
+            const list = bySide[key];
+            while (unsavedRows(key).length < list.length) {
+                if (exercise.unilateral === true) {
+                    container.appendChild(createInputRow(workout, exercise, i, "LEFT"));
+                    container.appendChild(createInputRow(workout, exercise, i, "RIGHT"));
+                } else {
+                    container.appendChild(createInputRow(workout, exercise, i, null));
+                }
+            }
+            updateHeaderVisibility(i);
+            renumberSetRows(i, exercise);
+            const rows = unsavedRows(key);
+            list.forEach((d, k) => rows[k]._applyDraft(d));
+        }
+    });
 }

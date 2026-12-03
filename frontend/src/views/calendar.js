@@ -20,7 +20,8 @@ import {
     updateSchedule,
     deleteSchedule,
     deleteSession,
-    fetchSessionSets
+    fetchSessionSets,
+    ApiError
 } from "../api.js";
 import { state, findWorkout } from "../state.js";
 import { setRoute } from "../router.js";
@@ -596,12 +597,9 @@ async function deleteScheduleAction(schedule, dayIso) {
         if (deletesSession) {
             // The server undoes the calendar entry with the session (a
             // repeating plan's day back to planned, any other entry gone),
-            // so there's nothing more to delete here.
-            const sessionResp = await deleteSession(schedule.sessionId);
-            if (!sessionResp.ok) {
-                showErrorBanner("Couldn't delete this session. Please try again.");
-                return;
-            }
+            // so there's nothing more to delete here. Already gone (404)
+            // counts as deleted.
+            await deleteSession(schedule.sessionId);
             redraw(dayIso);
             return;
         }
@@ -612,7 +610,9 @@ async function deleteScheduleAction(schedule, dayIso) {
             return;
         }
     } catch (e) {
-        showErrorBanner("Couldn't reach the server.");
+        showErrorBanner(e instanceof ApiError
+            ? "Couldn't delete this session. Please try again."
+            : "Couldn't reach the server.");
         return;
     }
     redraw(dayIso);

@@ -1,6 +1,5 @@
 import { findWorkout, state, clearCurrentSession } from "../state.js";
 import {
-    assertGone,
     fetchSessionExercises,
     fetchSessionSets,
     fetchLastSets,
@@ -227,7 +226,7 @@ export async function renderWorkoutSummary(workout, sessionId, sessionDate, opti
                     `Delete the session${when}? Its sets are removed permanently.`, "Delete");
                 if (!confirmed) return;
                 try {
-                    assertGone(await deleteSession(sessionId));
+                    await deleteSession(sessionId);
                 } catch (e) {
                     await showNoticeModal("Couldn't delete it. Check your connection and try again.");
                     return;

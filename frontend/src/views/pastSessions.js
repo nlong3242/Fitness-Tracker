@@ -1,5 +1,5 @@
 import { state, findWorkout, clearCurrentSession } from "../state.js";
-import { fetchSessionsPage, deleteSession, assertGone } from "../api.js";
+import { fetchSessionsPage, deleteSession } from "../api.js";
 import { formatSessionDate, formatDuration, escapeHtml, formatCount } from "../utils/format.js";
 import { STOPWATCH_ICON } from "../components/restTimer.js";
 import { clearNavGuard } from "../components/bottomNav.js";
@@ -106,7 +106,7 @@ export async function viewPastSessions(workoutId, onBack) {
         );
         if (!confirmed) return;
         try {
-            assertGone(await deleteSession(session.id));
+            await deleteSession(session.id);
         } catch (e) {
             await showNoticeModal("Couldn't delete it. Check your connection and try again.");
             return;

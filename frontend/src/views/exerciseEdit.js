@@ -59,10 +59,9 @@ export function renderExerciseEditPage(exercise, opts) {
     };
 
     form.onSave = async function(data) {
-        const response = workout
-            ? await updateWorkoutExercise(workout.id, exercise.id, data)
-            : await updateExercise(exercise.id, data);
-        if (!response.ok) throw new Error(String(response.status));
+        // A failure throws, and the form says so.
+        if (workout) await updateWorkoutExercise(workout.id, exercise.id, data);
+        else await updateExercise(exercise.id, data);
         let saved;
         try {
             saved = await fetchExercise(exercise.id);

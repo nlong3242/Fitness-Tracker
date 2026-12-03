@@ -1,6 +1,6 @@
 import { state, clearCurrentSession, findWorkout } from "./state.js";
 import { showChoiceModal } from "./components/modals.js";
-import { createSession, deleteSession, ApiError, assertGone } from "./api.js";
+import { createSession, deleteSession, ApiError } from "./api.js";
 import { syncFocus } from "./utils/focus.js";
 import { remindIdle } from "./utils/reminders.js";
 import { todayIso } from "./utils/dates.js";
@@ -131,7 +131,7 @@ async function resolveOtherInProgress(other, create) {
         { label: "Discard it & log here", value: "discard" }
     ]);
     if (choice === "discard") {
-        assertGone(await deleteSession(other.id));
+        await deleteSession(other.id);
         return create();
     }
     if (choice === "go" && otherWorkout) {
@@ -151,6 +151,8 @@ async function resolveOtherInProgress(other, create) {
     throw new Error("Another workout is in progress");
 }
 
+/* With nothing logged any more, the session goes. Throws (and keeps it,
+   here and on the server) if the delete fails; already gone counts. */
 export async function maybeCleanupOrphanSession(workout) {
     const hasAnySets = workout.exercises.some(ex => ex.sets && ex.sets.length > 0);
     if (!hasAnySets && state.currentSessionId !== null) {
@@ -171,7 +173,7 @@ export async function maybeCleanupOrphanSession(workout) {
    workout is never silently left half-discarded. */
 export async function abandonSession() {
     if (state.currentSessionId !== null) {
-        assertGone(await deleteSession(state.currentSessionId));
+        await deleteSession(state.currentSessionId);
         clearCurrentSession();
     }
 }

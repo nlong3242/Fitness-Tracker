@@ -2,8 +2,6 @@ import { state, clearCurrentSession } from "../state.js";
 import { getStartedWorkoutId, clearStartedWorkout } from "../session.js";
 import { clearDrafts } from "../drafts.js";
 import {
-    assertGone,
-    assertOk,
     createWorkout,
     deleteWorkout,
     fetchWorkouts,
@@ -260,7 +258,7 @@ async function removeWorkout(workout) {
     const confirmed = await showConfirmModal(`Delete workout "${workout.name}"?`, "Delete");
     if (!confirmed) return;
     try {
-        assertGone(await deleteWorkout(workout.id));
+        await deleteWorkout(workout.id);
     } catch (e) {
         await showNoticeModal("Couldn't delete it. Check your connection and try again.");
         return;
@@ -497,13 +495,21 @@ export function renderCreateWorkoutPage(initialState, options) {
             return;
         }
         saveBtn.disabled = true;
-        const newWorkout = await createWorkout({ name: name, type: draft.type || UNCATEGORISED });
+        let newWorkout;
+        try {
+            newWorkout = await createWorkout({ name: name, type: draft.type || UNCATEGORISED });
+        } catch (e) {
+            // Nothing was made: the draft stays, to save again.
+            await showNoticeModal("Couldn't save. Check your connection and try again.");
+            saveBtn.disabled = false;
+            return;
+        }
         // The workout is made by now: one that didn't link is said, and
         // the workout opens with the ones that did.
         let missed = 0;
         for (const exercise of draft.pendingExercises) {
             try {
-                assertOk(await linkExerciseToWorkout(newWorkout.id, exercise.id));
+                await linkExerciseToWorkout(newWorkout.id, exercise.id);
             } catch (e) {
                 missed++;
             }

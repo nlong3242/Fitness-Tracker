@@ -240,6 +240,12 @@ async function requestOk(method, path, body) {
     return response;
 }
 
+// For a delete: one that's already gone (404: deleted on another device,
+// say) counts as deleted, as that's what was wanted. Throws otherwise.
+async function requestGone(method, path) {
+    assertGone(await request(method, path));
+}
+
 // --- Workouts ---
 
 export function fetchWorkouts() {
@@ -256,7 +262,7 @@ export function updateWorkout(workoutId, data) {
 }
 
 export function deleteWorkout(workoutId) {
-    return request("DELETE", `/workouts/${workoutId}`);
+    return requestGone("DELETE", `/workouts/${workoutId}`);
 }
 
 // --- Workout exercises ---
@@ -270,24 +276,26 @@ export function keptWorkoutExercises(workoutId) {
     return keptAnswer(`/workouts/${workoutId}/exercises`);
 }
 
+// These throw ApiError on a failure, as requestJson does.
 export function linkExerciseToWorkout(workoutId, exerciseId) {
-    return request("POST", `/workouts/${workoutId}/exercises/${exerciseId}/link`);
+    return requestOk("POST", `/workouts/${workoutId}/exercises/${exerciseId}/link`);
 }
 
 export function updateWorkoutExercise(workoutId, exerciseId, data) {
-    return request("PUT", `/workouts/${workoutId}/exercises/${exerciseId}`, data);
+    return requestOk("PUT", `/workouts/${workoutId}/exercises/${exerciseId}`, data);
 }
 
+// One that's already off the workout (404) counts as removed.
 export function removeWorkoutExercise(workoutId, exerciseId) {
-    return request("DELETE", `/workouts/${workoutId}/exercises/${exerciseId}`);
+    return requestGone("DELETE", `/workouts/${workoutId}/exercises/${exerciseId}`);
 }
 
 export function replaceWorkoutExercise(workoutId, exerciseId, replacementId) {
-    return request("PUT", `/workouts/${workoutId}/exercises/${exerciseId}/replace/${replacementId}`);
+    return requestOk("PUT", `/workouts/${workoutId}/exercises/${exerciseId}/replace/${replacementId}`);
 }
 
 export function reorderWorkoutExercises(workoutId, orderedExerciseIds) {
-    return request("PATCH", `/workouts/${workoutId}/exercises/order`, { orderedExerciseIds });
+    return requestOk("PATCH", `/workouts/${workoutId}/exercises/order`, { orderedExerciseIds });
 }
 
 /* The last time an exercise was done in any workout:
@@ -379,7 +387,7 @@ export async function createSession(workoutId, startedAt, planId) {
 }
 
 export function deleteSession(sessionId) {
-    return request("DELETE", `/sessions/${sessionId}`);
+    return requestGone("DELETE", `/sessions/${sessionId}`);
 }
 
 // finishedAt (optional, ms timestamp): when the workout ended; now if not
@@ -555,14 +563,14 @@ export function keptRepeat(workoutId, today) {
     return keptAnswer(`/workouts/${workoutId}/repeat?today=${today}`);
 }
 
-// Returns the raw response, like the schedule calls above.
+// Returns the raw response, like the schedule calls above (stopRepeat doesn't).
 export function saveRepeat(workoutId, data, today) {
     return request("PUT", `/workouts/${workoutId}/repeat?today=${today}`, data);
 }
 
 // Nothing planned from today on; finished and skipped days stay.
 export function stopRepeat(workoutId, today) {
-    return request("DELETE", `/workouts/${workoutId}/repeat?today=${today}`);
+    return requestOk("DELETE", `/workouts/${workoutId}/repeat?today=${today}`);
 }
 
 // --- Sets ---
@@ -701,12 +709,13 @@ export function createExercise(data) {
     return requestJson("POST", "/exercises", data);
 }
 
+// Throws ApiError on a failure; a delete that's already gone (404) is done.
 export function updateExercise(exerciseId, data) {
-    return request("PUT", `/exercises/${exerciseId}`, data);
+    return requestOk("PUT", `/exercises/${exerciseId}`, data);
 }
 
 export function deleteExercise(exerciseId) {
-    return request("DELETE", `/exercises/${exerciseId}`);
+    return requestGone("DELETE", `/exercises/${exerciseId}`);
 }
 
 // A Custom copy of a built-in exercise; it takes over from it (workouts,

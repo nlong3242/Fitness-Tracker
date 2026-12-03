@@ -1,5 +1,4 @@
 import {
-    assertOk,
     fetchExercises,
     fetchWorkoutExercises,
     linkExerciseToWorkout,
@@ -260,7 +259,7 @@ export async function addExercise(workoutId, onDone) {
             let missed = 0;
             for (const ex of selected) {
                 try {
-                    assertOk(await linkExerciseToWorkout(workout.id, ex.id));
+                    await linkExerciseToWorkout(workout.id, ex.id);
                 } catch (e) {
                     missed++;
                 }
@@ -285,8 +284,11 @@ export async function replaceExercise(workoutId, exercise) {
         confirmLabel: () => "Replace",
         onCancel: function() { viewWorkout(workoutId); },
         onConfirm: async function(selected) {
-            const resp = await replaceWorkoutExercise(workout.id, exercise.id, selected[0].id);
-            if (!resp.ok) await showNoticeModal("Couldn't replace the exercise.");
+            try {
+                await replaceWorkoutExercise(workout.id, exercise.id, selected[0].id);
+            } catch (e) {
+                await showNoticeModal("Couldn't replace the exercise. Check your connection and try again.");
+            }
             viewWorkout(workoutId);
         }
     });

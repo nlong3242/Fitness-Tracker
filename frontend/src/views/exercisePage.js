@@ -1,4 +1,4 @@
-import { deleteExercise, assertGone } from "../api.js";
+import { deleteExercise } from "../api.js";
 import { resetExercise } from "../components/resetExercise.js";
 import { createMoreButton } from "../components/actionMenu.js";
 import { clearNavGuard } from "../components/bottomNav.js";
@@ -120,7 +120,7 @@ function exerciseMenu(exercise, opts) {
 async function removeExercise(exercise, opts) {
     if (!(await showConfirmModal(`Delete "${exercise.name}" permanently?`, "Delete"))) return;
     try {
-        assertGone(await deleteExercise(exercise.id));
+        await deleteExercise(exercise.id);
     } catch (e) {
         await showNoticeModal("Couldn't delete it. Check your connection and try again.");
         return;

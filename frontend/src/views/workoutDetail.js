@@ -153,9 +153,10 @@ export async function viewWorkout(workoutId, options) {
     // Off this workout only; the exercise stays in the library.
     async function removeFromWorkout(exercise) {
         if (!(await showConfirmModal(`Remove "${exercise.name}" from "${workout.name}"?`, "Remove"))) return;
-        const resp = await removeWorkoutExercise(workout.id, exercise.id);
-        if (!resp.ok) {
-            await showNoticeModal("Couldn't remove the exercise.");
+        try {
+            await removeWorkoutExercise(workout.id, exercise.id);
+        } catch (e) {
+            await showNoticeModal("Couldn't remove the exercise. Check your connection and try again.");
             return;
         }
         workout.exercises = workout.exercises.filter(e => e.id !== exercise.id);
@@ -212,12 +213,13 @@ export async function viewWorkout(workoutId, options) {
                         workout.exercises.splice(to, 0, moved);
                         rebuildExerciseList();
                         const orderedExerciseIds = workout.exercises.map(e => e.id);
-                        const resp = await reorderWorkoutExercises(workout.id, orderedExerciseIds);
-                        if (!resp.ok) {
+                        try {
+                            await reorderWorkoutExercises(workout.id, orderedExerciseIds);
+                        } catch (e) {
                             const [back] = workout.exercises.splice(to, 1);
                             workout.exercises.splice(from, 0, back);
-                            rebuildExerciseList();
-                            await showNoticeModal("Couldn't save the new order.");
+                            if (list.isConnected) rebuildExerciseList();
+                            await showNoticeModal("Couldn't save the new order. Check your connection and try again.");
                         }
                     }
                 });
@@ -351,11 +353,9 @@ export function repeatMenuItems(workout, rule, today, after) {
             "Stop"
         );
         if (!confirmed) return;
-        let stopped = false;
         try {
-            stopped = (await stopRepeat(workout.id, today)).ok;
-        } catch (e) { /* says so below */ }
-        if (!stopped) {
+            await stopRepeat(workout.id, today);
+        } catch (e) {
             await showNoticeModal("Couldn't stop repeating. Check your connection and try again.");
             return;
         }

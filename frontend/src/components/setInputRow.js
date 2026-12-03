@@ -553,12 +553,16 @@ export function createInputRow(workout, exercise, exerciseIndex, side, savedSet)
             const idx = exercise.sets.indexOf(saved);
             if (idx >= 0) exercise.sets.splice(idx, 1);
             clearFailed();
-            if (!isPast) await maybeCleanupOrphanSession(workout);
         } catch (e) {
             row._savedSet = saved;
             // persist re-decides on retry: still incomplete → delete again,
             // refilled meanwhile → update the set instead.
             setFailed("Not deleted", persist);
+            onInputChange();
+            return;
+        }
+        if (!isPast) {
+            try { await maybeCleanupOrphanSession(workout); } catch (e) { /* the session just stays */ }
         }
         onInputChange();
     }
@@ -595,7 +599,9 @@ export function createInputRow(workout, exercise, exerciseIndex, side, savedSet)
 
     async function afterRowsRemoved() {
         saveDraft();
-        if (!isPast) await maybeCleanupOrphanSession(workout);
+        if (!isPast) {
+            try { await maybeCleanupOrphanSession(workout); } catch (e) { /* the session just stays */ }
+        }
         updateHeaderVisibility(exerciseIndex);
         renumberSetRows(exerciseIndex, exercise);
     }

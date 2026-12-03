@@ -76,7 +76,7 @@ run({ prefix: "finrev", workoutName: "Fin Day", exercises: 2 }, "#/workouts", as
     check("Back says the last exercise; no ‹ Home", v.back === names[1] && v.home === "none", JSON.stringify(v));
     check("title: Finish Fin Day?", v.title === "Finish Fin Day?", v.title);
     check("totals: 2 sets, 13 reps, 830 kg, 1 of 2", v.stats.join("|") === "2|13|830kg|1of 2", v.stats.join("|"));
-    check("a row with its sets and best", v.rows[0].name === names[0] && v.rows[0].count === "2 sets" && v.rows[0].sub === "Best 70 × 5",
+    check("a row with its sets and best", v.rows[0].name === names[0] && v.rows[0].count === "2 sets" && v.rows[0].sub === "Best 70 kg × 5",
         JSON.stringify(v.rows[0]));
     check("no sets: faded, left out", v.rows[1].none && v.rows[1].sub === "No sets, left out" && v.rows[1].count === "",
         JSON.stringify(v.rows[1]));

@@ -72,7 +72,7 @@ export function renderFinishReview(target, workout, { onExerciseClick, onFinish,
 }
 
 /* Its best set, by what it logs: the heaviest (then most reps) as
-   "85 × 6", "12 reps" with no weight (either with " · RIR 2" when recorded), the longest time or distance, and
+   "85 kg × 6", "12 reps" with no weight (either with " · RIR 2" when recorded), the longest time or distance, and
    for a carry the heaviest (then longest) as "100 kg × 40 m", and for a
    hold the heaviest (then longest) as "20 kg × 0:45". */
 function bestOf(exercise) {
@@ -96,6 +96,5 @@ function bestOf(exercise) {
         return formatDuration(Math.max(...s.map(x => x.durationSeconds || 0)));
     }
     const best = s.reduce((a, b) => (b.weight > a.weight || (b.weight === a.weight && b.reps > a.reps)) ? b : a);
-    const rir = best.rir != null ? ` · RIR ${best.rir}` : "";
-    return (best.weight > 0 ? `${formatDecimal(best.weight)} × ${best.reps}` : `${best.reps} reps`) + rir;
+    return setText(best, exercise.logType || "WEIGHT_REPS", { rir: true });
 }

@@ -85,7 +85,7 @@ run({ prefix: "rir", workoutName: "RIR Day", exercises: 1 }, "#/workouts", async
     await page.waitForSelector("#summary-finish-btn");
     await t.settle();
     const best = await page.$eval(".finish-row-sub", e => e.textContent.trim());
-    check("review: Best 85 × 5 · RIR 4", best === "Best 85 × 5 · RIR 4", best);
+    check("review: Best 85 kg × 5 · RIR 4", best === "Best 85 kg × 5 · RIR 4", best);
 
     // The summary: a RIR column, – for none
     await page.click("#summary-finish-btn");

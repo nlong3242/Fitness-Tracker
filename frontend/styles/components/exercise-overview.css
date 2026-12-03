@@ -205,5 +205,5 @@
     border-radius: 50%;
     background-color: var(--accent-pink-light);
     color: var(--accent-pink-deep);
-    box-shadow: 0 0 0 1.5px rgba(184, 102, 90, 0.45);
+    box-shadow: var(--ring-pink);
 }

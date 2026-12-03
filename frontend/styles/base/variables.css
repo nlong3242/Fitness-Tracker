@@ -66,8 +66,13 @@
        light pink while typing; a picked thing is lit pink. */
     --panel-soft: 0 0 0 1.5px var(--border), 0 6px 16px rgba(59, 39, 35, 0.08);
     --ring-soft: 0 0 0 1.5px var(--border), 0 2px 6px rgba(59, 39, 35, 0.06);
+    --ring-pink: 0 0 0 1.5px rgba(184, 102, 90, 0.45);         /* a thin pink ring: outlined pink buttons, picked pills */
+    --ring-pink-strong: 0 0 0 1.5px rgba(184, 102, 90, 0.55);  /* the same, a little stronger */
+    --sheet-shadow: 0 0 0 1.5px var(--border), 0 -8px 28px rgba(59, 39, 35, 0.16); /* a panel up from the bottom */
     --glow-warm: 0 0 0 2px #E6D3C2, 0 0 10px 1px rgba(205, 174, 158, 0.35);
     --glow-pink: 0 0 0 2.5px var(--accent-pink-deep), 0 0 14px 2px rgba(184, 102, 90, 0.3);
+    --glow-green: 0 0 0 2px #A9CC97, 0 0 12px 1px rgba(141, 178, 122, 0.4);   /* saved, done */
+    --glow-red: 0 0 0 2.5px var(--danger), 0 0 14px 2px rgba(196, 81, 63, 0.3);  /* didn't save */
     --lit-pink: 0 0 0 2px var(--accent-pink-deep), 0 0 10px 1px rgba(184, 102, 90, 0.22);
     --soft-btn-shadow: 0 4px 12px rgba(184, 102, 90, 0.18), 0 1px 3px rgba(59, 39, 35, 0.06);
 

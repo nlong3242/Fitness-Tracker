@@ -714,14 +714,6 @@
    top, the pills, the boxes and the Prev/Next bar, 12px between the parts,
    and two corner sizes: 20px for panels, 14px for what's inside them.
    The same cards show when editing a finished workout. */
-.exercise-card,
-#live-head {
-    --glow-warm: 0 0 0 2px #E6D3C2, 0 0 10px 1px rgba(205, 174, 158, 0.35);
-    --glow-green: 0 0 0 2px #A9CC97, 0 0 12px 1px rgba(141, 178, 122, 0.4);
-    --glow-pink: 0 0 0 2.5px var(--accent-pink-deep), 0 0 14px 2px rgba(184, 102, 90, 0.3);
-    --glow-red: 0 0 0 2.5px var(--danger), 0 0 14px 2px rgba(196, 81, 63, 0.3);
-    --panel-soft: 0 0 0 1.5px var(--border), 0 6px 16px rgba(59, 39, 35, 0.08);
-}
 
 /* The panels: the sets and Notes. */
 .exercise-card .exercise-card-head {
@@ -883,8 +875,6 @@
 /* Prev / Next: a rounded card floating just above the bottom edge, on the
    same left edge as the rest; the Rest pill glows like the boxes. */
 #exercise-nav-row {
-    --glow-warm: 0 0 0 2px #E6D3C2, 0 0 10px 1px rgba(205, 174, 158, 0.35);
-    --glow-green: 0 0 0 2px #A9CC97, 0 0 12px 1px rgba(141, 178, 122, 0.4);
     left: max(20px, env(safe-area-inset-left));
     right: max(20px, env(safe-area-inset-right));
     bottom: calc(var(--nav-height) + max(10px, env(safe-area-inset-bottom) - 14px));

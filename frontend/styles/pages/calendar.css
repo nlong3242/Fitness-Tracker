@@ -455,7 +455,7 @@
     border: none;
     background: var(--accent-pink-light);
     color: var(--accent-pink-deep);
-    box-shadow: 0 0 0 1.5px rgba(184, 102, 90, 0.55);
+    box-shadow: var(--ring-pink-strong);
 }
 
 .schedule-dot,
@@ -482,5 +482,5 @@
     border: none;
     border-radius: 16px;
     background-color: rgba(255, 250, 242, 0.55);
-    box-shadow: 0 0 0 1.5px rgba(184, 102, 90, 0.45);
+    box-shadow: var(--ring-pink);
 }

@@ -353,13 +353,6 @@
     background-color: var(--action);
 }
 
-.home-card-btn.live::before {
-    content: "";
-    display: inline-block;
-    margin-right: 12px;
-    vertical-align: 1px;
-}
-
 /* Inline buttons inside the small line: "+1 more ›" and "✓ … done
    earlier ›" — text, not boxes. */
 .home-card-more,
@@ -908,7 +901,7 @@
 .home-tile-btn:active {
     border: none;
     border-radius: 999px;
-    box-shadow: 0 0 0 1.5px rgba(184, 102, 90, 0.45);
+    box-shadow: var(--ring-pink);
 }
 
 .home-tile-btn.save {
@@ -934,7 +927,7 @@
 .home-steps-streak {
     border: none;
     border-radius: 12px;
-    box-shadow: 0 0 0 1.5px rgba(184, 102, 90, 0.45);
+    box-shadow: var(--ring-pink);
 }
 
 .home-steps-streak.none {
@@ -959,7 +952,7 @@
 .home-day.planned .home-day-box {
     background-color: var(--accent-pink-light);
     color: var(--accent-pink-deep);
-    box-shadow: 0 0 0 1.5px rgba(184, 102, 90, 0.55);
+    box-shadow: var(--ring-pink-strong);
 }
 
 .home-day.skipped .home-day-box {

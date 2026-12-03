@@ -12,13 +12,9 @@
 }
 
 .sheet.sch-sheet {
-    --glow-warm: 0 0 0 2px #E6D3C2, 0 0 10px 1px rgba(205, 174, 158, 0.35);
-    --glow-pink: 0 0 0 2.5px var(--accent-pink-deep), 0 0 14px 2px rgba(184, 102, 90, 0.3);
-    --lit: 0 0 0 2px var(--accent-pink-deep), 0 0 10px 1px rgba(184, 102, 90, 0.22);
-    --ring: 0 0 0 1.5px var(--border), 0 2px 6px rgba(59, 39, 35, 0.06);
     border: none;
     border-radius: 24px 24px 0 0;
-    box-shadow: 0 0 0 1.5px var(--border), 0 -8px 28px rgba(59, 39, 35, 0.16);
+    box-shadow: var(--sheet-shadow);
 }
 
 .sch-sheet .sheet-title {
@@ -89,7 +85,7 @@
     border-radius: 16px;
     background: var(--surface);
     color: var(--text-primary);
-    box-shadow: var(--ring);
+    box-shadow: var(--ring-soft);
     font-family: inherit;
     transform: none;
     cursor: pointer;
@@ -111,7 +107,7 @@
 .sch-day.on:active {
     background: var(--accent-pink-light);
     color: var(--accent-pink-deep);
-    box-shadow: var(--lit);
+    box-shadow: var(--lit-pink);
 }
 
 .sch-day.on small {
@@ -139,7 +135,7 @@
 }
 
 .sch-day.sch-more.on {
-    box-shadow: var(--lit);
+    box-shadow: var(--lit-pink);
 }
 
 /* The phone's date picker, invisible, over what opens it. */
@@ -171,7 +167,7 @@
     border-radius: 999px;
     background: var(--surface);
     color: var(--text-primary);
-    box-shadow: var(--ring);
+    box-shadow: var(--ring-soft);
     font-size: 0.95em;
     transform: none;
 }
@@ -180,7 +176,7 @@
 .sch-pill.on:active {
     background: var(--accent-pink-light);
     color: var(--accent-pink-deep);
-    box-shadow: var(--lit);
+    box-shadow: var(--lit-pink);
 }
 
 /* The days of the week: round, filled pink when on. */

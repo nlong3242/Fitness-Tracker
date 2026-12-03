@@ -82,11 +82,6 @@
     color: var(--action-text);
 }
 
-/* The range: the app's switch (components/tab-switch.css). */
-.bw-ranges {
-    margin: 12px 0 8px;
-}
-
 .bw-empty {
     color: var(--text-on-bg-muted);
     margin: 8px 2px;
@@ -184,7 +179,9 @@
     box-shadow: var(--ring-soft);
 }
 
+/* The range: the app's switch (components/tab-switch.css), as a pill. */
 .bw-ranges {
+    margin: 12px 0 8px;
     padding: 4px;
     border-radius: 999px;
 }

@@ -513,7 +513,7 @@
     border: none;
     background-color: var(--accent-pink-light);
     color: var(--accent-pink-deep);
-    box-shadow: 0 0 0 1.5px rgba(184, 102, 90, 0.55);
+    box-shadow: var(--ring-pink-strong);
 }
 
 .steps-wd.done .steps-wd-box {
@@ -580,7 +580,7 @@
 .sheet.steps-goal-sheet {
     border: none;
     border-radius: 24px 24px 0 0;
-    box-shadow: 0 0 0 1.5px var(--border), 0 -8px 28px rgba(59, 39, 35, 0.16);
+    box-shadow: var(--sheet-shadow);
 }
 
 .steps-goal-sheet .sheet-head {

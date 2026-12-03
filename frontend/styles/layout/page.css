@@ -301,7 +301,7 @@ body.swipe-left #app-scroll.swipe-back {
     color: var(--accent-pink-deep);
     border: none;
     border-radius: 16px;
-    box-shadow: 0 0 0 1.5px rgba(184, 102, 90, 0.45);
+    box-shadow: var(--ring-pink);
 }
 
 @media (hover: hover) {

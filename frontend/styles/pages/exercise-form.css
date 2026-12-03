@@ -358,12 +358,6 @@
    capsules that light up pink; Logging, the muscles with Equipment, and
    Type are each a soft panel of rows, a row's choice in pink on its right
    with a › (None, muted, until something's picked). */
-.exe-form {
-    --glow-warm: 0 0 0 2px #E6D3C2, 0 0 10px 1px rgba(205, 174, 158, 0.35);
-    --glow-pink: 0 0 0 2.5px var(--accent-pink-deep), 0 0 14px 2px rgba(184, 102, 90, 0.3);
-    --panel-soft: 0 0 0 1.5px var(--border), 0 6px 16px rgba(59, 39, 35, 0.08);
-}
-
 .exe-form #exe-name {
     height: 52px;
     padding: 0 16px;

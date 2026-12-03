@@ -95,6 +95,15 @@ li button {
     animation: live-glow 1.4s ease-in-out infinite;
 }
 
+/* On a Resume button, the light sits before the name. */
+.home-card-btn.live::before,
+.wd-start-btn.live::before {
+    content: "";
+    display: inline-block;
+    margin-right: 12px;
+    vertical-align: 1px;
+}
+
 @keyframes live-glow {
     0%, 100% {
         background-color: var(--live);

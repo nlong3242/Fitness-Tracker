@@ -10,9 +10,9 @@ run({ prefix: "wtab", workoutName: "Push Day", exercises: 2 }, "#/home", async t
 
     // Push Day finished once, Pull Day never done, Mobility empty.
     const [first] = await t.api("GET", `/workouts/${workout.id}/exercises`);
-    const done = await t.api("POST", `/workouts/${workout.id}/sessions`, {});
-    await t.api("POST", `/sessions/${done.id}/sets?exerciseId=${first.id}`, first.logType === "REPS" ? { reps: 8 } : { weight: 50, reps: 8 });
-    await t.api("POST", `/sessions/${done.id}/finish`, {});
+    const done = await t.finishedSession(workout.id, [
+        [first, first.logType === "REPS" ? { reps: 8 } : { weight: 50, reps: 8 }]
+    ]);
     const pull = await t.api("POST", "/workouts", { name: "Pull Day", type: "PULL" });
     await t.api("POST", `/workouts/${pull.id}/exercises/${first.id}/link`);
     await t.api("POST", "/workouts", { name: "Mobility" });

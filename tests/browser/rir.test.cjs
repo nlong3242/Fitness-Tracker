@@ -9,10 +9,10 @@ run({ prefix: "rir", workoutName: "RIR Day", exercises: 1 }, "#/workouts", async
     const { page, check, workout } = t;
     const [bench] = await t.api("GET", `/workouts/${workout.id}/exercises`);
     // Last time: set 1 with RIR 3, set 2 without.
-    const last = await t.api("POST", `/workouts/${workout.id}/sessions`, {});
-    await t.api("POST", `/sessions/${last.id}/sets?exerciseId=${bench.id}`, { weight: 80, reps: 5, rir: 3 });
-    await t.api("POST", `/sessions/${last.id}/sets?exerciseId=${bench.id}`, { weight: 80, reps: 5 });
-    await t.api("POST", `/sessions/${last.id}/finish`, {});
+    const last = await t.finishedSession(workout.id, [
+        [bench, { weight: 80, reps: 5, rir: 3 }],
+        [bench, { weight: 80, reps: 5 }]
+    ]);
 
     await t.startWorkout();
     await t.settle();
@@ -101,9 +101,7 @@ run({ prefix: "rir", workoutName: "RIR Day", exercises: 1 }, "#/workouts", async
     await t.shot("rir-summary");
 
     // The exercise's history
-    await page.goto(page.url().split("#")[0] + `#/exercises/${bench.id}/history`, { waitUntil: "domcontentloaded" });
-    await page.reload({ waitUntil: "domcontentloaded" });
-    await t.appStarted();
+    await t.reloadAt(`#/exercises/${bench.id}/history`);
     await page.waitForSelector(".exh-session .exh-set");
     await t.settle();
     const sets = await page.$$eval(".exh-session:first-of-type .exh-set", els => els.map(e => e.textContent.replace("★", "").replace(/\s+/g, " ").trim()));

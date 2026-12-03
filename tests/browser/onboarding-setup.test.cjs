@@ -17,8 +17,7 @@ run({ prefix: "onbsetup", workoutName: "Setup Day" }, "#/home", async t => {
         });
         const { token } = await res.json();
         await page.evaluate(tk => { localStorage.clear(); localStorage.setItem("fitness.authToken", tk); }, token);
-        await page.goto(page.url().split("#")[0] + "#/home", { waitUntil: "domcontentloaded" });
-        await page.reload({ waitUntil: "domcontentloaded" });
+        await t.reloadAt("#/home", { started: false });
         await page.waitForSelector("#setup-screen");
         await page.evaluate(() => document.fonts.ready);
         return token;
@@ -135,6 +134,7 @@ run({ prefix: "onbsetup", workoutName: "Setup Day" }, "#/home", async t => {
     check("…with the goal of 4", await t.waitFor(() => /\/ 4 /.test((document.getElementById("home-week-foot") || {}).textContent || "")),
         await text("#home-week-foot"));
     await page.reload({ waitUntil: "domcontentloaded" });
+    await t.appStarted();
     await page.waitForSelector("#home-greeting");
     await t.settle();
     check("reopened: no steps any more", !(await page.$("#setup-screen")));

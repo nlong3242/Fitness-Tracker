@@ -9,12 +9,10 @@ run({ prefix: "livenone", workoutName: "Live None", exercises: 3 }, "#/workouts"
     const { page, check, workout } = t;
     const original = (await t.api("GET", `/workouts/${workout.id}/exercises`)).map(e => e.name);
     const workoutNames = async () => (await t.api("GET", `/workouts/${workout.id}/exercises`)).map(e => e.name);
-    const titles = () => page.$$eval(".exercise-card .exercise-card-title", els => els.map(e => e.textContent));
 
     let listPuts = 0;
     page.on("request", r => { if (r.method() === "PUT" && /\/exercise-list$/.test(r.url())) listPuts++; });
 
-    const toReview = () => t.toReview();
     async function removeShowing() {
         await page.click(".exercise-card.active .exercise-card-head .more-btn");
         await page.waitForSelector(".action-menu-item.danger");
@@ -32,7 +30,7 @@ run({ prefix: "livenone", workoutName: "Live None", exercises: 3 }, "#/workouts"
     await removeShowing();
     await page.waitForFunction(() => document.querySelectorAll("#exercise-pills .exercise-pill").length === 2, { timeout: 15000 });
     await page.waitForSelector(".exercise-card.active");
-    await toReview();
+    await t.toReview();
     await page.click("#summary-finish-btn");
     await page.waitForSelector(".modal-choice");
     check("nothing logged: Finish still asks", (await page.$eval(".modal-message", e => e.textContent)).includes("changed the exercises"));
@@ -57,12 +55,12 @@ run({ prefix: "livenone", workoutName: "Live None", exercises: 3 }, "#/workouts"
 
     // 3. Next time: remove one again, Today only: the workout stays
     await t.startWorkout();
-    check("starts with the updated list", JSON.stringify(await titles()) === JSON.stringify([original[0], original[2]]),
-        (await titles()).join(", "));
+    check("starts with the updated list", JSON.stringify(await t.cardTitles()) === JSON.stringify([original[0], original[2]]),
+        (await t.cardTitles()).join(", "));
     await removeShowing();
     await page.waitForFunction(() => document.querySelectorAll("#exercise-pills .exercise-pill").length === 1, { timeout: 15000 });
     await page.waitForSelector(".exercise-card.active");
-    await toReview();
+    await t.toReview();
     const putsBefore = listPuts;
     await page.click("#summary-finish-btn");
     await page.waitForSelector(".modal-choice");
@@ -74,7 +72,7 @@ run({ prefix: "livenone", workoutName: "Live None", exercises: 3 }, "#/workouts"
 
     // 4. No changes, nothing logged: nothing is asked
     await t.startWorkout();
-    await toReview();
+    await t.toReview();
     await page.click("#summary-finish-btn");
     await closed();
     check("no changes: closes without asking", (await page.$(".modal-choice")) === null && listPuts === putsBefore);

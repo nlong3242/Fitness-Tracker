@@ -233,8 +233,7 @@ run({ prefix: "onboard", workoutName: "Onboard Day" }, "#/home", async t => {
         && !(await page.$("#auth-screen")));
 
     // 5. Log out: straight to Log in
-    await page.goto(page.url().split("#")[0] + "#/settings", { waitUntil: "domcontentloaded" });
-    await page.reload({ waitUntil: "domcontentloaded" });
+    await t.reloadAt("#/settings", { started: false });
     await t.tap("#settings-logout-btn");
     await t.tap(".modal-confirm");
     await page.waitForNavigation({ waitUntil: "domcontentloaded" }).catch(() => {});

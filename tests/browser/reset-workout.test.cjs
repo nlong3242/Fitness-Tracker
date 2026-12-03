@@ -18,9 +18,7 @@ run({ prefix: "resetwk", workoutName: "Reset Workout Test", exercises: 1 }, "#/w
     await done([70]);
 
     const openPage = async () => {
-        await page.goto(page.url().split("#")[0] + `#/workouts/${workout.id}`, { waitUntil: "domcontentloaded" });
-        await page.reload({ waitUntil: "domcontentloaded" });
-        await t.appStarted();
+        await t.reloadAt(`#/workouts/${workout.id}`);
         await page.waitForSelector(".page-top .more-btn");
         await t.settle();
     };
@@ -74,9 +72,7 @@ run({ prefix: "resetwk", workoutName: "Reset Workout Test", exercises: 1 }, "#/w
     check("its exercise stays", still.length === 1 && still[0] === bench.id);
 
     // 5. From the list's ⋮, with nothing left: says so
-    await page.goto(page.url().split("#")[0] + "#/workouts", { waitUntil: "domcontentloaded" });
-    await page.reload({ waitUntil: "domcontentloaded" });
-    await t.appStarted();
+    await t.reloadAt("#/workouts");
     await page.waitForSelector(".workout-row .more-btn");
     await t.settle();
     items = await menu(".workout-row .more-btn");

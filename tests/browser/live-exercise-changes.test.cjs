@@ -11,11 +11,8 @@ run({ prefix: "livechg", workoutName: "Live Changes", exercises: 3 }, "#/workout
     const original = (await t.api("GET", `/workouts/${workout.id}/exercises`)).map(e => e.name);
     await t.startWorkout();
 
-    const titles = () => page.$$eval(".exercise-card .exercise-card-title", els => els.map(e => e.textContent));
-    const activeTitle = () => page.$eval(".exercise-card.active .exercise-card-title", e => e.textContent);
     const pillCount = n => page.waitForFunction(
         k => document.querySelectorAll("#exercise-pills .exercise-pill").length === k, { timeout: 15000 }, n);
-    const menuLabels = () => page.$$eval(".action-menu-item", els => els.map(e => e.textContent));
     async function openMenu() {
         await page.click(".exercise-card.active .exercise-card-head .more-btn");
         await page.waitForSelector(".action-menu-item");
@@ -28,22 +25,13 @@ run({ prefix: "livechg", workoutName: "Live Changes", exercises: 3 }, "#/workout
         throw new Error(`no menu item ${label}`);
     }
     const goTo = n => t.goToPill(n);
-    const logSet = (weight, reps) => t.logSet(weight, reps);
     // The page rebuilt after a change, showing `name`.
-    const showing = name => page.waitForFunction(n => {
-        const title = document.querySelector(".exercise-card.active .exercise-card-title");
-        return title && title.textContent === n;
-    }, { timeout: 15000 }, name).then(() => t.settle());
-    const confirmText = async () => {
-        await page.waitForSelector(".modal-confirm");
-        return page.$eval(".modal-message", e => e.textContent);
-    };
 
     // 1. The ⋮ on each card: Replace and Remove
-    check("starts with the workout's 3", JSON.stringify(await titles()) === JSON.stringify(original), (await titles()).join(", "));
+    check("starts with the workout's 3", JSON.stringify(await t.cardTitles()) === JSON.stringify(original), (await t.cardTitles()).join(", "));
     await openMenu();
-    check("menu has Replace, Remove and Reset", JSON.stringify(await menuLabels()) === JSON.stringify(["Replace exercise", "Remove exercise", "Reset exercise"]),
-        (await menuLabels()).join(", "));
+    check("menu has Replace, Remove and Reset", JSON.stringify(await t.menuLabels()) === JSON.stringify(["Replace exercise", "Remove exercise", "Reset exercise"]),
+        (await t.menuLabels()).join(", "));
     await t.shot("live-changes-01-menu");
     await t.closeMenu();
 
@@ -51,31 +39,31 @@ run({ prefix: "livechg", workoutName: "Live Changes", exercises: 3 }, "#/workout
     await goTo(2);
     await openMenu();
     await choose("Remove exercise");
-    let msg = await confirmText();
+    let msg = await t.confirmText();
     check("removing asks first", msg.includes(original[1]) && !msg.includes("deleted"), msg);
     await page.click(".modal-cancel");
     await page.waitForFunction(() => !document.querySelector(".modal-cancel"));
     await t.settle();
-    check("Cancel keeps it", (await titles()).length === 3);
+    check("Cancel keeps it", (await t.cardTitles()).length === 3);
     await openMenu();
     await choose("Remove exercise");
-    await confirmText();
+    await t.confirmText();
     await page.click(".modal-confirm");
     await pillCount(2);
-    await showing(original[2]);
-    check("it's gone from today", JSON.stringify(await titles()) === JSON.stringify([original[0], original[2]]), (await titles()).join(", "));
-    check("the next one is showing", (await activeTitle()) === original[2], await activeTitle());
+    await t.showingExercise(original[2]);
+    check("it's gone from today", JSON.stringify(await t.cardTitles()) === JSON.stringify([original[0], original[2]]), (await t.cardTitles()).join(", "));
+    check("the next one is showing", (await t.activeTitle()) === original[2], await t.activeTitle());
 
     // 3. Today's list survives a reload
     await page.reload({ waitUntil: "domcontentloaded" });
     await t.appStarted();
     await page.waitForSelector(".exercise-card.active");
     await t.settle();
-    check("still removed after a reload", JSON.stringify(await titles()) === JSON.stringify([original[0], original[2]]), (await titles()).join(", "));
+    check("still removed after a reload", JSON.stringify(await t.cardTitles()) === JSON.stringify([original[0], original[2]]), (await t.cardTitles()).join(", "));
 
     // 4. Replace an exercise with a set logged: asks, deletes the set
     await goTo(1);
-    await logSet(40, 8);
+    await t.logSet(40, 8);
     const sessionId = (await t.api("GET", "/sessions/unfinished")).id;
     await openMenu();
     await choose("Replace exercise");
@@ -97,13 +85,13 @@ run({ prefix: "livechg", workoutName: "Live Changes", exercises: 3 }, "#/workout
         && dock.ticks.length === 1 && dock.ticks[0] === null, JSON.stringify(dock));
     await t.shot("live-changes-replace-bar");
     await page.click("#picker-add-btn");
-    msg = await confirmText();
+    msg = await t.confirmText();
     check("replacing asks about the logged set", msg.includes("The set you logged") && msg.includes(newName), msg);
     await t.shot("live-changes-02-replace-confirm");
     await page.click(".modal-confirm");
-    await showing(newName);
-    check("the new one takes its place", JSON.stringify(await titles()) === JSON.stringify([newName, original[2]]), (await titles()).join(", "));
-    check("and is showing", (await activeTitle()) === newName, await activeTitle());
+    await t.showingExercise(newName);
+    check("the new one takes its place", JSON.stringify(await t.cardTitles()) === JSON.stringify([newName, original[2]]), (await t.cardTitles()).join(", "));
+    check("and is showing", (await t.activeTitle()) === newName, await t.activeTitle());
     const left = await t.api("GET", `/sessions/${sessionId}/sets`).catch(() => []);
     check("the logged set is deleted", (left || []).length === 0, JSON.stringify(left));
     await t.shot("live-changes-03-replaced");
@@ -112,16 +100,16 @@ run({ prefix: "livechg", workoutName: "Live Changes", exercises: 3 }, "#/workout
     await goTo(2);
     await openMenu();
     await choose("Remove exercise");
-    await confirmText();
+    await t.confirmText();
     await page.click(".modal-confirm");
     await pillCount(1);
-    await showing(newName);
+    await t.showingExercise(newName);
     await openMenu();
-    check("last one: Replace and Reset, no Remove", JSON.stringify(await menuLabels()) === JSON.stringify(["Replace exercise", "Reset exercise"]), (await menuLabels()).join(", "));
+    check("last one: Replace and Reset, no Remove", JSON.stringify(await t.menuLabels()) === JSON.stringify(["Replace exercise", "Reset exercise"]), (await t.menuLabels()).join(", "));
     await t.closeMenu();
 
     // 6. Finish records exactly today's list; the workout stays as it was
-    await logSet(20, 10);
+    await t.logSet(20, 10);
     await t.toReview();
     let finishPosts = 0;
     const countFinish = r => { if (r.method() === "POST" && /\/sessions\/\d+\/finish$/.test(r.url())) finishPosts++; };

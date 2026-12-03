@@ -3,9 +3,8 @@
    calendar entry in one go, so the page sends just that one request, the
    entry leaves the day at once and no error shows. A planned entry's
    Delete still removes just the entry. Seeded on a past day, not today. */
-const { run } = require("./harness.cjs");
+const { run, iso } = require("./harness.cjs");
 
-const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
 run({ prefix: "caldel", workoutName: "Del Plan", exercises: 1 }, "#/home", async t => {
     const { page, check, workout } = t;
@@ -15,9 +14,7 @@ run({ prefix: "caldel", workoutName: "Del Plan", exercises: 1 }, "#/home", async
     const done = await t.api("POST", "/workouts", { name: "Del Done" });
     const ex = (await t.api("GET", `/workouts/${workout.id}/exercises`))[0];
     await t.api("POST", `/workouts/${done.id}/exercises/${ex.id}/link`);
-    const s = await t.api("POST", `/workouts/${done.id}/sessions`);
-    await t.api("POST", `/sessions/${s.id}/sets?exerciseId=${ex.id}`, { weight: 40, reps: 10 });
-    await t.api("POST", `/sessions/${s.id}/finish`);
+    const s = await t.finishedSession(done.id, [[ex, { weight: 40, reps: 10 }]]);
     await t.api("POST", "/scheduled-workouts", { date: day, workoutId: done.id, status: "COMPLETED", sessionId: s.id });
     await t.api("POST", "/scheduled-workouts", { date: day, workoutId: workout.id });
 

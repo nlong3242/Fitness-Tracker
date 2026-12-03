@@ -10,11 +10,8 @@ run({ prefix: "calfuture", workoutName: "Later Day", exercises: 1 }, "#/home", a
     const tomorrow = new Date(Date.now() + 86400000).toLocaleDateString("en-CA");
     const plan = await t.api("POST", "/scheduled-workouts", { date: tomorrow, workoutId: workout.id });
     await t.api("POST", "/scheduled-workouts", { date: today, workoutId: workout.id });
-    const base = page.url().split("#")[0];
     async function openDay(day) {
-        await page.goto(base + `#/calendar/${day}`, { waitUntil: "domcontentloaded" });
-        await page.reload({ waitUntil: "domcontentloaded" });
-        await t.appStarted();
+        await t.reloadAt(`#/calendar/${day}`);
         await page.waitForSelector(".schedule-row");
         await t.settle();
         // Start on the row; Skip and Reschedule in its ⋮ (data-actions).

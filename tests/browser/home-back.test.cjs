@@ -1,23 +1,15 @@
 /* Back to Home keeps the day that was selected (views/home.js backToHome):
    from a summary, an exercise's History tab and the Bodyweight page, and
    after a reload on the summary too. The Home tab starts on today. */
-const { run, monday } = require("./harness.cjs");
-
-function addDays(iso, n) {
-    const [y, m, d] = iso.split("-").map(Number);
-    return new Date(y, m - 1, d + n).toLocaleDateString("en-CA");
-}
+const { run, monday, addDays } = require("./harness.cjs");
 
 run({ prefix: "homeback", workoutName: "Back Day", exercises: 1 }, "#/home", async t => {
     const { page, check, workout } = t;
     const today = new Date().toLocaleDateString("en-CA");
     const lastMon = addDays(monday(), -7);
     const [bench] = await t.api("GET", `/workouts/${workout.id}/exercises`);
-    const s = await t.api("POST", `/workouts/${workout.id}/sessions`, {});
-    await t.api("POST", `/sessions/${s.id}/sets?exerciseId=${bench.id}`, { weight: 60, reps: 5 });
-    await t.api("POST", `/sessions/${s.id}/finish`, {});
+    const s = await t.finishedSession(workout.id, [[bench, { weight: 60, reps: 5 }]]);
 
-    const openHome = () => t.openHome();
     // The selected day and the week shown, once Home has its data.
     async function shown() {
         await page.waitForSelector(".home-day.in-week.selected");
@@ -48,7 +40,7 @@ run({ prefix: "homeback", workoutName: "Back Day", exercises: 1 }, "#/home", asy
     }
 
     // 1. Summary (Last session row) → Back: last week's Monday again
-    await openHome();
+    await t.openHome();
     await pickLastMonday();
     await openAndBack("#home-last-row", "#summary-back-btn");
     let v = await shown();
@@ -87,7 +79,7 @@ run({ prefix: "homeback", workoutName: "Back Day", exercises: 1 }, "#/home", asy
 
     // 6. Opening the app fresh starts on today too
     await pickLastMonday();
-    await openHome();
+    await t.openHome();
     v = await shown();
     check("opening Home fresh: today", v.selected === today, JSON.stringify(v));
 });

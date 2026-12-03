@@ -9,7 +9,6 @@ run({ prefix: "livereorder", workoutName: "Live Reorder", exercises: 3 }, "#/wor
     const original = (await t.api("GET", `/workouts/${workout.id}/exercises`)).map(e => e.name);
     const [A, B, C] = original;
     const workoutNames = async () => (await t.api("GET", `/workouts/${workout.id}/exercises`)).map(e => e.name);
-    const titles = () => page.$$eval(".exercise-card .exercise-card-title", els => els.map(e => e.textContent));
     const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
     // Long-press pill `from` (1-based) and drag it onto pill `to`.
@@ -85,19 +84,13 @@ run({ prefix: "livereorder", workoutName: "Live Reorder", exercises: 3 }, "#/wor
         await page.waitForFunction(() => !document.querySelector("#exercise-pills .dragging, #exercise-pills .drag-placeholder"));
         await t.settle();
     }
-    async function toReview() {
-        for (let i = 0; i < 6 && !(await page.$("#summary-finish-btn")); i++) {
-            await page.click("#exercise-nav-next");
-            await t.settle();
-        }
-    }
     const closed = () => page.waitForFunction(() => !document.querySelector(".exercise-card")
         && !document.getElementById("summary-finish-btn"), { timeout: 15000 });
 
     // 1. Drag the first to the end
     await t.startWorkout();
     await dragPill(1, 3);
-    check("dragged: B, C, A", same(await titles(), [B, C, A]), (await titles()).join(", "));
+    check("dragged: B, C, A", same(await t.cardTitles(), [B, C, A]), (await t.cardTitles()).join(", "));
 
     // 2. Adding an exercise keeps the new order
     await page.click(".workout-title-row .more-btn");
@@ -112,17 +105,17 @@ run({ prefix: "livereorder", workoutName: "Live Reorder", exercises: 3 }, "#/wor
     await page.waitForFunction(() => document.querySelectorAll("#exercise-pills .exercise-pill").length === 4, { timeout: 15000 });
     await page.waitForSelector(".exercise-card.active");
     await t.settle();
-    check("adding keeps the dragged order", same(await titles(), [B, C, A, D]), (await titles()).join(", "));
+    check("adding keeps the dragged order", same(await t.cardTitles(), [B, C, A, D]), (await t.cardTitles()).join(", "));
 
     // 3. So does a reload
     await page.reload({ waitUntil: "domcontentloaded" });
     await t.appStarted();
     await page.waitForSelector(".exercise-card.active");
     await t.settle();
-    check("a reload keeps it", same(await titles(), [B, C, A, D]), (await titles()).join(", "));
+    check("a reload keeps it", same(await t.cardTitles(), [B, C, A, D]), (await t.cardTitles()).join(", "));
 
     // 4. Finish → Update: the workout takes today's order (nothing logged)
-    await toReview();
+    await t.toReview();
     await page.click("#summary-finish-btn");
     await page.waitForSelector(".modal-choice");
     await page.click(".modal-choice:nth-child(2)"); // Update
@@ -132,8 +125,8 @@ run({ prefix: "livereorder", workoutName: "Live Reorder", exercises: 3 }, "#/wor
     // 5. A reorder on its own asks; Today only leaves the workout alone
     await t.startWorkout();
     await dragPill(4, 1);
-    check("dragged: D first", same(await titles(), [D, B, C, A]), (await titles()).join(", "));
-    await toReview();
+    check("dragged: D first", same(await t.cardTitles(), [D, B, C, A]), (await t.cardTitles()).join(", "));
+    await t.toReview();
     await page.click("#summary-finish-btn");
     await page.waitForSelector(".modal-choice");
     check("a reorder on its own asks", (await page.$eval(".modal-message", e => e.textContent)).includes("changed the exercises"));
@@ -144,10 +137,10 @@ run({ prefix: "livereorder", workoutName: "Live Reorder", exercises: 3 }, "#/wor
     // 6. Dragged away and back: nothing to ask
     await t.startWorkout();
     await dragPill(1, 2);
-    check("dragged away", same(await titles(), [C, B, A, D]), (await titles()).join(", "));
+    check("dragged away", same(await t.cardTitles(), [C, B, A, D]), (await t.cardTitles()).join(", "));
     await dragPill(2, 1);
-    check("and back", same(await titles(), [B, C, A, D]), (await titles()).join(", "));
-    await toReview();
+    check("and back", same(await t.cardTitles(), [B, C, A, D]), (await t.cardTitles()).join(", "));
+    await t.toReview();
     await page.click("#summary-finish-btn");
     await closed();
     check("back as it was: no question", (await page.$(".modal-choice")) === null);

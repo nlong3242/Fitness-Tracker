@@ -62,16 +62,11 @@ run({ prefix: "instant", workoutName: "Instant Day", exercises: 1, restSeconds: 
         return !!(r._savedSet && r._savedSet.id != null && !r._savedSet.pending);
     }, i);
     const restTime = () => page.$eval("#rest-timer-btn .rest-ring-time", el => el.textContent);
-    const serverSets = async () => {
-        const live = await t.api("GET", "/sessions/unfinished");
-        if (!live) return [];
-        return (await t.api("GET", `/sessions/${live.id}/sets`)).map(s => `${s.weight}x${s.reps}`);
-    };
     // The server's sets, once they're as expected (the saves take a moment).
     async function serverHas(want) {
         let got;
         for (let i = 0; i < 40; i++) {
-            got = (await serverSets()).join(",");
+            got = (await t.liveSets()).join(",");
             if (got === want) return true;
             await new Promise(r => setTimeout(r, 100));
         }
@@ -87,7 +82,7 @@ run({ prefix: "instant", workoutName: "Instant Day", exercises: 1, restSeconds: 
     check("logged at once: the row shows logged", s.saved && !s.failed, JSON.stringify(s));
     check("…still on its way (pending, no id yet)", s.pending && s.id === null, JSON.stringify(s));
     check("…rest started at the tap", (await restTime()) === "00:45" || (await restTime()) === "00:44", await restTime());
-    check("…the server doesn't have it yet", (await serverSets()).length === 0);
+    check("…the server doesn't have it yet", (await t.liveSets()).length === 0);
     await t.shot("set-instant-01-logged-at-once");
     check("once the server answers: the set has its id", await t.waitFor(() => {
         const r = document.querySelectorAll(".exercise-card.active .set-input-row")[0];
@@ -101,7 +96,7 @@ run({ prefix: "instant", workoutName: "Instant Day", exercises: 1, restSeconds: 
     await soon();
     await fillRow(1, 60, 6);
     check("a change on the way: the server ends with the new numbers, one set", (await serverHas("60x5,60x6")) === true,
-        (await serverSets()).join(","));
+        (await t.liveSets()).join(","));
     await rowHasId(1);
     s = await rowState(1);
     check("…the row logged with its id", s.saved && s.id !== null && !s.pending, JSON.stringify(s));
@@ -119,10 +114,10 @@ run({ prefix: "instant", workoutName: "Instant Day", exercises: 1, restSeconds: 
     }), JSON.stringify(await rowState(2)));
     s = await rowState(2);
     check("…says Not saved, no set kept", /Not saved/.test(s.error) && s.id === null && !s.pending, JSON.stringify(s));
-    check("…the server doesn't have it", (await serverSets()).join(",") === "60x5,60x6");
+    check("…the server doesn't have it", (await t.liveSets()).join(",") === "60x5,60x6");
     await t.shot("set-instant-02-failed");
     await page.click(".exercise-card.active .set-input-row.save-failed .set-input-retry");
-    check("↻ saves it", (await serverHas("60x5,60x6,70x3")) === true, (await serverSets()).join(","));
+    check("↻ saves it", (await serverHas("60x5,60x6,70x3")) === true, (await t.liveSets()).join(","));
     await rowHasId(2);
     s = await rowState(2);
     check("…the row logged again", s.saved && !s.failed && s.id !== null, JSON.stringify(s));
@@ -136,7 +131,7 @@ run({ prefix: "instant", workoutName: "Instant Day", exercises: 1, restSeconds: 
     check("✕ on its way: the row goes", await t.waitFor(() =>
         document.querySelectorAll(".exercise-card.active .set-input-row").length === 3, null, { timeout: 5000 }));
     check("…and the set it became is deleted on the server", (await serverHas("60x5,60x6,70x3")) === true,
-        (await serverSets()).join(","));
+        (await t.liveSets()).join(","));
 
     // 4. Finish right after logging: waits for the set and finishes with it
     const live = await t.api("GET", "/sessions/unfinished");

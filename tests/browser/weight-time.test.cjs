@@ -118,9 +118,7 @@ run({ prefix: "hold", workoutName: "Hold Day", exercises: 1 }, "#/workouts", asy
     await t.shot("weight-time-03-summary");
 
     // 7. The History tab: Best set 22.5 kg × 0:40; sets kg × time or the time alone
-    await page.goto(page.url().split("#")[0] + `#/exercises/${hold.id}/history`, { waitUntil: "domcontentloaded" });
-    await page.reload({ waitUntil: "domcontentloaded" });
-    await t.appStarted();
+    await t.reloadAt(`#/exercises/${hold.id}/history`);
     await page.waitForSelector(".exh-record");
     await t.settle();
     const rec = await page.$eval(".exh-record", e => ({

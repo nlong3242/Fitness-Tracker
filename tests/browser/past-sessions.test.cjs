@@ -21,6 +21,7 @@ run({ prefix: "past", workoutName: "Past Day", exercises: 1 }, "#/home", async t
 
     await page.evaluate(id => { location.hash = `#/workouts/${id}/sessions`; }, workout.id);
     await page.reload({ waitUntil: "domcontentloaded" });
+    await t.appStarted();
     await page.waitForSelector(".session-row");
     await t.settle();
 

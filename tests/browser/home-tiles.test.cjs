@@ -8,19 +8,13 @@
    to yesterday waits on today, "No streak yet" with none), the badge
    says Done at the goal, Connect Health asks without leaving Home, and it
    stays 168px in each. */
-const { run } = require("./harness.cjs");
+const { run, addDays } = require("./harness.cjs");
 const { installHealthStub, setStubSteps, lastDays } = require("./healthStub.cjs");
-
-function addDays(iso, n) {
-    const [y, m, d] = iso.split("-").map(Number);
-    return new Date(y, m - 1, d + n).toLocaleDateString("en-CA");
-}
 
 run({ prefix: "hometiles", workoutName: "Tile Day", exercises: 1 }, "#/home", async t => {
     const { page, check } = t;
     const today = new Date().toLocaleDateString("en-CA");
 
-    const openHome = () => t.openHome();
     const tiles = () => page.evaluate(() => {
         const box = el => { const r = el.getBoundingClientRect(); return { h: Math.round(r.height), w: Math.round(r.width), top: Math.round(r.top) }; };
         const shown = id => { const el = document.getElementById(id); return !!el && !el.hidden; };
@@ -42,7 +36,7 @@ run({ prefix: "hometiles", workoutName: "Tile Day", exercises: 1 }, "#/home", as
     const heights = [];
 
     // 1. No weigh-in yet
-    await openHome();
+    await t.openHome();
     let s = await tiles();
     heights.push(s.weight.h, s.steps.h);
     check("side by side, same size", s.weight.top === s.steps.top && s.weight.h === s.steps.h && s.weight.w === s.steps.w, JSON.stringify(s));
@@ -95,7 +89,7 @@ run({ prefix: "hometiles", workoutName: "Tile Day", exercises: 1 }, "#/home", as
 
     // 4. A week's change: the trend line fits too
     await t.api("PUT", `/bodyweight/${addDays(today, -7)}`, { weightKg: 73.1 });
-    await openHome();
+    await t.openHome();
     s = await tiles();
     heights.push(s.weight.h);
     check("a week's change shows", /0\.6 kg this week/.test(s.trend || ""), s.trend);
@@ -105,13 +99,13 @@ run({ prefix: "hometiles", workoutName: "Tile Day", exercises: 1 }, "#/home", as
     // 5. Only older weigh-ins: "2d ago", then the note
     await t.api("DELETE", `/bodyweight/${today}`);
     await t.api("PUT", `/bodyweight/${addDays(today, -2)}`, { weightKg: 72.9 });
-    await openHome();
+    await t.openHome();
     s = await tiles();
     heights.push(s.weight.h);
     check("two days old: 2d ago", s.badge === "2d ago" && s.value === "72.9", JSON.stringify(s));
     check("…with the title still in full", s.titleFits);
     await t.api("DELETE", `/bodyweight/${addDays(today, -2)}`);
-    await openHome();
+    await t.openHome();
     s = await tiles();
     heights.push(s.weight.h);
     check("a week old: Last logged note, no badge", s.badge === null && /^Last logged /.test(s.note || ""), JSON.stringify(s));
@@ -124,7 +118,7 @@ run({ prefix: "hometiles", workoutName: "Tile Day", exercises: 1 }, "#/home", as
     check("tapping the tile opens Bodyweight", await t.waitFor(() => location.hash.startsWith("#/bodyweight")), page.url());
 
     // 7. Steps: the tile opens the Steps page; Back comes Home
-    await openHome();
+    await t.openHome();
     await t.tap("#home-steps-tile .home-tile-title");
     check("tapping the Steps tile opens the Steps page", await t.waitFor(() => location.hash.startsWith("#/steps")
         && !!document.getElementById("steps-back-btn")), page.url());
@@ -152,7 +146,7 @@ run({ prefix: "hometiles", workoutName: "Tile Day", exercises: 1 }, "#/home", as
 
     // 8. A streak to yesterday, today still to go: 3, labelled "today to go"
     await installHealthStub(page, { steps: lastDays([2000, 11000, 12500, 10000, 4200]), asked: true });
-    await openHome();
+    await t.openHome();
     check("streak: the counts are in", await t.waitFor(() => document.getElementById("home-steps-value").textContent === "4,200"));
     let st = await stepsTile();
     stepHeights.push(st.h);
@@ -164,7 +158,7 @@ run({ prefix: "hometiles", workoutName: "Tile Day", exercises: 1 }, "#/home", as
 
     // 9. Today at the goal: Done
     await setStubSteps(page, lastDays([2000, 11000, 12500, 10000, 10400]));
-    await openHome();
+    await t.openHome();
     check("at the goal: the counts are in", await t.waitFor(() => document.getElementById("home-steps-value").textContent === "10,400"));
     st = await stepsTile();
     stepHeights.push(st.h);
@@ -174,7 +168,7 @@ run({ prefix: "hometiles", workoutName: "Tile Day", exercises: 1 }, "#/home", as
 
     // 9b. A run longer than the 7 days read first: read further back for the streak
     await setStubSteps(page, lastDays([500, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 10000, 2500]));
-    await openHome();
+    await t.openHome();
     check("a 10-day run: 10", await t.waitFor(() => document.getElementById("home-steps-streak-num").textContent === "10"),
         await page.$eval("#home-steps-streak", b => b.getAttribute("aria-label")));
     st = await stepsTile();
@@ -183,7 +177,7 @@ run({ prefix: "hometiles", workoutName: "Tile Day", exercises: 1 }, "#/home", as
 
     // 10. No streak, under the goal: no badge, 0 (sunk)
     await setStubSteps(page, lastDays([12000, 3000, 5000]));
-    await openHome();
+    await t.openHome();
     check("no streak: the counts are in", await t.waitFor(() => document.getElementById("home-steps-value").textContent === "5,000"));
     st = await stepsTile();
     stepHeights.push(st.h);
@@ -193,7 +187,7 @@ run({ prefix: "hometiles", workoutName: "Tile Day", exercises: 1 }, "#/home", as
 
     // 11. Not asked yet: Connect Health asks, and stays on Home
     await installHealthStub(page, { steps: lastDays([12000, 3000, 5000]), asked: false });
-    await openHome();
+    await t.openHome();
     st = await stepsTile();
     stepHeights.push(st.h);
     check("not asked: Connect Health", st.connect && st.value === "–", JSON.stringify(st));

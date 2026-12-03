@@ -11,10 +11,7 @@ run({ prefix: "setlog", workoutName: "Set Logging", exercises: 1 }, "#/workouts"
     const [bench] = await t.api("GET", `/workouts/${workout.id}/exercises`);
 
     // Last time: 80 × 5, then 85 × 4.
-    const before = await t.api("POST", `/workouts/${workout.id}/sessions`, {});
-    await t.api("POST", `/sessions/${before.id}/sets?exerciseId=${bench.id}`, { weight: 80, reps: 5 });
-    await t.api("POST", `/sessions/${before.id}/sets?exerciseId=${bench.id}`, { weight: 85, reps: 4 });
-    await t.api("POST", `/sessions/${before.id}/finish`, {});
+    await t.finishedSession(workout.id, [[bench, { weight: 80, reps: 5 }], [bench, { weight: 85, reps: 4 }]]);
 
     // Fail the next set POST on request (the "no signal" case).
     let failNextSetPost = false;
@@ -46,11 +43,6 @@ run({ prefix: "setlog", workoutName: "Set Logging", exercises: 1 }, "#/workouts"
             error: r.querySelector(".set-input-error").textContent
         };
     }));
-    const serverSets = async () => {
-        const live = await t.api("GET", "/sessions/unfinished");
-        if (!live) return [];
-        return (await t.api("GET", `/sessions/${live.id}/sets`)).map(s => `${s.weight}x${s.reps}`);
-    };
     const setRequest = method => page.waitForResponse(r => r.request().method() === method && /\/sets/.test(r.url()));
     // Types into a row's box, replacing what's there.
     const typeInto = async (i, box, text) => {
@@ -88,7 +80,7 @@ run({ prefix: "setlog", workoutName: "Set Logging", exercises: 1 }, "#/workouts"
     check("the row shows as saved", r[0].saved);
     check("weight up 2.5: green +2.5", r[0].dw === "+2.5(green)", r[0].dw);
     check("same reps: no arrow", r[0].dr === "", r[0].dr);
-    check("server has 82.5x5", JSON.stringify(await serverSets()) === JSON.stringify(["82.5x5"]), (await serverSets()).join(","));
+    check("server has 82.5x5", JSON.stringify(await t.liveSets()) === JSON.stringify(["82.5x5"]), (await t.liveSets()).join(","));
 
     // 3. Tapping "Set 02" logs last time's 85 × 4 in one go
     posted = setRequest("POST");
@@ -98,11 +90,11 @@ run({ prefix: "setlog", workoutName: "Set Logging", exercises: 1 }, "#/workouts"
     r = await readRows();
     check("filled with last time's numbers", r[1].w === "85" && r[1].r === "4", `${r[1].w}x${r[1].r}`);
     check("same as last time: no arrows", r[1].dw === "" && r[1].dr === "", `${r[1].dw}|${r[1].dr}`);
-    check("server has both sets", JSON.stringify(await serverSets()) === JSON.stringify(["82.5x5", "85x4"]), (await serverSets()).join(","));
+    check("server has both sets", JSON.stringify(await t.liveSets()) === JSON.stringify(["82.5x5", "85x4"]), (await t.liveSets()).join(","));
     // A second tap on a full row does nothing
     await (await (await rowAt(1)).$(".set-input-num")).click();
     await t.settle();
-    check("a tap on a full row adds nothing", (await serverSets()).length === 2);
+    check("a tap on a full row adds nothing", (await t.liveSets()).length === 2);
 
     // 4. Editing a saved set updates it; fewer reps: red arrow
     const put = setRequest("PUT");
@@ -112,7 +104,7 @@ run({ prefix: "setlog", workoutName: "Set Logging", exercises: 1 }, "#/workouts"
     await t.settle();
     r = await readRows();
     check("reps down 2: red -2", r[0].dr === "-2(red)", r[0].dr);
-    check("server has 82.5x3", (await serverSets())[0] === "82.5x3", (await serverSets()).join(","));
+    check("server has 82.5x3", (await t.liveSets())[0] === "82.5x3", (await t.liveSets()).join(","));
     await t.shot("set-logging-02-arrows");
 
     // 5. Emptying a box un-logs the set (the row keeps what's left); refilling logs it again
@@ -123,13 +115,13 @@ run({ prefix: "setlog", workoutName: "Set Logging", exercises: 1 }, "#/workouts"
     await t.settle();
     r = await readRows();
     check("the row stays, unsaved, with its weight", !r[1].saved && r[1].w === "85", JSON.stringify(r[1]));
-    check("server has one set", (await serverSets()).length === 1, (await serverSets()).join(","));
+    check("server has one set", (await t.liveSets()).length === 1, (await t.liveSets()).join(","));
     posted = setRequest("POST");
     await typeInto(1, ".reps-input", "6");
     await leave();
     check("refilling logs it again", (await posted).ok());
     await t.settle();
-    check("server has 85x6", JSON.stringify(await serverSets()) === JSON.stringify(["82.5x3", "85x6"]), (await serverSets()).join(","));
+    check("server has 85x6", JSON.stringify(await t.liveSets()) === JSON.stringify(["82.5x3", "85x6"]), (await t.liveSets()).join(","));
 
     // 6. Add Set: a row with no hint; a comma counts as a decimal point
     await page.click(".exercise-card.active .add-set-btn");
@@ -158,7 +150,7 @@ run({ prefix: "setlog", workoutName: "Set Logging", exercises: 1 }, "#/workouts"
     await t.settle();
     r = await readRows();
     check("the row is saved, no longer red", r[2].saved && !r[2].failed && r[2].error === "");
-    check("server has 72.5x8", (await serverSets())[2] === "72.5x8", (await serverSets()).join(","));
+    check("server has 72.5x8", (await t.liveSets())[2] === "72.5x8", (await t.liveSets()).join(","));
 
     // 8. A row's ✕ deletes its set and the row; the rest renumber
     deleted = setRequest("DELETE");
@@ -169,7 +161,7 @@ run({ prefix: "setlog", workoutName: "Set Logging", exercises: 1 }, "#/workouts"
     check("the row goes; the rest renumber", r.length === 2 && r.map(x => x.label).join(",") === "1,2",
         r.map(x => `${x.label} ${x.w}x${x.r}`).join(", "));
     check("renumbered rows compare with their new place", r[0].dw === "+5(green)" && r[0].dr === "+1(green)", `${r[0].dw}|${r[0].dr}`);
-    check("server has 85x6, 72.5x8", JSON.stringify(await serverSets()) === JSON.stringify(["85x6", "72.5x8"]), (await serverSets()).join(","));
+    check("server has 85x6, 72.5x8", JSON.stringify(await t.liveSets()) === JSON.stringify(["85x6", "72.5x8"]), (await t.liveSets()).join(","));
 
     // 9. A half-typed row survives a reload (not saved: reps missing)
     await page.click(".exercise-card.active .add-set-btn");
@@ -177,7 +169,7 @@ run({ prefix: "setlog", workoutName: "Set Logging", exercises: 1 }, "#/workouts"
     await typeInto(2, ".weight-input", "100");
     await leave();
     await t.settle();
-    check("half a set isn't saved", (await serverSets()).length === 2);
+    check("half a set isn't saved", (await t.liveSets()).length === 2);
     await page.reload({ waitUntil: "domcontentloaded" });
     await page.waitForSelector(".exercise-card.active .set-input-row");
     await t.appStarted();

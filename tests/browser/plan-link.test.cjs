@@ -8,7 +8,6 @@ run({ prefix: "planlink", workoutName: "Linked Day", exercises: 1 }, "#/home", a
     const { page, check, workout } = t;
     const today = new Date().toLocaleDateString("en-CA");
     const plan = await t.api("POST", "/scheduled-workouts", { date: today, workoutId: workout.id });
-    const base = page.url().split("#")[0];
 
     // ‹ Home, reload (as iOS does), then Resume from Home's card
     async function leaveReloadResume() {
@@ -24,9 +23,7 @@ run({ prefix: "planlink", workoutName: "Linked Day", exercises: 1 }, "#/home", a
     }
 
     // Start from today's plan in the calendar
-    await page.goto(base + `#/calendar/${today}`, { waitUntil: "domcontentloaded" });
-    await page.reload({ waitUntil: "domcontentloaded" });
-    await t.appStarted();
+    await t.reloadAt(`#/calendar/${today}`);
     await page.waitForSelector('.schedule-row [data-action="start"]:not([disabled])');
     await t.settle();
     await page.click('.schedule-row [data-action="start"]');

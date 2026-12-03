@@ -8,22 +8,18 @@ const { run } = require("./harness.cjs");
 run({ prefix: "histedit", workoutName: "History Edit", exercises: 2 }, "#/workouts", async t => {
     const { page, check, workout } = t;
     const [first, second] = await t.api("GET", `/workouts/${workout.id}/exercises`);
-    const base = page.url().split("#")[0];
 
-    const s = await t.api("POST", `/workouts/${workout.id}/sessions`, {});
-    await t.api("POST", `/sessions/${s.id}/sets?exerciseId=${first.id}`, { weight: 80, reps: 5 });
-    await t.api("POST", `/sessions/${s.id}/sets?exerciseId=${second.id}`, second.logType === "REPS" ? { reps: 10 } : { weight: 40, reps: 10 });
-    await t.api("POST", `/sessions/${s.id}/finish`, {});
+    const s = await t.finishedSession(workout.id, [
+        [first, { weight: 80, reps: 5 }],
+        [second, second.logType === "REPS" ? { reps: 10 } : { weight: 40, reps: 10 }]
+    ]);
 
     const historyHash = `#/exercises/${first.id}/history`;
     const onEditPage = () => page.$("#edit-session-back-btn").then(Boolean);
     const navHidden = () => page.evaluate(() => document.body.classList.contains("nav-hidden"));
-    const activeTitle = () => page.$eval(".exercise-card.active .exercise-card-title", e => e.textContent);
     const firstSet = () => page.$eval(".exh-session .exh-set", e => e.textContent.replace("★", "").replace(/\s+/g, " ").trim());
     const goTo = async hash => {
-        await page.goto(base + hash, { waitUntil: "domcontentloaded" });
-        await page.reload({ waitUntil: "domcontentloaded" });
-        await t.appStarted();
+        await t.reloadAt(hash);
     };
     const waitHistory = async () => {
         await page.waitForSelector(".exh-session");
@@ -53,7 +49,7 @@ run({ prefix: "histedit", workoutName: "History Edit", exercises: 2 }, "#/workou
     await t.shot("history-edit-00-history");
     await openRow();
     check("the row opens the editing page", await onEditPage());
-    check("on that exercise", (await activeTitle()) === first.name, await activeTitle());
+    check("on that exercise", (await t.activeTitle()) === first.name, await t.activeTitle());
     check("no tab bar while editing", await navHidden());
     check("its route keeps the way back", page.url().includes(`&back=exercises/${first.id}/history`), page.url());
     await t.shot("history-edit-01-editing");
@@ -72,7 +68,7 @@ run({ prefix: "histedit", workoutName: "History Edit", exercises: 2 }, "#/workou
     await t.appStarted();
     await page.waitForSelector("#edit-session-back-btn");
     await t.settle();
-    check("after a reload: still editing that exercise", (await activeTitle()) === first.name, await activeTitle());
+    check("after a reload: still editing that exercise", (await t.activeTitle()) === first.name, await t.activeTitle());
     await page.click("#edit-session-back-btn");
     await waitHistory();
     check("after a reload: Back to the History tab", page.url().endsWith(historyHash), page.url());
@@ -81,7 +77,7 @@ run({ prefix: "histedit", workoutName: "History Edit", exercises: 2 }, "#/workou
     await openRow();
     await page.click("#exercise-nav-next");
     await t.settle();
-    check("Next: the workout's other exercise", (await activeTitle()) === second.name, await activeTitle());
+    check("Next: the workout's other exercise", (await t.activeTitle()) === second.name, await t.activeTitle());
     await page.click("#exercise-nav-next");
     await page.waitForSelector(".summary-exercise-card");
     await t.settle();
@@ -112,7 +108,7 @@ run({ prefix: "histedit", workoutName: "History Edit", exercises: 2 }, "#/workou
     await goTo(workoutHistory);
     await waitHistory();
     await openRow();
-    check("from a workout: on that exercise", (await activeTitle()) === first.name, await activeTitle());
+    check("from a workout: on that exercise", (await t.activeTitle()) === first.name, await t.activeTitle());
     await changeWeight("42.5");
     await backSaving();
     await waitHistory();

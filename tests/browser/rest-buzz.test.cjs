@@ -9,7 +9,6 @@ const { run } = require("./harness.cjs");
 
 run({ prefix: "restbuzz", workoutName: "Buzz Day" }, "#/home", async t => {
     const { page, check } = t;
-    const base = page.url().split("#")[0];
 
     const restEndingIn = async ms => {
         await page.evaluate(ms => {
@@ -26,7 +25,7 @@ run({ prefix: "restbuzz", workoutName: "Buzz Day" }, "#/home", async t => {
         window.__vibrations = [];
         navigator.vibrate = pattern => { window.__vibrations.push(pattern); return true; };
     });
-    await page.goto(base + "#/home", { waitUntil: "domcontentloaded" });
+    await page.goto(t.base + "#/home", { waitUntil: "domcontentloaded" });
     await restEndingIn(1500);
     await popup();
     let vib = await page.evaluate(() => window.__vibrations);
@@ -54,7 +53,7 @@ run({ prefix: "restbuzz", workoutName: "Buzz Day" }, "#/home", async t => {
             addListener: () => ({ remove() {} })
         };
     });
-    await page.goto(base + "#/home", { waitUntil: "domcontentloaded" });
+    await page.goto(t.base + "#/home", { waitUntil: "domcontentloaded" });
     await restEndingIn(1500);
     await popup();
     const calls = await page.evaluate(() => ({ native: window.__native.filter(c => c === "Reminders.haptic"), vib: window.__vibrations }));

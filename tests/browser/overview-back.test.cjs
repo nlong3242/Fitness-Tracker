@@ -9,7 +9,6 @@ run({ prefix: "ovback", workoutName: "Back Day", exercises: 1 }, "#/home", async
     const { page, check, workout } = t;
     const today = new Date().toLocaleDateString("en-CA");
     await t.api("POST", "/scheduled-workouts", { date: today, workoutId: workout.id });
-    const base = page.url().split("#")[0];
 
     const overview = async () => {
         await page.waitForSelector("#workout-back-btn");
@@ -22,9 +21,7 @@ run({ prefix: "ovback", workoutName: "Back Day", exercises: 1 }, "#/home", async
     };
     const hash = () => page.evaluate(() => location.hash);
     const reloadOn = async h => {
-        await page.goto(base + h, { waitUntil: "domcontentloaded" });
-        await page.reload({ waitUntil: "domcontentloaded" });
-        await t.appStarted();
+        await t.reloadAt(h);
         await t.settle();
     };
 

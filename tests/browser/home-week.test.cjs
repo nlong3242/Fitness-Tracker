@@ -4,12 +4,7 @@
    selected one. The strip is one long run of days to scroll through (no
    arrows); scrolling leaves the pick alone, tapping a day picks it; Today comes back. The line under the strip
    counts the shown week's sessions against this week's goal. */
-const { run, monday } = require("./harness.cjs");
-
-function addDays(iso, n) {
-    const [y, m, d] = iso.split("-").map(Number);
-    return new Date(y, m - 1, d + n).toLocaleDateString("en-CA");
-}
+const { run, monday, addDays } = require("./harness.cjs");
 
 run({ prefix: "homeweek", workoutName: "Week Day", exercises: 1 }, "#/workouts", async t => {
     const { page, check, workout } = t;
@@ -22,9 +17,7 @@ run({ prefix: "homeweek", workoutName: "Week Day", exercises: 1 }, "#/workouts",
     // plan on another day this week and one next week. Last week can't be
     // seeded through the API, so its answer is made up here: two sessions
     // on the Monday.
-    const done = await t.api("POST", `/workouts/${workout.id}/sessions`, {});
-    await t.api("POST", `/sessions/${done.id}/sets?exerciseId=${bench.id}`, { weight: 50, reps: 5 });
-    await t.api("POST", `/sessions/${done.id}/finish`, {});
+    const done = await t.finishedSession(workout.id, [[bench, { weight: 50, reps: 5 }]]);
     const session = id => ({ sessionId: id, workoutId: workout.id, workoutName: "Week Day", sets: 1, durationSeconds: 1800 });
     t.setOnRequest((req, url) => {
         if (req.method() !== "GET" || !url.includes(`/sessions/week?weekStart=${lastMon}`)) return false;

@@ -15,10 +15,10 @@ run({ prefix: "carry", workoutName: "Carry Day", exercises: 1 }, "#/workouts", a
     await t.api("POST", `/workouts/${workout.id}/exercises/${carry.id}/link`);
 
     // Last time: 100 kg × 40 m in 0:45, then 100 kg × 50 m untimed.
-    const before = await t.api("POST", `/workouts/${workout.id}/sessions`, {});
-    await t.api("POST", `/sessions/${before.id}/sets?exerciseId=${carry.id}`, { weight: 100, distanceKm: 0.04, durationSeconds: 45 });
-    await t.api("POST", `/sessions/${before.id}/sets?exerciseId=${carry.id}`, { weight: 100, distanceKm: 0.05 });
-    await t.api("POST", `/sessions/${before.id}/finish`, {});
+    const before = await t.finishedSession(workout.id, [
+        [carry, { weight: 100, distanceKm: 0.04, durationSeconds: 45 }],
+        [carry, { weight: 100, distanceKm: 0.05 }]
+    ]);
 
     // The page may have seen that session in progress; start from the server.
     await page.reload({ waitUntil: "domcontentloaded" });
@@ -120,9 +120,7 @@ run({ prefix: "carry", workoutName: "Carry Day", exercises: 1 }, "#/workouts", a
     await t.shot("weight-distance-02-summary");
 
     // 7. The History tab: Best set 110 kg × 50 m in 0:50, sets in kg × m
-    await page.goto(page.url().split("#")[0] + `#/exercises/${carry.id}/history`, { waitUntil: "domcontentloaded" });
-    await page.reload({ waitUntil: "domcontentloaded" });
-    await t.appStarted();
+    await t.reloadAt(`#/exercises/${carry.id}/history`);
     await page.waitForSelector(".exh-record");
     await t.settle();
     const rec = await page.$eval(".exh-record", e => ({

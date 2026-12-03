@@ -2,16 +2,15 @@
    Exercises) and a popup over one; every page opened from them hides it
    (a .task-flow top row, bottom-nav.css). Opens every route after a
    reload, and the pages without a route by tapping. */
-const { run } = require("./harness.cjs");
+const { run, iso } = require("./harness.cjs");
 
-const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
 run({ prefix: "tabbar", workoutName: "Audit Day", exercises: 2 }, "#/home", async t => {
     const { page, workout } = t;
     const ex = await t.api("GET", `/workouts/${workout.id}/exercises`);
-    const s = await t.api("POST", `/workouts/${workout.id}/sessions`, {});
-    await t.api("POST", `/sessions/${s.id}/sets?exerciseId=${ex[0].id}`, ex[0].logType === "REPS" ? { reps: 8 } : { weight: 40, reps: 8 });
-    await t.api("POST", `/sessions/${s.id}/finish`);
+    const s = await t.finishedSession(workout.id, [
+        [ex[0], ex[0].logType === "REPS" ? { reps: 8 } : { weight: 40, reps: 8 }]
+    ]);
     await t.api("PUT", `/bodyweight/${iso(new Date())}`, { weightKg: 72 });
     const today = iso(new Date());
     const month = today.slice(0, 7);

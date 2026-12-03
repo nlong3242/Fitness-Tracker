@@ -10,9 +10,7 @@ run({ prefix: "homefit", workoutName: "Fit Day", exercises: 1 }, "#/home", async
     const today = new Date().toLocaleDateString("en-CA");
     const [bench] = await t.api("GET", `/workouts/${workout.id}/exercises`);
     const finish = async () => {
-        const s = await t.api("POST", `/workouts/${workout.id}/sessions`, {});
-        await t.api("POST", `/sessions/${s.id}/sets?exerciseId=${bench.id}`, { weight: 60, reps: 5 });
-        await t.api("POST", `/sessions/${s.id}/finish`, {});
+        await t.finishedSession(workout.id, [[bench, { weight: 60, reps: 5 }]]);
     };
     await finish();
     await t.api("PUT", `/bodyweight/${today}`, { weightKg: 70 });
@@ -30,7 +28,6 @@ run({ prefix: "homefit", workoutName: "Fit Day", exercises: 1 }, "#/home", async
         held.push(() => req.continue(url !== req.url() ? { url } : undefined).catch(() => {}));
         return true;
     });
-    const openHome = (data = true) => t.openHome({ data });
     const layout = () => page.evaluate(() => {
         const box = s => { const r = document.querySelector(s).getBoundingClientRect(); return [Math.round(r.top), Math.round(r.height)]; };
         return {
@@ -44,7 +41,7 @@ run({ prefix: "homefit", workoutName: "Fit Day", exercises: 1 }, "#/home", async
     });
 
     // 1. One screen at 390×844, everything filled
-    await openHome();
+    await t.openHome();
     let s = await scroll();
     check("390×844: no scrolling", s.overflow <= 0, `${s.overflow}px over`);
     const settled = await layout();
@@ -52,7 +49,7 @@ run({ prefix: "homefit", workoutName: "Fit Day", exercises: 1 }, "#/home", async
 
     // 2. A slow overview: nothing moves when it lands
     holdOverview = true;
-    await openHome(false);
+    await t.openHome({ data: false });
     const early = await layout();
     const card = await page.$eval("#home-day-card .home-card-name", n => n.textContent);
     check("while loading: placeholders", card === "–", card);
@@ -68,7 +65,7 @@ run({ prefix: "homefit", workoutName: "Fit Day", exercises: 1 }, "#/home", async
 
     // 3. A failed overview: placeholders stay, Start a Workout still works
     overviewFail = true;
-    await openHome(false);
+    await t.openHome({ data: false });
     await t.settle(); // the failure and everything else have come back
     const failed = await page.evaluate(() => ({
         name: document.querySelector("#home-day-card .home-card-name").textContent,
@@ -84,7 +81,7 @@ run({ prefix: "homefit", workoutName: "Fit Day", exercises: 1 }, "#/home", async
     overviewFail = false;
 
     // 4. Back on screen after a minute away: fresh data, same day selected
-    await openHome();
+    await t.openHome();
     const thisWeek = await page.$eval(".home-day.in-week", d => d.dataset.date);
     await t.scrollWeek(-1);
     await page.waitForFunction(w => document.querySelector(".home-day.in-week").dataset.date !== w, {}, thisWeek);
@@ -114,7 +111,7 @@ run({ prefix: "homefit", workoutName: "Fit Day", exercises: 1 }, "#/home", async
 
     // 5. A short phone: it scrolls, and the last row clears the tab bar
     await page.setViewport({ width: 375, height: 667, deviceScaleFactor: 1 });
-    await openHome();
+    await t.openHome();
     s = await scroll();
     check("375×667: Home scrolls", s.overflow > 0, `${s.overflow}px to scroll`);
     await page.evaluate(() => document.getElementById("app-scroll").scrollTo(0, 99999));

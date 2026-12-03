@@ -21,9 +21,7 @@ run({ prefix: "delfail", workoutName: "Delete Fail Day", exercises: 1 }, "#/work
     }, method, pattern, status);
 
     const openPage = async () => {
-        await page.goto(page.url().split("#")[0] + `#/workouts/${workout.id}`, { waitUntil: "domcontentloaded" });
-        await page.reload({ waitUntil: "domcontentloaded" });
-        await t.appStarted();
+        await t.reloadAt(`#/workouts/${workout.id}`);
         await page.waitForSelector(".page-top .more-btn");
         await t.settle();
     };

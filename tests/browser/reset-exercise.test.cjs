@@ -21,9 +21,7 @@ run({ prefix: "resetex", workoutName: "Reset Test", exercises: 2 }, "#/workouts"
     const mixed = await done([[bench, 70], [other, 20]]);
 
     const open = async id => {
-        await page.goto(page.url().split("#")[0] + `#/exercises/${id}/history`, { waitUntil: "domcontentloaded" });
-        await page.reload({ waitUntil: "domcontentloaded" });
-        await t.appStarted();
+        await t.reloadAt(`#/exercises/${id}/history`);
         await page.waitForSelector(".exh-sessions, .exh-empty:not(:empty)");
         await t.settle();
     };

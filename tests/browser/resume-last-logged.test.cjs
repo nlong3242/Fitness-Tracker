@@ -11,23 +11,15 @@ run({ prefix: "resumelast", workoutName: "Last Day", exercises: 3 }, "#/home", a
     const [first, second, third] = await t.api("GET", `/workouts/${workout.id}/exercises`);
     const today = new Date().toLocaleDateString("en-CA");
     await t.api("POST", "/scheduled-workouts", { date: today, workoutId: workout.id });
-    const base = page.url().split("#")[0];
 
     // The exercise showing in the live workout, by its tab's name.
-    const showing = async () => {
-        await page.waitForSelector(".exercise-pill.active");
-        await t.settle();
-        return page.$eval(".exercise-pill.active", p => p.getAttribute("aria-label"));
-    };
     const goHome = async () => {
         await page.click("#workout-home-btn");
         await page.waitForSelector("#home-greeting");
         await t.settle();
     };
     const reloadOn = async hash => {
-        await page.goto(base + hash, { waitUntil: "domcontentloaded" });
-        await page.reload({ waitUntil: "domcontentloaded" });
-        await t.appStarted();
+        await t.reloadAt(hash);
         await t.settle();
     };
 
@@ -36,7 +28,7 @@ run({ prefix: "resumelast", workoutName: "Last Day", exercises: 3 }, "#/home", a
     await page.click(".exercise-pill:nth-child(3)");
     await goHome();
     await page.click('.home-card-btn[data-action="resume"]');
-    check("nothing logged: Resume opens the first exercise", (await showing()) === first.name, await showing());
+    check("nothing logged: Resume opens the first exercise", (await t.activePill()) === first.name, await t.activePill());
     await goHome();
 
     // Sets on the first, the third, then the second (logged last)
@@ -47,11 +39,11 @@ run({ prefix: "resumelast", workoutName: "Last Day", exercises: 3 }, "#/home", a
 
     // Left on the third (not where the last set was)
     await reloadOn(`#/live?exercise=${third.id}`);
-    check("a reload reopens the page that was showing", (await showing()) === third.name, await showing());
+    check("a reload reopens the page that was showing", (await t.activePill()) === third.name, await t.activePill());
     await goHome();
 
     await page.click('.home-card-btn[data-action="resume"]');
-    check("Home's Resume: the exercise logged last", (await showing()) === second.name, await showing());
+    check("Home's Resume: the exercise logged last", (await t.activePill()) === second.name, await t.activePill());
 
     await page.click(".exercise-pill:nth-child(1)");
     await goHome();
@@ -59,28 +51,28 @@ run({ prefix: "resumelast", workoutName: "Last Day", exercises: 3 }, "#/home", a
     await page.waitForSelector(`[aria-label="Resume ${workout.name}"]`);
     await t.settle();
     await page.click(`[aria-label="Resume ${workout.name}"]`);
-    check("the Workouts tab's Resume: the same", (await showing()) === second.name, await showing());
+    check("the Workouts tab's Resume: the same", (await t.activePill()) === second.name, await t.activePill());
 
     await page.click(".exercise-pill:nth-child(3)");
     await goHome();
     await reloadOn(`#/workouts/${workout.id}`);
     await page.waitForSelector("#workout-start-btn.live");
     await page.click("#workout-start-btn");
-    check("the overview's Resume: the same", (await showing()) === second.name, await showing());
+    check("the overview's Resume: the same", (await t.activePill()) === second.name, await t.activePill());
 
     await page.click(".exercise-pill:nth-child(1)");
     await goHome();
     await reloadOn(`#/calendar/${today}`);
     await page.waitForSelector(".schedule-start.live");
     await page.click(".schedule-start.live");
-    check("the calendar's Resume: the same", (await showing()) === second.name, await showing());
+    check("the calendar's Resume: the same", (await t.activePill()) === second.name, await t.activePill());
 
     // A newer set elsewhere moves it
     await t.api("POST", `/sessions/${s.id}/sets?exerciseId=${first.id}`, { weight: 55, reps: 5 });
     await goHome();
     await reloadOn("#/home");
     await page.click('.home-card-btn[data-action="resume"]');
-    check("after a newer set on the first: the first", (await showing()) === first.name, await showing());
+    check("after a newer set on the first: the first", (await t.activePill()) === first.name, await t.activePill());
 
     // The "Rest's over" pop-up, tapped on Home: the same rule
     await goHome();
@@ -89,5 +81,5 @@ run({ prefix: "resumelast", workoutName: "Last Day", exercises: 3 }, "#/home", a
     await reloadOn("#/home");
     await page.waitForSelector("#rest-timer-popup");
     await page.click("#rest-timer-popup");
-    check("the rest-over pop-up on Home: the exercise logged last", (await showing()) === third.name, await showing());
+    check("the rest-over pop-up on Home: the exercise logged last", (await t.activePill()) === third.name, await t.activePill());
 });

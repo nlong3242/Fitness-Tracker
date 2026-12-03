@@ -14,38 +14,25 @@ run({ prefix: "edexer", workoutName: "Past Exercises", exercises: 2 }, "#/workou
     const fly = await t.api("POST", "/exercises", { name: "Edexer Fly", category: "CHEST" });
     const dip = await t.api("POST", "/exercises", { name: "Edexer Dip", category: "CHEST" });
 
-    const s = await t.api("POST", `/workouts/${workout.id}/sessions`, {});
-    await t.api("POST", `/sessions/${s.id}/sets?exerciseId=${first.id}`, { weight: 80, reps: 5 });
-    await t.api("POST", `/sessions/${s.id}/sets?exerciseId=${first.id}`, { weight: 80, reps: 5 });
-    await t.api("POST", `/sessions/${s.id}/sets?exerciseId=${second.id}`,
-        second.logType === "REPS" ? { reps: 10 } : { weight: 40, reps: 10 });
-    await t.api("POST", `/sessions/${s.id}/finish`, {});
+    const s = await t.finishedSession(workout.id, [
+        [first, { weight: 80, reps: 5 }],
+        [first, { weight: 80, reps: 5 }],
+        [second, second.logType === "REPS" ? { reps: 10 } : { weight: 40, reps: 10 }]
+    ]);
 
-    const base = page.url().split("#")[0];
-    const titles = () => page.$$eval(".exercise-card .exercise-card-title", els => els.map(e => e.textContent));
-    const activeTitle = () => page.$eval(".exercise-card.active .exercise-card-title", e => e.textContent);
     const snapshot = async () => (await t.api("GET", `/sessions/${s.id}/exercises`)).map(e => e.exerciseId);
     const setsOf = async id => (await t.api("GET", `/sessions/${s.id}/sets`)).filter(x => x.exerciseId === id).length;
     const workoutList = async () => (await t.api("GET", `/workouts/${workout.id}/exercises`)).map(e => e.id);
-    const menuLabels = () => page.$$eval(".action-menu-item", els => els.map(e => e.textContent));
     const openMenu = async selector => {
         await page.click(selector);
         await page.waitForSelector(".action-menu-item");
     };
     const cardMenu = () => openMenu(".exercise-card.active .exercise-card-head .more-btn");
-    const closeMenu = async () => {
-        await page.mouse.click(4, 4); // outside the menu: the backdrop
-        await page.waitForFunction(() => !document.querySelector(".action-menu-item"));
-    };
     const choose = async label => {
         for (const item of await page.$$(".action-menu-item")) {
             if ((await item.evaluate(e => e.textContent)) === label) return item.click();
         }
         throw new Error(`no menu item ${label}`);
-    };
-    const confirmText = async () => {
-        await page.waitForSelector(".modal-confirm");
-        return page.$eval(".modal-message", e => e.textContent);
     };
     // The page after a change: rebuilt on `name`.
     const onExercise = async name => {
@@ -92,22 +79,20 @@ run({ prefix: "edexer", workoutName: "Past Exercises", exercises: 2 }, "#/workou
         await onExercise(name);
     };
 
-    await page.goto(base + `#/workouts/${workout.id}/sessions/${s.id}/edit?date=${s.date}&exercise=${first.id}`,
-        { waitUntil: "domcontentloaded" });
-    await page.reload({ waitUntil: "domcontentloaded" });
+    await t.reloadAt(`#/workouts/${workout.id}/sessions/${s.id}/edit?date=${s.date}&exercise=${first.id}`);
     await onExercise(first.name);
 
     // 1. The menus
     await openMenu(".workout-title-row .more-btn");
-    check("title ⋮: Add exercise, Delete session", JSON.stringify(await menuLabels()) === JSON.stringify(["Add exercise", "Delete session"]),
-        (await menuLabels()).join(", "));
-    await closeMenu();
+    check("title ⋮: Add exercise, Delete session", JSON.stringify(await t.menuLabels()) === JSON.stringify(["Add exercise", "Delete session"]),
+        (await t.menuLabels()).join(", "));
+    await t.closeMenu();
     await cardMenu();
     check("card ⋮: Replace, Remove, Reset",
-        JSON.stringify(await menuLabels()) === JSON.stringify(["Replace exercise", "Remove exercise", "Reset exercise"]),
-        (await menuLabels()).join(", "));
+        JSON.stringify(await t.menuLabels()) === JSON.stringify(["Replace exercise", "Remove exercise", "Reset exercise"]),
+        (await t.menuLabels()).join(", "));
     await t.shot("edit-exercises-01-menu");
-    await closeMenu();
+    await t.closeMenu();
 
     // 2. Add: Cancel comes back; then the picked one goes at the end and takes sets
     await openMenu(".workout-title-row .more-btn");
@@ -118,14 +103,14 @@ run({ prefix: "edexer", workoutName: "Past Exercises", exercises: 2 }, "#/workou
         !pickerNames.some(n => n.startsWith(first.name) || n.startsWith(second.name)));
     await page.click("#picker-cancel-btn");
     await onExercise(first.name);
-    check("Cancel: back on the same exercise", (await activeTitle()) === first.name);
+    check("Cancel: back on the same exercise", (await t.activeTitle()) === first.name);
 
     await openMenu(".workout-title-row .more-btn");
     await choose("Add exercise");
     await pick("Edexer Fly");
     await onExercise(fly.name);
-    check("added at the end, showing", JSON.stringify(await titles()) === JSON.stringify([first.name, second.name, fly.name]),
-        (await titles()).join(", "));
+    check("added at the end, showing", JSON.stringify(await t.cardTitles()) === JSON.stringify([first.name, second.name, fly.name]),
+        (await t.cardTitles()).join(", "));
     check("the route follows", page.url().includes(`exercise=${fly.id}`), page.url());
     check("no tab bar", await page.evaluate(() => document.body.classList.contains("nav-hidden")));
     await logSet(20, 12);
@@ -136,7 +121,7 @@ run({ prefix: "edexer", workoutName: "Past Exercises", exercises: 2 }, "#/workou
     await cardMenu();
     await choose("Replace exercise");
     await pick("Edexer Dip");
-    let msg = await confirmText();
+    let msg = await t.confirmText();
     check("replacing asks about the logged set", msg.includes("The set you logged for Edexer Fly") && msg.includes("Edexer Dip"), msg);
     await page.click(".modal-confirm");
     await onExercise(dip.name);
@@ -150,13 +135,13 @@ run({ prefix: "edexer", workoutName: "Past Exercises", exercises: 2 }, "#/workou
     await onExercise(second.name);
     await cardMenu();
     await choose("Remove exercise");
-    msg = await confirmText();
+    msg = await t.confirmText();
     check("removing asks about the logged set", msg.startsWith(`Remove ${second.name}?`) && msg.includes("The set you logged for it"), msg);
     await t.shot("edit-exercises-02-remove-confirm");
     await page.click(".modal-confirm");
     await onExercise(dip.name);
-    check("removed; the next one shows", JSON.stringify(await titles()) === JSON.stringify([first.name, dip.name]),
-        (await titles()).join(", "));
+    check("removed; the next one shows", JSON.stringify(await t.cardTitles()) === JSON.stringify([first.name, dip.name]),
+        (await t.cardTitles()).join(", "));
     check("its set is gone", (await setsOf(second.id)) === 0);
 
     // 5. Back: the summary shows the change
@@ -176,13 +161,13 @@ run({ prefix: "edexer", workoutName: "Past Exercises", exercises: 2 }, "#/workou
     // 6. Reset the Dip: it stays here with empty rows; logging again keeps the workout
     await cardMenu();
     await choose("Reset exercise");
-    msg = await confirmText();
+    msg = await t.confirmText();
     check("Reset says it stays in this workout", msg.includes("It stays in this workout, with no sets"), msg);
     let reset = resetDone();
     await page.click(".modal-confirm");
     await afterReset(reset, dip.name);
-    check("reset: still in the workout", JSON.stringify(await titles()) === JSON.stringify([first.name, dip.name]),
-        (await titles()).join(", "));
+    check("reset: still in the workout", JSON.stringify(await t.cardTitles()) === JSON.stringify([first.name, dip.name]),
+        (await t.cardTitles()).join(", "));
     check("reset: its sets are gone", (await setsOf(dip.id)) === 0);
     check("reset: no saved rows", (await page.$$(".exercise-card.active .set-input-row.saved")).length === 0);
     await logSet(17.5, 6);
@@ -196,24 +181,24 @@ run({ prefix: "edexer", workoutName: "Past Exercises", exercises: 2 }, "#/workou
     await onExercise(dip.name);
     await cardMenu();
     await choose("Reset exercise");
-    await confirmText();
+    await t.confirmText();
     reset = resetDone();
     await page.click(".modal-confirm");
     await afterReset(reset, dip.name);
     await cardMenu();
     await choose("Remove exercise");
-    msg = await confirmText();
+    msg = await t.confirmText();
     check("removing one with no sets: the plain question", msg === `Remove ${dip.name} from this workout?`, msg);
     await page.click(".modal-confirm");
     await onExercise(first.name);
     await cardMenu();
-    check("one left: no Remove", JSON.stringify(await menuLabels()) === JSON.stringify(["Replace exercise", "Reset exercise"]),
-        (await menuLabels()).join(", "));
+    check("one left: no Remove", JSON.stringify(await t.menuLabels()) === JSON.stringify(["Replace exercise", "Reset exercise"]),
+        (await t.menuLabels()).join(", "));
 
     // 8. Reset the Bench, the last sets: kept while here (even over a
     //    reload), tidied away on leaving with nothing logged
     await choose("Reset exercise");
-    await confirmText();
+    await t.confirmText();
     reset = resetDone();
     await page.click(".modal-confirm");
     await afterReset(reset, first.name);
@@ -235,12 +220,8 @@ run({ prefix: "edexer", workoutName: "Past Exercises", exercises: 2 }, "#/workou
 
     // A finished workout with one bench set, its editing page open.
     const openOneSet = async () => {
-        const one = await t.api("POST", `/workouts/${workout.id}/sessions`, {});
-        await t.api("POST", `/sessions/${one.id}/sets?exerciseId=${first.id}`, { weight: 70, reps: 5 });
-        await t.api("POST", `/sessions/${one.id}/finish`, {});
-        await page.goto(base + `#/workouts/${workout.id}/sessions/${one.id}/edit?date=${one.date}&exercise=${first.id}`,
-            { waitUntil: "domcontentloaded" });
-        await page.reload({ waitUntil: "domcontentloaded" });
+        const one = await t.finishedSession(workout.id, [[first, { weight: 70, reps: 5 }]]);
+        await t.reloadAt(`#/workouts/${workout.id}/sessions/${one.id}/edit?date=${one.date}&exercise=${first.id}`);
         await onExercise(first.name);
         const del = page.waitForResponse(r => r.request().method() === "DELETE" && /\/sets\/\d+$/.test(r.url()));
         await page.click(".exercise-card.active .set-input-row .set-input-cancel");
@@ -261,8 +242,7 @@ run({ prefix: "edexer", workoutName: "Past Exercises", exercises: 2 }, "#/workou
     const closed = await openOneSet();
     check("still there while the app is shut", (await t.api("GET", `/workouts/${workout.id}/sessions`)).content.length === 1);
     const tidied = page.waitForResponse(r => r.request().method() === "POST" && r.url().includes(`/sessions/${closed.id}/remove-if-empty`));
-    await page.goto(base + "#/home", { waitUntil: "domcontentloaded" });
-    await page.reload({ waitUntil: "domcontentloaded" });
+    await t.reloadAt("#/home");
     await tidied;
     left = await t.api("GET", `/workouts/${workout.id}/sessions`);
     check("next start: tidied away", left.content.length === 0, JSON.stringify(left.content.map(x => x.id)));

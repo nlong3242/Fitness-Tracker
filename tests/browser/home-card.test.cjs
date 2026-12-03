@@ -4,12 +4,7 @@
    done today (alone, beside a plan, two), and other days (planned: View in
    Calendar; empty: muted). Always the same height. Sessions always take
    today's date, so done days are today. */
-const { run } = require("./harness.cjs");
-
-function addDays(iso, n) {
-    const [y, m, d] = iso.split("-").map(Number);
-    return new Date(y, m - 1, d + n).toLocaleDateString("en-CA");
-}
+const { run, addDays } = require("./harness.cjs");
 
 run({ prefix: "homecard", workoutName: "Card Day", exercises: 1 }, "#/home", async t => {
     const { page, check, workout } = t;
@@ -21,7 +16,6 @@ run({ prefix: "homecard", workoutName: "Card Day", exercises: 1 }, "#/home", asy
     const plan = (date, workoutId) => t.api("POST", "/scheduled-workouts", { date, workoutId });
 
     // Reload Home so the app also has the workouts made through the API.
-    const openHome = () => t.openHome();
     const card = () => page.evaluate(() => {
         const el = document.getElementById("home-day-card");
         const q = s => { const n = el.querySelector(s); return n ? n.textContent.replace(/\s+/g, " ").trim() : null; };
@@ -55,7 +49,7 @@ run({ prefix: "homecard", workoutName: "Card Day", exercises: 1 }, "#/home", asy
     const heights = [];
 
     // 1. Nothing planned today, nothing ahead
-    await openHome();
+    await t.openHome();
     let c = await card();
     heights.push(c.height);
     check("nothing planned: title Today, no badge", c.title === "Today" && c.badge === null, JSON.stringify(c));
@@ -65,7 +59,7 @@ run({ prefix: "homecard", workoutName: "Card Day", exercises: 1 }, "#/home", asy
 
     // 2. A plan tomorrow: Next up
     const tomorrowPlan = await plan(tomorrow, workout.id);
-    await openHome();
+    await t.openHome();
     c = await card();
     check("Next up names the plan and its day", /^Next up: Card Day · \w{3} \d+ \w{3}/.test(c.sub), c.sub);
     await t.tap("#home-day-card .home-card-btn");
@@ -74,7 +68,7 @@ run({ prefix: "homecard", workoutName: "Card Day", exercises: 1 }, "#/home", asy
 
     // 3. An empty workout planned today: no Start
     const emptyPlan = await plan(today, empty.id);
-    await openHome();
+    await t.openHome();
     c = await card();
     heights.push(c.height);
     check("empty workout planned: its name, Planned", c.name === "Empty One" && c.badge === "Planned", JSON.stringify(c));
@@ -85,7 +79,7 @@ run({ prefix: "homecard", workoutName: "Card Day", exercises: 1 }, "#/home", asy
     await t.api("DELETE", `/scheduled-workouts/${emptyPlan.id}`);
     await plan(today, workout.id);
     await plan(today, empty.id);
-    await openHome();
+    await t.openHome();
     c = await card();
     heights.push(c.height);
     check("planned today: Start <name>", c.name === "Card Day" && c.btn === "Start Card Day" && c.badge === "Planned", JSON.stringify(c));
@@ -95,7 +89,7 @@ run({ prefix: "homecard", workoutName: "Card Day", exercises: 1 }, "#/home", asy
     check("+1 more opens today in the calendar", await routeIs(`#/calendar/${today}`), page.url());
 
     // 5. Start it: Resume with its details
-    await openHome();
+    await t.openHome();
     await intoWorkout();
     await t.tap("#workout-home-btn");
     await page.waitForSelector("#home-day-card .home-card-btn.live");
@@ -118,13 +112,10 @@ run({ prefix: "homecard", workoutName: "Card Day", exercises: 1 }, "#/home", asy
 
     // 6. Done today beside the plans still to do
     const finishOne = async () => {
-        const s = await t.api("POST", `/workouts/${workout.id}/sessions`, {});
-        await t.api("POST", `/sessions/${s.id}/sets?exerciseId=${bench.id}`, { weight: 50, reps: 5 });
-        await t.api("POST", `/sessions/${s.id}/finish`, {});
-        return s;
+        return t.finishedSession(workout.id, [[bench, { weight: 50, reps: 5 }]]);
     };
     const first = await finishOne();
-    await openHome();
+    await t.openHome();
     c = await card();
     heights.push(c.height);
     check("done + a plan: the plan leads", c.btn === "Start Card Day", JSON.stringify(c));
@@ -138,7 +129,7 @@ run({ prefix: "homecard", workoutName: "Card Day", exercises: 1 }, "#/home", asy
     for (const p of await t.api("GET", `/scheduled-workouts/by-date/${today}`)) {
         await t.api("DELETE", `/scheduled-workouts/${p.id}`);
     }
-    await openHome();
+    await t.openHome();
     c = await card();
     heights.push(c.height);
     check("done today: name, sets, Done", c.name === "Card Day" && /^1 set( · \d+ min)?$/.test(c.sub) && c.badge === "Done", JSON.stringify(c));
@@ -156,7 +147,7 @@ run({ prefix: "homecard", workoutName: "Card Day", exercises: 1 }, "#/home", asy
 
     // 8. Two done: a line each
     await finishOne();
-    await openHome();
+    await t.openHome();
     c = await card();
     heights.push(c.height);
     check("two done: a line each, no button", c.lines.length === 2 && c.btn === null && c.badge === "Done", JSON.stringify(c));
@@ -168,7 +159,7 @@ run({ prefix: "homecard", workoutName: "Card Day", exercises: 1 }, "#/home", asy
     await plan(yesterday, workout.id);
     const laterSkip = await plan(addDays(today, 2), workout.id);
     await t.api("PATCH", `/scheduled-workouts/${laterSkip.id}`, { status: "SKIPPED" });
-    await openHome();
+    await t.openHome();
     await selectDay(tomorrow);
     c = await card();
     heights.push(c.height);

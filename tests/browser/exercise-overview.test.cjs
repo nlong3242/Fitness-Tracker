@@ -8,12 +8,9 @@ const { run } = require("./harness.cjs");
 run({ prefix: "exoverview", workoutName: "Overview Day", exercises: 1 }, "#/home", async t => {
     const { page, check, workout } = t;
     const [ex] = await t.api("GET", `/workouts/${workout.id}/exercises`);
-    const base = page.url().split("#")[0];
 
     const open = async () => {
-        await page.goto(base + `#/exercises/${ex.id}`, { waitUntil: "domcontentloaded" });
-        await page.reload({ waitUntil: "domcontentloaded" });
-        await t.appStarted();
+        await t.reloadAt(`#/exercises/${ex.id}`);
         await page.waitForFunction(() => document.querySelector('.exo-stat[data-stat="done"] .exo-stat-value')?.textContent !== "…");
         await t.settle();
     };
@@ -58,9 +55,7 @@ run({ prefix: "exoverview", workoutName: "Overview Day", exercises: 1 }, "#/home
 
     // Two finished workouts: 80 × 5 (≈ 93.3) and 85 × 3 (≈ 93.5, the best).
     for (const [weight, reps] of [[80, 5], [85, 3]]) {
-        const s = await t.api("POST", `/workouts/${workout.id}/sessions`, {});
-        await t.api("POST", `/sessions/${s.id}/sets?exerciseId=${ex.id}`, { weight, reps });
-        await t.api("POST", `/sessions/${s.id}/finish`, {});
+        await t.finishedSession(workout.id, [[ex, { weight, reps }]]);
     }
     await open();
     tl = await tiles();

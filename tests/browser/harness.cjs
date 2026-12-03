@@ -52,6 +52,17 @@ function toSec(text) {
 }
 
 // The Monday of this week (YYYY-MM-DD), as the app sends it with a profile.
+// A day as the app sends it, YYYY-MM-DD (local time).
+function iso(date) {
+    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+}
+
+// The day n days after (or before) a YYYY-MM-DD day.
+function addDays(day, n) {
+    const [y, m, d] = day.split("-").map(Number);
+    return iso(new Date(y, m - 1, d + n));
+}
+
 function monday() {
     const d = new Date();
     d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
@@ -97,10 +108,6 @@ async function seedAccount({ prefix, workoutName, exercises = 1, restSeconds }) 
     return { token, workout };
 }
 
-/* Runs one test file: seeds the account, opens the app logged in on
-   `hash`, hands over to body(t), then prints the result and exits.
-   onRequest(req, url) may answer a request itself (e.g. abort it to
-   fake a lost connection) by returning true. */
 /* Resolves when a request matching test() has finished (or failed): unlike
    waitForResponse, its body has arrived, so the page is about to use it. */
 function untilRequestDone(page, test) {
@@ -182,6 +189,10 @@ function fakeClock() {
     };
 }
 
+/* Runs one test file: seeds the account, opens the app logged in on
+   `hash`, hands over to body(t), then prints the result and exits.
+   t.setOnRequest(fn): fn(req, url) may answer a request itself (e.g. abort
+   it to fake a lost connection) by returning true. */
 function run(seed, hash, body) {
     let failures = 0;
     let checks = 0;
@@ -331,8 +342,6 @@ function run(seed, hash, body) {
                 await page.mouse.click(4, 4); // the backdrop
                 await page.waitForFunction(() => !document.querySelector(".action-menu-item"));
             },
-            /* Types into the exercise picker's search and waits for the list
-               to narrow: every row's name contains `text` (any case). */
             // Types into the picker's search and waits for the list to narrow:
             // every row one that matches by name or by another name it goes by.
             async searchPicker(text) {
@@ -364,6 +373,63 @@ function run(seed, hash, body) {
             },
             // After a reload: the app has its profile and has opened the page.
             appStarted: () => appStarted(page),
+            /* A finished workout of workoutId, through the API: started, the
+               sets logged (sets: [[exercise, body], ...], body as the app
+               sends it, e.g. { weight: 80, reps: 5 }), then finished.
+               Answers the session as it was started ({ id, date, ... }). */
+            async finishedSession(workoutId, sets) {
+                const session = await request("POST", `/workouts/${workoutId}/sessions`, token, {});
+                for (const [exercise, body] of sets) {
+                    await request("POST", `/sessions/${session.id}/sets?exerciseId=${exercise.id}`, token, body);
+                }
+                await request("POST", `/sessions/${session.id}/finish`, token, {});
+                return session;
+            },
+            // The open ⋮ menu's items, in order.
+            menuLabels: () => page.$$eval(".action-menu-item", els => els.map(e => e.textContent)),
+            // The live (or editing) workout's exercise cards: every title,
+            // and the one showing.
+            cardTitles: () => page.$$eval(".exercise-card .exercise-card-title", els => els.map(e => e.textContent)),
+            activeTitle: () => page.$eval(".exercise-card.active .exercise-card-title", e => e.textContent),
+            // Waits until the card showing is `name` (the page rebuilt after a
+            // change), then for it to settle.
+            showingExercise: name => page.waitForFunction(n => {
+                const title = document.querySelector(".exercise-card.active .exercise-card-title");
+                return title && title.textContent === n;
+            }, { timeout: 15000 }, name).then(() => settled()),
+            // The exercise whose pill is lit (its name), once the page settles.
+            async activePill() {
+                await page.waitForSelector(".exercise-pill.active");
+                await settled();
+                return page.$eval(".exercise-pill.active", p => p.getAttribute("aria-label"));
+            },
+            // A confirm pop-up's question, once it's up.
+            async confirmText() {
+                await page.waitForSelector(".modal-confirm");
+                return page.$eval(".modal-message", e => e.textContent);
+            },
+            // The open workout's saved sets on the server ("80x5"), [] if none.
+            async liveSets() {
+                const live = await request("GET", "/sessions/unfinished", token);
+                if (!live) return [];
+                return (await request("GET", `/sessions/${live.id}/sets`, token)).map(x => `${x.weight}x${x.reps}`);
+            },
+            // Whether a session is gone from its workout's past sessions.
+            async sessionGone(workoutId, sessionId) {
+                const page0 = await request("GET", `/workouts/${workoutId}/sessions?page=0`, token);
+                return (page0.content || page0).every(x => x.id !== sessionId);
+            },
+            // The app's address without its #route.
+            get base() { return page.url().split("#")[0]; },
+            /* Opens the app fresh on hash, as a reload there would (a cold
+               start on that page), and waits for it to start up (appStarted).
+               started: false where it doesn't check for a workout in
+               progress (the set-up screen, no profile yet). */
+            async reloadAt(hash, { started = true } = {}) {
+                await page.goto(page.url().split("#")[0] + hash, { waitUntil: "domcontentloaded" });
+                await page.reload({ waitUntil: "domcontentloaded" });
+                if (started) await appStarted(page);
+            },
             /* Waits until fn(arg) is true in the page. Gives true, or false
                after `timeout` ms, so a check can report it rather than the
                whole test stopping. */
@@ -428,7 +494,6 @@ function run(seed, hash, body) {
                 if (data) await settled();
                 else await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
             },
-            // Starts (or resumes) the seeded workout from the Workouts tab.
             /* Only the four tabs have the tab bar: from a page opened from
                one (a summary, an exercise, Settings and its pages…), taps
                its ‹ Back until the bar is there. */
@@ -442,6 +507,7 @@ function run(seed, hash, body) {
                     await settled();
                 }
             },
+            // Starts (or resumes) the seeded workout from the Workouts tab.
             async startWorkout() {
                 const name = workout.name;
                 const selector = `[aria-label="Start ${name}"], [aria-label="Resume ${name}"]`;
@@ -497,4 +563,4 @@ function run(seed, hash, body) {
     });
 }
 
-module.exports = { run, wait, toSec, monday, API, APP };
+module.exports = { run, toSec, monday, iso, addDays, API, APP };

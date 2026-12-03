@@ -2,11 +2,10 @@
    square per workout, today picked to start with and its plans under the
    grid (Start, a ⋮ with Reschedule / Skip / Delete); tapping a day shows
    its plans instead. The day page lists the same rows by status. */
-const { run } = require("./harness.cjs");
+const { run, iso } = require("./harness.cjs");
 
 run({ prefix: "caltab", workoutName: "Cal Plan", exercises: 1 }, "#/home", async t => {
     const { page, check, workout } = t;
-    const iso = d => d.toLocaleDateString("en-CA");
     const today = iso(new Date());
     const tomorrowDate = new Date(Date.now() + 86400000);
     const tomorrow = iso(tomorrowDate);
@@ -17,9 +16,7 @@ run({ prefix: "caltab", workoutName: "Cal Plan", exercises: 1 }, "#/home", async
     await t.api("POST", `/workouts/${done.id}/exercises/${ex.id}/link`);
     await t.api("POST", "/scheduled-workouts", { date: today, workoutId: workout.id });
     await t.api("POST", "/scheduled-workouts", { date: tomorrow, workoutId: workout.id });
-    const s = await t.api("POST", `/workouts/${done.id}/sessions`);
-    await t.api("POST", `/sessions/${s.id}/sets?exerciseId=${ex.id}`, { weight: 40, reps: 10 });
-    await t.api("POST", `/sessions/${s.id}/finish`);
+    const s = await t.finishedSession(done.id, [[ex, { weight: 40, reps: 10 }]]);
     // As the app does after Finish (activeWorkout.js): a done entry on the day.
     await t.api("POST", "/scheduled-workouts", { date: today, workoutId: done.id, status: "COMPLETED", sessionId: s.id });
 

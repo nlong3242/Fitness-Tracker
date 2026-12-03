@@ -68,9 +68,7 @@ run({ prefix: "acctstore", workoutName: "Store Day", exercises: 1 }, "#/workouts
     await Promise.all([page.waitForNavigation({ waitUntil: "domcontentloaded" }), page.click("#auth-submit")]);
     await t.appStarted();
     await fillStorage();
-    await page.goto(page.url().split("#")[0] + "#/settings", { waitUntil: "domcontentloaded" });
-    await page.reload({ waitUntil: "domcontentloaded" });
-    await t.appStarted();
+    await t.reloadAt("#/settings");
     await t.tap("#settings-logout-btn");
     await t.tap(".modal-confirm");
     await page.waitForNavigation({ waitUntil: "domcontentloaded" }).catch(() => {});

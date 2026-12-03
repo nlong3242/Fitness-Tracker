@@ -27,12 +27,9 @@ run({ prefix: "editses", workoutName: "Edit Past", exercises: 1 }, "#/workouts",
     const live = await t.api("POST", `/workouts/${workout.id}/sessions`, {});
     await t.api("POST", `/sessions/${live.id}/sets?exerciseId=${bench.id}`, { weight: 90, reps: 3 });
 
-    const base = page.url().split("#")[0];
     const editRoute = ex => `#/workouts/${workout.id}/sessions/${past.id}/edit?date=${past.date}&exercise=${ex.id}`;
     const open = async hash => {
-        await page.goto(base + hash, { waitUntil: "domcontentloaded" });
-        await page.reload({ waitUntil: "domcontentloaded" });
-        await t.appStarted();
+        await t.reloadAt(hash);
         await page.waitForSelector(".exercise-card.active");
         await t.settle();
     };

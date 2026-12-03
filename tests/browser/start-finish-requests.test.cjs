@@ -12,9 +12,7 @@ run({ prefix: "onereq", workoutName: "One Req Day", exercises: 2 }, "#/workouts"
     const [first] = await t.api("GET", `/workouts/${workout.id}/exercises`);
 
     // Last time: 50 × 5 on the first exercise. Today: the workout planned.
-    const before = await t.api("POST", `/workouts/${workout.id}/sessions`, {});
-    await t.api("POST", `/sessions/${before.id}/sets?exerciseId=${first.id}`, { weight: 50, reps: 5 });
-    await t.api("POST", `/sessions/${before.id}/finish`, {});
+    await t.finishedSession(workout.id, [[first, { weight: 50, reps: 5 }]]);
     const plan = await t.api("POST", "/scheduled-workouts", { date: today, workoutId: workout.id });
 
     await page.reload({ waitUntil: "domcontentloaded" });

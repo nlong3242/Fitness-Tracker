@@ -4,12 +4,7 @@
    progress. Its buttons keep their jobs. Done (View Summary), nothing
    planned and skipped cards open nothing. The overview's ‹ goes back to
    Home (overview-back.test.cjs); Home stays lit. */
-const { run } = require("./harness.cjs");
-
-function addDays(iso, n) {
-    const [y, m, d] = iso.split("-").map(Number);
-    return new Date(y, m - 1, d + n).toLocaleDateString("en-CA");
-}
+const { run, addDays } = require("./harness.cjs");
 
 run({ prefix: "homeopen", workoutName: "Open Day", exercises: 1 }, "#/home", async t => {
     const { page, check, workout } = t;

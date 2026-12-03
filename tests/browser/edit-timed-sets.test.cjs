@@ -24,17 +24,13 @@ run({ prefix: "edittimed", workoutName: "Unused", exercises: 1 }, "#/home", asyn
     const past = await done([[wp, { weight: 22.5, durationSeconds: 40 }], [wp, { durationSeconds: 50 }],
                              [carry, { weight: 110, distanceKm: 0.05 }], [tread, { distanceKm: 4.5, durationSeconds: 1450 }]]);
 
-    const base = page.url().split("#")[0];
     const card = ".exercise-card.active";
     const text = sel => page.$eval(sel, e => e.textContent.replace(/\s+/g, " ").trim()).catch(() => null);
     const shown = sel => page.$eval(sel, e => !!e.getClientRects().length).catch(() => false);
     const shows = () => page.$$eval(`${card} .set-input-row.timed .set-timed-show`,
         bs => bs.filter(b => b.getClientRects().length).map(b => b.textContent));
     const open = async ex => {
-        await page.goto(base + `#/workouts/${w.id}/sessions/${past.id}/edit?date=${past.date}&exercise=${ex.id}`,
-            { waitUntil: "domcontentloaded" });
-        await page.reload({ waitUntil: "domcontentloaded" });
-        await t.appStarted();
+        await t.reloadAt(`#/workouts/${w.id}/sessions/${past.id}/edit?date=${past.date}&exercise=${ex.id}`);
         await page.waitForSelector(`${card} .set-timed-show`);
         await t.settle();
     };

@@ -40,16 +40,11 @@ const pinnedTop = (page, back) => page.evaluate(async back => {
 run({ prefix: "sumedit", workoutName: "Summary Edit", exercises: 1 }, "#/workouts", async t => {
     const { page, check, workout } = t;
     const [bench] = await t.api("GET", `/workouts/${workout.id}/exercises`);
-    const base = page.url().split("#")[0];
 
-    const s = await t.api("POST", `/workouts/${workout.id}/sessions`, {});
-    await t.api("POST", `/sessions/${s.id}/sets?exerciseId=${bench.id}`, { weight: 80, reps: 5 });
-    await t.api("POST", `/sessions/${s.id}/finish`, {});
+    const s = await t.finishedSession(workout.id, [[bench, { weight: 80, reps: 5 }]]);
 
     const openSummary = async hash => {
-        await page.goto(base + hash, { waitUntil: "domcontentloaded" });
-        await page.reload({ waitUntil: "domcontentloaded" });
-        await t.appStarted();
+        await t.reloadAt(hash);
         await page.waitForSelector(".summary-exercise-card");
         await t.settle();
     };

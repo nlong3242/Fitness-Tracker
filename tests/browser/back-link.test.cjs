@@ -4,7 +4,6 @@ const { run } = require("./harness.cjs");
    .back-link): no boxed Back buttons left, each 44px tall. */
 run({ prefix: "backlink", workoutName: "Link Day", exercises: 1 }, "#/home", async t => {
     const { page, check, workout } = t;
-    const base = page.url().split("#")[0];
     const pages = [
         [`#/workouts/${workout.id}`, "#workout-back-btn"],
         [`#/workouts/${workout.id}/sessions`, "#past-sessions-back-btn"], ["#/bodyweight", "#bw-back-btn"],
@@ -48,8 +47,7 @@ run({ prefix: "backlink", workoutName: "Link Day", exercises: 1 }, "#/home", asy
         }, png, box.split);
     }
     for (const [hash, sel] of pages) {
-        await page.goto(base + hash, { waitUntil: "domcontentloaded" });
-        await page.reload({ waitUntil: "domcontentloaded" });
+        await t.reloadAt(hash);
         await page.waitForSelector(sel, { visible: true });
         await page.evaluate(() => document.fonts.ready);
         const b = await page.$eval(sel, el => {

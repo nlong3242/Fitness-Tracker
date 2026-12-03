@@ -10,7 +10,6 @@ const { run } = require("./harness.cjs");
 run({ prefix: "notiftap", workoutName: "Tap Day", exercises: 3 }, "#/home", async t => {
     const { page, check, workout } = t;
     const [first, second, third] = await t.api("GET", `/workouts/${workout.id}/exercises`);
-    const base = page.url().split("#")[0];
 
     /* A pretend iPhone app. config.js asks first, while loading, to pick the
        server: "no" there keeps this on the test backend; "yes" after.
@@ -38,15 +37,8 @@ run({ prefix: "notiftap", workoutName: "Tap Day", exercises: 3 }, "#/home", asyn
             }
         };
     });
-    const showing = async () => {
-        await page.waitForSelector(".exercise-pill.active");
-        await t.settle();
-        return page.$eval(".exercise-pill.active", p => p.getAttribute("aria-label"));
-    };
     const reloadOn = async hash => {
-        await page.goto(base + hash, { waitUntil: "domcontentloaded" });
-        await page.reload({ waitUntil: "domcontentloaded" });
-        await t.appStarted();
+        await t.reloadAt(hash);
         await page.waitForFunction(() => window.__listening === true);
         await t.settle();
     };
@@ -59,14 +51,14 @@ run({ prefix: "notiftap", workoutName: "Tap Day", exercises: 3 }, "#/home", asyn
     // App open on Home; "Rest's over" tapped
     await reloadOn("#/home");
     await page.evaluate(() => window.__tap("rest"));
-    check("Rest's over, tapped on Home: into the workout, on the exercise logged last", (await showing()) === second.name, await showing());
+    check("Rest's over, tapped on Home: into the workout, on the exercise logged last", (await t.activePill()) === second.name, await t.activePill());
 
     // Already in the workout, on another exercise: it stays there
     await page.click(".exercise-pill:nth-child(1)");
     await t.settle();
     await page.evaluate(() => window.__tap("rest"));
     await t.settle();
-    check("in the workout: stays on the exercise you moved to", (await showing()) === first.name, await showing());
+    check("in the workout: stays on the exercise you moved to", (await t.activePill()) === first.name, await t.activePill());
 
     // "Still training?" tapped on the calendar
     await page.click("#workout-home-btn");
@@ -74,7 +66,7 @@ run({ prefix: "notiftap", workoutName: "Tap Day", exercises: 3 }, "#/home", asyn
     await page.click('#bottom-nav [data-tab="calendar"]');
     await t.settle();
     await page.evaluate(() => window.__tap("idle"));
-    check("Still training?, tapped elsewhere: the same", (await showing()) === second.name, await showing());
+    check("Still training?, tapped elsewhere: the same", (await t.activePill()) === second.name, await t.activePill());
 
     // "Apps unblocked": only opens the app
     await page.click("#workout-home-btn");
@@ -87,5 +79,5 @@ run({ prefix: "notiftap", workoutName: "Tap Day", exercises: 3 }, "#/home", asyn
     // A tap that starts the app (closed on Home): the page comes back, then into the workout
     await page.evaluate(() => sessionStorage.setItem("pendingTap", "rest"));
     await reloadOn("#/home");
-    check("a tap that opened the app: into the workout, on the exercise logged last", (await showing()) === second.name, await showing());
+    check("a tap that opened the app: into the workout, on the exercise logged last", (await t.activePill()) === second.name, await t.activePill());
 });

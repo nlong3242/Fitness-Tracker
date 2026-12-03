@@ -10,9 +10,6 @@ run({ prefix: "liveadd", workoutName: "Live Add", exercises: 2 }, "#/workouts", 
     const original = (await t.api("GET", `/workouts/${workout.id}/exercises`)).map(e => e.name);
     await t.startWorkout();
 
-    const titles = () => page.$$eval(".exercise-card .exercise-card-title", els => els.map(e => e.textContent));
-    const activeTitle = () => page.$eval(".exercise-card.active .exercise-card-title", e => e.textContent);
-    const menuLabels = () => page.$$eval(".action-menu-item", els => els.map(e => e.textContent));
     async function openAdd() {
         await page.click(".workout-title-row .more-btn");
         await page.waitForSelector(".action-menu-item");
@@ -22,17 +19,13 @@ run({ prefix: "liveadd", workoutName: "Live Add", exercises: 2 }, "#/workouts", 
     const pickerNames = () => page.$$eval(".picker-select-name", els =>
         els.map(e => e.textContent.replace(/Custom$/, "").trim()));
     // The live page drawn again, showing `name`.
-    const showing = name => page.waitForFunction(n => {
-        const title = document.querySelector(".exercise-card.active .exercise-card-title");
-        return title && title.textContent === n;
-    }, { timeout: 15000 }, name).then(() => t.settle());
     const finishPost = () => t.response("POST", /\/sessions\/\d+\/finish$/);
 
     // 1. The workout's ⋮: Add exercise, Reset, then Discard
     await page.click(".workout-title-row .more-btn");
     await page.waitForSelector(".action-menu-item");
-    check("menu has Add exercise, Reset, then Discard", JSON.stringify(await menuLabels()) === JSON.stringify(["Add exercise", "Reset workout", "Discard workout"]),
-        (await menuLabels()).join(", "));
+    check("menu has Add exercise, Reset, then Discard", JSON.stringify(await t.menuLabels()) === JSON.stringify(["Add exercise", "Reset workout", "Discard workout"]),
+        (await t.menuLabels()).join(", "));
     await t.shot("live-add-01-menu");
     await t.closeMenu();
 
@@ -76,9 +69,9 @@ run({ prefix: "liveadd", workoutName: "Live Add", exercises: 2 }, "#/workouts", 
     await page.evaluate(() => { document.getElementById("app-scroll").scrollTop = 0; });
     await t.settle();
     await page.click("#picker-cancel-btn");
-    await showing(original[1]);
-    check("Cancel adds nothing", (await titles()).length === 2);
-    check("Cancel returns to the same exercise", (await activeTitle()) === original[1], await activeTitle());
+    await t.showingExercise(original[1]);
+    check("Cancel adds nothing", (await t.cardTitles()).length === 2);
+    check("Cancel returns to the same exercise", (await t.activeTitle()) === original[1], await t.activeTitle());
 
     // 3. Add two: they go at the end, the first of them showing
     await openAdd();
@@ -131,9 +124,9 @@ run({ prefix: "liveadd", workoutName: "Live Add", exercises: 2 }, "#/workouts", 
     await t.shot("live-add-02-picker");
     await page.click("#picker-add-btn");
     await page.waitForFunction(() => document.querySelectorAll("#exercise-pills .exercise-pill").length === 4, { timeout: 15000 });
-    await showing(added[0]);
-    check("added at the end", JSON.stringify(await titles()) === JSON.stringify([...original, ...added]), (await titles()).join(", "));
-    check("the first added one is showing", (await activeTitle()) === added[0], await activeTitle());
+    await t.showingExercise(added[0]);
+    check("added at the end", JSON.stringify(await t.cardTitles()) === JSON.stringify([...original, ...added]), (await t.cardTitles()).join(", "));
+    check("the first added one is showing", (await t.activeTitle()) === added[0], await t.activeTitle());
     await t.shot("live-add-03-added");
 
     // 4. Survives a reload
@@ -141,7 +134,7 @@ run({ prefix: "liveadd", workoutName: "Live Add", exercises: 2 }, "#/workouts", 
     await t.appStarted();
     await page.waitForSelector(".exercise-card.active");
     await t.settle();
-    check("still there after a reload", JSON.stringify(await titles()) === JSON.stringify([...original, ...added]), (await titles()).join(", "));
+    check("still there after a reload", JSON.stringify(await t.cardTitles()) === JSON.stringify([...original, ...added]), (await t.cardTitles()).join(", "));
 
     // 5. An added exercise logs sets like any other (logSet waits for the save)
     await t.logSet(12, 10);
@@ -171,7 +164,7 @@ run({ prefix: "liveadd", workoutName: "Live Add", exercises: 2 }, "#/workouts", 
     // 7. Next time it starts with all four, and Finish asks nothing (no changes)
     await t.startWorkout();
     await t.settle();
-    check("the next workout has all four", JSON.stringify(await titles()) === JSON.stringify([...original, ...added]), (await titles()).join(", "));
+    check("the next workout has all four", JSON.stringify(await t.cardTitles()) === JSON.stringify([...original, ...added]), (await t.cardTitles()).join(", "));
     await t.logSet(30, 5);
     await t.toReview();
     const finished2 = finishPost();

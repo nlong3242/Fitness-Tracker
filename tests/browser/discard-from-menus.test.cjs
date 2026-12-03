@@ -11,15 +11,12 @@ run({ prefix: "discmenu", workoutName: "Disc Day", exercises: 1 }, "#/workouts",
     await t.api("POST", `/workouts/${other.id}/exercises/${bench.id}/link`);
     const today = new Date().toLocaleDateString("en-CA");
     await t.api("POST", "/scheduled-workouts", { date: today, workoutId: workout.id });
-    const base = page.url().split("#")[0];
 
     // An open session with a set, then the app reloaded on `hash`.
     const inProgress = async hash => {
         const s = await t.api("POST", `/workouts/${workout.id}/sessions`, { startedAt: new Date().toISOString() });
         await t.api("POST", `/sessions/${s.id}/sets?exerciseId=${bench.id}`, { weight: 60, reps: 8 });
-        await page.goto(base + hash, { waitUntil: "domcontentloaded" });
-        await page.reload({ waitUntil: "domcontentloaded" });
-        await t.appStarted();
+        await t.reloadAt(hash);
         await t.settle();
         return s;
     };

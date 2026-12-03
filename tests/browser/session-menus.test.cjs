@@ -8,21 +8,14 @@ const { run } = require("./harness.cjs");
 run({ prefix: "sesmenu", workoutName: "Menu Day", exercises: 1 }, "#/workouts", async t => {
     const { page, check, workout } = t;
     const [bench] = await t.api("GET", `/workouts/${workout.id}/exercises`);
-    const base = page.url().split("#")[0];
-    const s = await t.api("POST", `/workouts/${workout.id}/sessions`, {});
-    await t.api("POST", `/sessions/${s.id}/sets?exerciseId=${bench.id}`, { weight: 80, reps: 5 });
-    await t.api("POST", `/sessions/${s.id}/finish`, {});
+    const s = await t.finishedSession(workout.id, [[bench, { weight: 80, reps: 5 }]]);
     const extra = (await t.api("GET", "/exercises")).find(e => e.name === "Dumbbell Curl");
-    const sessionGone = async () => (await t.api("GET", `/workouts/${workout.id}/sessions?page=0`)
-        .then(p => (p.content || p).every(x => x.id !== s.id)));
     const labels = () => page.$$eval(".action-menu-item", b => b.map(x => x.textContent));
     const choose = async label => {
         await page.$$eval(".action-menu-item", (b, l) => b.find(x => x.textContent === l).click(), label);
     };
 
-    await page.goto(base + `#/workouts/${workout.id}/sessions/${s.id}?date=${s.date}`, { waitUntil: "domcontentloaded" });
-    await page.reload({ waitUntil: "domcontentloaded" });
-    await t.appStarted();
+    await t.reloadAt(`#/workouts/${workout.id}/sessions/${s.id}?date=${s.date}`);
     await page.waitForSelector(".summary-exercise-card");
     await t.settle();
 
@@ -82,7 +75,7 @@ run({ prefix: "sesmenu", workoutName: "Menu Day", exercises: 1 }, "#/workouts", 
     check("asks first", (await page.$eval(".modal-message", e => e.textContent)).startsWith("Delete the session from "));
     await page.click(".modal-cancel");
     await t.settle();
-    check("Cancel keeps it", !(await sessionGone()) && !!(await page.$(".exercise-card.active")));
+    check("Cancel keeps it", !(await t.sessionGone(workout.id, s.id)) && !!(await page.$(".exercise-card.active")));
 
     await page.click(".workout-title-row .more-btn");
     await page.waitForSelector(".action-menu-item");
@@ -92,7 +85,7 @@ run({ prefix: "sesmenu", workoutName: "Menu Day", exercises: 1 }, "#/workouts", 
     await page.click(".modal-confirm");
     await page.waitForFunction(() => !document.getElementById("edit-session-back-btn"), { timeout: 15000 });
     await t.settle();
-    check("Delete removes it", await sessionGone());
+    check("Delete removes it", await t.sessionGone(workout.id, s.id));
     check("and goes to Past sessions", /#\/workouts\/\d+\/sessions$/.test(await page.evaluate(() => location.hash)),
         await page.evaluate(() => location.hash));
     check("the tab bar is back", !(await page.evaluate(() => document.body.classList.contains("nav-hidden"))));

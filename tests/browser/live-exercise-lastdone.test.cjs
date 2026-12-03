@@ -14,11 +14,11 @@ run({ prefix: "lastdone", workoutName: "Upper A", exercises: 1 }, "#/workouts", 
     const extra = all.find(e => e.builtIn && /dumbbell/i.test(e.name) && e.id !== bench.id);
     const pushDay = await t.api("POST", "/workouts", { name: "Push Day" });
     for (const ex of [bench, extra]) await t.api("POST", `/workouts/${pushDay.id}/exercises/${ex.id}/link`);
-    const s = await t.api("POST", `/workouts/${pushDay.id}/sessions`, {});
-    await t.api("POST", `/sessions/${s.id}/sets?exerciseId=${bench.id}`, { weight: 50, reps: 5 });
-    await t.api("POST", `/sessions/${s.id}/sets?exerciseId=${extra.id}`, { weight: 22.5, reps: 7 });
-    await t.api("POST", `/sessions/${s.id}/sets?exerciseId=${extra.id}`, { weight: 25, reps: 6 });
-    await t.api("POST", `/sessions/${s.id}/finish`, {});
+    const s = await t.finishedSession(pushDay.id, [
+        [bench, { weight: 50, reps: 5 }],
+        [extra, { weight: 22.5, reps: 7 }],
+        [extra, { weight: 25, reps: 6 }]
+    ]);
     const day = new Date(s.date + "T00:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 
     const note = () => page.$eval(".exercise-card.active", c => {

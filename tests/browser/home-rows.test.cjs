@@ -12,7 +12,6 @@ run({ prefix: "homerows", workoutName: "Row Day", exercises: 1 }, "#/home", asyn
     const [bench] = await t.api("GET", `/workouts/${workout.id}/exercises`);
     const heading = new Date().toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" }).replace(",", "");
 
-    const openHome = () => t.openHome();
     const rows = () => page.evaluate(() => {
         const one = id => {
             const row = document.getElementById(id);
@@ -37,7 +36,7 @@ run({ prefix: "homerows", workoutName: "Row Day", exercises: 1 }, "#/home", asyn
     };
 
     // 1. Nothing yet
-    await openHome();
+    await t.openHome();
     let r = await rows();
     check("no PR: muted words, no ›, not pressable",
         r.pr.value === "None yet: log a workout to set one" && r.pr.label === "Latest PR" && r.pr.none && r.pr.disabled && !r.pr.chevron, JSON.stringify(r.pr));
@@ -47,7 +46,7 @@ run({ prefix: "homerows", workoutName: "Row Day", exercises: 1 }, "#/home", asyn
 
     // 2. One workout: its best set and the session
     const first = await finish([[bench, { weight: 80, reps: 5 }], [bench, { weight: 70, reps: 8 }]]);
-    await openHome();
+    await t.openHome();
     r = await rows();
     check("Latest PR: date by the label", r.pr.label === `Latest PR · ${heading}`, r.pr.label);
     check("Latest PR: name · best set", r.pr.value === `${bench.name} · 80 kg × 5` && r.pr.chevron && !r.pr.disabled, r.pr.value);
@@ -84,7 +83,7 @@ run({ prefix: "homerows", workoutName: "Row Day", exercises: 1 }, "#/home", asyn
         [long, { weight: 20, reps: 8, side: "LEFT" }],
         [long, { weight: 18, reps: 8, side: "RIGHT" }]
     ]);
-    await openHome();
+    await t.openHome();
     r = await rows();
     check("one-sided: L before R, each side's set", /· L 20 kg × 8 · R 18 kg × 8$/.test(r.pr.value), r.pr.value);
     check("only the name gives way", r.pr.nameCut && r.pr.numsWhole, JSON.stringify(r.pr));

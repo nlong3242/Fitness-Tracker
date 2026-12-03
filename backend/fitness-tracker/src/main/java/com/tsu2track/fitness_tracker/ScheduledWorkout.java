@@ -17,7 +17,7 @@ import jakarta.persistence.OneToOne;
 import jakarta.persistence.PrePersist;
 
 // No (date, workout) uniqueness any more (V4): repeat COMPLETED entries are
-// allowed; ScheduledWorkoutController keeps one PLANNED/SKIPPED per day.
+// allowed; ScheduleService keeps one PLANNED/SKIPPED per day.
 @Entity
 public class ScheduledWorkout extends Owned {
     @Id

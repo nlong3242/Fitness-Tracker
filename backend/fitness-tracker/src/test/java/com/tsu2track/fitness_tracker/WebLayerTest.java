@@ -112,12 +112,13 @@ class WebLayerTest {
 
     // --- DataIntegrityViolationException branch ---
 
-    // A save the database turns down (a unique row raced) is a 409 in the
-    // usual shape, not a 500.
+    // A save the database turns down as a duplicate (a unique row raced) is
+    // a 409 in the usual shape, not a 500.
     @Test
     void aConflictingSaveIsA409() throws Exception {
         when(setService.createSet(anyLong(), anyLong(), any()))
-            .thenThrow(new DataIntegrityViolationException("duplicate key"));
+            .thenThrow(new DataIntegrityViolationException("duplicate key",
+                new java.sql.SQLIntegrityConstraintViolationException("duplicate key", "23505")));
         mvc.perform(createSet("{\"weight\": 20, \"reps\": 5}"))
             .andExpect(status().isConflict())
             .andExpect(jsonPath("$.status").value(409))
@@ -125,6 +126,17 @@ class WebLayerTest {
             .andExpect(jsonPath("$.path").value("/sessions/1/sets"))
             .andExpect(jsonPath("$.errors[0].field").value("(request)"))
             .andExpect(jsonPath("$.errors[0].message").value("That's already saved."));
+    }
+
+    // Any other refusal (a missing value, say) is a bug: still a 500.
+    @Test
+    void anotherRefusedSaveIsStillA500() throws Exception {
+        when(setService.createSet(anyLong(), anyLong(), any()))
+            .thenThrow(new DataIntegrityViolationException("not null",
+                new java.sql.SQLIntegrityConstraintViolationException("NULL not allowed", "23502")));
+        mvc.perform(createSet("{\"weight\": 20, \"reps\": 5}"))
+            .andExpect(status().isInternalServerError())
+            .andExpect(jsonPath("$.errors[0].message").value("Something went wrong."));
     }
 
     @Test

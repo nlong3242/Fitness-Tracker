@@ -140,15 +140,25 @@ public class ValidationExceptionHandler {
        second row where one is allowed (two taps adding the same exercise
        to a workout at once, a session already on another calendar entry).
        409, as a conflict with saved data. Places that expect one (sign-up,
-       starting a workout) catch it themselves first. */
+       starting a workout) catch it themselves first. Only a duplicate
+       (SQL state 23505, the same on H2 and Postgres): any other refusal (a
+       missing value, a broken link) is a bug, so a 500 as before. */
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ResponseEntity<ValidationErrorResponse> handleDataIntegrity(
             DataIntegrityViolationException ex,
-            HttpServletRequest request) {
+            HttpServletRequest request) throws Exception {
+        if (!isDuplicate(ex)) return handleOther(ex, request);
         log.warn("Conflicting save on {} {}: {}", request.getMethod(), request.getRequestURI(),
             ex.getMostSpecificCause().getMessage());
         return error(HttpStatus.CONFLICT, request,
             List.of(new FieldErrorDetail(NO_FIELD, "That's already saved.")));
+    }
+
+    private static boolean isDuplicate(Throwable ex) {
+        for (Throwable t = ex; t != null; t = t.getCause()) {
+            if (t instanceof java.sql.SQLException sql && "23505".equals(sql.getSQLState())) return true;
+        }
+        return false;
     }
 
     /* Everything else. Spring's own errors (unknown path 404, wrong method

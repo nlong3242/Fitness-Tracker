@@ -508,6 +508,13 @@ li.workout-card {
     box-shadow: var(--panel-soft);
 }
 
+/* Start keeps its soft shadow while it shows "Starting…" (disabled): this
+   outranks .big-btn:disabled. */
+li.workout-card .big-btn {
+    border: none !important;
+    box-shadow: var(--soft-btn-shadow) !important;
+}
+
 li.workout-card .big-btn.workout-card-add {
     background-color: var(--surface);
     box-shadow: var(--ring-soft) !important;

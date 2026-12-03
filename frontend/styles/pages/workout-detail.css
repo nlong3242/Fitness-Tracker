@@ -373,6 +373,15 @@ ul#exercise-list {
     box-shadow: var(--ring-soft);
 }
 
+/* + Add Exercise: the id keeps its soft ring and cream look when pressed
+   or hovered (it outranks button:active and .dashed-add-btn:hover). */
+#workout-add-exercise-btn {
+    border: none;
+    border-radius: 16px;
+    background-color: rgba(255, 250, 242, 0.55);
+    box-shadow: var(--ring-pink);
+}
+
 /* Resume (the workout is in progress): green with the live light before
    it, as Home's Resume; no ▶. */
 .wd-start-btn.live {

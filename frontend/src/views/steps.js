@@ -1,8 +1,7 @@
 import { clearNavGuard } from "../components/bottomNav.js";
 import { setRoute } from "../router.js";
-import { backToHome } from "./home.js";
 import { state } from "../state.js";
-import { openSheet } from "../components/filterSheet.js";
+import { openSheet } from "../components/sheet.js";
 import { drawBarChart } from "../components/barChart.js";
 import { alignPinnedHead } from "../utils/pageStrip.js";
 import { pixelArt } from "../utils/pixelArt.js";
@@ -12,7 +11,9 @@ import {
     healthAvailable, stepsAsked, askForSteps
 } from "../utils/steps.js";
 import { isoOf, dateOf, addDays, mondayIsoOf } from "../utils/dates.js";
-import { KEYS, readText, writeText } from "../utils/storage.js";
+import { KEYS } from "../utils/storage.js";
+import { backTarget } from "../utils/backTarget.js";
+import { backLinkHtml } from "../components/backLink.js";
 
 /* Steps — opened from the Steps tile on Home or the Steps row in Settings.
    Every count is read on the phone from Apple Health (utils/steps.js) and
@@ -47,13 +48,7 @@ const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "
 let range = "1M";               // kept while the app is open
 let recentShown = RECENT_STEP;  // older days shown, back to 14 on each opening
 
-/* Where Back goes: "home" (Home's tile) or "settings". Every opening says
-   which; a redraw (no options) or a reload on the page keeps it. */
-const FROM_KEY = KEYS.stepsFrom;
-function readFrom() {
-    return readText(FROM_KEY, "session") === "settings" ? "settings" : "home";
-}
-let from = readFrom();
+const back = backTarget(KEYS.stepsFrom);   // Home's tile or Settings
 
 const SNEAKER = pixelArt([
     "....ooo.......",
@@ -105,9 +100,8 @@ let loadRequest = 0;
    options.tab: "overview" (the default) or "trends". */
 export async function renderStepsPage(options = {}) {
     if (options.from) {
-        from = options.from;
+        back.set(options.from);
         recentShown = RECENT_STEP;
-        writeText(FROM_KEY, from, "session");   // refused: kept for this visit only
     }
     let tab = options.tab === "trends" ? "trends" : "overview";
     clearNavGuard();
@@ -115,7 +109,7 @@ export async function renderStepsPage(options = {}) {
     container.innerHTML = `
         <div class="pinned-head steps-head">
         <div class="page-actions page-top task-flow">
-            <button type="button" class="back-link" id="steps-back-btn"><svg class="back-glyph" viewBox="0 0 10 16" aria-hidden="true"><path d="M8 2 2 8l6 6"/></svg> ${from === "settings" ? "Settings" : "Home"}</button>
+            ${backLinkHtml("steps-back-btn", back.label())}
         </div>
         <h2 class="page-title">Steps</h2>
         <div class="steps-tabs tab-switch" role="tablist">
@@ -127,15 +121,7 @@ export async function renderStepsPage(options = {}) {
     `;
     alignPinnedHead(container.querySelector(".pinned-head"));
     document.getElementById("app-scroll").scrollTo(0, 0);
-    document.getElementById("steps-back-btn").onclick = async function() {
-        if (from === "settings") {
-            const { renderSettingsPage } = await import("./settings.js");
-            renderSettingsPage();
-        } else {
-            // Opened from Home's tile: back to the day it showed.
-            backToHome();
-        }
-    };
+    document.getElementById("steps-back-btn").onclick = back.go;
 
     function showTab(next) {
         tab = next;

@@ -1,11 +1,11 @@
-import { openSheet } from "./filterSheet.js";
+import { openSheet } from "./sheet.js";
 import { attachLongPressDrag } from "../utils/dragDrop.js";
 import { escapeHtml, formatCategoryLabel } from "../utils/format.js";
 
 const X_ICON = `<svg viewBox="0 0 7 7" aria-hidden="true" fill="currentColor">${[0, 1, 2, 3, 4, 5, 6].map(k =>
     `<rect x="${k}" y="${k}" width="1" height="1"/><rect x="${6 - k}" y="${k}" width="1" height="1"/>`).join("")}</svg>`;
 
-/* The ticked exercises in a sheet (filterSheet.js openSheet), in workout
+/* The ticked exercises in a sheet (sheet.js openSheet), in workout
    order, numbered as on the workout's page: hold a row to move it, ✕ to
    take it out, Clear all. Emptied, it closes. Used by Create Workout and
    the Add exercises picker (styles: workouts.css .cw-picked-*).

@@ -224,6 +224,11 @@ async function resultOf(response) {
     return { ok: response.ok, status: response.status, data };
 }
 
+// The first of a form answer's errors ({ field, message }), or undefined.
+export function firstServerError(result) {
+    return result.data && Array.isArray(result.data.errors) ? result.data.errors[0] : undefined;
+}
+
 async function requestResult(method, path, body) {
     return resultOf(await request(method, path, body));
 }

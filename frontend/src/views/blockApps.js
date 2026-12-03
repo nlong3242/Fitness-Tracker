@@ -4,6 +4,7 @@ import {
     focusStatus, blockAppsOn, setBlockAppsOn, authorizeFocus, pickAllowedApps,
     BLOCK_MINUTES, blockMinutes, setBlockMinutes, formatBlockTime, blockEndsAt, pauseFocus
 } from "../utils/focus.js";
+import { backLinkHtml } from "../components/backLink.js";
 
 /* Settings › Block apps (iPhone app only, utils/focus.js): a switch to
    block apps during workouts, how long a block lasts at most (from the
@@ -32,7 +33,7 @@ export async function renderBlockAppsPage() {
     const container = document.getElementById("app-content");
     container.innerHTML = `
         <div class="page-actions page-top task-flow">
-            <button type="button" class="back-link" id="focus-back-btn"><svg class="back-glyph" viewBox="0 0 10 16" aria-hidden="true"><path d="M8 2 2 8l6 6"/></svg> Settings</button>
+            ${backLinkHtml("focus-back-btn", "Settings")}
         </div>
         <h2 class="page-title">Block apps</h2>
         <div class="section-label">During a workout</div>

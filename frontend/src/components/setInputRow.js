@@ -96,6 +96,20 @@ function cellHtml(col) {
    and nothing of a live workout happens: no session is started or deleted
    when emptied (that would be the live one), no rest, no activity, no
    drafts (they're kept per workout, so they'd mix with a live one's). */
+// An exercise's set rows (its sets-N container's children but the header).
+export function setRows(container) {
+    return Array.from(container.children).filter(c => !c.classList.contains("set-header-row"));
+}
+
+/* A one-sided row's partner, the other side of the same set (R2's is L2),
+   or null. */
+function partnerOf(rows, row) {
+    const side = row.dataset.side;
+    const position = rows.filter(r => r.dataset.side === side).indexOf(row);
+    const other = side === "LEFT" ? "RIGHT" : "LEFT";
+    return rows.filter(r => r.dataset.side === other)[position] || null;
+}
+
 export function createInputRow(workout, exercise, exerciseIndex, side, savedSet) {
     const pastSessionId = workout.pastSessionId ?? null;
     const isPast = pastSessionId !== null;
@@ -269,7 +283,7 @@ export function createInputRow(workout, exercise, exerciseIndex, side, savedSet)
 
     function lookupPrev() {
         const container = document.getElementById("sets-" + exerciseIndex);
-        const rows = Array.from(container.children).filter(c => !c.classList.contains("set-header-row"));
+        const rows = setRows(container);
         if (isUnilateral) {
             const sameSide = rows.filter(r => r.dataset.side === side);
             const position = sameSide.indexOf(row) + 1;
@@ -561,15 +575,12 @@ export function createInputRow(workout, exercise, exerciseIndex, side, savedSet)
         rerun = false;
     }
 
-    /* A one-sided row's partner, the other side of the same set (R2's is
-       L2), and whether it's logged: if not, this is the set's first side. */
+    /* Whether a one-sided row's partner is logged: if not, this is the
+       set's first side. */
     function partnerLogged() {
         const container = document.getElementById("sets-" + exerciseIndex);
         if (!container) return false;
-        const rows = Array.from(container.children).filter(c => !c.classList.contains("set-header-row"));
-        const position = rows.filter(r => r.dataset.side === side).indexOf(row);
-        const other = side === "LEFT" ? "RIGHT" : "LEFT";
-        const partner = rows.filter(r => r.dataset.side === other)[position];
+        const partner = partnerOf(setRows(container), row);
         return Boolean(partner && partner._savedSet);
     }
 
@@ -683,12 +694,7 @@ export function createInputRow(workout, exercise, exerciseIndex, side, savedSet)
     async function removeRow() {
         if (isUnilateral) {
             const container = document.getElementById("sets-" + exerciseIndex);
-            const rows = Array.from(container.children).filter(c => !c.classList.contains("set-header-row"));
-            const sameSide = rows.filter(r => r.dataset.side === side);
-            const position = sameSide.indexOf(row) + 1;
-            const otherSide = side === "LEFT" ? "RIGHT" : "LEFT";
-            const otherSideRows = rows.filter(r => r.dataset.side === otherSide);
-            const partnerRow = otherSideRows[position - 1] || null;
+            const partnerRow = partnerOf(setRows(container), row);
             await deleteOrFlag(row);
             if (partnerRow) await deleteOrFlag(partnerRow);
         } else {

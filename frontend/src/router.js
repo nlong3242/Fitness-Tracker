@@ -11,7 +11,8 @@ import { renderProfilePage } from "./views/profile.js";
 import { startWorkout } from "./views/activeWorkout.js";
 import { viewWorkout } from "./views/workoutDetail.js";
 import { viewPastSessions } from "./views/pastSessions.js";
-import { viewSessionSummary, sessionSummaryRoute } from "./views/summary.js";
+import { viewSessionSummary } from "./views/summary.js";
+import { sessionSummaryRoute, calendarSessionRoute } from "./utils/routes.js";
 import { backToHome } from "./views/home.js";
 import { editPastSession } from "./views/editSession.js";
 import { navigateToCalendarDay, navigateToCalendarMonth } from "./views/calendar.js";
@@ -220,7 +221,7 @@ async function openCalendar(parts, params) {
         try {
             await viewSessionSummary(workoutId, sessionId, when,
                 function() { navigateToCalendarDay(when); },
-                `#/calendar/${when}/sessions/${sessionId}?workout=${workoutId}`);
+                calendarSessionRoute(when, sessionId, workoutId));
             return true;
         } catch (e) { /* session deleted: show the day instead */ }
     }

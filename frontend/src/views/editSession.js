@@ -13,6 +13,8 @@ import { clearNavGuard, setNavVisible } from "../components/bottomNav.js";
 import { setRoute } from "../router.js";
 import { escapeHtml, formatShortDate, formatSessionDate, exerciseInitials } from "../utils/format.js";
 import { KEYS, readJson, writeJson } from "../utils/storage.js";
+import { backLinkHtml } from "../components/backLink.js";
+import { editSessionRoute } from "../utils/routes.js";
 
 /* Editing a finished workout (editing history), on the same set-logging
    page as a live one: its exercises as they were logged (the finish
@@ -66,7 +68,7 @@ export async function editPastSession(workoutId, sessionId, sessionDate, options
     const page = document.getElementById("app-content");
     page.innerHTML = `
         <div class="page-actions page-top workout-top">
-            <button type="button" class="back-link" id="edit-session-back-btn"><svg class="back-glyph" viewBox="0 0 10 16" aria-hidden="true"><path d="M8 2 2 8l6 6"/></svg> Back</button>
+            ${backLinkHtml("edit-session-back-btn", "Back")}
         </div>
         <div class="workout-title-row">
             <h2 class="page-title">${escapeHtml(workout.name)}</h2>
@@ -282,11 +284,6 @@ export async function editPastSession(workoutId, sessionId, sessionDate, options
     const start = workout.exercises.findIndex(e => e.id === opts.exerciseId);
     setActive(Math.max(start, 0));
     return true;
-}
-
-function editSessionRoute(workoutId, sessionId, sessionDate, exerciseId, backRoute) {
-    return `#/workouts/${workoutId}/sessions/${sessionId}/edit?date=${sessionDate}&exercise=${exerciseId}`
-        + (backRoute ? `&back=${backRoute}` : "");
 }
 
 /* Past workouts whose editing page was opened and not yet checked on

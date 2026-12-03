@@ -1,5 +1,7 @@
-import { login, signup } from "../api.js";
+import { login, signup, firstServerError } from "../api.js";
+import { wireShow } from "../components/passwordField.js";
 import { setToken, hasLoggedInHere } from "../auth.js";
+import { backLinkHtml } from "../components/backLink.js";
 
 /* Onboarding and Log in: Welcome, four intro slides, Log in, and sign-up
    as steps (the privacy page, whose box must be ticked first, then 1 invite
@@ -41,7 +43,6 @@ const SLIDES = [
       text: "Proof the work is paying off. Your streak, latest PR and bodyweight live on Home, with a summary after every workout." }
 ];
 
-const BACK_GLYPH = `<svg class="back-glyph" viewBox="0 0 10 16" aria-hidden="true"><path d="M8 2 2 8l6 6"/></svg>`;
 
 export function renderLoginPage() {
     // Every failing request reports the expired login; draw the page once
@@ -193,7 +194,7 @@ export function renderLoginPage() {
             return "";
         }, () => signup(email.value.trim(), password.value, draft.invite), function(result) {
             // A wrong (or closed) invite code: fix it on step 1.
-            const first = result.data && result.data.errors && result.data.errors[0];
+            const first = firstServerError(result);
             if (!first || first.field !== "inviteCode") return false;
             keep();
             show("step1", { back: true, error: first.message || "Invalid invite code." });
@@ -203,21 +204,6 @@ export function renderLoginPage() {
 
     // First screen: Welcome on a phone never logged in here, else Log in.
     show(hasLoggedInHere() ? "login" : "welcome");
-}
-
-// One Show/Hide for the password field(s). Tapping it mustn't take focus
-// from the field being typed in (on a phone that would drop the keyboard).
-function wireShow(button, fields) {
-    function set(shown) {
-        for (const field of fields) field.type = shown ? "text" : "password";
-        button.textContent = shown ? "Hide" : "Show";
-        button.setAttribute("aria-pressed", String(shown));
-        button.setAttribute("aria-label", shown ? "Hide password" : "Show password");
-    }
-    button.onmousedown = function(e) { e.preventDefault(); };
-    button.onclick = function() { set(fields[0].type === "password"); };
-    set(false);
-    return set;
 }
 
 // rejected(result): handles a refusal itself (true), else its message shows.
@@ -261,7 +247,7 @@ function wireSubmit(form, problem, send, rejected = () => false) {
 
 // The server's explanation, reworded where its validation text is technical.
 function serverMessage(result) {
-    const first = result.data && result.data.errors && result.data.errors[0];
+    const first = firstServerError(result);
     if (first && first.field === "email" && result.status === 400) return "Invalid email format.";
     if (first && first.field === "password" && result.status === 400) return "Password must be 8 to 72 characters.";
     if (first && first.message) return first.message;
@@ -270,7 +256,7 @@ function serverMessage(result) {
 
 function backRow(extra = "") {
     return `<div class="onb-top">
-        <button type="button" class="back-link" id="onb-back">${BACK_GLYPH} Back</button>${extra}
+        ${backLinkHtml("onb-back", "Back")}${extra}
     </div>`;
 }
 

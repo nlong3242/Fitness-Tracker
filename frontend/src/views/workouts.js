@@ -32,6 +32,7 @@ import { SEARCH_ICON, FILTER_ICON, openFilterSheet } from "../components/filterS
 import { openPickedSheet } from "../components/pickedSheet.js";
 import { renderCustomToggle } from "../components/categoryPills.js";
 import { setRoute } from "../router.js";
+import { backLinkHtml } from "../components/backLink.js";
 
 /* Search and the Type filter, as the Exercises tab has them, kept as they
    were left when the tab is opened again. The eye (mine only) is for when
@@ -302,7 +303,7 @@ export function renderCreateWorkoutPage(initialState, options) {
     container.innerHTML = `
         <div class="pinned-head wd-head cw-head">
             <div class="page-actions page-top wd-top task-flow">
-                <button type="button" class="back-link" id="back-btn"><svg class="back-glyph" viewBox="0 0 10 16" aria-hidden="true"><path d="M8 2 2 8l6 6"/></svg> Back</button>
+                ${backLinkHtml("back-btn", "Back")}
                 <h2 class="page-title cw-title-label">Create Workout</h2>
             </div>
             <div class="cw-name-row">

@@ -12,6 +12,7 @@ import { escapeHtml, formatCategoryLabel } from "../utils/format.js";
 import { alignPageStrips, alignPinnedHead } from "../utils/pageStrip.js";
 import { setRoute } from "../router.js";
 import { renderExercisePage } from "./exercisePage.js";
+import { backLinkHtml } from "../components/backLink.js";
 
 /* Edit an exercise: from the ⋮ on the exercise page or the workout page.
    A built-in exercise can't be changed, so this first offers a Custom
@@ -152,7 +153,7 @@ function renderExerciseForm(cfg) {
     container.innerHTML = `
         <div class="pinned-head exe-head">
         <div class="page-actions page-top task-flow">
-            <button type="button" class="back-link" id="exe-cancel-btn" data-nav="back"><svg class="back-glyph" viewBox="0 0 10 16" aria-hidden="true"><path d="M8 2 2 8l6 6"/></svg> Cancel</button>
+            ${backLinkHtml("exe-cancel-btn", "Cancel", { nav: true })}
         </div>
         <h2 class="exh-page-title">${escapeHtml(cfg.title)}</h2>
         </div>
@@ -415,7 +416,7 @@ function openCuesPage(container, start, done) {
 
     const sub = openSubPage(container, "exe-cues-page", `
         <div class="page-actions page-top task-flow">
-            <button type="button" class="back-link" id="cues-back-btn" data-nav="back"><svg class="back-glyph" viewBox="0 0 10 16" aria-hidden="true"><path d="M8 2 2 8l6 6"/></svg> Back</button>
+            ${backLinkHtml("cues-back-btn", "Back", { nav: true })}
         </div>
         <h2 class="exh-page-title">Cues</h2>
         <p class="exe-cues-intro">Short reminders for doing it well, one per box. They show as a list on the exercise's Overview.</p>
@@ -594,7 +595,7 @@ function openEquipmentPage(container, choices, start, done) {
 function openPickPage(container, opts) {
     const sub = openSubPage(container, "exe-pick-page", `
         <div class="page-actions page-top task-flow">
-            <button type="button" class="back-link" id="pick-back-btn" data-nav="back"><svg class="back-glyph" viewBox="0 0 10 16" aria-hidden="true"><path d="M8 2 2 8l6 6"/></svg> Back</button>
+            ${backLinkHtml("pick-back-btn", "Back", { nav: true })}
         </div>
         <h2 class="exh-page-title">${escapeHtml(opts.title)}</h2>
         <p class="exe-cues-intro">${escapeHtml(opts.intro)}</p>

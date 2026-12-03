@@ -16,8 +16,8 @@ import { NO_FILTERS, normalizeFilters, oneCategory, drawFilterChips, openExercis
 import { viewWorkout } from "./workoutDetail.js";
 import { alignPinnedHead } from "../utils/pageStrip.js";
 import { openPickedSheet } from "../components/pickedSheet.js";
+import { backLinkHtml } from "../components/backLink.js";
 
-const BACK_GLYPH = `<svg class="back-glyph" viewBox="0 0 10 16" aria-hidden="true"><path d="M8 2 2 8l6 6"/></svg>`;
 
 /* Add exercises to a workout, or pick the one to Replace another with.
    Laid out like the Exercises tab (views/library.js): a pinned top with
@@ -43,7 +43,7 @@ export async function renderMultiSelectExercisePicker(opts, kept) {
     container.innerHTML = `
         <div class="pinned-head picker-head">
         <div class="page-actions page-top task-flow">
-            <button type="button" class="back-link" id="picker-cancel-btn" data-nav="back">${BACK_GLYPH} Cancel</button>
+            ${backLinkHtml("picker-cancel-btn", "Cancel", { nav: true })}
         </div>
         <h2 class="page-title picker-title">${escapeHtml(opts.title)}</h2>
         <div class="library-searchbar">

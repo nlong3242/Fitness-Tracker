@@ -5,6 +5,7 @@ import { remindersStatus, askForReminders, openAppSettings } from "../utils/remi
 import { focusStatus, authorizeFocus } from "../utils/focus.js";
 import { ICON } from "./login.js";
 import { KEYS, readFlag, writeFlag } from "../utils/storage.js";
+import { backLinkHtml } from "../components/backLink.js";
 
 /* The iPhone's permissions, in one place: Steps (Apple Health),
    Notifications (rest over, apps unblocked, a workout about to end) and
@@ -175,7 +176,7 @@ export async function renderPermissionsPage() {
     const container = document.getElementById("app-content");
     container.innerHTML = `
         <div class="page-actions page-top task-flow">
-            <button type="button" class="back-link" id="perm-back-btn"><svg class="back-glyph" viewBox="0 0 10 16" aria-hidden="true"><path d="M8 2 2 8l6 6"/></svg> Settings</button>
+            ${backLinkHtml("perm-back-btn", "Settings")}
         </div>
         <h2 class="page-title">Permissions</h2>
         <div class="settings-card perm-list" id="perm-list"></div>

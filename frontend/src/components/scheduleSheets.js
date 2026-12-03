@@ -1,10 +1,10 @@
 import { escapeHtml, lastDoneText } from "../utils/format.js";
 import { WEEKDAY_NAMES, firstRepeatDay, repeatLabel } from "../utils/repeat.js";
-import { openSheet } from "./filterSheet.js";
+import { openSheet } from "./sheet.js";
 import { dateOf, addDays } from "../utils/dates.js";
 
 /* The schedule sheets (styles/components/schedule-sheet.css): up from the
-   bottom like Filters (filterSheet.js openSheet), closed with a drag down,
+   bottom like Filters (sheet.js openSheet), closed with a drag down,
    a tap outside or Esc instead of a Cancel button.
    - showScheduleModal: the Calendar's + Plan a workout, which workout on
      a given day.

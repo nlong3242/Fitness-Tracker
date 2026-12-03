@@ -25,6 +25,8 @@ import {
 import { state, findWorkout } from "../state.js";
 import { setRoute } from "../router.js";
 import { dateOf, isoOf } from "../utils/dates.js";
+import { backLinkHtml } from "../components/backLink.js";
+import { calendarSessionRoute } from "../utils/routes.js";
 
 /* state.workouts is loaded once at startup; exerciseCount goes stale
    whenever the user links or unlinks an exercise elsewhere. Refresh
@@ -83,12 +85,19 @@ export async function navigateToCalendarDay(iso) {
     const [y, m] = iso.split("-").map(Number);
     viewYear = y;
     viewMonth = m - 1;
-    selectedIso = iso;
     refreshWorkouts();
-    dayComing = true;
+    await returnToCalendar(iso, true);
+}
+
+/* Back on the Calendar tab with iso picked: its day page (dayPage), else
+   the month. The month isn't painted first on the way to the day page
+   (dayComing). */
+async function returnToCalendar(iso, dayPage) {
+    selectedIso = iso;
+    dayComing = dayPage;
     try { await setActiveTab("calendar"); }
     finally { dayComing = false; }
-    renderDayDetail(iso);
+    if (dayPage) renderDayDetail(iso);
 }
 
 // Open the calendar on a given month (month is 0-based), e.g. on reload.
@@ -324,7 +333,7 @@ async function renderDayDetail(iso) {
             <div class="calendar-error-banner" id="cal-error" hidden></div>
 
             <div class="page-actions page-top task-flow">
-                <button type="button" class="back-link" id="day-back"><svg class="back-glyph" viewBox="0 0 10 16" aria-hidden="true"><path d="M8 2 2 8l6 6"/></svg> ${escapeHtml(monthLabel)}</button>
+                ${backLinkHtml("day-back", monthLabel)}
             </div>
 
             <h2 class="page-title day-detail-date">${day.toLocaleDateString("en-GB", { weekday: "long", day: "numeric" })}</h2>
@@ -543,13 +552,9 @@ function openSessionSummaryFromSchedule(schedule, dayIso) {
         return;
     }
     const wasDayPage = onDayPage;
-    viewSessionSummary(schedule.workoutId, schedule.sessionId, schedule.date, async function() {
-        selectedIso = dayIso;
-        dayComing = wasDayPage;
-        try { await setActiveTab("calendar"); }
-        finally { dayComing = false; }
-        if (wasDayPage) renderDayDetail(dayIso);
-    }, `#/calendar/${dayIso}/sessions/${schedule.sessionId}?workout=${schedule.workoutId}`);
+    viewSessionSummary(schedule.workoutId, schedule.sessionId, schedule.date, function() {
+        return returnToCalendar(dayIso, wasDayPage);
+    }, calendarSessionRoute(dayIso, schedule.sessionId, schedule.workoutId));
 }
 
 /* The workout's overview, whose ‹ Calendar comes back to the day page or
@@ -571,13 +576,8 @@ function startFromSchedule(schedule, dayIso, btn) {
     startWorkout(schedule.workoutId, {
         button: btn,
         schedule: schedule,
-        onComplete: async function() {
-            const wasDayPage = onDayPage;
-            selectedIso = dayIso;
-            dayComing = wasDayPage;
-            try { await setActiveTab("calendar"); }
-            finally { dayComing = false; }
-            if (wasDayPage) renderDayDetail(dayIso);
+        onComplete: function() {
+            return returnToCalendar(dayIso, onDayPage);
         }
     });
 }
@@ -698,11 +698,7 @@ async function openScheduleModal(iso, openOptions) {
            browser paint. */
         const wasDayPage = onDayPage;
         async function returnToScheduleModal(reopenOpts) {
-            selectedIso = iso;
-            dayComing = wasDayPage;
-            try { await setActiveTab("calendar"); }
-            finally { dayComing = false; }
-            if (wasDayPage) renderDayDetail(iso);
+            await returnToCalendar(iso, wasDayPage);
             openScheduleModal(iso, reopenOpts);
         }
 

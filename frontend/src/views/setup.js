@@ -1,4 +1,4 @@
-import { saveProfile } from "../api.js";
+import { saveProfile, firstServerError } from "../api.js";
 import { state } from "../state.js";
 import { ICON, stepHtml } from "./login.js";
 import { escapeHtml } from "../utils/format.js";
@@ -125,7 +125,7 @@ export function showSetupSteps() {
                     weeklyGoal: draft.goal
                 }, thisMondayIso());
                 if (!result.ok) {
-                    const first = result.data && result.data.errors && result.data.errors[0];
+                    const first = firstServerError(result);
                     showError(first && first.message ? first.message : "Something went wrong. Please try again.");
                     return;
                 }

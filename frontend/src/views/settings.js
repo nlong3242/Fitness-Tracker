@@ -2,7 +2,8 @@ import { setActiveTab, clearNavGuard } from "../components/bottomNav.js";
 import { showConfirmModal } from "../components/modals.js";
 import { setRoute } from "../router.js";
 import { fetchMe, logout, logoutEverywhere, changePassword, deleteAccount, saveRestSeconds, saveShowWorkoutTimer, saveRestTimerOn, saveSideRest, fetchBodyWeightSummary, keptBodyWeightSummary,
-    keptPhoto, fetchPhoto, uploadPhoto, deletePhoto } from "../api.js";
+    keptPhoto, fetchPhoto, uploadPhoto, deletePhoto, firstServerError } from "../api.js";
+import { wireShow } from "../components/passwordField.js";
 import { showActionMenu } from "../components/actionMenu.js";
 import { squarePhoto } from "../utils/photo.js";
 import {
@@ -21,6 +22,7 @@ import { escapeHtml, formatCount } from "../utils/format.js";
 import { alignPinnedHead } from "../utils/pageStrip.js";
 import { policyContent } from "./login.js";
 import { todayIso, daysBetween } from "../utils/dates.js";
+import { backLinkHtml } from "../components/backLink.js";
 
 /* Settings — opened from the gear on Home: a card with who's logged in,
    then rows in sections, each with a line saying what's set:
@@ -48,7 +50,7 @@ export async function renderSettingsPage(notice = "") {
     container.innerHTML = `
         <div class="pinned-head settings-head">
         <div class="page-actions page-top task-flow">
-            <button type="button" class="back-link" id="settings-back-btn"><svg class="back-glyph" viewBox="0 0 10 16" aria-hidden="true"><path d="M8 2 2 8l6 6"/></svg> Home</button>
+            ${backLinkHtml("settings-back-btn", "Home")}
         </div>
         <h2 class="page-title">Settings</h2>
         <p class="settings-notice" id="settings-notice" role="status" hidden></p>
@@ -201,7 +203,7 @@ export function renderRestTimerPage() {
     const container = document.getElementById("app-content");
     container.innerHTML = `
         <div class="page-actions page-top task-flow">
-            <button type="button" class="back-link" id="rest-back-btn"><svg class="back-glyph" viewBox="0 0 10 16" aria-hidden="true"><path d="M8 2 2 8l6 6"/></svg> Settings</button>
+            ${backLinkHtml("rest-back-btn", "Settings")}
         </div>
         <h2 class="page-title">Timers</h2>
         <div class="section-label">During a workout</div>
@@ -560,7 +562,7 @@ export function renderDeleteAccountPage() {
     const container = document.getElementById("app-content");
     container.innerHTML = `
         <div class="page-actions page-top task-flow">
-            <button type="button" class="back-link" id="delete-back-btn"><svg class="back-glyph" viewBox="0 0 10 16" aria-hidden="true"><path d="M8 2 2 8l6 6"/></svg> Settings</button>
+            ${backLinkHtml("delete-back-btn", "Settings")}
         </div>
         <h2 class="page-title">Delete account</h2>
         <form class="auth-panel" id="delete-form" novalidate>
@@ -594,14 +596,7 @@ export function renderDeleteAccountPage() {
         error.textContent = message;
         error.hidden = !message;
     }
-    function setShown(shown) {
-        password.type = shown ? "text" : "password";
-        show.textContent = shown ? "Hide" : "Show";
-        show.setAttribute("aria-pressed", String(shown));
-        show.setAttribute("aria-label", (shown ? "Hide" : "Show") + " password");
-    }
-    show.onmousedown = function(e) { e.preventDefault(); };
-    show.onclick = function() { setShown(password.type === "password"); };
+    const setShown = wireShow(show, [password]);
 
     form.onsubmit = async function(e) {
         e.preventDefault();
@@ -645,7 +640,7 @@ export async function renderPrivacyPage() {
     const container = document.getElementById("app-content");
     container.innerHTML = `
         <div class="page-actions page-top task-flow">
-            <button type="button" class="back-link" id="privacy-back-btn"><svg class="back-glyph" viewBox="0 0 10 16" aria-hidden="true"><path d="M8 2 2 8l6 6"/></svg> Settings</button>
+            ${backLinkHtml("privacy-back-btn", "Settings")}
         </div>
         <div class="onb-policy" id="settings-policy">Loading…</div>
     `;
@@ -666,7 +661,7 @@ export function renderChangePasswordPage() {
     const container = document.getElementById("app-content");
     container.innerHTML = `
         <div class="page-actions page-top task-flow">
-            <button type="button" class="back-link" id="password-back-btn"><svg class="back-glyph" viewBox="0 0 10 16" aria-hidden="true"><path d="M8 2 2 8l6 6"/></svg> Settings</button>
+            ${backLinkHtml("password-back-btn", "Settings")}
         </div>
         <h2 class="page-title">Change password</h2>
         <!-- Laid out like the Log in card (views/login.js): small capital
@@ -723,16 +718,11 @@ export function renderChangePasswordPage() {
 
     // Each Show/Hide covers its own field; the new password's also covers
     // its confirmation, as on the sign-up page.
-    function setShown(button, fields, shown, what) {
-        for (const field of fields) field.type = shown ? "text" : "password";
-        button.textContent = shown ? "Hide" : "Show";
-        button.setAttribute("aria-pressed", String(shown));
-        button.setAttribute("aria-label", (shown ? "Hide " : "Show ") + what);
-    }
-
+    const setCurrentShown = wireShow(show, [current], "current password");
+    const setNewShown = wireShow(showNew, [next, confirm], "new password");
     function setPasswordsShown(shown) {
-        setShown(show, [current], shown, "current password");
-        setShown(showNew, [next, confirm], shown, "new password");
+        setCurrentShown(shown);
+        setNewShown(shown);
     }
 
     // What to tell the user, in the order they'd fix it.
@@ -745,11 +735,6 @@ export function renderChangePasswordPage() {
         return "";
     }
 
-    // Tapping Show mustn't take focus from the field being typed in.
-    show.onmousedown = function(e) { e.preventDefault(); };
-    show.onclick = function() { setShown(show, [current], current.type === "password", "current password"); };
-    showNew.onmousedown = function(e) { e.preventDefault(); };
-    showNew.onclick = function() { setShown(showNew, [next, confirm], next.type === "password", "new password"); };
 
     form.onsubmit = async function(e) {
         e.preventDefault();
@@ -781,7 +766,7 @@ export function renderChangePasswordPage() {
 
 // The server's explanation, reworded where its validation text is technical.
 function serverMessage(result) {
-    const first = result.data && result.data.errors && result.data.errors[0];
+    const first = firstServerError(result);
     if (first && first.field === "newPassword" && result.status === 400) return "Password must be 8 to 72 characters.";
     if (first && first.message) return first.message;
     return "Something went wrong. Please try again.";

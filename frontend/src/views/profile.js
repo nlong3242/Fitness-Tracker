@@ -1,9 +1,10 @@
 import { clearNavGuard } from "../components/bottomNav.js";
 import { setRoute } from "../router.js";
-import { fetchProfile, saveProfile } from "../api.js";
+import { fetchProfile, saveProfile, firstServerError } from "../api.js";
 import { state } from "../state.js";
 import { renderSettingsPage } from "./settings.js";
 import { isoOf, thisMondayIso } from "../utils/dates.js";
+import { backLinkHtml } from "../components/backLink.js";
 
 /* The profile form: renderProfilePage(), edit it any time from Settings.
    Only the name is required; the rest can stay blank. A new account fills
@@ -173,7 +174,7 @@ function wireForm(profile, onSaved) {
                 weeklyGoal: goalNumber(),
             }, thisMondayIso());
             if (!result.ok) {
-                const first = result.data && result.data.errors && result.data.errors[0];
+                const first = firstServerError(result);
                 showError(first && first.message ? first.message : "Something went wrong. Please try again.");
                 return;
             }
@@ -193,7 +194,7 @@ export async function renderProfilePage() {
     const container = document.getElementById("app-content");
     container.innerHTML = `
         <div class="page-actions page-top task-flow">
-            <button type="button" class="back-link" id="profile-back-btn"><svg class="back-glyph" viewBox="0 0 10 16" aria-hidden="true"><path d="M8 2 2 8l6 6"/></svg> Settings</button>
+            ${backLinkHtml("profile-back-btn", "Settings")}
         </div>
         <h2 class="page-title">Profile</h2>
         ${formHtml("Save")}

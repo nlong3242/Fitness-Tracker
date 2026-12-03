@@ -10,7 +10,9 @@ import { setRoute } from "../router.js";
 import { alignPinnedHead } from "../utils/pageStrip.js";
 import { editExercise } from "./exerciseEdit.js";
 import { editPastSession } from "./editSession.js";
-import { viewSessionSummary, sessionSummaryRoute } from "./summary.js";
+import { viewSessionSummary } from "./summary.js";
+import { sessionSummaryRoute } from "../utils/routes.js";
+import { backLinkHtml } from "../components/backLink.js";
 
 /* An exercise's page, opened from the Exercises tab or a workout's page:
    read-only, with Overview (cues and details) and History tabs (a session
@@ -37,7 +39,7 @@ export function renderExercisePage(exercise, opts) {
     container.innerHTML = `
         <div class="pinned-head exp-head">
         <div class="page-actions page-top task-flow">
-            <button type="button" class="back-link" id="exp-back-btn"><svg class="back-glyph" viewBox="0 0 10 16" aria-hidden="true"><path d="M8 2 2 8l6 6"/></svg> Back</button>
+            ${backLinkHtml("exp-back-btn", "Back")}
         </div>
         <h2 class="exh-page-title">${escapeHtml(exercise.name)}</h2>
         <div class="exp-tabs tab-switch" role="tablist">

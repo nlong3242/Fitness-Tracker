@@ -27,7 +27,8 @@ import {
 } from "../drafts.js";
 import { renderMultiSelectExercisePicker } from "./exercisePicker.js";
 import { renderWorkouts } from "./workouts.js";
-import { renderWorkoutSummary, sessionSummaryRoute, viewSessionSummary } from "./summary.js";
+import { renderWorkoutSummary, viewSessionSummary } from "./summary.js";
+import { sessionSummaryRoute } from "../utils/routes.js";
 import { renderFinishReview } from "./finishReview.js";
 import { alignPinnedHead } from "../utils/pageStrip.js";
 import { warmHome } from "./home.js";
@@ -39,6 +40,7 @@ import { escapeHtml, exerciseInitials } from "../utils/format.js";
 import { mountRestTimer, closeRestPanel, stopRest } from "../components/restTimer.js";
 import { resumeSetTimer, clearSetTimer } from "../components/setTimer.js";
 import { mountWorkoutStopwatch } from "../components/workoutStopwatch.js";
+import { BACK_GLYPH, backLinkHtml } from "../components/backLink.js";
 
 /* One exercise visible at a time. The full set of .exercise-card divs is
    built upfront and inserted into #exercise-cards; only the one with the
@@ -283,7 +285,7 @@ export async function startWorkout(workoutId, options) {
     pageContainer.innerHTML = `
         <div class="live-head" id="live-head">
         <div class="page-actions page-top workout-top">
-            <button type="button" class="back-link" id="workout-home-btn"><svg class="back-glyph" viewBox="0 0 10 16" aria-hidden="true"><path d="M8 2 2 8l6 6"/></svg> Home</button>
+            ${backLinkHtml("workout-home-btn", "Home")}
             <button type="button" class="back-link" id="summary-top-back-btn" hidden></button>
         </div>
         <div class="workout-title-row">
@@ -376,7 +378,7 @@ export async function startWorkout(workoutId, options) {
             // "Finish Push Day?" for the name.
             homeBtn.hidden = true;
             topBack.hidden = false;
-            topBack.innerHTML = `<svg class="back-glyph" viewBox="0 0 10 16" aria-hidden="true"><path d="M8 2 2 8l6 6"/></svg> ${escapeHtml(workout.exercises[total - 1].name)}`;
+            topBack.innerHTML = `${BACK_GLYPH} ${escapeHtml(workout.exercises[total - 1].name)}`;
             title.textContent = `Finish ${workout.name}?`;
             navCounter.hidden = true;
             renderFinishReview(previewArea, workout, {
@@ -642,10 +644,7 @@ export async function startWorkout(workoutId, options) {
                 }
             }
             clearStartedWorkout();
-            clearDrafts();
-            stopRest();
-            clearSetTimer();
-            setNavVisible(true);
+            endLocalWorkout();
             onComplete();
             return;
         }
@@ -669,10 +668,7 @@ export async function startWorkout(workoutId, options) {
             return;
         }
         clearCurrentSession();
-        clearDrafts();
-        stopRest();
-        clearSetTimer();
-        setNavVisible(true);
+        endLocalWorkout();
         // After the last change Finish makes: Home is ready by Back.
         warmHome();
         // done=1: a reload comes back to this same just-finished summary.
@@ -705,9 +701,17 @@ export async function discardOpenWorkout() {
         }
     }
     clearStartedWorkout();
+    endLocalWorkout();
+    return true;
+}
+
+// What the phone keeps for a workout in progress, once it ends (finished,
+// discarded, or left with nothing logged): the typed sets and the list,
+// the rest and set timers; the tab bar comes back. The session itself is
+// the caller's to clear.
+function endLocalWorkout() {
     clearDrafts();
     stopRest();
     clearSetTimer();
     setNavVisible(true);
-    return true;
 }

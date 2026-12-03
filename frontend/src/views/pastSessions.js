@@ -8,6 +8,7 @@ import { createMoreButton } from "../components/actionMenu.js";
 import { viewWorkout } from "./workoutDetail.js";
 import { viewSessionSummary } from "./summary.js";
 import { setRoute } from "../router.js";
+import { backLinkHtml } from "../components/backLink.js";
 
 /* A workout's past sessions, newest first, by month: a card per month,
    a row per session with its day, sets and volume (Best volume on the
@@ -23,7 +24,7 @@ export async function viewPastSessions(workoutId, onBack) {
     const container = document.getElementById("app-content");
     container.innerHTML = `
         <div class="page-actions page-top task-flow">
-            <button type="button" class="back-link" id="past-sessions-back-btn"><svg class="back-glyph" viewBox="0 0 10 16" aria-hidden="true"><path d="M8 2 2 8l6 6"/></svg> ${onBack ? "Workouts" : escapeHtml(workout.name)}</button>
+            ${backLinkHtml("past-sessions-back-btn", onBack ? "Workouts" : workout.name)}
         </div>
         <h2 class="page-title past-title">Past sessions</h2>
         <div class="past-sub" id="past-sub">${escapeHtml(workout.name)}</div>

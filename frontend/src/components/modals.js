@@ -5,11 +5,18 @@ import { exerciseOverviewHtml } from "./exerciseOverview.js";
 import { bodyWeightInRange, BODY_WEIGHT_RANGE_MESSAGE } from "../config.js";
 import { addDays } from "../utils/dates.js";
 
+// A .modal-overlay holding html, on the page; each modal removes it itself.
+function openOverlay(html) {
+    const overlay = document.createElement("div");
+    overlay.className = "modal-overlay";
+    overlay.innerHTML = html;
+    document.body.appendChild(overlay);
+    return overlay;
+}
+
 export function showConfirmModal(message, confirmLabel) {
     return new Promise(function(resolve) {
-        const overlay = document.createElement("div");
-        overlay.className = "modal-overlay";
-        overlay.innerHTML = `
+        const overlay = openOverlay(`
             <div class="modal-box">
                 <div class="modal-message"></div>
                 <div class="modal-actions">
@@ -17,10 +24,9 @@ export function showConfirmModal(message, confirmLabel) {
                     <button class="big-btn modal-confirm"></button>
                 </div>
             </div>
-        `;
+        `);
         overlay.querySelector(".modal-message").textContent = message;
         overlay.querySelector(".modal-confirm").textContent = confirmLabel;
-        document.body.appendChild(overlay);
 
         function close(result) {
             document.body.removeChild(overlay);
@@ -37,19 +43,16 @@ export function showConfirmModal(message, confirmLabel) {
    pink by .notice. */
 export function showNoticeModal(message, okLabel = "OK") {
     return new Promise(function(resolve) {
-        const overlay = document.createElement("div");
-        overlay.className = "modal-overlay";
-        overlay.innerHTML = `
+        const overlay = openOverlay(`
             <div class="modal-box">
                 <div class="modal-message"></div>
                 <div class="modal-actions">
                     <button class="big-btn modal-confirm notice"></button>
                 </div>
             </div>
-        `;
+        `);
         overlay.querySelector(".modal-message").textContent = message;
         overlay.querySelector(".modal-confirm").textContent = okLabel;
-        document.body.appendChild(overlay);
         overlay.querySelector(".modal-confirm").onclick = function() {
             document.body.removeChild(overlay);
             resolve();
@@ -62,14 +65,12 @@ export function showNoticeModal(message, okLabel = "OK") {
    Resolves the chosen value, or null for Cancel. */
 export function showChoiceModal(message, choices) {
     return new Promise(function(resolve) {
-        const overlay = document.createElement("div");
-        overlay.className = "modal-overlay";
-        overlay.innerHTML = `
+        const overlay = openOverlay(`
             <div class="modal-box">
                 <div class="modal-message"></div>
                 <div class="modal-choices"></div>
             </div>
-        `;
+        `);
         overlay.querySelector(".modal-message").textContent = message;
         const list = overlay.querySelector(".modal-choices");
         function close(result) {
@@ -88,7 +89,6 @@ export function showChoiceModal(message, choices) {
         cancel.textContent = "Cancel";
         cancel.onclick = function() { close(null); };
         list.appendChild(cancel);
-        document.body.appendChild(overlay);
     });
 }
 
@@ -97,9 +97,7 @@ export { showScheduleModal, showScheduleForWorkoutModal, showRescheduleModal } f
 
 export function showExerciseReadOnlyModal(exercise) {
     return new Promise(function(resolve) {
-        const overlay = document.createElement("div");
-        overlay.className = "modal-overlay";
-        overlay.innerHTML = `
+        const overlay = openOverlay(`
             <div class="modal-form-box">
                 <div class="modal-form-title">${escapeHtml(exercise.name)}</div>
                 <div class="modal-tab-row tab-switch" role="tablist">
@@ -112,8 +110,7 @@ export function showExerciseReadOnlyModal(exercise) {
                     <button class="big-btn quiet modal-cancel">Close</button>
                 </div>
             </div>
-        `;
-        document.body.appendChild(overlay);
+        `);
         renderExerciseHistory(overlay.querySelector('[data-body="history"]'), exercise.id);
         // The line over the scrolling part gets a shadow once something has
         // gone under it (exercise-history.css .modal-tab-body.scrolled).
@@ -159,9 +156,7 @@ export function showWeighInModal(options) {
     const todayIso = options.todayIso;
 
     return new Promise(function(resolve) {
-        const overlay = document.createElement("div");
-        overlay.className = "modal-overlay";
-        overlay.innerHTML = `
+        const overlay = openOverlay(`
             <div class="modal-form-box">
                 <div class="modal-form-title">${entry ? "Edit Weigh-in" : "Add Weigh-in"}</div>
                 ${entry ? `<div class="modal-form-subtitle">${escapeHtml(formatSessionDate(entry.date))}</div>` : ""}
@@ -186,8 +181,7 @@ export function showWeighInModal(options) {
                     <button class="big-btn modal-add" id="weighin-save" disabled>Save</button>
                 </div>
             </div>
-        `;
-        document.body.appendChild(overlay);
+        `);
 
         const dateInput = overlay.querySelector("#weighin-date");
         const kgInput = overlay.querySelector("#weighin-kg");

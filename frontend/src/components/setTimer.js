@@ -18,7 +18,7 @@
    it as if typed: the rest timer starts as usual. */
 
 import { stopRest, STOPWATCH_ICON } from "./restTimer.js";
-import { openSheet } from "./filterSheet.js";
+import { openSheet } from "./sheet.js";
 import { escapeHtml } from "../utils/format.js";
 import { MAX_SET_WEIGHT_KG, MAX_SET_DISTANCE_KM } from "../config.js";
 import { KEYS, readJson, writeJson } from "../utils/storage.js";

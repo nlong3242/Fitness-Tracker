@@ -1,4 +1,4 @@
-import { createInputRow, updateHeaderVisibility, renumberSetRows } from "./setInputRow.js";
+import { createInputRow, updateHeaderVisibility, renumberSetRows, setRows } from "./setInputRow.js";
 import { showExerciseReadOnlyModal } from "./modals.js";
 import { createNotesPanel } from "./notesPanel.js";
 import { createMoreButton } from "./actionMenu.js";
@@ -38,7 +38,7 @@ function wireTimedSets(card, button, workout, exercise, i, columns) {
     const isUnilateral = exercise.unilateral === true;
     const optional = optionalColumns(exercise.logType);
     const container = () => document.getElementById("sets-" + i);
-    const rows = () => Array.from(container().children).filter(c => !c.classList.contains("set-header-row"));
+    const rows = () => setRows(container());
     const isFree = r => !r.classList.contains("saved") && !r.classList.contains("has-values")
         && !r.classList.contains("save-failed");
     // Its place among its side's rows (from 0), and its name: "Set 2 · Left".

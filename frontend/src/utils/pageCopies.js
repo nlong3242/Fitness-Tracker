@@ -18,7 +18,7 @@
 
    The page's inline styles can't be saved as HTML (the CSP only allows
    styles set from code), so they're saved beside it and set again. */
-import { onPageSwap, copyOf, copyLayer, scrollFor } from "./pageTransition.js";
+import { onPageSwap, copyOf, copyLayer, scrollFor, currentPlace } from "./pageTransition.js";
 import { getToken } from "../auth.js";
 import { KEYS, readJson } from "./storage.js";
 
@@ -51,7 +51,7 @@ export function initPageCopies() {
         const content = document.getElementById("app-content");
         const scroller = document.getElementById("app-scroll");
         if (!content || content.children.length === 0) return;
-        saveTab(tabShowing, [...content.children].map(copyOf), placeNow(), scroller ? scroller.scrollTop : 0);
+        saveTab(tabShowing, [...content.children].map(copyOf), currentPlace(), scroller ? scroller.scrollTop : 0);
     });
 }
 
@@ -78,12 +78,6 @@ function tabOnScreen() {
     if (!content || document.body.classList.contains("nav-hidden") || content.querySelector(".task-flow")) return null;
     const active = document.querySelector("#bottom-nav .nav-tab.active");
     return active && TAB_NAMES.includes(active.dataset.tab) ? active.dataset.tab : null;
-}
-
-function placeNow() {
-    const content = document.getElementById("app-content");
-    const title = content && (content.querySelector("[data-page-title]") || content.querySelector("h1, h2, .page-title"));
-    return `${location.hash}|${title ? title.textContent.trim() : ""}`;
 }
 
 function keepTab(tab, old, place, scroll) {

@@ -30,6 +30,7 @@ import { backToHome } from "./home.js";
 import { escapeHtml, formatCategoryLabel, formatDuration, lastDoneDay } from "../utils/format.js";
 import { repeatLabel, repeatDates } from "../utils/repeat.js";
 import { setRoute } from "../router.js";
+import { backLinkHtml } from "../components/backLink.js";
 
 /* Where the overview was opened from, when not the Workouts list: Home
    ("home") or the calendar, a day ("calendar/2026-12-03") or a month
@@ -87,7 +88,7 @@ export async function viewWorkout(workoutId, options) {
     container.innerHTML = `
         <div class="pinned-head wd-head">
         <div class="page-actions page-top wd-top task-flow">
-            <button type="button" class="back-link" id="workout-back-btn"><svg class="back-glyph" viewBox="0 0 10 16" aria-hidden="true"><path d="M8 2 2 8l6 6"/></svg> ${from ? originLabel(from) : "Workouts"}</button>
+            ${backLinkHtml("workout-back-btn", from ? originLabel(from) : "Workouts")}
         </div>
         <div class="wd-title-row">
             <h2 class="page-title wd-title">${escapeHtml(workout.name)}</h2>

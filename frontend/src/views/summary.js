@@ -23,6 +23,8 @@ import { alignPinnedHead } from "../utils/pageStrip.js";
 import { totalsOf } from "./finishReview.js";
 import { editPastSession } from "./editSession.js";
 import { renderMultiSelectExercisePicker } from "./exercisePicker.js";
+import { backLinkHtml } from "../components/backLink.js";
+import { sessionSummaryRoute } from "../utils/routes.js";
 
 /* route: where the summary was opened from, as a hash route (router.js);
    defaults to the workout's past sessions. One with done=1 is the summary
@@ -118,10 +120,6 @@ function setRowHtml(label, columns, set, prev) {
     `;
 }
 
-export function sessionSummaryRoute(workoutId, sessionId, sessionDate) {
-    return `#/workouts/${workoutId}/sessions/${sessionId}?date=${sessionDate}`;
-}
-
 /* A finished workout's summary, in #app-content (task-flow: no tab bar).
    options: { onBack, load?, reopen? }
    - load(): the exercises with their sets, fetched while the page's frame
@@ -155,7 +153,7 @@ export async function renderWorkoutSummary(workout, sessionId, sessionDate, opti
     const known = opts.load ? null : totalsOf(workout.exercises);
 
     // "‹ Back" on top, like every page's.
-    const topBackHtml = `<div class="page-actions page-top task-flow"><button type="button" class="back-link" id="summary-back-btn"><svg class="back-glyph" viewBox="0 0 10 16" aria-hidden="true"><path d="M8 2 2 8l6 6"/></svg> Back</button></div>`;
+    const topBackHtml = `<div class="page-actions page-top task-flow">${backLinkHtml("summary-back-btn", "Back")}</div>`;
 
     const statBox = (label, key) => `
             <div class="stat-box">

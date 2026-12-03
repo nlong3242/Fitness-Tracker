@@ -31,9 +31,9 @@ function keptAnswer(path) {
     return kept.has(path) ? structuredClone(kept.get(path)) : undefined;
 }
 
-async function requestKept(path) {
+async function requestKept(path, read = requestJson) {
     const at = writes;
-    const data = await requestJson("GET", path);
+    const data = await read("GET", path);
     if (at === writes) kept.set(path, structuredClone(data));
     return data;
 }
@@ -86,13 +86,11 @@ async function send(method, path, body, headers) {
    success data is { token, user }, otherwise the error body, whose
    errors[0] says what to fix. Throws only when the server can't be reached. */
 async function authRequest(path, body) {
-    const response = await fetch(`${API_BASE}${path}`, {
+    return resultOf(await fetch(`${API_BASE}${path}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body)
-    });
-    const data = await response.json().catch(() => null);
-    return { ok: response.ok, status: response.status, data };
+    }));
 }
 
 export function signup(email, password, inviteCode) {
@@ -106,17 +104,13 @@ export function login(email, password) {
 // Answers { ok, status, data } like signup/login: a wrong current password
 // is a 400 whose errors[0] explains it. Other devices get logged out.
 export async function changePassword(currentPassword, newPassword) {
-    const response = await request("POST", "/auth/password", { currentPassword, newPassword });
-    const data = await response.json().catch(() => null);
-    return { ok: response.ok, status: response.status, data };
+    return requestResult("POST", "/auth/password", { currentPassword, newPassword });
 }
 
 // Deletes the account and everything in it, for good. Answers { ok, status,
 // data } like changePassword: a wrong password is a 400 explained in errors[0].
 export async function deleteAccount(password) {
-    const response = await request("POST", "/auth/delete-account", { password });
-    const data = await response.json().catch(() => null);
-    return { ok: response.ok, status: response.status, data };
+    return requestResult("POST", "/auth/delete-account", { password });
 }
 
 // Ends every login of this account, this device's included.
@@ -127,20 +121,15 @@ export function logoutEverywhere() {
 // --- Profile ---
 
 // { name, birthDate, heightCm, weeklyGoal }, or null before it's first saved.
-export async function fetchProfile() {
-    const response = await request("GET", "/profile");
-    if (response.status === 204) return null;
-    if (!response.ok) throw new ApiError(response);
-    return response.json();
+export function fetchProfile() {
+    return requestJsonOrNull("GET", "/profile");
 }
 
 // Saves every field (a blank one is cleared). Answers { ok, status, data }
 // like changePassword: a 400's errors[0] says what to fix. weekStart (local
 // Monday, YYYY-MM-DD) is the week a new weekly goal counts from.
 export async function saveProfile(profile, weekStart) {
-    const response = await request("PUT", `/profile?weekStart=${weekStart}`, profile);
-    const data = await response.json().catch(() => null);
-    return { ok: response.ok, status: response.status, data };
+    return requestResult("PUT", `/profile?weekStart=${weekStart}`, profile);
 }
 
 // The rest timer's length (Settings), 15–600 s. Answers the whole profile.
@@ -218,6 +207,27 @@ export function assertOk(response) {
     if (!response.ok) throw new ApiError(response);
 }
 
+// The JSON answer, or null for a 204 (nothing yet: no profile saved, never
+// done, nothing open, no rule).
+async function requestJsonOrNull(method, path, body) {
+    const response = await request(method, path, body);
+    if (response.status === 204) return null;
+    if (!response.ok) throw new ApiError(response);
+    return response.json();
+}
+
+/* { ok, status, data } for a form, whose 400 says what to fix in
+   data.errors[0]; data is null when the body isn't JSON. Throws only when
+   the server can't be reached. */
+async function resultOf(response) {
+    const data = await response.json().catch(() => null);
+    return { ok: response.ok, status: response.status, data };
+}
+
+async function requestResult(method, path, body) {
+    return resultOf(await request(method, path, body));
+}
+
 // For endpoints whose callers only need success/failure.
 async function requestOk(method, path, body) {
     const response = await request(method, path, body);
@@ -279,10 +289,7 @@ export function reorderWorkoutExercises(workoutId, orderedExerciseIds) {
    { sessionId, date, workoutId, workoutName, sets }, or null if never. */
 export async function fetchLastDone(exerciseId, beforeSessionId) {
     const query = beforeSessionId ? `?beforeSessionId=${beforeSessionId}` : "";
-    const response = await request("GET", `/exercises/${exerciseId}/last-done${query}`);
-    if (response.status === 204) return null;
-    if (!response.ok) throw new ApiError(response);
-    return response.json();
+    return requestJsonOrNull("GET", `/exercises/${exerciseId}/last-done${query}`);
 }
 
 // What Reset exercise would delete: { sets, sessions } in finished workouts.
@@ -452,9 +459,8 @@ export function logBodyWeight(date, weightKg) {
 }
 
 // The started-but-not-finished session to offer for resume, or null.
-export async function fetchUnfinishedSession() {
-    const response = await requestOk("GET", "/sessions/unfinished");
-    return response.status === 204 ? null : response.json();
+export function fetchUnfinishedSession() {
+    return requestJsonOrNull("GET", "/sessions/unfinished");
 }
 
 // One session: { id, workoutId, date, startedAt, finishedAt, durationSeconds, ... }.
@@ -532,14 +538,8 @@ async function postRepeatDay(day) {
 // --- Repeating plans ---
 
 // The rule in force today or the next to start, or null.
-export async function fetchRepeat(workoutId, today) {
-    const path = `/workouts/${workoutId}/repeat?today=${today}`;
-    const at = writes;
-    const response = await request("GET", path);
-    if (response.status !== 204 && !response.ok) throw new ApiError(response);
-    const rule = response.status === 204 ? null : await response.json();
-    if (at === writes) kept.set(path, rule);
-    return rule;
+export function fetchRepeat(workoutId, today) {
+    return requestKept(`/workouts/${workoutId}/repeat?today=${today}`, requestJsonOrNull);
 }
 
 // The rule from an earlier fetchRepeat (null: none), or undefined.

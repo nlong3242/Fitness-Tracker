@@ -20,6 +20,9 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.tsu2track.fitness_tracker.service.ExerciseHistoryService;
+import com.tsu2track.fitness_tracker.service.HomeOverviewService;
+import com.tsu2track.fitness_tracker.service.SessionFinishService;
+import com.tsu2track.fitness_tracker.service.SessionHistoryService;
 import com.tsu2track.fitness_tracker.service.SessionService;
 import com.tsu2track.fitness_tracker.validation.DateWindow;
 
@@ -63,14 +66,14 @@ public class SessionController {
 
     // What Reset workout would delete (finished sessions, their sets), for its question.
     @GetMapping("/workouts/{workoutId}/history/count")
-    public SessionService.HistoryCount countWorkoutHistory(@PathVariable Long workoutId) {
+    public SessionHistoryService.HistoryCount countWorkoutHistory(@PathVariable Long workoutId) {
         return sessionService.countWorkoutHistory(workoutId);
     }
 
-    // Reset workout: deletes its finished sessions (SessionService.resetWorkoutHistory);
+    // Reset workout: deletes its finished sessions (SessionHistoryService.resetWorkoutHistory);
     // answers what went.
     @DeleteMapping("/workouts/{workoutId}/history")
-    public SessionService.HistoryCount resetWorkoutHistory(@PathVariable Long workoutId) {
+    public SessionHistoryService.HistoryCount resetWorkoutHistory(@PathVariable Long workoutId) {
         return sessionService.resetWorkoutHistory(workoutId);
     }
 
@@ -92,7 +95,7 @@ public class SessionController {
        null with none. */
     public record HomeOverview(long sessionsThisWeek, Session lastSession,
                                int weekStreak, ScheduledWorkout nextPlanned,
-                               long plannedThatDay, List<SessionService.WeekDay> weekDays,
+                               long plannedThatDay, List<HomeOverviewService.WeekDay> weekDays,
                                long lastSessionSets, LocalDate nextLastDone,
                                ExerciseHistoryService.LatestPr latestPr) {}
 
@@ -129,7 +132,7 @@ public class SessionController {
     // One week's days for Home's week strip, Monday (weekStart) to Sunday,
     // when stepping to another week (the overview has this week's).
     @GetMapping("/sessions/week")
-    public List<SessionService.WeekDay> getWeek(@RequestParam LocalDate weekStart) {
+    public List<HomeOverviewService.WeekDay> getWeek(@RequestParam LocalDate weekStart) {
         checkDate("weekStart", weekStart);
         return sessionService.weekDays(weekStart);
     }
@@ -202,7 +205,7 @@ public class SessionController {
         private List<Long> exerciseIds;
         private boolean updateWorkout;
         private Instant finishedAt;
-        // Tick it off on the calendar too (SessionService.completeOnCalendar):
+        // Tick it off on the calendar too (SessionFinishService.completeOnCalendar):
         // the app sends this; scheduledWorkoutId is the plan it was started from.
         private boolean syncCalendar;
         private Long scheduledWorkoutId;
@@ -227,8 +230,8 @@ public class SessionController {
         // Kept for installed app builds that still call it (each build carries its own
         // front end); remove only once none is in use.
         if (body == null) return sessionService.finishSession(sessionId, null, null);
-        SessionService.FinishCalendar calendar = body.isSyncCalendar()
-            ? new SessionService.FinishCalendar(body.getScheduledWorkoutId()) : null;
+        SessionFinishService.FinishCalendar calendar = body.isSyncCalendar()
+            ? new SessionFinishService.FinishCalendar(body.getScheduledWorkoutId()) : null;
         if (body.getExerciseIds() != null) {
             return sessionService.finishWithExercises(sessionId, body.getExerciseIds(),
                 body.isUpdateWorkout(), body.getFinishedAt(), calendar);

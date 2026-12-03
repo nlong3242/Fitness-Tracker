@@ -8,7 +8,7 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.PositiveOrZero;
 
-// Which numbers are needed depends on the exercise's LogType; SessionService
+// Which numbers are needed depends on the exercise's LogType; SetService
 // checks that. The limits are in Limits; DecimalMax also turns away NaN and
 // Infinity. RIR: rep sets only, optional.
 public record CreateSetRequest(

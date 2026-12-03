@@ -27,6 +27,13 @@ import com.tsu2track.fitness_tracker.service.ExerciseHistoryService.TrendPoint;
 import com.tsu2track.fitness_tracker.service.ExerciseNotes;
 import com.tsu2track.fitness_tracker.service.ExerciseService;
 import com.tsu2track.fitness_tracker.service.HiddenExercises;
+import com.tsu2track.fitness_tracker.service.SessionLookups;
+import com.tsu2track.fitness_tracker.service.SessionCleanup;
+import com.tsu2track.fitness_tracker.service.SetService;
+import com.tsu2track.fitness_tracker.service.SessionFinishService;
+import com.tsu2track.fitness_tracker.service.SessionHistoryService;
+import com.tsu2track.fitness_tracker.service.HomeOverviewService;
+import com.tsu2track.fitness_tracker.service.LastTimeService;
 import com.tsu2track.fitness_tracker.service.SessionService;
 import com.tsu2track.fitness_tracker.service.WeeklyGoals;
 
@@ -35,7 +42,8 @@ import com.tsu2track.fitness_tracker.service.WeeklyGoals;
    "last time" and records starting fresh after a change. */
 @DataJpaTest
 @ExtendWith(LoggedIn.class)
-@Import({ SessionService.class, ExerciseService.class, ExerciseHistoryService.class,
+@Import({ SessionService.class, SessionLookups.class, SessionCleanup.class, SetService.class, SessionFinishService.class,
+          SessionHistoryService.class, HomeOverviewService.class, LastTimeService.class, ExerciseService.class, ExerciseHistoryService.class,
           ExerciseNotes.class, HiddenExercises.class, WeeklyGoals.class, CalendarPlans.class, AuthConfig.class })
 class LogTypeTest {
 

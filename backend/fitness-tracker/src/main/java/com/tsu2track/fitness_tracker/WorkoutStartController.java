@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
 import com.tsu2track.fitness_tracker.service.ExerciseService;
+import com.tsu2track.fitness_tracker.service.LastTimeService;
 import com.tsu2track.fitness_tracker.service.SessionService;
 
 /* Everything the live workout page needs to open, in one request (the app
@@ -42,7 +43,7 @@ public class WorkoutStartController {
     }
 
     public record StartData(List<Exercise> workoutExercises, List<Exercise> exercises,
-                            Map<Long, List<ExerciseSet>> lastSets, Map<Long, SessionService.LastDone> lastDone,
+                            Map<Long, List<ExerciseSet>> lastSets, Map<Long, LastTimeService.LastDone> lastDone,
                             List<ExerciseSet> sessionSets) {}
 
     @GetMapping("/workouts/{workoutId}/start-data")
@@ -66,7 +67,7 @@ public class WorkoutStartController {
             }
         }
         Map<Long, List<ExerciseSet>> lastSets = new LinkedHashMap<>();
-        Map<Long, SessionService.LastDone> lastDone = new LinkedHashMap<>();
+        Map<Long, LastTimeService.LastDone> lastDone = new LinkedHashMap<>();
         for (Exercise e : today) {
             List<ExerciseSet> sets = sessionService.findLastSets(workoutId, e.getId(), beforeSessionId);
             lastSets.put(e.getId(), sets);

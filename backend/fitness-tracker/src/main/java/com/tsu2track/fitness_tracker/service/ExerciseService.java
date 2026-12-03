@@ -119,7 +119,7 @@ public class ExerciseService {
        sets keep their own type, and "last time" and records only look at
        the new one. While the exercise is in a workout being done, that
        workout keeps the old type: the change waits as pendingLogType and
-       SessionService applies it when the workout is finished or discarded. */
+       SessionCleanup applies it when the workout is finished or discarded. */
     private void changeLogType(Exercise exercise, LogType wanted) {
         if (wanted == exercise.getLogType()) {
             exercise.setPendingLogType(null);

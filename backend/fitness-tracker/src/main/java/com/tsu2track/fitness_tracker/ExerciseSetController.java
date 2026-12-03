@@ -14,6 +14,8 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.tsu2track.fitness_tracker.dto.CreateSetRequest;
 import com.tsu2track.fitness_tracker.dto.UpdateSetRequest;
+import com.tsu2track.fitness_tracker.service.LastTimeService;
+import com.tsu2track.fitness_tracker.service.SessionHistoryService;
 import com.tsu2track.fitness_tracker.service.SessionService;
 
 import jakarta.validation.Valid;
@@ -43,7 +45,7 @@ public class ExerciseSetController {
     // The last time the exercise was done in any workout (sets, date, the
     // workout's name); 204 if never.
     @GetMapping("/exercises/{exerciseId}/last-done")
-    public ResponseEntity<SessionService.LastDone> getLastDone(
+    public ResponseEntity<LastTimeService.LastDone> getLastDone(
         @PathVariable Long exerciseId,
         @RequestParam(required = false) Long beforeSessionId
     ) {
@@ -54,15 +56,15 @@ public class ExerciseSetController {
 
     // What Reset exercise would delete (sets, sessions they're in), for its question.
     @GetMapping("/exercises/{exerciseId}/history/count")
-    public SessionService.HistoryCount countHistory(@PathVariable Long exerciseId) {
+    public SessionHistoryService.HistoryCount countHistory(@PathVariable Long exerciseId) {
         return sessionService.countExerciseHistory(exerciseId);
     }
 
     // Reset exercise: deletes the account's finished history of it
-    // (SessionService.resetExerciseHistory); answers what went.
+    // (SessionHistoryService.resetExerciseHistory); answers what went.
     // keepSessionId: the finished workout being edited keeps the exercise.
     @DeleteMapping("/exercises/{exerciseId}/history")
-    public SessionService.HistoryCount resetHistory(@PathVariable Long exerciseId,
+    public SessionHistoryService.HistoryCount resetHistory(@PathVariable Long exerciseId,
                                                     @RequestParam(required = false) Long keepSessionId) {
         return sessionService.resetExerciseHistory(exerciseId, keepSessionId);
     }

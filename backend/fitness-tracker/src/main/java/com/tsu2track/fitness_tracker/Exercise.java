@@ -64,7 +64,7 @@ public class Exercise extends Owned {
     private LogType logType = LogType.WEIGHT_REPS;
 
     /* A type change made while the exercise is in a workout being done:
-       that workout keeps logType, and SessionService applies this one
+       that workout keeps logType, and SessionCleanup applies this one
        when it's finished or discarded. Null when there's none. */
     @Enumerated(EnumType.STRING)
     @JdbcTypeCode(SqlTypes.VARCHAR)

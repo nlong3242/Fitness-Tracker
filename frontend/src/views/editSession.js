@@ -12,6 +12,7 @@ import { settleSaves } from "../components/setInputRow.js";
 import { clearNavGuard, setNavVisible } from "../components/bottomNav.js";
 import { setRoute } from "../router.js";
 import { escapeHtml, formatShortDate, formatSessionDate, exerciseInitials } from "../utils/format.js";
+import { KEYS, readJson, writeJson } from "../utils/storage.js";
 
 /* Editing a finished workout (editing history), on the same set-logging
    page as a live one: its exercises as they were logged (the finish
@@ -290,23 +291,17 @@ function editSessionRoute(workoutId, sessionId, sessionDate, exerciseId, backRou
 
 /* Past workouts whose editing page was opened and not yet checked on
    leaving (the app closed on it, or offline then): ids on the device. */
-const TIDY_KEY = "fitness.tidyAfterEdit";
+const TIDY_KEY = KEYS.tidyAfterEdit;
 
 function notedToTidy() {
-    try {
-        const ids = JSON.parse(localStorage.getItem(TIDY_KEY));
-        return Array.isArray(ids) ? ids.filter(Number.isInteger) : [];
-    } catch (e) {
-        return [];
-    }
+    const ids = readJson(TIDY_KEY);
+    return Array.isArray(ids) ? ids.filter(Number.isInteger) : [];
 }
 
 function noteToTidy(sessionId, on) {
     const ids = notedToTidy().filter(id => id !== sessionId);
     if (on) ids.push(sessionId);
-    try {
-        localStorage.setItem(TIDY_KEY, JSON.stringify(ids));
-    } catch (e) { /* private mode etc.: only the check on leaving */ }
+    writeJson(TIDY_KEY, ids);   // not kept (private mode etc.): only the check on leaving
 }
 
 // The session goes if it has no sets left. True if it went. The note is

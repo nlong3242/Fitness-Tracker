@@ -7,14 +7,16 @@
 // they render for that reason). In the native app it moves to the
 // Keychain.
 
-const TOKEN_KEY = "fitness.authToken";
+import { KEYS, readText, forget, readFlag, writeFlag } from "./utils/storage.js";
+
+const TOKEN_KEY = KEYS.authToken;
 
 /* Set once anyone has been logged in on this device (kept on Log out), so
    a logged-out app opens on Log in rather than the first-time Welcome. */
-const LOGGED_IN_BEFORE_KEY = "fitness.loggedInBefore";
+const LOGGED_IN_BEFORE_KEY = KEYS.loggedInBefore;
 
 export function getToken() {
-    try { return localStorage.getItem(TOKEN_KEY); } catch (e) { return null; }
+    return readText(TOKEN_KEY);
 }
 
 export function setToken(token) {
@@ -23,15 +25,15 @@ export function setToken(token) {
 }
 
 export function rememberLoggedInHere() {
-    try { localStorage.setItem(LOGGED_IN_BEFORE_KEY, "1"); } catch (e) { /* ignore */ }
+    writeFlag(LOGGED_IN_BEFORE_KEY, true);
 }
 
 export function hasLoggedInHere() {
-    try { return localStorage.getItem(LOGGED_IN_BEFORE_KEY) === "1"; } catch (e) { return false; }
+    return readFlag(LOGGED_IN_BEFORE_KEY);
 }
 
 function clearToken() {
-    try { localStorage.removeItem(TOKEN_KEY); } catch (e) { /* ignore */ }
+    forget(TOKEN_KEY);
 }
 
 /* Everything an account leaves on this device, for Log out, Delete account
@@ -43,7 +45,7 @@ function clearToken() {
    the Bodyweight range). Kept: fitness.loggedInBefore (a logged-out app
    opens on Log in, not Welcome) and fitness.apiBase (which server, not
    whose data). The caller reloads, so nothing is left in memory either. */
-const KEEP_KEYS = [LOGGED_IN_BEFORE_KEY, "fitness.apiBase"];
+const KEEP_KEYS = [LOGGED_IN_BEFORE_KEY, KEYS.apiBase];
 
 export function clearAccountStorage() {
     try {
@@ -51,7 +53,7 @@ export function clearAccountStorage() {
         for (let i = 0; i < localStorage.length; i++) {
             const key = localStorage.key(i);
             if (key === null || KEEP_KEYS.includes(key)) continue;
-            if (key.startsWith("fitness.") || key.startsWith("restTimer") || key === "setTimer") doomed.push(key);
+            if (key.startsWith("fitness.") || key.startsWith("restTimer") || key === KEYS.setTimer) doomed.push(key);
         }
         for (const key of doomed) localStorage.removeItem(key);
     } catch (e) { /* storage unavailable: nothing to clear */ }

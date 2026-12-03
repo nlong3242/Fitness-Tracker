@@ -4,6 +4,7 @@ import { createSession, deleteSession, ApiError, assertGone } from "./api.js";
 import { syncFocus } from "./utils/focus.js";
 import { remindIdle } from "./utils/reminders.js";
 import { todayIso } from "./utils/dates.js";
+import { KEYS, readJson, writeJson, forget } from "./utils/storage.js";
 
 /* "Started" workout: opened with Start but nothing logged yet, so no
    server session exists (sessions are created lazily on the first set).
@@ -11,7 +12,7 @@ import { todayIso } from "./utils/dates.js";
    can reopen it. Nothing is lost by dropping it, so it never prompts.
    It also keeps startedAt, when Start was tapped: the stopwatch counts
    from it, and the session gets it when the first set creates it. */
-const STARTED_KEY = "fitness.startedWorkout";
+const STARTED_KEY = KEYS.startedWorkout;
 
 /* startedAt: keep this time (an emptied session going back to "started");
    otherwise reopening the same started workout today keeps its time, and
@@ -24,15 +25,13 @@ export function markWorkoutStarted(workoutId, startedAt, planId) {
     if (!startedAt) startedAt = same && started.startedAt ? started.startedAt : Date.now();
     if (planId === undefined) planId = same && started.planId != null ? started.planId : null;
     startedInMemory = { workoutId, startedOn: todayIso(), startedAt, planId };
-    try {
-        localStorage.setItem(STARTED_KEY, JSON.stringify(startedInMemory));
-    } catch (e) { /* storage unavailable: the bar just won't survive a reload */ }
+    writeJson(STARTED_KEY, startedInMemory);   // unavailable: the bar just won't survive a reload
     syncFocus(); // a workout in progress: apps blocked, if that's on
 }
 
 export function clearStartedWorkout() {
     startedInMemory = null;
-    try { localStorage.removeItem(STARTED_KEY); } catch (e) { /* ignore */ }
+    forget(STARTED_KEY);
     syncFocus();
 }
 
@@ -40,9 +39,7 @@ export function clearStartedWorkout() {
 // none / it was from an earlier day.
 function readStarted() {
     let started = startedInMemory;
-    if (!started) {
-        try { started = JSON.parse(localStorage.getItem(STARTED_KEY)); } catch (e) { started = null; }
-    }
+    if (!started) started = readJson(STARTED_KEY);
     if (!started || started.startedOn !== todayIso()) {
         if (started) clearStartedWorkout();
         return null;

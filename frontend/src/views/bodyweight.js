@@ -7,6 +7,7 @@ import { lineChartHtml } from "../components/lineChart.js";
 import { createMoreButton } from "../components/actionMenu.js";
 import { alignPinnedHead } from "../utils/pageStrip.js";
 import { isoOf, dateOf, addDays } from "../utils/dates.js";
+import { KEYS, readText, writeText } from "../utils/storage.js";
 
 /* Bodyweight history — opened from the Bodyweight tile on Home or from
    Settings. A card with the latest weight, the change over the chosen
@@ -26,9 +27,9 @@ const RANGES = [
 let range = "1M";   // kept while the app is open
 /* Where Back goes: "home" (Home's tile) or "settings". Every opening says
    which; a redraw of the page (no options) or a reload on it keeps it. */
-const FROM_KEY = "fitness.bodyweightFrom";
+const FROM_KEY = KEYS.bodyweightFrom;
 function readFrom() {
-    try { return sessionStorage.getItem(FROM_KEY) === "settings" ? "settings" : "home"; } catch (e) { return "home"; }
+    return readText(FROM_KEY, "session") === "settings" ? "settings" : "home";
 }
 let from = readFrom();
 
@@ -36,7 +37,7 @@ let from = readFrom();
 export async function renderBodyWeightPage(options) {
     if (options && options.from) {
         from = options.from;
-        try { sessionStorage.setItem(FROM_KEY, from); } catch (e) { /* kept for this visit only */ }
+        writeText(FROM_KEY, from, "session");   // refused: kept for this visit only
     }
     clearNavGuard();
     setRoute("#/bodyweight");

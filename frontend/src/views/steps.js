@@ -12,6 +12,7 @@ import {
     healthAvailable, stepsAsked, askForSteps
 } from "../utils/steps.js";
 import { isoOf, dateOf, addDays, mondayIsoOf } from "../utils/dates.js";
+import { KEYS, readText, writeText } from "../utils/storage.js";
 
 /* Steps — opened from the Steps tile on Home or the Steps row in Settings.
    Every count is read on the phone from Apple Health (utils/steps.js) and
@@ -48,9 +49,9 @@ let recentShown = RECENT_STEP;  // older days shown, back to 14 on each opening
 
 /* Where Back goes: "home" (Home's tile) or "settings". Every opening says
    which; a redraw (no options) or a reload on the page keeps it. */
-const FROM_KEY = "fitness.stepsFrom";
+const FROM_KEY = KEYS.stepsFrom;
 function readFrom() {
-    try { return sessionStorage.getItem(FROM_KEY) === "settings" ? "settings" : "home"; } catch (e) { return "home"; }
+    return readText(FROM_KEY, "session") === "settings" ? "settings" : "home";
 }
 let from = readFrom();
 
@@ -106,7 +107,7 @@ export async function renderStepsPage(options = {}) {
     if (options.from) {
         from = options.from;
         recentShown = RECENT_STEP;
-        try { sessionStorage.setItem(FROM_KEY, from); } catch (e) { /* kept for this visit only */ }
+        writeText(FROM_KEY, from, "session");   // refused: kept for this visit only
     }
     let tab = options.tab === "trends" ? "trends" : "overview";
     clearNavGuard();

@@ -20,8 +20,9 @@
    styles set from code), so they're saved beside it and set again. */
 import { onPageSwap, copyOf, copyLayer, scrollFor } from "./pageTransition.js";
 import { getToken } from "../auth.js";
+import { KEYS, readJson } from "./storage.js";
 
-const TAB_KEY = "fitness.tabCopy.";
+const TAB_KEY = KEYS.tabCopyPrefix;
 const TAB_NAMES = ["home", "workouts", "calendar", "exercises"];
 const TAB_TITLES = { home: "Tsu2Track", workouts: "Workouts", calendar: "Calendar", exercises: "Exercises" };
 const MAX_STACK = 12;
@@ -139,7 +140,7 @@ function htmlIndex(parts, part, i) {
 
 function loadTab(tab) {
     try {
-        const saved = JSON.parse(localStorage.getItem(TAB_KEY + tab));
+        const saved = readJson(TAB_KEY + tab);
         if (!saved || typeof saved.html !== "string") return null;
         const template = document.createElement("template");
         template.innerHTML = saved.html;

@@ -1,6 +1,7 @@
 import { API_BASE } from "./config.js";
 import { getToken, clearAccountStorage, clearAccountAndReload } from "./auth.js";
 import { todayIso } from "./utils/dates.js";
+import { KEYS, readJson, writeJson, forget } from "./utils/storage.js";
 
 // Called when the server says the login is missing, revoked or expired
 // (main.js shows the login page). The request still fails with ApiError.
@@ -580,23 +581,16 @@ export async function deleteSet(setId) {
    Also kept on the device as a data URL with the server's ETag, so it
    shows at once and is only downloaded again when it changed (an empty
    304 otherwise). Removed on log out with the other fitness.* keys. */
-const PHOTO_KEY = "fitness.profilePhoto";
+const PHOTO_KEY = KEYS.profilePhoto;
 
 // { etag, url } as last loaded, or null.
 export function keptPhoto() {
-    try {
-        const stored = JSON.parse(localStorage.getItem(PHOTO_KEY));
-        return stored && typeof stored.url === "string" ? stored : null;
-    } catch (e) {
-        return null;
-    }
+    const stored = readJson(PHOTO_KEY);
+    return stored && typeof stored.url === "string" ? stored : null;
 }
 
 function keepPhoto(etag, url) {
-    try {
-        if (url) localStorage.setItem(PHOTO_KEY, JSON.stringify({ etag, url }));
-        else localStorage.removeItem(PHOTO_KEY);
-    } catch (e) { /* full or refused: shown, just not kept */ }
+    writeJson(PHOTO_KEY, url ? { etag, url } : null);
 }
 
 function dataUrlOf(blob) {
@@ -648,19 +642,15 @@ export async function deletePhoto() {
    the check behind it only downloads the list again when it changed (the
    server answers an empty 304 otherwise). Removed on log out with the other
    fitness.* keys, and by any change to an exercise made here. */
-const LIBRARY_KEY = "fitness.exerciseLibrary";
+const LIBRARY_KEY = KEYS.exerciseLibrary;
 
 function storedLibrary() {
-    try {
-        const stored = JSON.parse(localStorage.getItem(LIBRARY_KEY));
-        return stored && typeof stored.etag === "string" && Array.isArray(stored.list) ? stored : null;
-    } catch (e) {
-        return null;
-    }
+    const stored = readJson(LIBRARY_KEY);
+    return stored && typeof stored.etag === "string" && Array.isArray(stored.list) ? stored : null;
 }
 
 function forgetLibrary() {
-    try { localStorage.removeItem(LIBRARY_KEY); } catch (e) { /* ignore */ }
+    forget(LIBRARY_KEY);
 }
 
 export async function fetchExercises() {
@@ -676,7 +666,7 @@ export async function fetchExercises() {
         const etag = response.headers.get("ETag");
         // Not if something changed while it loaded: it may already be out of date.
         if (etag && at === writes) {
-            try { localStorage.setItem(LIBRARY_KEY, JSON.stringify({ etag, list })); } catch (e) { /* full or refused: memory only */ }
+            writeJson(LIBRARY_KEY, { etag, list });   // full or refused: memory only
         }
     }
     if (at === writes) kept.set("/exercises", structuredClone(list));

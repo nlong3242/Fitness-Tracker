@@ -24,10 +24,11 @@
 import { state } from "../state.js";
 import { getStartedWorkoutId, getWorkoutStartedAt } from "../session.js";
 import { remind, forget } from "./reminders.js";
+import { KEYS, readText, writeText, readFlag, writeFlag } from "./storage.js";
 
 const PLUGIN = "WorkoutFocus";
-const ON_KEY = "fitness.blockApps";
-const MINUTES_KEY = "fitness.blockAppsMinutes";
+const ON_KEY = KEYS.blockApps;
+const MINUTES_KEY = KEYS.blockAppsMinutes;
 
 // How long a block lasts, from the workout's start: the choices, and the
 // one until another is picked.
@@ -58,31 +59,23 @@ export async function focusStatus() {
 }
 
 export function blockAppsOn() {
-    try {
-        return localStorage.getItem(ON_KEY) === "1";
-    } catch (e) {
-        return false;
-    }
+    return readFlag(ON_KEY);
 }
 
 export function setBlockAppsOn(on) {
-    try {
-        if (on) localStorage.setItem(ON_KEY, "1");
-        else localStorage.removeItem(ON_KEY);
-    } catch (e) { /* stays as it was */ }
+    writeFlag(ON_KEY, on);   // refused: stays as it was
     syncFocus();
 }
 
 export function blockMinutes() {
-    let n = NaN;
-    try { n = Number(localStorage.getItem(MINUTES_KEY)); } catch (e) { /* the default */ }
+    const n = Number(readText(MINUTES_KEY));
     return BLOCK_MINUTES.includes(n) ? n : DEFAULT_BLOCK_MINUTES;
 }
 
 // Applies to the workout in progress too: its block ends at the new time.
 export function setBlockMinutes(minutes) {
     if (!BLOCK_MINUTES.includes(minutes)) return;
-    try { localStorage.setItem(MINUTES_KEY, String(minutes)); } catch (e) { /* stays as it was */ }
+    writeText(MINUTES_KEY, minutes);   // refused: stays as it was
     syncFocus();
 }
 

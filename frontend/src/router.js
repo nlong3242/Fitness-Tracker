@@ -17,6 +17,7 @@ import { editPastSession } from "./views/editSession.js";
 import { navigateToCalendarDay, navigateToCalendarMonth } from "./views/calendar.js";
 import { renderExercisePage } from "./views/exercisePage.js";
 import { renderExerciseEditPage } from "./views/exerciseEdit.js";
+import { KEYS, readJson, writeJson } from "./utils/storage.js";
 
 /* Hash routes, so a reload (or iOS restarting the Home Screen app) comes
    back to the same page instead of Home. Each page records where it is
@@ -58,13 +59,12 @@ export function setRoute(path) {
    the device and used when the app starts without one: always for an open
    workout (the router checks it's still open), otherwise only if the app
    was left within the last hour; after longer, Home is the better start. */
-const LAST_ROUTE_KEY = "fitness.lastRoute";
+const LAST_ROUTE_KEY = KEYS.lastRoute;
 const RESTORE_WITHIN_MS = 60 * 60 * 1000;
 
 function rememberRoute() {
-    try {
-        localStorage.setItem(LAST_ROUTE_KEY, JSON.stringify({ route: location.hash, at: Date.now() }));
-    } catch (e) { /* private mode etc.: reloads still work via the hash */ }
+    // Not kept (private mode etc.): reloads still work via the hash.
+    writeJson(LAST_ROUTE_KEY, { route: location.hash, at: Date.now() });
 }
 
 // Refresh the timestamp when the app goes to the background.
@@ -73,8 +73,7 @@ document.addEventListener("visibilitychange", function() {
 });
 
 function savedRoute() {
-    let saved;
-    try { saved = JSON.parse(localStorage.getItem(LAST_ROUTE_KEY)); } catch (e) { return ""; }
+    const saved = readJson(LAST_ROUTE_KEY);
     if (!saved || typeof saved.route !== "string") return "";
     if (saved.route.startsWith("#/live")) return saved.route;
     return Date.now() - saved.at < RESTORE_WITHIN_MS ? saved.route : "";

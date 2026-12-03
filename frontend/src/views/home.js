@@ -19,6 +19,7 @@ import { setRoute } from "../router.js";
 import { bodyWeightInRange, BODY_WEIGHT_RANGE_SHORT } from "../config.js";
 import { healthAvailable, stepsAsked, askForSteps, recentSteps, loadStepGoals, currentStepGoal } from "../utils/steps.js";
 import { isoOf, todayIso, addDays, daysBetween, mondayIsoOf, thisMondayIso } from "../utils/dates.js";
+import { KEYS, readJson, writeJson } from "../utils/storage.js";
 
 // The ▶ on a Start button (components/big-buttons.css .play-glyph).
 const PLAY = `<svg class="play-glyph" viewBox="0 0 10 12" aria-hidden="true"><path d="M0 0v12l10-6z"/></svg>`;
@@ -351,21 +352,17 @@ export function backToHome() {
     renderHomePage({ keepDay: true });
 }
 
-const DAY_KEY = "fitness.homeDay";
+const DAY_KEY = KEYS.homeDay;
 
 function rememberDay() {
-    try {
-        sessionStorage.setItem(DAY_KEY, JSON.stringify({ day: selected, on: todayIso() }));
-    } catch (e) { /* private mode etc.: Back just starts on today */ }
+    // Not kept (private mode etc.): Back just starts on today.
+    writeJson(DAY_KEY, { day: selected, on: todayIso() }, "session");
 }
 
 // The day picked earlier today in this session, or null.
 function rememberedDay() {
-    try {
-        const kept = JSON.parse(sessionStorage.getItem(DAY_KEY));
-        if (kept && kept.on === todayIso() && /^\d{4}-\d{2}-\d{2}$/.test(kept.day)) return kept.day;
-    } catch (e) { /* nothing kept */ }
-    return null;
+    const kept = readJson(DAY_KEY, "session");
+    return kept && kept.on === todayIso() && /^\d{4}-\d{2}-\d{2}$/.test(kept.day) ? kept.day : null;
 }
 
 // day: the day to select (null: today), its week shown.

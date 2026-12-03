@@ -11,17 +11,16 @@
    they fill the first unsaved rows, after the saved sets (which is also
    how saved sets are laid out on resume). */
 
-const KEY = "fitness.setDrafts";
+import { KEYS, readJson, writeJson, forget } from "./utils/storage.js";
+
+const KEY = KEYS.setDrafts;
 
 function read() {
-    try { return JSON.parse(localStorage.getItem(KEY)) || null; } catch (e) { return null; }
+    return readJson(KEY) || null;
 }
 
 function write(value) {
-    try {
-        if (value) localStorage.setItem(KEY, JSON.stringify(value));
-        else localStorage.removeItem(KEY);
-    } catch (e) { /* storage unavailable: drafts just won't survive a reload */ }
+    writeJson(KEY, value);   // storage unavailable: drafts just won't survive a reload
 }
 
 export function sideKey(side) {
@@ -67,27 +66,24 @@ export function dropExerciseDrafts(workoutId, exerciseId) {
    made, so Finish can tell whether today differs from it. Absent while
    nothing changed: the workout's own list is used. Same lifetime as the
    drafts (clearDrafts drops both). */
-const LIVE_KEY = "fitness.liveExercises";
+const LIVE_KEY = KEYS.liveExercises;
 let liveInMemory = null; // also kept here, in case storage is unavailable
 
 export function loadLiveExercises(workoutId) {
-    let live = liveInMemory;
-    try {
-        const stored = localStorage.getItem(LIVE_KEY);
-        if (stored) live = JSON.parse(stored);
-    } catch (e) { /* use the in-memory copy */ }
+    // The stored list, else (none, or storage unavailable) the in-memory copy.
+    const live = readJson(LIVE_KEY) || liveInMemory;
     return live && live.workoutId === workoutId ? live : null;
 }
 
 export function saveLiveExercises(workoutId, ids, workoutIds) {
     const existing = loadLiveExercises(workoutId);
     liveInMemory = { workoutId, ids, workoutIds: existing ? existing.workoutIds : workoutIds };
-    try { localStorage.setItem(LIVE_KEY, JSON.stringify(liveInMemory)); } catch (e) { /* lasts until a reload */ }
+    writeJson(LIVE_KEY, liveInMemory);   // unavailable: lasts until a reload
 }
 
 // Ends the workout's device-side state: drafts and today's exercise list.
 export function clearDrafts() {
     write(null);
     liveInMemory = null;
-    try { localStorage.removeItem(LIVE_KEY); } catch (e) { /* ignore */ }
+    forget(LIVE_KEY);
 }

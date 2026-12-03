@@ -32,13 +32,14 @@ import { state } from "../state.js";
 import { liveWorkout } from "./liveWorkout.js";
 import { inLiveWorkout, returnToWorkout } from "./resumeWorkout.js";
 import { doneHaptic } from "../utils/haptics.js";
+import { KEYS, readText, writeText } from "../utils/storage.js";
 
-const ENDS_AT_KEY = "restTimerEndsAt";
-const TOTAL_KEY = "restTimerTotal";
+const ENDS_AT_KEY = KEYS.restEndsAt;
+const TOTAL_KEY = KEYS.restTotal;
 // The account's rest time as last seen, for when the profile couldn't be
 // loaded (offline start).
-const SECONDS_KEY = "restTimerMySeconds";
-const SIDE_SECONDS_KEY = "restTimerSideSeconds";
+const SECONDS_KEY = KEYS.restMySeconds;
+const SIDE_SECONDS_KEY = KEYS.restSideSeconds;
 const DEFAULT_SIDE_REST_SECONDS = 30;
 export const QUICK_TIMES = [30, 45, 60, 90, 120, 180, 240, 300];
 const DEFAULT_REST_SECONDS = 180;
@@ -64,19 +65,13 @@ let ui = null;
 let chosenSeconds = null;
 
 function readNumber(key) {
-    try {
-        const value = Number(localStorage.getItem(key));
-        return Number.isFinite(value) && value > 0 ? value : null;
-    } catch (e) {
-        return null;
-    }
+    const value = Number(readText(key));
+    return Number.isFinite(value) && value > 0 ? value : null;
 }
 
+// Not kept (storage refused): the timer still runs for this visit.
 function write(key, value) {
-    try {
-        if (value === null) localStorage.removeItem(key);
-        else localStorage.setItem(key, String(value));
-    } catch (e) { /* the timer still runs for this visit */ }
+    writeText(key, value);
 }
 
 // Whether there is a rest timer (Settings; on until turned off): logging

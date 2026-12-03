@@ -11,8 +11,10 @@
    permission screen was shown (it only ever shows once; asking again just
    answers straight away). */
 
+import { KEYS, readFlag, writeFlag } from "./storage.js";
+
 const PLUGIN = "Health";
-const ASKED_KEY = "fitness.healthStepsAsked";
+const ASKED_KEY = KEYS.healthStepsAsked;
 
 export function healthAvailable() {
     const cap = window.Capacitor;
@@ -25,18 +27,14 @@ function call(method, options) {
 }
 
 export function stepsAsked() {
-    try {
-        return localStorage.getItem(ASKED_KEY) === "1";
-    } catch (e) {
-        return false;
-    }
+    return readFlag(ASKED_KEY);
 }
 
 // Apple's permission screen for steps (read only). Resolves once it's
 // answered, whatever the answer.
 export async function askForSteps() {
     await call("requestAuthorization", { read: ["steps"] });
-    try { localStorage.setItem(ASKED_KEY, "1"); } catch (e) { /* asked again next time */ }
+    writeFlag(ASKED_KEY, true);   // refused: asked again next time
 }
 
 function startOfDay(d) {

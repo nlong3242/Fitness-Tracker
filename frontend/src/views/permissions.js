@@ -4,6 +4,7 @@ import { healthAvailable, stepsAsked, askForSteps } from "../utils/health.js";
 import { remindersStatus, askForReminders, openAppSettings } from "../utils/reminders.js";
 import { focusStatus, authorizeFocus } from "../utils/focus.js";
 import { ICON } from "./login.js";
+import { KEYS, readFlag, writeFlag } from "../utils/storage.js";
 
 /* The iPhone's permissions, in one place: Steps (Apple Health),
    Notifications (rest over, apps unblocked, a workout about to end) and
@@ -17,7 +18,7 @@ import { ICON } from "./login.js";
    Only those this phone can give are listed (a build without the plugin,
    or iOS 15, leaves its row out); in a browser there are none. */
 
-const INTRO_KEY = "fitness.permissionsIntroSeen";
+const INTRO_KEY = KEYS.permissionsIntroSeen;
 
 // Line icons for the first-launch page (24×24, stroked in the text colour).
 const ICONS = {
@@ -122,11 +123,7 @@ function redrawOnReturn(list, icons = false) {
 }
 
 function introSeen() {
-    try {
-        return localStorage.getItem(INTRO_KEY) === "1";
-    } catch (e) {
-        return true;   // no storage: don't show it every start
-    }
+    return readFlag(INTRO_KEY, true);   // no storage: don't show it every start
 }
 
 /* First launch of the iPhone app (once): the permissions it uses, with
@@ -136,7 +133,7 @@ export async function showPermissionsIntro() {
     if (!healthAvailable() || introSeen() || document.getElementById("permissions-screen")) return;
     const states = await permissionStates();
     if (states.length === 0 || document.getElementById("setup-screen")) return;
-    try { localStorage.setItem(INTRO_KEY, "1"); } catch (e) { /* shown again next start */ }
+    writeFlag(INTRO_KEY, true);   // refused: shown again next start
 
     const screen = document.createElement("div");
     screen.className = "auth-screen onb-screen onb-setup";

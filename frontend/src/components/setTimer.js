@@ -21,20 +21,18 @@ import { stopRest, STOPWATCH_ICON } from "./restTimer.js";
 import { openSheet } from "./filterSheet.js";
 import { escapeHtml } from "../utils/format.js";
 import { MAX_SET_WEIGHT_KG, MAX_SET_DISTANCE_KM } from "../config.js";
+import { KEYS, readJson, writeJson } from "../utils/storage.js";
 
-const KEY = "setTimer";
+const KEY = KEYS.setTimer;
 const LEAD_MS = 3000;
 // The ring's length in the dial's SVG (r = 48).
 const RING = 2 * Math.PI * 48;
 
 function readSaved() {
-    try { return JSON.parse(localStorage.getItem(KEY)); } catch (e) { return null; }
+    return readJson(KEY);
 }
 function writeSaved(value) {
-    try {
-        if (value) localStorage.setItem(KEY, JSON.stringify(value));
-        else localStorage.removeItem(KEY);
-    } catch (e) { /* private mode: it just won't survive a reload */ }
+    writeJson(KEY, value);   // private mode: it just won't survive a reload
 }
 
 // Discard and Finish: a set being timed goes with the workout.

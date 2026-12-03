@@ -101,14 +101,14 @@ run({ prefix: "baseline", workoutName: "Mixed Day", exercises: 1, restSeconds: 9
     for (const [d, kg] of [[-6, 74.2], [-3, 73.8], [0, 73.5]]) await t.api("PUT", `/bodyweight/${dayIso(d)}`, { weightKg: kg });
 
     // ---- The API's answers ---------------------------------------------------
-    // A workout's length (not a set's) in whole minutes: its seconds depend
-    // on how long the seeding took.
+    // A workout's length (a session, or a week day's entry; not a set's) in
+    // whole minutes: its seconds depend on how long the seeding took.
     const wholeMinutes = v => {
         if (Array.isArray(v)) return v.map(wholeMinutes);
         if (!v || typeof v !== "object") return v;
         const o = {};
         for (const [k, x] of Object.entries(v)) {
-            o[k] = k === "durationSeconds" && "finished" in v && typeof x === "number"
+            o[k] = k === "durationSeconds" && ("finished" in v || ("sets" in v && "workoutId" in v)) && typeof x === "number"
                 ? `${Math.floor(x / 60)} min` : wholeMinutes(x);
         }
         return o;

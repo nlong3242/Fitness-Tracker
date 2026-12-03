@@ -6,6 +6,7 @@ import { openSheet } from "../components/filterSheet.js";
 import { drawBarChart } from "../components/barChart.js";
 import { alignPinnedHead } from "../utils/pageStrip.js";
 import { pixelArt } from "../utils/pixelArt.js";
+import { formatCount } from "../utils/format.js";
 import {
     dailySteps, goalOn, streaks, weekSoFar, rangeSummary, weeklyAverages, loadStepGoals, setStepGoal,
     healthAvailable, stepsAsked, askForSteps
@@ -488,7 +489,7 @@ function openGoalSheet() {
 /* --- Helpers --- */
 
 function fmt(n) {
-    return Math.round(n).toLocaleString("en-NZ");
+    return formatCount(Math.round(n));
 }
 
 // 0–100: how far n is towards goal.

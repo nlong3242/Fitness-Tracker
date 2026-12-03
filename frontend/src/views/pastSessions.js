@@ -1,6 +1,6 @@
 import { state, findWorkout, clearCurrentSession } from "../state.js";
 import { fetchSessionsPage, deleteSession, assertGone } from "../api.js";
-import { formatSessionDate, formatDuration, escapeHtml } from "../utils/format.js";
+import { formatSessionDate, formatDuration, escapeHtml, formatCount } from "../utils/format.js";
 import { STOPWATCH_ICON } from "../components/restTimer.js";
 import { clearNavGuard } from "../components/bottomNav.js";
 import { showConfirmModal, showNoticeModal } from "../components/modals.js";
@@ -69,7 +69,7 @@ export async function viewPastSessions(workoutId, onBack) {
             // none for sessions from before it was recorded.
             const length = session.durationSeconds != null ? formatDuration(session.durationSeconds) : null;
             const sets = `${session.sets} ${session.sets === 1 ? "set" : "sets"}`;
-            const volume = session.volume > 0 ? ` · ${Math.round(session.volume).toLocaleString("en-GB")} kg` : "";
+            const volume = session.volume > 0 ? ` · ${formatCount(Math.round(session.volume))} kg` : "";
             row.innerHTML = `
                 <span class="session-day" aria-hidden="true">
                     <span class="session-dow">${day.toLocaleDateString("en-GB", { weekday: "short" })}</span>

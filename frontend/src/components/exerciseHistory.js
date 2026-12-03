@@ -1,7 +1,7 @@
 import { fetchExerciseHistory } from "../api.js";
 import { findWorkout } from "../state.js";
 import { logTypeLabel } from "../config.js";
-import { escapeHtml, formatDuration, formatMetres, formatDayDate } from "../utils/format.js";
+import { escapeHtml, formatDuration, formatMetres, formatDayDate, formatDecimal } from "../utils/format.js";
 import { lineChartHtml } from "./lineChart.js";
 import { todayIso, addDays } from "../utils/dates.js";
 
@@ -157,11 +157,11 @@ function showTrend(container, trend) {
 // The trend's metric (ExerciseHistoryService.trend): its head label, how a
 // value reads, and the smallest value range drawn.
 const METRICS = {
-    MAX_KG: { label: "Best est. max", format: v => `${kg(v)} kg`, minSpan: 5 },
-    REPS: { label: "Most reps", format: v => `${kg(v)} reps`, minSpan: 2 },
+    MAX_KG: { label: "Best est. max", format: v => `${formatDecimal(v)} kg`, minSpan: 5 },
+    REPS: { label: "Most reps", format: v => `${formatDecimal(v)} reps`, minSpan: 2 },
     SECONDS: { label: "Longest", format: v => formatDuration(Math.round(v)), minSpan: 10 },
-    KM: { label: "Longest", format: v => `${kg(v)} km`, minSpan: 0.5 },
-    KG: { label: "Heaviest", format: v => `${kg(v)} kg`, minSpan: 5 },
+    KM: { label: "Longest", format: v => `${formatDecimal(v)} km`, minSpan: 0.5 },
+    KG: { label: "Heaviest", format: v => `${formatDecimal(v)} kg`, minSpan: 5 },
 };
 
 /* The PR cards, for the exercise's type now (records.logType; older
@@ -205,19 +205,19 @@ function bestFormat(records) {
     const unit = u => `<span class="exh-unit"> ${u}</span>`;
     let best;
     if (type === "WEIGHT_REPS") {
-        best = { label: "Best set", value: r => `${kg(r.weight)}${unit("kg")} × ${r.reps}`,
+        best = { label: "Best set", value: r => `${formatDecimal(r.weight)}${unit("kg")} × ${r.reps}`,
                  sub: r => `≈ ${Math.round(r.weight * (1 + r.reps / 30))} kg max · ${formatDayDate(r.date)}` };
     } else if (type === "WEIGHT_DISTANCE") {
-        best = { label: "Best set", value: r => `${kg(r.weight)}${unit("kg")} × ${formatMetres(r.distanceKm)}${unit("m")}`,
+        best = { label: "Best set", value: r => `${formatDecimal(r.weight)}${unit("kg")} × ${formatMetres(r.distanceKm)}${unit("m")}`,
                  sub: r => `${r.durationSeconds != null ? formatDuration(r.durationSeconds) + " · " : ""}${formatDayDate(r.date)}` };
     } else if (type === "WEIGHT_TIME") {
-        best = { label: "Best set", value: r => r.weight > 0 ? `${kg(r.weight)}${unit("kg")} × ${formatDuration(r.durationSeconds)}`
+        best = { label: "Best set", value: r => r.weight > 0 ? `${formatDecimal(r.weight)}${unit("kg")} × ${formatDuration(r.durationSeconds)}`
                      : formatDuration(r.durationSeconds),
                  sub: r => formatDayDate(r.date) };
     } else if (type === "REPS") {
         best = { label: "Most reps", value: r => `${r.reps}${unit("reps")}`, sub: r => formatDayDate(r.date) };
     } else if (type === "DISTANCE_TIME" && [records.bestSet, records.bestLeft, records.bestRight].some(r => r && r.distanceKm != null)) {
-        best = { label: "Longest distance", value: r => r.distanceKm != null ? `${kg(r.distanceKm)}${unit("km")}` : formatDuration(r.durationSeconds),
+        best = { label: "Longest distance", value: r => r.distanceKm != null ? `${formatDecimal(r.distanceKm)}${unit("km")}` : formatDuration(r.durationSeconds),
                  sub: r => `${r.distanceKm != null ? formatDuration(r.durationSeconds) + " · " : ""}${formatDayDate(r.date)}` };
     } else {
         best = { label: "Longest time", value: r => formatDuration(r.durationSeconds), sub: r => formatDayDate(r.date) };
@@ -230,7 +230,7 @@ function recordCardsHtml(records, best, card, unit) {
     // Heaviest weight leads with the weight alone; its reps stay as small
     // print so 87.5 × 1 and 87.5 × 9 can still be told apart.
     const h = records.heaviest;
-    if (h) cards.push(card("Heaviest weight", `${kg(h.weight)}${unit("kg")}`, `× ${h.reps} · ${formatDayDate(h.date)}`));
+    if (h) cards.push(card("Heaviest weight", `${formatDecimal(h.weight)}${unit("kg")}`, `× ${h.reps} · ${formatDayDate(h.date)}`));
 
     const sides = [["L", records.bestLeft], ["R", records.bestRight]].filter(([, r]) => r);
     let wide = "";
@@ -258,7 +258,7 @@ function recordCardsHtml(records, best, card, unit) {
     // Least time per km, e.g. "5:13 /km".
     const p = records.fastestPace;
     if (p) cards.push(card("Fastest pace", `${formatDuration(Math.round(p.durationSeconds / p.distanceKm))}${unit("/km")}`,
-        `${kg(p.distanceKm)} km · ${formatDayDate(p.date)}`));
+        `${formatDecimal(p.distanceKm)} km · ${formatDayDate(p.date)}`));
 
     if (cards.length === 0 && !wide) return "";
     // A lone card takes the full width, unless a wide card follows (then it
@@ -285,13 +285,13 @@ function setText(set, logType) {
         case "REPS": return `${set.reps} reps${rirText(set)}`;
         case "TIME": return formatDuration(set.durationSeconds);
         case "DISTANCE_TIME": return set.distanceKm != null
-            ? `${kg(set.distanceKm)}${unit("km")} · ${formatDuration(set.durationSeconds)}`
+            ? `${formatDecimal(set.distanceKm)}${unit("km")} · ${formatDuration(set.durationSeconds)}`
             : formatDuration(set.durationSeconds);
         case "WEIGHT_TIME": return set.weight > 0
-            ? `${kg(set.weight)}${unit("kg")} × ${formatDuration(set.durationSeconds)}` : formatDuration(set.durationSeconds);
-        case "WEIGHT_DISTANCE": return `${kg(set.weight)}${unit("kg")} × ${formatMetres(set.distanceKm)}${unit("m")}`
+            ? `${formatDecimal(set.weight)}${unit("kg")} × ${formatDuration(set.durationSeconds)}` : formatDuration(set.durationSeconds);
+        case "WEIGHT_DISTANCE": return `${formatDecimal(set.weight)}${unit("kg")} × ${formatMetres(set.distanceKm)}${unit("m")}`
             + (set.durationSeconds != null ? ` · ${formatDuration(set.durationSeconds)}` : "");
-        default: return (set.weight > 0 ? `${kg(set.weight)}${unit("kg")} × ${set.reps}` : `${set.reps} reps`) + rirText(set);
+        default: return (set.weight > 0 ? `${formatDecimal(set.weight)}${unit("kg")} × ${set.reps}` : `${set.reps} reps`) + rirText(set);
     }
 }
 
@@ -322,8 +322,4 @@ function sessionHtml(s, index) {
         </div>`;
 }
 
-// 60 → "60", 62.5 → "62.5" (kg or km)
-function kg(n) {
-    return String(Math.round(n * 100) / 100);
-}
 

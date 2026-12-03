@@ -27,7 +27,7 @@ import { renderExercisePage } from "./exercisePage.js";
 import { editExercise } from "./exerciseEdit.js";
 import { navigateToCalendarDay, navigateToCalendarMonth } from "./calendar.js";
 import { backToHome } from "./home.js";
-import { escapeHtml, formatCategoryLabel, formatDuration, formatShortDate } from "../utils/format.js";
+import { escapeHtml, formatCategoryLabel, formatDuration, lastDoneDay } from "../utils/format.js";
 import { repeatLabel, repeatDates } from "../utils/repeat.js";
 import { setRoute } from "../router.js";
 
@@ -98,7 +98,7 @@ export async function viewWorkout(workoutId, options) {
         </div>
         <div class="wd-stats" id="wd-stats">
             <div><span class="wd-label">Exercises</span><span class="wd-big" id="wd-count">${workout.exerciseCount ?? "–"}</span></div>
-            <div><span class="wd-label">Last done</span><span class="wd-big wd-mid" id="wd-last">${workout.lastDone ? formatLastDone(workout.lastDone) : "Never"}</span></div>
+            <div><span class="wd-label">Last done</span><span class="wd-big wd-mid" id="wd-last">${workout.lastDone ? lastDoneDay(workout.lastDone) : "Never"}</span></div>
             <div><span class="wd-label">Took</span><span class="wd-big wd-mid" id="wd-took">–</span></div>
         </div>
         <button class="big-btn wd-start-btn${isLive ? " live" : ""}" id="workout-start-btn">${isLive ? "Resume Workout" : `<svg class="play-glyph" viewBox="0 0 10 12" aria-hidden="true"><path d="M0 0v12l10-6z"/></svg>Start Workout`}</button>
@@ -243,18 +243,6 @@ export async function viewWorkout(workoutId, options) {
     rebuildExerciseList();
 }
 
-// "Mon 24 Nov", or Today / Yesterday.
-function formatLastDone(iso) {
-    const [y, m, d] = iso.split("-").map(Number);
-    const day = new Date(y, m - 1, d);
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    const daysAgo = Math.round((today - day) / 86400000);
-    if (daysAgo === 0) return "Today";
-    if (daysAgo === 1) return "Yesterday";
-    return `${day.toLocaleDateString("en-GB", { weekday: "short" })} ${formatShortDate(iso)}`;
-}
-
 /* How long the last session took (the stopwatch's Start to Finish), and
    its day for Last done. "–" when there's none, or it wasn't timed. */
 async function showTook(workout) {
@@ -268,7 +256,7 @@ async function showTook(workout) {
     const took = document.getElementById("wd-took");
     if (!took || !last) return;
     if (last.durationSeconds != null) took.textContent = formatDuration(last.durationSeconds);
-    if (last.date) document.getElementById("wd-last").textContent = formatLastDone(last.date);
+    if (last.date) document.getElementById("wd-last").textContent = lastDoneDay(last.date);
 }
 
 // A blank exercise row, the height of a real one, while the list loads.

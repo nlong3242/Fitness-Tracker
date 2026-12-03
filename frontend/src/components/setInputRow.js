@@ -4,7 +4,7 @@ import { restAfterSet } from "./restTimer.js";
 import { ensureCurrentSession, maybeCleanupOrphanSession, touchActivity, markWorkoutStarted } from "../session.js";
 import { saveExerciseDrafts } from "../drafts.js";
 import { logColumns, optionalColumns, MAX_SET_WEIGHT_KG, MAX_SET_DISTANCE_KM, MAX_RIR } from "../config.js";
-import { formatMetres } from "../utils/format.js";
+import { formatMetres, formatDecimal } from "../utils/format.js";
 
 // A row's boxes are its exercise's logColumns; time's headings are min, sec.
 const HEADERS = { weight: "Kg", reps: "Reps", rir: "RIR", km: "km", metres: "m" };
@@ -283,11 +283,11 @@ export function createInputRow(workout, exercise, exerciseIndex, side, savedSet)
 
     // Last time's value per column; time compares the whole time (▲0:15).
     const COMPARE = {
-        weight: [n => n.weight, p => p.weight, d => String(Math.round(d * 100) / 100)],
+        weight: [n => n.weight, p => p.weight, formatDecimal],
         reps: [n => n.reps, p => p.reps, String],
-        km: [n => n.distanceKm, p => p.distanceKm, d => String(Math.round(d * 100) / 100)],
+        km: [n => n.distanceKm, p => p.distanceKm, formatDecimal],
         metres: [n => n.distanceKm * 1000, p => p.distanceKm != null ? p.distanceKm * 1000 : null,
-                 d => String(Math.round(d * 100) / 100)],
+                 formatDecimal],
         time: [n => n.durationSeconds, p => p.durationSeconds, formatSeconds]
     };
     function updateDeltas() {

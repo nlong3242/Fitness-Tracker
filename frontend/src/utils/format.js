@@ -1,3 +1,5 @@
+import { todayIso, dateOf, daysBetween } from "./dates.js";
+
 export function escapeHtml(s) {
     return String(s ?? "").replace(/[&<>"']/g, function(c) {
         return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
@@ -28,6 +30,11 @@ export function formatDuration(seconds) {
 // 62.5 → "62.5", 0.30000000000000004 → "0.3": kg and km to 2 decimals.
 export function formatDecimal(n) {
     return String(Math.round(n * 100) / 100);
+}
+
+// 2730 → "2,730", 62.5 → "62.5": formatDecimal with thousands marked.
+export function formatCount(n) {
+    return Number(formatDecimal(n)).toLocaleString("en-GB");
 }
 
 // A distance kept in km, in metres: 0.04 → "40", 0.0125 → "12.5"
@@ -75,15 +82,20 @@ export function formatSessionDate(yyyyMmDd) {
     });
 }
 
-// "Done today", "Done yesterday", "Last Mon 24 Nov", or "Never done".
+/* When something was last done, as "Today", "Yesterday" or "Mon 24 Nov"
+   (with the year when it isn't this one): a workout's page. */
+export function lastDoneDay(iso) {
+    const daysAgo = daysBetween(iso, todayIso());
+    if (daysAgo === 0) return "Today";
+    if (daysAgo === 1) return "Yesterday";
+    return `${dateOf(iso).toLocaleDateString("en-GB", { weekday: "short" })} ${formatShortDate(iso)}`;
+}
+
+// The same as a phrase: "Done today", "Done yesterday", "Last Mon 24 Nov",
+// or "Never done" (the Workouts list, the plan sheet).
 export function lastDoneText(iso) {
     if (!iso) return "Never done";
-    const [y, m, d] = iso.split("-").map(Number);
-    const day = new Date(y, m - 1, d);
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    const daysAgo = Math.round((today - day) / 86400000);
-    if (daysAgo === 0) return "Done today";
-    if (daysAgo === 1) return "Done yesterday";
-    return `Last ${day.toLocaleDateString("en-GB", { weekday: "short" })} ${formatShortDate(iso)}`;
+    const day = lastDoneDay(iso);
+    if (day === "Today" || day === "Yesterday") return `Done ${day.toLowerCase()}`;
+    return `Last ${day}`;
 }

@@ -17,7 +17,7 @@ import { renderStepsPage } from "./steps.js";
 import { renderBlockAppsPage, blockAppsSummary } from "./blockApps.js";
 import { focusStatus } from "../utils/focus.js";
 import { healthAvailable, stepsAsked, recentSteps, loadStepGoals, currentStepGoal } from "../utils/steps.js";
-import { escapeHtml } from "../utils/format.js";
+import { escapeHtml, formatCount } from "../utils/format.js";
 import { alignPinnedHead } from "../utils/pageStrip.js";
 import { policyContent } from "./login.js";
 import { todayIso, daysBetween } from "../utils/dates.js";
@@ -158,7 +158,7 @@ async function showBodyweightSummary() {
    tile, the last 7 days first, further back only for a longer run. */
 
 function stepsSummary(streak) {
-    const goal = `Goal ${currentStepGoal().toLocaleString("en-NZ")}`;
+    const goal = `Goal ${formatCount(currentStepGoal())}`;
     return streak > 0 ? `${goal} · ${streak}-day streak` : goal;
 }
 

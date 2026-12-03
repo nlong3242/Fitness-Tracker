@@ -144,8 +144,9 @@ export function formatRest(seconds) {
     return `${m}:${String(s).padStart(2, "0")}`;
 }
 
-// Inside the rings: 01:30, like a clock.
-function formatClock(seconds) {
+// Inside the rings: 01:30, like a clock (setTimer.js's formatClock has
+// no leading zero).
+function ringClock(seconds) {
     return formatRest(seconds).padStart(5, "0");
 }
 
@@ -346,7 +347,7 @@ function renderBar() {
         return;
     }
     const resting = isResting();
-    const clock = formatClock(secondsLeft());
+    const clock = ringClock(secondsLeft());
     const fraction = fractionLeft();
     // Rest timer off in Settings: no ⏱.
     ui.button.hidden = !restTimerOn();

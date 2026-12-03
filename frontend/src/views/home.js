@@ -13,7 +13,7 @@ import { viewSessionSummary, sessionSummaryRoute } from "./summary.js";
 import { getWorkoutStartedAt } from "../session.js";
 import { renderExercisePage } from "./exercisePage.js";
 import { viewWorkout } from "./workoutDetail.js";
-import { formatDuration, formatMetres, escapeHtml, formatDayDate } from "../utils/format.js";
+import { formatDuration, formatMetres, escapeHtml, formatDayDate, formatDecimal, formatCount } from "../utils/format.js";
 import { pixelArt } from "../utils/pixelArt.js";
 import { setRoute } from "../router.js";
 import { bodyWeightInRange, BODY_WEIGHT_RANGE_SHORT } from "../config.js";
@@ -827,16 +827,12 @@ function prText(set, logType) {
     switch (logType) {
         case "REPS": return `${set.reps} reps`;
         case "TIME": return formatDuration(set.durationSeconds);
-        case "DISTANCE_TIME": return set.distanceKm != null ? `${decimal(set.distanceKm)} km` : formatDuration(set.durationSeconds);
-        case "WEIGHT_DISTANCE": return `${decimal(set.weight)} kg × ${formatMetres(set.distanceKm)} m`;
+        case "DISTANCE_TIME": return set.distanceKm != null ? `${formatDecimal(set.distanceKm)} km` : formatDuration(set.durationSeconds);
+        case "WEIGHT_DISTANCE": return `${formatDecimal(set.weight)} kg × ${formatMetres(set.distanceKm)} m`;
         case "WEIGHT_TIME": return set.weight > 0
-            ? `${decimal(set.weight)} kg × ${formatDuration(set.durationSeconds)}` : formatDuration(set.durationSeconds);
-        default: return set.weight > 0 ? `${decimal(set.weight)} kg × ${set.reps}` : `${set.reps} reps`;
+            ? `${formatDecimal(set.weight)} kg × ${formatDuration(set.durationSeconds)}` : formatDuration(set.durationSeconds);
+        default: return set.weight > 0 ? `${formatDecimal(set.weight)} kg × ${set.reps}` : `${set.reps} reps`;
     }
-}
-
-function decimal(n) {
-    return String(Math.round(n * 100) / 100);
 }
 
 async function openPrHistory(exerciseId) {
@@ -1237,7 +1233,7 @@ async function loadSteps() {
 function drawSteps(days, streak) {
     const goal = currentStepGoal();
     const today = days[days.length - 1];
-    document.getElementById("home-steps-value").textContent = today.toLocaleString("en-NZ");
+    document.getElementById("home-steps-value").textContent = formatCount(today);
     document.getElementById("home-steps-goal").textContent = ` / ${shortCount(goal)}`;
     const done = today >= goal;
     const badge = document.getElementById("home-steps-badge");
@@ -1259,7 +1255,7 @@ const STREAK_FLAME = FLAME.replace('class="home-flame"', 'class="home-flame home
 // "10k" for a round thousand, else "8,500": keeps the goal short beside
 // today's count.
 function shortCount(n) {
-    return n >= 1000 && n % 1000 === 0 ? `${n / 1000}k` : n.toLocaleString("en-NZ");
+    return n >= 1000 && n % 1000 === 0 ? `${n / 1000}k` : formatCount(n);
 }
 
 

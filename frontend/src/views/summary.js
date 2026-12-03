@@ -10,7 +10,7 @@ import {
     deleteSession,
     addSessionExercises
 } from "../api.js";
-import { deltaSpan, formatDecimal, formatDuration, formatMetres, formatSessionDate, formatShortDate, escapeHtml } from "../utils/format.js";
+import { deltaSpan, formatCount, formatDecimal, formatDuration, formatMetres, formatSessionDate, formatShortDate, escapeHtml } from "../utils/format.js";
 import { STOPWATCH_ICON } from "../components/restTimer.js";
 import { logColumns } from "../config.js";
 import { showExerciseReadOnlyModal, showConfirmModal, showNoticeModal } from "../components/modals.js";
@@ -20,6 +20,7 @@ import { clearNavGuard } from "../components/bottomNav.js";
 import { viewWorkout } from "./workoutDetail.js";
 import { setRoute } from "../router.js";
 import { alignPinnedHead } from "../utils/pageStrip.js";
+import { totalsOf } from "./finishReview.js";
 import { editPastSession } from "./editSession.js";
 import { renderMultiSelectExercisePicker } from "./exercisePicker.js";
 
@@ -267,7 +268,7 @@ export async function renderWorkoutSummary(workout, sessionId, sessionDate, opti
     const prev = extras && extras.prev;
     for (const key of ["exercises", "sets", "reps", "volume"]) {
         target.querySelector(`[data-stat="${key}"]`).innerHTML =
-            `${statText(key, totals[key])}${prev ? deltaSpan(totals[key] - prev[key], n => bigNumber(n)) : ""}`;
+            `${statText(key, totals[key])}${prev ? deltaSpan(totals[key] - prev[key], n => formatCount(n)) : ""}`;
     }
     // What the changes are measured against.
     if (prev && prev.date) {
@@ -357,28 +358,9 @@ export async function renderWorkoutSummary(workout, sessionId, sessionDate, opti
     exercisesContainer.appendChild(cards);
 }
 
-// 2730 → "2,730", 62.5 → "62.5".
-function bigNumber(n) {
-    return Number(formatDecimal(n)).toLocaleString("en-GB");
-}
-
 // A stat's value; volume with its kg.
 function statText(key, value) {
-    return key === "volume" ? `${bigNumber(value)}<span class="stat-unit">kg</span>` : String(value);
-}
-
-// Exercises with sets, sets, reps and volume (weight × reps), for the stat boxes.
-function totalsOf(exercises) {
-    const totals = { exercises: 0, sets: 0, reps: 0, volume: 0 };
-    for (const exercise of exercises) {
-        if (exercise.sets.length > 0) totals.exercises++;
-        for (const set of exercise.sets) {
-            totals.sets++;
-            totals.reps += set.reps;
-            totals.volume += set.weight * set.reps;
-        }
-    }
-    return totals;
+    return key === "volume" ? `${formatCount(value)}<span class="stat-unit">kg</span>` : String(value);
 }
 
 /* The sets to compare an exercise with: its last time in this workout;

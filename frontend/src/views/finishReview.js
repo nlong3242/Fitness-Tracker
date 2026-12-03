@@ -1,6 +1,21 @@
-import { escapeHtml, formatDecimal, formatDuration, formatMetres } from "../utils/format.js";
+import { escapeHtml, formatCount, formatDecimal, formatDuration, formatMetres } from "../utils/format.js";
 import { logColumns } from "../config.js";
 import { alignPageStrips } from "../utils/pageStrip.js";
+
+// Exercises with sets, sets, reps and volume (weight × reps): the finish
+// review's stat boxes and the summary's.
+export function totalsOf(exercises) {
+    const totals = { exercises: 0, sets: 0, reps: 0, volume: 0 };
+    for (const exercise of exercises) {
+        if (exercise.sets.length > 0) totals.exercises++;
+        for (const set of exercise.sets) {
+            totals.sets++;
+            totals.reps += set.reps || 0;
+            totals.volume += (set.weight || 0) * (set.reps || 0);
+        }
+    }
+    return totals;
+}
 
 /* The live workout's last page, after Next on the last exercise: the
    totals so far in one card (Sets, Reps, Volume, Exercises with sets),
@@ -12,15 +27,7 @@ import { alignPageStrips } from "../utils/pageStrip.js";
    first in target. */
 export function renderFinishReview(target, workout, { onExerciseClick, onFinish, statsTarget = null }) {
     const exercises = workout.exercises;
-    let sets = 0, reps = 0, volume = 0, withSets = 0;
-    for (const exercise of exercises) {
-        if (exercise.sets.length > 0) withSets++;
-        for (const set of exercise.sets) {
-            sets++;
-            reps += set.reps || 0;
-            volume += (set.weight || 0) * (set.reps || 0);
-        }
-    }
+    const { sets, reps, volume, exercises: withSets } = totalsOf(exercises);
     const stat = (label, value) => `
         <div class="stat-box">
             <div class="stat-label">${label}</div>
@@ -31,7 +38,7 @@ export function renderFinishReview(target, workout, { onExerciseClick, onFinish,
         <div class="summary-stats finish-stats">
             ${stat("Sets", sets)}
             ${stat("Reps", reps)}
-            ${stat("Volume", `${Number(formatDecimal(volume)).toLocaleString("en-GB")}<span class="stat-unit">kg</span>`)}
+            ${stat("Volume", `${formatCount(volume)}<span class="stat-unit">kg</span>`)}
             ${stat("Exercises", `${withSets}<span class="stat-unit">of ${exercises.length}</span>`)}
         </div>`;
     if (statsTarget) statsTarget.innerHTML = statsHtml;

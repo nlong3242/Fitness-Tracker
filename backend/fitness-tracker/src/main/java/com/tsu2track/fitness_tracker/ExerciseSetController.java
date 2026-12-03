@@ -16,21 +16,26 @@ import com.tsu2track.fitness_tracker.dto.CreateSetRequest;
 import com.tsu2track.fitness_tracker.dto.UpdateSetRequest;
 import com.tsu2track.fitness_tracker.service.LastTimeService;
 import com.tsu2track.fitness_tracker.service.SessionHistoryService;
-import com.tsu2track.fitness_tracker.service.SessionService;
+import com.tsu2track.fitness_tracker.service.SetService;
 
 import jakarta.validation.Valid;
 
 @RestController
 public class ExerciseSetController {
-    private final SessionService sessionService;
+    private final SetService setService;
+    private final SessionHistoryService sessionHistoryService;
+    private final LastTimeService lastTimeService;
 
-    public ExerciseSetController(SessionService sessionService) {
-        this.sessionService = sessionService;
+    public ExerciseSetController(SetService setService, SessionHistoryService sessionHistoryService,
+                                 LastTimeService lastTimeService) {
+        this.setService = setService;
+        this.sessionHistoryService = sessionHistoryService;
+        this.lastTimeService = lastTimeService;
     }
 
     @GetMapping("/sessions/{sessionId}/sets")
     public List<ExerciseSet> getSets(@PathVariable Long sessionId) {
-        return sessionService.findSetsBySession(sessionId);
+        return lastTimeService.findSetsBySession(sessionId);
     }
 
     @GetMapping("/workouts/{workoutId}/exercises/{exerciseId}/last-sets")
@@ -39,7 +44,7 @@ public class ExerciseSetController {
         @PathVariable Long exerciseId,
         @RequestParam(required = false) Long beforeSessionId
     ) {
-        return sessionService.findLastSets(workoutId, exerciseId, beforeSessionId);
+        return lastTimeService.findLastSets(workoutId, exerciseId, beforeSessionId);
     }
 
     // The last time the exercise was done in any workout (sets, date, the
@@ -49,7 +54,7 @@ public class ExerciseSetController {
         @PathVariable Long exerciseId,
         @RequestParam(required = false) Long beforeSessionId
     ) {
-        return sessionService.findLastDone(exerciseId, beforeSessionId)
+        return lastTimeService.findLastDone(exerciseId, beforeSessionId)
             .map(ResponseEntity::ok)
             .orElseGet(() -> ResponseEntity.noContent().build());
     }
@@ -57,7 +62,7 @@ public class ExerciseSetController {
     // What Reset exercise would delete (sets, sessions they're in), for its question.
     @GetMapping("/exercises/{exerciseId}/history/count")
     public SessionHistoryService.HistoryCount countHistory(@PathVariable Long exerciseId) {
-        return sessionService.countExerciseHistory(exerciseId);
+        return sessionHistoryService.countExerciseHistory(exerciseId);
     }
 
     // Reset exercise: deletes the account's finished history of it
@@ -66,21 +71,21 @@ public class ExerciseSetController {
     @DeleteMapping("/exercises/{exerciseId}/history")
     public SessionHistoryService.HistoryCount resetHistory(@PathVariable Long exerciseId,
                                                     @RequestParam(required = false) Long keepSessionId) {
-        return sessionService.resetExerciseHistory(exerciseId, keepSessionId);
+        return sessionHistoryService.resetExerciseHistory(exerciseId, keepSessionId);
     }
 
     @PostMapping("/sessions/{sessionId}/sets")
     public ExerciseSet createSet(@RequestBody @Valid CreateSetRequest body, @RequestParam Long exerciseId, @PathVariable Long sessionId) {
-        return sessionService.createSet(sessionId, exerciseId, body);
+        return setService.createSet(sessionId, exerciseId, body);
     }
 
     @PutMapping("/sets/{setId}")
     public ExerciseSet updateSet(@PathVariable Long setId, @RequestBody @Valid UpdateSetRequest body) {
-        return sessionService.updateSet(setId, body);
+        return setService.updateSet(setId, body);
     }
 
     @DeleteMapping("/sets/{setId}")
     public void deleteSet(@PathVariable Long setId) {
-        sessionService.deleteSet(setId);
+        setService.deleteSet(setId);
     }
 }

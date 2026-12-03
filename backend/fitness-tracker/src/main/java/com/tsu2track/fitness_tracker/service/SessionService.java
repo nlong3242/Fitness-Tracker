@@ -5,7 +5,6 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
@@ -13,60 +12,36 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 
-import com.tsu2track.fitness_tracker.ExerciseSet;
 import com.tsu2track.fitness_tracker.ExerciseSetRepository;
-import com.tsu2track.fitness_tracker.ScheduledWorkout;
 import com.tsu2track.fitness_tracker.ScheduledWorkoutRepository;
 import com.tsu2track.fitness_tracker.Session;
 import com.tsu2track.fitness_tracker.SessionController;
-import com.tsu2track.fitness_tracker.SessionExercise;
 import com.tsu2track.fitness_tracker.SessionRepository;
 import com.tsu2track.fitness_tracker.Workout;
-import com.tsu2track.fitness_tracker.dto.CreateSetRequest;
-import com.tsu2track.fitness_tracker.dto.UpdateSetRequest;
 import com.tsu2track.fitness_tracker.security.CurrentUser;
-import com.tsu2track.fitness_tracker.service.HomeOverviewService.WeekDay;
-import com.tsu2track.fitness_tracker.service.LastTimeService.LastDone;
-import com.tsu2track.fitness_tracker.service.SessionFinishService.FinishCalendar;
-import com.tsu2track.fitness_tracker.service.SessionHistoryService.HistoryCount;
 
 /* A workout's sessions: the past ones a page at a time, the one still in
    progress, and starting one. The rest is in SetService (sets),
    SessionFinishService (finishing), SessionHistoryService (finished ones:
    editing, deleting, resetting), HomeOverviewService (Home's numbers) and
-   LastTimeService ("last time"); for now this passes those calls on. */
+   LastTimeService ("last time"). */
 @Service
 public class SessionService {
     private final SessionRepository sessionRepository;
     private final ExerciseSetRepository exerciseSetRepository;
     private final ScheduledWorkoutRepository scheduledWorkoutRepository;
     private final SessionLookups lookups;
-    private final SetService sets;
-    private final SessionFinishService finish;
-    private final SessionHistoryService history;
-    private final HomeOverviewService home;
-    private final LastTimeService lastTime;
     private final Clock clock;
 
     public SessionService(SessionRepository sessionRepository,
                           ExerciseSetRepository exerciseSetRepository,
                           ScheduledWorkoutRepository scheduledWorkoutRepository,
                           SessionLookups lookups,
-                          SetService sets,
-                          SessionFinishService finish,
-                          SessionHistoryService history,
-                          HomeOverviewService home,
-                          LastTimeService lastTime,
                           Clock clock) {
         this.sessionRepository = sessionRepository;
         this.exerciseSetRepository = exerciseSetRepository;
         this.scheduledWorkoutRepository = scheduledWorkoutRepository;
         this.lookups = lookups;
-        this.sets = sets;
-        this.finish = finish;
-        this.history = history;
-        this.home = home;
-        this.lastTime = lastTime;
         this.clock = clock;
     }
 
@@ -155,70 +130,4 @@ public class SessionService {
         if (sent == null || Math.abs(ChronoUnit.DAYS.between(server, sent)) > MAX_DATE_SKEW_DAYS) return server;
         return sent;
     }
-
-    // --- Passed on (until the callers use the services themselves) ---
-
-    public long countFinishedInWeek(LocalDate weekStart) { return home.countFinishedInWeek(weekStart); }
-    public Optional<Session> findLastFinishedSession() { return home.findLastFinishedSession(); }
-    public Optional<LocalDate> lastDone(Long workoutId) { return home.lastDone(workoutId); }
-    public long countSets(Session session) { return home.countSets(session); }
-    public int countWeekStreak(LocalDate weekStart) { return home.countWeekStreak(weekStart); }
-    public List<WeekDay> weekDays(LocalDate weekStart) { return home.weekDays(weekStart); }
-    public Optional<ScheduledWorkout> findNextPlanned(LocalDate today) { return home.findNextPlanned(today); }
-    public long countPlannedOn(LocalDate date) { return home.countPlannedOn(date); }
-
-    public Session finishSession(Long sessionId, List<Long> orderedExerciseIds) {
-        return finish.finishSession(sessionId, orderedExerciseIds);
-    }
-    public Session finishSession(Long sessionId, List<Long> orderedExerciseIds, Instant finishedAt) {
-        return finish.finishSession(sessionId, orderedExerciseIds, finishedAt);
-    }
-    public Session finishSession(Long sessionId, List<Long> orderedExerciseIds, Instant finishedAt, FinishCalendar calendar) {
-        return finish.finishSession(sessionId, orderedExerciseIds, finishedAt, calendar);
-    }
-    public Session finishWithExercises(Long sessionId, List<Long> exerciseIds, boolean updateWorkout, Instant finishedAt) {
-        return finish.finishWithExercises(sessionId, exerciseIds, updateWorkout, finishedAt);
-    }
-    public Session finishWithExercises(Long sessionId, List<Long> exerciseIds, boolean updateWorkout, Instant finishedAt,
-                                       FinishCalendar calendar) {
-        return finish.finishWithExercises(sessionId, exerciseIds, updateWorkout, finishedAt, calendar);
-    }
-    public void setWorkoutList(Long workoutId, List<Long> exerciseIds) { finish.setWorkoutList(workoutId, exerciseIds); }
-
-    public void deleteSession(Long sessionId) { history.deleteSession(sessionId); }
-    public HistoryCount countExerciseHistory(Long exerciseId) { return history.countExerciseHistory(exerciseId); }
-    public HistoryCount resetExerciseHistory(Long exerciseId, Long keepSessionId) {
-        return history.resetExerciseHistory(exerciseId, keepSessionId);
-    }
-    public HistoryCount countWorkoutHistory(Long workoutId) { return history.countWorkoutHistory(workoutId); }
-    public HistoryCount resetWorkoutHistory(Long workoutId) { return history.resetWorkoutHistory(workoutId); }
-    public boolean removeIfEmpty(Long sessionId) { return history.removeIfEmpty(sessionId); }
-    public Session findSession(Long sessionId) { return history.findSession(sessionId); }
-    public List<SessionExercise> findSessionExercises(Long sessionId) { return history.findSessionExercises(sessionId); }
-    public List<SessionExercise> addSessionExercises(Long sessionId, List<Long> exerciseIds) {
-        return history.addSessionExercises(sessionId, exerciseIds);
-    }
-    public List<SessionExercise> removeSessionExercise(Long sessionId, Long exerciseId) {
-        return history.removeSessionExercise(sessionId, exerciseId);
-    }
-    public List<SessionExercise> replaceSessionExercise(Long sessionId, Long exerciseId, Long replacementId) {
-        return history.replaceSessionExercise(sessionId, exerciseId, replacementId);
-    }
-
-    public Optional<SessionController.SessionTotals> findPreviousTotals(Long workoutId, Long sessionId) {
-        return lastTime.findPreviousTotals(workoutId, sessionId);
-    }
-    public List<ExerciseSet> findSetsBySession(Long sessionId) { return lastTime.findSetsBySession(sessionId); }
-    public List<ExerciseSet> findLastSets(Long workoutId, Long exerciseId, Long beforeSessionId) {
-        return lastTime.findLastSets(workoutId, exerciseId, beforeSessionId);
-    }
-    public Optional<LastDone> findLastDone(Long exerciseId, Long beforeSessionId) {
-        return lastTime.findLastDone(exerciseId, beforeSessionId);
-    }
-
-    public ExerciseSet createSet(Long sessionId, Long exerciseId, CreateSetRequest req) {
-        return sets.createSet(sessionId, exerciseId, req);
-    }
-    public ExerciseSet updateSet(Long setId, UpdateSetRequest req) { return sets.updateSet(setId, req); }
-    public void deleteSet(Long setId) { sets.deleteSet(setId); }
 }

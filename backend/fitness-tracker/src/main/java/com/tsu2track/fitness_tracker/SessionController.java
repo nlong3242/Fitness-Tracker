@@ -23,6 +23,7 @@ import com.tsu2track.fitness_tracker.service.ExerciseHistoryService;
 import com.tsu2track.fitness_tracker.service.HomeOverviewService;
 import com.tsu2track.fitness_tracker.service.SessionFinishService;
 import com.tsu2track.fitness_tracker.service.SessionHistoryService;
+import com.tsu2track.fitness_tracker.service.LastTimeService;
 import com.tsu2track.fitness_tracker.service.SessionService;
 import com.tsu2track.fitness_tracker.validation.DateWindow;
 
@@ -37,12 +38,22 @@ public class SessionController {
     public static final int MAX_IDS = 200;
 
     private final SessionService sessionService;
+    private final SessionFinishService sessionFinishService;
+    private final SessionHistoryService sessionHistoryService;
+    private final HomeOverviewService homeOverviewService;
+    private final LastTimeService lastTimeService;
     private final ExerciseHistoryService exerciseHistoryService;
     private final DateWindow dateWindow;
 
-    public SessionController(SessionService sessionService, ExerciseHistoryService exerciseHistoryService,
+    public SessionController(SessionService sessionService, SessionFinishService sessionFinishService,
+                             SessionHistoryService sessionHistoryService, HomeOverviewService homeOverviewService,
+                             LastTimeService lastTimeService, ExerciseHistoryService exerciseHistoryService,
                              DateWindow dateWindow) {
         this.sessionService = sessionService;
+        this.sessionFinishService = sessionFinishService;
+        this.sessionHistoryService = sessionHistoryService;
+        this.homeOverviewService = homeOverviewService;
+        this.lastTimeService = lastTimeService;
         this.exerciseHistoryService = exerciseHistoryService;
         this.dateWindow = dateWindow;
     }
@@ -67,14 +78,14 @@ public class SessionController {
     // What Reset workout would delete (finished sessions, their sets), for its question.
     @GetMapping("/workouts/{workoutId}/history/count")
     public SessionHistoryService.HistoryCount countWorkoutHistory(@PathVariable Long workoutId) {
-        return sessionService.countWorkoutHistory(workoutId);
+        return sessionHistoryService.countWorkoutHistory(workoutId);
     }
 
     // Reset workout: deletes its finished sessions (SessionHistoryService.resetWorkoutHistory);
     // answers what went.
     @DeleteMapping("/workouts/{workoutId}/history")
     public SessionHistoryService.HistoryCount resetWorkoutHistory(@PathVariable Long workoutId) {
-        return sessionService.resetWorkoutHistory(workoutId);
+        return sessionHistoryService.resetWorkoutHistory(workoutId);
     }
 
     // 204 when there's nothing to resume.
@@ -115,17 +126,17 @@ public class SessionController {
                                     @RequestParam(required = false) LocalDate today) {
         checkDate("weekStart", weekStart);
         checkDate("today", today);
-        ScheduledWorkout next = sessionService.findNextPlanned(today != null ? today : dateWindow.today()).orElse(null);
-        Session last = sessionService.findLastFinishedSession().orElse(null);
+        ScheduledWorkout next = homeOverviewService.findNextPlanned(today != null ? today : dateWindow.today()).orElse(null);
+        Session last = homeOverviewService.findLastFinishedSession().orElse(null);
         return new HomeOverview(
-            sessionService.countFinishedInWeek(weekStart),
+            homeOverviewService.countFinishedInWeek(weekStart),
             last,
-            sessionService.countWeekStreak(weekStart),
+            homeOverviewService.countWeekStreak(weekStart),
             next,
-            next != null ? sessionService.countPlannedOn(next.getDate()) : 0,
-            sessionService.weekDays(weekStart),
-            last != null ? sessionService.countSets(last) : 0,
-            next != null ? sessionService.lastDone(next.getWorkoutId()).orElse(null) : null,
+            next != null ? homeOverviewService.countPlannedOn(next.getDate()) : 0,
+            homeOverviewService.weekDays(weekStart),
+            last != null ? homeOverviewService.countSets(last) : 0,
+            next != null ? homeOverviewService.lastDone(next.getWorkoutId()).orElse(null) : null,
             exerciseHistoryService.latestPr());
     }
 
@@ -134,7 +145,7 @@ public class SessionController {
     @GetMapping("/sessions/week")
     public List<HomeOverviewService.WeekDay> getWeek(@RequestParam LocalDate weekStart) {
         checkDate("weekStart", weekStart);
-        return sessionService.weekDays(weekStart);
+        return homeOverviewService.weekDays(weekStart);
     }
 
     // startedAt (optional): when Start was tapped, for the workout stopwatch.
@@ -229,14 +240,14 @@ public class SessionController {
         // syncCalendar true; older builds ticked the calendar themselves.
         // Kept for installed app builds that still call it (each build carries its own
         // front end); remove only once none is in use.
-        if (body == null) return sessionService.finishSession(sessionId, null, null);
+        if (body == null) return sessionFinishService.finishSession(sessionId, null, null);
         SessionFinishService.FinishCalendar calendar = body.isSyncCalendar()
             ? new SessionFinishService.FinishCalendar(body.getScheduledWorkoutId()) : null;
         if (body.getExerciseIds() != null) {
-            return sessionService.finishWithExercises(sessionId, body.getExerciseIds(),
+            return sessionFinishService.finishWithExercises(sessionId, body.getExerciseIds(),
                 body.isUpdateWorkout(), body.getFinishedAt(), calendar);
         }
-        return sessionService.finishSession(sessionId, body.getOrderedExerciseIds(), body.getFinishedAt(), calendar);
+        return sessionFinishService.finishSession(sessionId, body.getOrderedExerciseIds(), body.getFinishedAt(), calendar);
     }
 
     public static class ExerciseListBody {
@@ -251,19 +262,19 @@ public class SessionController {
        logged (no session to finish). */
     @PutMapping("/workouts/{workoutId}/exercise-list")
     public ResponseEntity<Void> setWorkoutExerciseList(@PathVariable Long workoutId, @RequestBody @Valid ExerciseListBody body) {
-        sessionService.setWorkoutList(workoutId, body.getExerciseIds());
+        sessionFinishService.setWorkoutList(workoutId, body.getExerciseIds());
         return ResponseEntity.noContent().build();
     }
 
     // 404 for another account's session, as for a missing one.
     @GetMapping("/sessions/{sessionId}")
     public Session getSession(@PathVariable Long sessionId) {
-        return sessionService.findSession(sessionId);
+        return sessionHistoryService.findSession(sessionId);
     }
 
     @GetMapping("/sessions/{sessionId}/exercises")
     public List<SessionExercise> getSessionExercises(@PathVariable Long sessionId) {
-        return sessionService.findSessionExercises(sessionId);
+        return sessionHistoryService.findSessionExercises(sessionId);
     }
 
     /* Editing a finished workout's exercises, that day only (the workout's
@@ -271,20 +282,20 @@ public class SessionController {
        session's exercises as they now are. */
     @PostMapping("/sessions/{sessionId}/exercises")
     public List<SessionExercise> addSessionExercises(@PathVariable Long sessionId, @RequestBody @Valid ExerciseListBody body) {
-        return sessionService.addSessionExercises(sessionId, body.getExerciseIds());
+        return sessionHistoryService.addSessionExercises(sessionId, body.getExerciseIds());
     }
 
     // Its sets in that workout go too; 409 for the last one.
     @DeleteMapping("/sessions/{sessionId}/exercises/{exerciseId}")
     public List<SessionExercise> removeSessionExercise(@PathVariable Long sessionId, @PathVariable Long exerciseId) {
-        return sessionService.removeSessionExercise(sessionId, exerciseId);
+        return sessionHistoryService.removeSessionExercise(sessionId, exerciseId);
     }
 
     // Takes its place in the order; its sets in that workout go.
     @PutMapping("/sessions/{sessionId}/exercises/{exerciseId}/replace/{replacementId}")
     public List<SessionExercise> replaceSessionExercise(@PathVariable Long sessionId, @PathVariable Long exerciseId,
                                                         @PathVariable Long replacementId) {
-        return sessionService.replaceSessionExercise(sessionId, exerciseId, replacementId);
+        return sessionHistoryService.replaceSessionExercise(sessionId, exerciseId, replacementId);
     }
 
     public record Removed(boolean removed) {}
@@ -292,12 +303,12 @@ public class SessionController {
     // Leaving a past workout's editing page: one left with no sets goes.
     @PostMapping("/sessions/{sessionId}/remove-if-empty")
     public Removed removeIfEmpty(@PathVariable Long sessionId) {
-        return new Removed(sessionService.removeIfEmpty(sessionId));
+        return new Removed(sessionHistoryService.removeIfEmpty(sessionId));
     }
 
     @DeleteMapping("/sessions/{sessionId}")
     public void deleteSession(@PathVariable Long sessionId) {
-        sessionService.deleteSession(sessionId);
+        sessionHistoryService.deleteSession(sessionId);
     }
 
     public static class SessionTotals {
@@ -331,7 +342,7 @@ public class SessionController {
         @PathVariable Long workoutId,
         @PathVariable Long sessionId
     ) {
-        Optional<SessionTotals> totals = sessionService.findPreviousTotals(workoutId, sessionId);
+        Optional<SessionTotals> totals = lastTimeService.findPreviousTotals(workoutId, sessionId);
         return totals.map(ResponseEntity::ok).orElseGet(() -> ResponseEntity.notFound().build());
     }
 }

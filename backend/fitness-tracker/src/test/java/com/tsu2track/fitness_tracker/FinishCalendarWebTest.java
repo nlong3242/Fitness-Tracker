@@ -22,7 +22,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.jayway.jsonpath.JsonPath;
 
 /* Finishing ticks the workout off on the calendar when the app asks
-   (POST /sessions/{id}/finish with syncCalendar, SessionService
+   (POST /sessions/{id}/finish with syncCalendar, SessionFinishService
    completeOnCalendar), in the one request: the plan it was started from,
    the day's plan for that workout, a repeat rule's unsaved day, or a new
    Done entry. Without syncCalendar (an older app, which does it itself

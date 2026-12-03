@@ -28,6 +28,11 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 import com.tsu2track.fitness_tracker.security.AuthConfig;
 import com.tsu2track.fitness_tracker.security.SecurityConfig;
 import com.tsu2track.fitness_tracker.service.ExerciseHistoryService;
+import com.tsu2track.fitness_tracker.service.HomeOverviewService;
+import com.tsu2track.fitness_tracker.service.LastTimeService;
+import com.tsu2track.fitness_tracker.service.SessionFinishService;
+import com.tsu2track.fitness_tracker.service.SessionHistoryService;
+import com.tsu2track.fitness_tracker.service.SetService;
 import com.tsu2track.fitness_tracker.service.SessionService;
 import com.tsu2track.fitness_tracker.validation.DateWindow;
 
@@ -41,6 +46,11 @@ class WebLayerTest {
 
     @Autowired MockMvc mvc;
     @MockitoBean SessionService sessionService;
+    @MockitoBean HomeOverviewService homeOverviewService;
+    @MockitoBean LastTimeService lastTimeService;
+    @MockitoBean SessionFinishService sessionFinishService;
+    @MockitoBean SessionHistoryService sessionHistoryService;
+    @MockitoBean SetService setService;
     @MockitoBean ExerciseHistoryService exerciseHistoryService;
 
     // --- MethodArgumentNotValidException branch ---
@@ -54,7 +64,7 @@ class WebLayerTest {
             .andExpect(jsonPath("$.path").value("/sessions/1/sets"))
             .andExpect(jsonPath("$.errors[*].field", containsInAnyOrder("weight", "reps")));
 
-        verify(sessionService, never()).createSet(anyLong(), anyLong(), any());
+        verify(setService, never()).createSet(anyLong(), anyLong(), any());
     }
 
     // Which numbers a set needs depends on its exercise's type, so a missing
@@ -104,7 +114,7 @@ class WebLayerTest {
         mvc.perform(createSet("{\"weight\": 20, \"reps\": 5}"))
             .andExpect(status().isOk());
 
-        verify(sessionService).createSet(eq(1L), eq(7L), any());
+        verify(setService).createSet(eq(1L), eq(7L), any());
     }
 
     // --- Paging clamp on GET /workouts/{id}/sessions ---
@@ -176,14 +186,14 @@ class WebLayerTest {
         s.setWorkout(w);
         s.setDate(java.time.LocalDate.of(2026, 10, 22));
         s.setFinished(true);
-        when(sessionService.countFinishedInWeek(java.time.LocalDate.of(2026, 10, 19))).thenReturn(3L);
-        when(sessionService.findLastFinishedSession()).thenReturn(java.util.Optional.of(s));
-        when(sessionService.countWeekStreak(java.time.LocalDate.of(2026, 10, 19))).thenReturn(5);
+        when(homeOverviewService.countFinishedInWeek(java.time.LocalDate.of(2026, 10, 19))).thenReturn(3L);
+        when(homeOverviewService.findLastFinishedSession()).thenReturn(java.util.Optional.of(s));
+        when(homeOverviewService.countWeekStreak(java.time.LocalDate.of(2026, 10, 19))).thenReturn(5);
         ScheduledWorkout plan = new ScheduledWorkout();
         plan.setWorkout(w);
         plan.setDate(java.time.LocalDate.of(2026, 10, 24));
-        when(sessionService.findNextPlanned(java.time.LocalDate.of(2026, 10, 23))).thenReturn(java.util.Optional.of(plan));
-        when(sessionService.countPlannedOn(java.time.LocalDate.of(2026, 10, 24))).thenReturn(2L);
+        when(homeOverviewService.findNextPlanned(java.time.LocalDate.of(2026, 10, 23))).thenReturn(java.util.Optional.of(plan));
+        when(homeOverviewService.countPlannedOn(java.time.LocalDate.of(2026, 10, 24))).thenReturn(2L);
 
         mvc.perform(get("/sessions/overview").param("weekStart", "2026-10-19").param("today", "2026-10-23")
                 .header("Authorization", TestAuth.BEARER))
@@ -199,8 +209,8 @@ class WebLayerTest {
 
     @Test
     void overviewWithNoSessionsYet() throws Exception {
-        when(sessionService.countFinishedInWeek(any())).thenReturn(0L);
-        when(sessionService.findLastFinishedSession()).thenReturn(java.util.Optional.empty());
+        when(homeOverviewService.countFinishedInWeek(any())).thenReturn(0L);
+        when(homeOverviewService.findLastFinishedSession()).thenReturn(java.util.Optional.empty());
 
         mvc.perform(get("/sessions/overview").param("weekStart", "2026-10-19").header("Authorization", TestAuth.BEARER))
             .andExpect(status().isOk())

@@ -16,7 +16,6 @@ import org.springframework.web.server.ResponseStatusException;
 
 import com.tsu2track.fitness_tracker.service.ExerciseService;
 import com.tsu2track.fitness_tracker.service.LastTimeService;
-import com.tsu2track.fitness_tracker.service.SessionService;
 
 /* Everything the live workout page needs to open, in one request (the app
    asked for it a round trip at a time: the exercises, then last time's sets
@@ -35,11 +34,11 @@ import com.tsu2track.fitness_tracker.service.SessionService;
 public class WorkoutStartController {
 
     private final ExerciseService exerciseService;
-    private final SessionService sessionService;
+    private final LastTimeService lastTimeService;
 
-    public WorkoutStartController(ExerciseService exerciseService, SessionService sessionService) {
+    public WorkoutStartController(ExerciseService exerciseService, LastTimeService lastTimeService) {
         this.exerciseService = exerciseService;
-        this.sessionService = sessionService;
+        this.lastTimeService = lastTimeService;
     }
 
     public record StartData(List<Exercise> workoutExercises, List<Exercise> exercises,
@@ -69,11 +68,11 @@ public class WorkoutStartController {
         Map<Long, List<ExerciseSet>> lastSets = new LinkedHashMap<>();
         Map<Long, LastTimeService.LastDone> lastDone = new LinkedHashMap<>();
         for (Exercise e : today) {
-            List<ExerciseSet> sets = sessionService.findLastSets(workoutId, e.getId(), beforeSessionId);
+            List<ExerciseSet> sets = lastTimeService.findLastSets(workoutId, e.getId(), beforeSessionId);
             lastSets.put(e.getId(), sets);
-            if (sets.isEmpty()) lastDone.put(e.getId(), sessionService.findLastDone(e.getId(), beforeSessionId).orElse(null));
+            if (sets.isEmpty()) lastDone.put(e.getId(), lastTimeService.findLastDone(e.getId(), beforeSessionId).orElse(null));
         }
-        List<ExerciseSet> sessionSets = beforeSessionId != null ? sessionService.findSetsBySession(beforeSessionId) : List.of();
+        List<ExerciseSet> sessionSets = beforeSessionId != null ? lastTimeService.findSetsBySession(beforeSessionId) : List.of();
         return new StartData(own, today, lastSets, lastDone, sessionSets);
     }
 

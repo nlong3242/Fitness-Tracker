@@ -24,7 +24,6 @@ import com.tsu2track.fitness_tracker.service.SessionFinishService;
 import com.tsu2track.fitness_tracker.service.SessionHistoryService;
 import com.tsu2track.fitness_tracker.service.HomeOverviewService;
 import com.tsu2track.fitness_tracker.service.LastTimeService;
-import com.tsu2track.fitness_tracker.service.SessionService;
 import com.tsu2track.fitness_tracker.service.WeeklyGoals;
 
 /* Home page stats: finished sessions in a Monday–Sunday week, the
@@ -32,7 +31,7 @@ import com.tsu2track.fitness_tracker.service.WeeklyGoals;
    weekly goal) and the next plan. */
 @DataJpaTest
 @ExtendWith(LoggedIn.class)
-@Import({ SessionService.class, SessionLookups.class, SessionCleanup.class, SetService.class, SessionFinishService.class,
+@Import({ SessionLookups.class, SessionCleanup.class, SetService.class, SessionFinishService.class,
           SessionHistoryService.class, HomeOverviewService.class, LastTimeService.class, ExerciseNotes.class, WeeklyGoals.class, CalendarPlans.class, AuthConfig.class })
 class HomeOverviewTest {
 
@@ -40,7 +39,7 @@ class HomeOverviewTest {
     private static final int MON_THU = 0b0001001;
 
     @Autowired TestEntityManager em;
-    @Autowired SessionService sessionService;
+    @Autowired HomeOverviewService homeOverviewService;
     @Autowired WeeklyGoals weeklyGoals;
 
     private Workout upper;
@@ -60,7 +59,7 @@ class HomeOverviewTest {
         session(upper, MONDAY.plusDays(6), true);   // Sunday: in
         session(upper, MONDAY.plusDays(7), true);   // next Monday: out
 
-        assertThat(sessionService.countFinishedInWeek(MONDAY)).isEqualTo(3);
+        assertThat(homeOverviewService.countFinishedInWeek(MONDAY)).isEqualTo(3);
     }
 
     @Test
@@ -68,7 +67,7 @@ class HomeOverviewTest {
         session(upper, MONDAY, true);
         session(upper, MONDAY.plusDays(1), false);
 
-        assertThat(sessionService.countFinishedInWeek(MONDAY)).isEqualTo(1);
+        assertThat(homeOverviewService.countFinishedInWeek(MONDAY)).isEqualTo(1);
     }
 
     @Test
@@ -76,7 +75,7 @@ class HomeOverviewTest {
         session(upper, MONDAY, true);
         session(upper, MONDAY, true);
 
-        assertThat(sessionService.countFinishedInWeek(MONDAY)).isEqualTo(2);
+        assertThat(homeOverviewService.countFinishedInWeek(MONDAY)).isEqualTo(2);
     }
 
     @Test
@@ -85,7 +84,7 @@ class HomeOverviewTest {
         Session latest = session(legs, MONDAY.plusDays(2), true);
         session(upper, MONDAY.plusDays(4), false); // newer but still in progress
 
-        assertThat(sessionService.findLastFinishedSession()).get()
+        assertThat(homeOverviewService.findLastFinishedSession()).get()
             .extracting(Session::getId).isEqualTo(latest.getId());
     }
 
@@ -94,7 +93,7 @@ class HomeOverviewTest {
         session(upper, MONDAY, true);
         Session second = session(legs, MONDAY, true);
 
-        assertThat(sessionService.findLastFinishedSession()).get()
+        assertThat(homeOverviewService.findLastFinishedSession()).get()
             .extracting(Session::getId).isEqualTo(second.getId());
     }
 
@@ -102,8 +101,8 @@ class HomeOverviewTest {
     void nothingFinishedYet() {
         session(upper, MONDAY, false);
 
-        assertThat(sessionService.findLastFinishedSession()).isEmpty();
-        assertThat(sessionService.countFinishedInWeek(MONDAY)).isZero();
+        assertThat(homeOverviewService.findLastFinishedSession()).isEmpty();
+        assertThat(homeOverviewService.countFinishedInWeek(MONDAY)).isZero();
     }
 
     @Test
@@ -114,7 +113,7 @@ class HomeOverviewTest {
         session(upper, MONDAY.minusWeeks(2), true);       // two weeks back
         session(upper, MONDAY.minusWeeks(4), true);       // after a gap: not counted
 
-        assertThat(sessionService.countWeekStreak(MONDAY)).isEqualTo(3);
+        assertThat(homeOverviewService.countWeekStreak(MONDAY)).isEqualTo(3);
     }
 
     @Test
@@ -122,7 +121,7 @@ class HomeOverviewTest {
         session(upper, MONDAY.minusDays(3), true);
         session(upper, MONDAY.minusWeeks(2), true);
 
-        assertThat(sessionService.countWeekStreak(MONDAY)).isEqualTo(2);
+        assertThat(homeOverviewService.countWeekStreak(MONDAY)).isEqualTo(2);
     }
 
     @Test
@@ -130,14 +129,14 @@ class HomeOverviewTest {
         session(upper, MONDAY.minusWeeks(1), false);      // in progress: not a training week
         session(upper, MONDAY.plusWeeks(1), true);        // next week: ignored
 
-        assertThat(sessionService.countWeekStreak(MONDAY)).isZero();
+        assertThat(homeOverviewService.countWeekStreak(MONDAY)).isZero();
     }
 
     @Test
     void streakIsBrokenByAMissedWeek() {
         session(upper, MONDAY.minusWeeks(2), true);
 
-        assertThat(sessionService.countWeekStreak(MONDAY)).isZero();
+        assertThat(homeOverviewService.countWeekStreak(MONDAY)).isZero();
     }
 
     @Test
@@ -149,7 +148,7 @@ class HomeOverviewTest {
         session(upper, MONDAY.minusDays(5), true);
         session(upper, MONDAY.minusWeeks(2), true);       // two weeks back: only 1, breaks it
 
-        assertThat(sessionService.countWeekStreak(MONDAY)).isEqualTo(2);
+        assertThat(homeOverviewService.countWeekStreak(MONDAY)).isEqualTo(2);
     }
 
     @Test
@@ -159,7 +158,7 @@ class HomeOverviewTest {
         session(upper, MONDAY.minusDays(1), true);        // last week: 2
         session(legs, MONDAY.minusDays(3), true);
 
-        assertThat(sessionService.countWeekStreak(MONDAY)).isEqualTo(1);
+        assertThat(homeOverviewService.countWeekStreak(MONDAY)).isEqualTo(1);
     }
 
     @Test
@@ -168,13 +167,13 @@ class HomeOverviewTest {
         session(upper, MONDAY.minusWeeks(1), true);       // 1 a week, met
         session(upper, MONDAY.minusWeeks(2), true);
         session(upper, MONDAY, true);                     // this week: 1
-        assertThat(sessionService.countWeekStreak(MONDAY)).isEqualTo(3);
+        assertThat(homeOverviewService.countWeekStreak(MONDAY)).isEqualTo(3);
 
         // Raised to 2 this week: only this week needs 2 now.
         weeklyGoals.record(MONDAY, 2);
-        assertThat(sessionService.countWeekStreak(MONDAY)).isEqualTo(2);
+        assertThat(homeOverviewService.countWeekStreak(MONDAY)).isEqualTo(2);
         session(legs, MONDAY.plusDays(2), true);
-        assertThat(sessionService.countWeekStreak(MONDAY)).isEqualTo(3);
+        assertThat(homeOverviewService.countWeekStreak(MONDAY)).isEqualTo(3);
     }
 
     @Test
@@ -184,7 +183,7 @@ class HomeOverviewTest {
         weeklyGoals.record(MONDAY.minusWeeks(1), 2);
         weeklyGoals.record(MONDAY.minusWeeks(1), 1);      // lowered again the same week
 
-        assertThat(sessionService.countWeekStreak(MONDAY)).isEqualTo(1);
+        assertThat(homeOverviewService.countWeekStreak(MONDAY)).isEqualTo(1);
     }
 
     @Test
@@ -194,7 +193,7 @@ class HomeOverviewTest {
         session(upper, MONDAY.minusWeeks(1), true);
         session(upper, MONDAY, true);
 
-        assertThat(sessionService.countWeekStreak(MONDAY)).isEqualTo(2);
+        assertThat(homeOverviewService.countWeekStreak(MONDAY)).isEqualTo(2);
     }
 
     @Test
@@ -208,7 +207,7 @@ class HomeOverviewTest {
         session(upper, MONDAY.minusWeeks(2), true);
         session(legs, MONDAY.minusWeeks(2), true);
 
-        assertThat(sessionService.countWeekStreak(MONDAY)).isZero();
+        assertThat(homeOverviewService.countWeekStreak(MONDAY)).isZero();
     }
 
     @Test
@@ -219,7 +218,7 @@ class HomeOverviewTest {
         ScheduledWorkout next = plan(legs, today.plusDays(1), ScheduleStatus.PLANNED);
         plan(upper, today.plusDays(3), ScheduleStatus.PLANNED);
 
-        assertThat(sessionService.findNextPlanned(today)).get()
+        assertThat(homeOverviewService.findNextPlanned(today)).get()
             .extracting(ScheduledWorkout::getId).isEqualTo(next.getId());
     }
 
@@ -227,7 +226,7 @@ class HomeOverviewTest {
     void planForTodayCountsAsNext() {
         ScheduledWorkout todays = plan(upper, MONDAY, ScheduleStatus.PLANNED);
 
-        assertThat(sessionService.findNextPlanned(MONDAY)).get()
+        assertThat(homeOverviewService.findNextPlanned(MONDAY)).get()
             .extracting(ScheduledWorkout::getId).isEqualTo(todays.getId());
     }
 
@@ -235,7 +234,7 @@ class HomeOverviewTest {
     void nothingPlanned() {
         plan(upper, MONDAY.plusDays(1), ScheduleStatus.SKIPPED);
 
-        assertThat(sessionService.findNextPlanned(MONDAY)).isEmpty();
+        assertThat(homeOverviewService.findNextPlanned(MONDAY)).isEmpty();
     }
 
     @Test
@@ -245,7 +244,7 @@ class HomeOverviewTest {
         plan(upper, MONDAY, ScheduleStatus.COMPLETED);   // done: not counted
         plan(legs, MONDAY.plusDays(1), ScheduleStatus.PLANNED);  // other day
 
-        assertThat(sessionService.countPlannedOn(MONDAY)).isEqualTo(2);
+        assertThat(homeOverviewService.countPlannedOn(MONDAY)).isEqualTo(2);
     }
 
     // --- Repeat rules (V15): their days count as plans until saved. ---
@@ -255,7 +254,7 @@ class HomeOverviewTest {
         repeat(upper, MON_THU, MONDAY, null);
 
         // Tuesday: Thursday is next, unsaved (no id).
-        assertThat(sessionService.findNextPlanned(MONDAY.plusDays(1))).get()
+        assertThat(homeOverviewService.findNextPlanned(MONDAY.plusDays(1))).get()
             .satisfies(next -> {
                 assertThat(next.getId()).isNull();
                 assertThat(next.getWorkoutId()).isEqualTo(upper.getId());
@@ -269,7 +268,7 @@ class HomeOverviewTest {
         repeat(upper, MON_THU, MONDAY, null);
         ScheduledWorkout wed = plan(legs, MONDAY.plusDays(2), ScheduleStatus.PLANNED);
 
-        assertThat(sessionService.findNextPlanned(MONDAY.plusDays(1))).get()
+        assertThat(homeOverviewService.findNextPlanned(MONDAY.plusDays(1))).get()
             .extracting(ScheduledWorkout::getId).isEqualTo(wed.getId());
     }
 
@@ -278,7 +277,7 @@ class HomeOverviewTest {
         repeat(upper, MON_THU, MONDAY, null);
         plan(legs, MONDAY.plusDays(4), ScheduleStatus.PLANNED);
 
-        assertThat(sessionService.findNextPlanned(MONDAY)).get()
+        assertThat(homeOverviewService.findNextPlanned(MONDAY)).get()
             .satisfies(next -> {
                 assertThat(next.getWorkoutId()).isEqualTo(upper.getId());
                 assertThat(next.getDate()).isEqualTo(MONDAY);
@@ -290,9 +289,9 @@ class HomeOverviewTest {
         repeat(upper, MON_THU, MONDAY, null);
         ScheduledWorkout legsToday = plan(legs, MONDAY, ScheduleStatus.PLANNED);
 
-        assertThat(sessionService.findNextPlanned(MONDAY)).get()
+        assertThat(homeOverviewService.findNextPlanned(MONDAY)).get()
             .extracting(ScheduledWorkout::getId).isEqualTo(legsToday.getId());
-        assertThat(sessionService.countPlannedOn(MONDAY)).isEqualTo(2);
+        assertThat(homeOverviewService.countPlannedOn(MONDAY)).isEqualTo(2);
     }
 
     @Test
@@ -300,9 +299,9 @@ class HomeOverviewTest {
         repeat(upper, MON_THU, MONDAY, null);
         plan(upper, MONDAY, ScheduleStatus.COMPLETED);
 
-        assertThat(sessionService.findNextPlanned(MONDAY)).get()
+        assertThat(homeOverviewService.findNextPlanned(MONDAY)).get()
             .extracting(ScheduledWorkout::getDate).isEqualTo(MONDAY.plusDays(3));
-        assertThat(sessionService.countPlannedOn(MONDAY)).isZero();
+        assertThat(homeOverviewService.countPlannedOn(MONDAY)).isZero();
     }
 
     @Test
@@ -312,8 +311,8 @@ class HomeOverviewTest {
         moved.setRepeatDate(MONDAY);
         em.flush();
 
-        assertThat(sessionService.countPlannedOn(MONDAY)).isZero();
-        assertThat(sessionService.findNextPlanned(MONDAY)).get()
+        assertThat(homeOverviewService.countPlannedOn(MONDAY)).isZero();
+        assertThat(homeOverviewService.findNextPlanned(MONDAY)).get()
             .extracting(ScheduledWorkout::getId).isEqualTo(moved.getId());
     }
 
@@ -326,7 +325,7 @@ class HomeOverviewTest {
         em.persist(rule);
         em.flush();
 
-        assertThat(sessionService.findNextPlanned(MONDAY)).get()
+        assertThat(homeOverviewService.findNextPlanned(MONDAY)).get()
             .extracting(ScheduledWorkout::getDate).isEqualTo(MONDAY.plusDays(200));
     }
 
@@ -334,8 +333,8 @@ class HomeOverviewTest {
     void anEndedRulePlansNothing() {
         repeat(upper, MON_THU, MONDAY.minusWeeks(3), MONDAY.minusDays(1));
 
-        assertThat(sessionService.findNextPlanned(MONDAY)).isEmpty();
-        assertThat(sessionService.countPlannedOn(MONDAY)).isZero();
+        assertThat(homeOverviewService.findNextPlanned(MONDAY)).isEmpty();
+        assertThat(homeOverviewService.countPlannedOn(MONDAY)).isZero();
     }
 
     private void repeat(Workout w, int weekdays, LocalDate start, LocalDate end) {

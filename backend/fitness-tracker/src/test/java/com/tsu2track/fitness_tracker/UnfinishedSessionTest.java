@@ -36,6 +36,7 @@ class UnfinishedSessionTest {
     @Autowired TestEntityManager em;
     @Autowired SessionService sessionService;
 
+
     private Workout workout;
 
     @BeforeEach

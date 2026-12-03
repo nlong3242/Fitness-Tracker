@@ -26,19 +26,18 @@ import com.tsu2track.fitness_tracker.service.SessionFinishService;
 import com.tsu2track.fitness_tracker.service.SessionHistoryService;
 import com.tsu2track.fitness_tracker.service.HomeOverviewService;
 import com.tsu2track.fitness_tracker.service.LastTimeService;
-import com.tsu2track.fitness_tracker.service.SessionService;
 import com.tsu2track.fitness_tracker.service.WeeklyGoals;
 
 /* finishSession writes the permanent history snapshot (SessionExercise rows):
    which exercises the session shows, in what order, under what name. */
 @DataJpaTest
 @ExtendWith(LoggedIn.class)
-@Import({ SessionService.class, SessionLookups.class, SessionCleanup.class, SetService.class, SessionFinishService.class,
+@Import({ SessionLookups.class, SessionCleanup.class, SetService.class, SessionFinishService.class,
           SessionHistoryService.class, HomeOverviewService.class, LastTimeService.class, ExerciseNotes.class, WeeklyGoals.class, CalendarPlans.class, AuthConfig.class })
 class SessionServiceFinishTest {
 
     @Autowired TestEntityManager em;
-    @Autowired SessionService sessionService;
+    @Autowired SessionFinishService sessionFinishService;
     @Autowired SessionExerciseRepository sessionExerciseRepository;
     @Autowired WorkoutExerciseRepository workoutExerciseRepository;
 
@@ -193,7 +192,7 @@ class SessionServiceFinishTest {
 
     @Test
     void unknownSessionIsNotFound() {
-        assertThatThrownBy(() -> sessionService.finishSession(999_999L, null))
+        assertThatThrownBy(() -> sessionFinishService.finishSession(999_999L, null))
             .isInstanceOfSatisfying(ResponseStatusException.class,
                 e -> assertThat(e.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND));
     }
@@ -203,7 +202,7 @@ class SessionServiceFinishTest {
     private Session finish(List<Long> orderedExerciseIds) {
         em.flush();
         em.clear();
-        Session result = sessionService.finishSession(session.getId(), orderedExerciseIds);
+        Session result = sessionFinishService.finishSession(session.getId(), orderedExerciseIds);
         em.flush();
         em.clear();
         return result;
@@ -212,7 +211,7 @@ class SessionServiceFinishTest {
     private Session finishExact(List<Long> exerciseIds, boolean updateWorkout) {
         em.flush();
         em.clear();
-        Session result = sessionService.finishWithExercises(session.getId(), exerciseIds, updateWorkout, null);
+        Session result = sessionFinishService.finishWithExercises(session.getId(), exerciseIds, updateWorkout, null);
         em.flush();
         em.clear();
         return result;

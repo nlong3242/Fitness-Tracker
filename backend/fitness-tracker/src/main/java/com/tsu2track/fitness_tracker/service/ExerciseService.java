@@ -93,6 +93,13 @@ public class ExerciseService {
         return exercise;
     }
 
+    // As findById, but empty instead of a 404.
+    public Optional<Exercise> findUsable(Long id) {
+        Optional<Exercise> exercise = exerciseRepository.findUsable(id, CurrentUser.id());
+        exercise.ifPresent(e -> notes.show(CurrentUser.id(), e));
+        return exercise;
+    }
+
     public Exercise create(CreateExerciseRequest req) {
         return exerciseRepository.save(buildExercise(req));
     }

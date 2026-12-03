@@ -4,7 +4,8 @@ import { forget } from "./utils/reminders.js";
 export const state = {
     workouts: [],
     // The in-progress (started, unfinished) session, if any. It outlives the
-    // live-workout page: leaving keeps it, and the resume bar offers it back.
+    // live-workout page: leaving keeps it, and Home's Resume button offers
+    // it back.
     currentSessionId: null,
     currentSessionDate: null,
     currentWorkoutId: null,

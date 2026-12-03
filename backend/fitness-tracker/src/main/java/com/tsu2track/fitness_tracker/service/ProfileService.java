@@ -115,6 +115,7 @@ public class ProfileService {
         return stepGoalChanges.findByUserIdOrderByFromDateAsc(CurrentUser.id());
     }
 
+    @Transactional
     public UserProfile saveRestTimerOn(boolean on) {
         return update(profile -> profile.setRestTimerOn(on));
     }

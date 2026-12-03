@@ -158,6 +158,8 @@ enum FocusStore {
     // The apps someone may keep during a workout, beyond what iOS never
     // blocks: few, so they choose what really matters.
     static let maxAllowed = 5
+    // Under both lists of allowed apps: iOS never blocks these.
+    static let alwaysAllowedNote = "Phone, Messages, Clock, Health and Settings always work."
 
     // A store of its own, so lifting the shield never touches anything else.
     static let store = ManagedSettingsStore(named: ManagedSettingsStore.Name("workoutFocus"))
@@ -303,12 +305,16 @@ private struct ActionButtonStyle: ButtonStyle {
    Add / Remove for Apple's picker, and Done. */
 @available(iOS 16.0, *)
 struct AllowedAppsSheet: View {
-    @State private var selection = FocusStore.selection()
-    @State private var apps: [ApplicationToken] = Array(FocusStore.selection().applicationTokens)
+    @State private var selection: FamilyActivitySelection
+    @State private var apps: [ApplicationToken]
     @State private var picking = false
     private let onDone: () -> Void
 
     init(onDone: @escaping () -> Void) {
+        // The saved choice, read once for both.
+        let saved = FocusStore.selection()
+        _selection = State(initialValue: saved)
+        _apps = State(initialValue: Array(saved.applicationTokens))
         self.onDone = onDone
     }
 
@@ -361,7 +367,7 @@ struct AllowedAppsSheet: View {
                             .background(RoundedRectangle(cornerRadius: 10).fill(Theme.surface))
                             .overlay(RoundedRectangle(cornerRadius: 10).stroke(Theme.frame, lineWidth: 2))
                     }
-                    Text("Phone, Messages, Clock, Health and Settings always work.")
+                    Text(FocusStore.alwaysAllowedNote)
                         .font(Theme.pixel(17))
                         .foregroundColor(Theme.muted)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -418,7 +424,7 @@ struct AllowedAppsPicker: View {
         NavigationView {
             FamilyActivityPicker(
                 headerText: "Pick up to \(FocusStore.maxAllowed) apps to keep during a workout. Everything else is blocked until you finish.",
-                footerText: "Phone, Messages, Clock, Health and Settings always work.",
+                footerText: FocusStore.alwaysAllowedNote,
                 selection: $selection
             )
             .navigationTitle("Allowed apps \(count)/\(FocusStore.maxAllowed)")

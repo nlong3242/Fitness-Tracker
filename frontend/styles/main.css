@@ -1,7 +1,7 @@
 /* Entry stylesheet — referenced by index.html.
    Order matters: tokens → base → layout → components → pages → animations.
    Each @import targets one cohesive module that maps to a JS module under
-   frontend/src/. See SESSION_NOTES.md for the broader architecture context. */
+   frontend/src/. */
 
 /* 1. Design tokens (must load first — every other file uses var(--*)). */
 @import url("./base/variables.css");

@@ -15,9 +15,6 @@ import java.util.Optional;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.data.domain.Example;
-import org.springframework.data.domain.ExampleMatcher;
-import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -233,11 +230,7 @@ public class AuthService {
 
     private LoginResult issueToken(AppUser user) {
         // Keep the newest MAX_TOKENS - 1, making room for this one.
-        // (By example: AuthTokenRepository has no "this user's tokens" query.)
-        var mine = Example.of(new AuthToken(user.getId(), null, null),
-            ExampleMatcher.matching().withIgnorePaths("id", "tokenHash", "createdAt", "lastUsedAt"));
-        List<AuthToken> tokens = tokenRepository.findAll(mine,
-            Sort.by(Sort.Order.desc("lastUsedAt"), Sort.Order.desc("id")));
+        List<AuthToken> tokens = tokenRepository.findByUserIdOrderByLastUsedAtDescIdDesc(user.getId());
         if (tokens.size() >= MAX_TOKENS) {
             tokenRepository.deleteAllInBatch(tokens.subList(MAX_TOKENS - 1, tokens.size()));
         }

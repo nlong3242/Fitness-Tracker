@@ -11,6 +11,10 @@ import { warmHome } from "./warm.js";
 // Latest summary, kept for the input's "last time" hint.
 let weightSummary = null;
 
+// A tap this soon after editing ended is the tap that ended it (Save, or
+// the tile around the input): it isn't a new one.
+const JUST_ENDED_MS = 400;
+
 /* Inline logging, today only. Log Weight swaps the number for an empty
    input (last weight as a grey hint) with the keyboard up; tapping out or
    Return saves. Empty or not above 0 cancels, so a stray tap never logs
@@ -71,7 +75,7 @@ export function wireWeightLogging() {
         // Tapping Save blurs the input first, which already saved; ignore the
         // click that follows rather than reopening the input.
         if (editing) { input.blur(); return; }
-        if (Date.now() - endedAt < 400) return;
+        if (Date.now() - endedAt < JUST_ENDED_MS) return;
         startEditing();
     };
 
@@ -104,7 +108,7 @@ export function wireWeightLogging() {
     const tile = document.getElementById("home-weight-tile");
     tile.onclick = function(e) {
         if (editing || e.target.closest("button, input")) return;
-        if (Date.now() - endedAt < 400) return;
+        if (Date.now() - endedAt < JUST_ENDED_MS) return;
         renderBodyWeightPage({ from: "home" });
     };
     tile.onkeydown = function(e) {

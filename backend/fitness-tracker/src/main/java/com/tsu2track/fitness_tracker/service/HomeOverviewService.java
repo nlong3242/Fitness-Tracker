@@ -39,9 +39,16 @@ public class HomeOverviewService {
         this.calendarPlans = calendarPlans;
     }
 
+    private static final int DAYS_IN_WEEK = 7;
+
+    // The week's Sunday, from its Monday.
+    private static LocalDate weekEnd(LocalDate weekStart) {
+        return weekStart.plusDays(DAYS_IN_WEEK - 1);
+    }
+
     public long countFinishedInWeek(LocalDate weekStart) {
         return sessionRepository.countByUserIdAndFinishedTrueAndDateBetween(
-            CurrentUser.id(), weekStart, weekStart.plusDays(6));
+            CurrentUser.id(), weekStart, weekEnd(weekStart));
     }
 
     public Optional<Session> findLastFinishedSession() {
@@ -68,8 +75,8 @@ public class HomeOverviewService {
     public int countWeekStreak(LocalDate weekStart) {
         // Finished sessions per week: [0] this week, [1] last week, ...
         Map<Long, Integer> perWeek = new HashMap<>();
-        for (LocalDate date : sessionRepository.findFinishedSessionDatesUpTo(CurrentUser.id(), weekStart.plusDays(6))) {
-            long weeksBack = Math.floorDiv(ChronoUnit.DAYS.between(date, weekStart) + 6, 7);
+        for (LocalDate date : sessionRepository.findFinishedSessionDatesUpTo(CurrentUser.id(), weekEnd(weekStart))) {
+            long weeksBack = Math.floorDiv(ChronoUnit.DAYS.between(date, weekStart) + DAYS_IN_WEEK - 1, DAYS_IN_WEEK);
             perWeek.merge(weeksBack, 1, Integer::sum);
         }
         Function<LocalDate, Integer> goal = weeklyGoals.forWeeks();
@@ -99,7 +106,7 @@ public class HomeOverviewService {
                           List<DaySession> sessions, List<DayPlan> plans, List<DayPlan> skipped) {}
 
     public List<WeekDay> weekDays(LocalDate weekStart) {
-        LocalDate weekEnd = weekStart.plusDays(6);
+        LocalDate weekEnd = weekEnd(weekStart);
         Map<LocalDate, List<DaySession>> sessions = new HashMap<>();
         for (Session session : sessionRepository
                 .findByUserIdAndFinishedTrueAndDateBetweenOrderByDateAscIdAsc(CurrentUser.id(), weekStart, weekEnd)) {

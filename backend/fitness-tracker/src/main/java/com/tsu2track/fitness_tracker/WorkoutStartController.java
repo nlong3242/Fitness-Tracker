@@ -61,7 +61,8 @@ public class WorkoutStartController {
             Set<Long> taken = new HashSet<>();
             for (Long id : ids) {
                 Exercise e = byId.get(id);
-                if (e == null) e = usableOrNull(id);
+                // Added today: left out if it's gone from the library.
+                if (e == null) e = exerciseService.findUsable(id).orElse(null);
                 if (e != null && taken.add(e.getId())) today.add(e);
             }
         }
@@ -74,15 +75,5 @@ public class WorkoutStartController {
         }
         List<ExerciseSet> sessionSets = beforeSessionId != null ? lastTimeService.findSetsBySession(beforeSessionId) : List.of();
         return new StartData(own, today, lastSets, lastDone, sessionSets);
-    }
-
-    // An exercise added today: left out if it's gone from the library (404).
-    private Exercise usableOrNull(Long id) {
-        try {
-            return exerciseService.findById(id);
-        } catch (ResponseStatusException e) {
-            if (e.getStatusCode().value() == 404) return null;
-            throw e;
-        }
     }
 }

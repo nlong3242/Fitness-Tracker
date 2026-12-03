@@ -1,6 +1,6 @@
 /* Design tokens — palette, surfaces, fonts and the pixel frame.
-   Cozy pixel look: cream grid-paper page, cream panels outlined in dark
-   brown with a tan inner line, rose-beige buttons. */
+   Cozy pixel look: cream grid-paper page, soft rounded cream panels with
+   a beige ring, rose-beige buttons, the pixel font. */
 
 /* Jersey 10 (OFL, fonts/OFL.txt): a pixel face whose digits stay
    unambiguous at small sizes (5 vs S, 2 vs 8 matter for weights).
@@ -55,13 +55,13 @@
     --danger: #C4513F;
     --danger-hover: #A8402F;
 
-    /* Panel = 2px outline and a hard drop shadow (no inner line). */
+    /* The first, outlined look: a hard drop shadow under a 2px outline.
+       A few base rules still start from it; the soft look below is what
+       shows. */
     --panel-shadow: 0 3px 0 var(--shadow-hard);
-    /* Rows and cells: outline + drop shadow only. */
     --row-shadow: 0 3px 0 var(--shadow-hard);
 
-    /* The soft look (the pages being moved onto it one by one): no dark
-       outlines. A panel is a beige ring with a light shadow; small things
+    /* The soft look, every page's: no dark outlines. A panel is a beige ring with a light shadow; small things
        (days, pills, quiet buttons) a thinner ring; inputs glow warm and
        light pink while typing; a picked thing is lit pink. */
     --panel-soft: 0 0 0 1.5px var(--border), 0 6px 16px rgba(59, 39, 35, 0.08);

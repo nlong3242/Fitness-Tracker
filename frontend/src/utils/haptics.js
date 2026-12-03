@@ -5,8 +5,9 @@
    (<input type="checkbox" switch>) gives the system's light tap. So a
    hidden one is toggled for a moment through its label. It only works
    during a tap (the user's gesture), and does nothing elsewhere: Android
-   and desktop get navigator.vibrate where it exists. Once the app runs in
-   Capacitor, @capacitor/haptics can replace this. */
+   and desktop get navigator.vibrate where it exists. The iPhone app uses
+   the same trick (no haptics plugin is installed); doneHaptic below, which
+   has no tap to ride on, asks the app's Reminders plugin instead. */
 
 import { isNative, nativeCall } from "./native.js";
 

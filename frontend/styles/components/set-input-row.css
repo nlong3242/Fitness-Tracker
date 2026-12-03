@@ -4,9 +4,9 @@
    - per-set rows (.set-input-row) with weight + reps inputs and a cancel button
    - delta badges (.set-input-delta.pos / .neg) overlaid on each input
 
-   Saved-state class: a row gains `.saved` once its values persist to the API,
-   producing a 4px sage border (same width as the pink focus state — see
-   SESSION_NOTES "Input treatment"). */
+   Saved-state class: a row gains `.saved` once its values persist to the API.
+   Here a 4px sage border (as wide as the pink focus state); the exercise
+   card's rows (components/exercise-card-sets.css) glow green instead. */
 
 .set-input-row {
     display: flex;
@@ -98,7 +98,8 @@
     color: var(--danger);
 }
 
-/* Saved state — strong sage border signals "this is logged". */
+/* Saved state — a strong sage border says "this is logged" (the card's
+   rows have their own, components/exercise-card-sets.css). */
 .set-input-row.saved .set-input {
     border-color: var(--action);
     border-width: 4px;

@@ -13,6 +13,7 @@
 
 import { KEYS, readFlag, writeFlag } from "./storage.js";
 import { isNative, nativeCall } from "./native.js";
+import { DAY_MS } from "./dates.js";
 
 const PLUGIN = "Health";
 const ASKED_KEY = KEYS.healthStepsAsked;
@@ -56,7 +57,7 @@ export async function dailyStepTotals(fromIso, toIso) {
     const first = dayStart(fromIso);
     const last = dayStart(toIso);
     // Rounded: a range across a clock change is an hour short or over.
-    const days = Math.round((last - first) / 86400000) + 1;
+    const days = Math.round((last - first) / DAY_MS) + 1;
     if (!(days > 0)) return [];
     const now = new Date();
     const after = new Date(last.getFullYear(), last.getMonth(), last.getDate() + 1);
@@ -73,7 +74,7 @@ export async function dailyStepTotals(fromIso, toIso) {
     for (const s of samples || []) {
         const day = startOfDay(new Date(s.startDate));
         // Rounded: a day across a clock change is 23 or 25 hours long.
-        const i = Math.round((day - first) / 86400000);
+        const i = Math.round((day - first) / DAY_MS);
         if (i >= 0 && i < days) totals[i] = Math.round(s.value || 0);
     }
     return totals;

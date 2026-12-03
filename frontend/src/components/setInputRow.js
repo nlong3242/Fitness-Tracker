@@ -383,9 +383,9 @@ export function createInputRow(workout, exercise, exerciseIndex, side, savedSet)
 
     /* A saved set exists only while every needed field is filled: emptying
        one deletes it (the rest stays on screen, unsaved), and filling them
-       again saves a new set. Without this, persist ignored the incomplete
-       row, so the set stayed logged and came back on reload. */
-    /* Logging is instant: the row shows logged, the set joins exercise.sets
+       again saves a new set.
+
+       Logging is instant: the row shows logged, the set joins exercise.sets
        (pending: true, no id yet) and rest starts at once; the server's
        answer fills in the id. A failed save takes it all back and flags
        the row (↻). A change made while a save is on its way is saved
@@ -616,6 +616,7 @@ export function createInputRow(workout, exercise, exerciseIndex, side, savedSet)
     cancelBtn.onclick = function() {
         return track(removeRow());
     };
+
     async function removeRow() {
         if (isUnilateral) {
             const container = document.getElementById("sets-" + exerciseIndex);
@@ -626,7 +627,7 @@ export function createInputRow(workout, exercise, exerciseIndex, side, savedSet)
             await deleteOrFlag(row);
         }
         await afterRowsRemoved();
-    };
+    }
 
     return row;
 }

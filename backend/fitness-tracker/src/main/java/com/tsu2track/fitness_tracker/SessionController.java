@@ -189,13 +189,16 @@ public class SessionController {
 
     // The session that won a start race. It's committed before the loser's
     // insert fails on Postgres; H2 can refuse while the winner is still
-    // committing, so look again briefly.
+    // committing, so look again briefly: up to half a second.
+    private static final int RACE_LOOKS = 20;
+    private static final long RACE_LOOK_GAP_MS = 25;
+
     private Optional<Session> openAfterRace() {
-        for (int attempt = 0; attempt < 20; attempt++) {
+        for (int attempt = 0; attempt < RACE_LOOKS; attempt++) {
             Optional<Session> open = sessionService.findUnfinishedSession();
             if (open.isPresent()) return open;
             try {
-                Thread.sleep(25);
+                Thread.sleep(RACE_LOOK_GAP_MS);
             } catch (InterruptedException interrupted) {
                 Thread.currentThread().interrupt();
                 break;

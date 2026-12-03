@@ -8,6 +8,9 @@
 
 const pad = n => String(n).padStart(2, "0");
 
+// A day in milliseconds, for counting whole days between two midnights.
+export const DAY_MS = 24 * 60 * 60 * 1000;
+
 // The local "YYYY-MM-DD" of a Date.
 export function isoOf(date) {
     return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
@@ -34,7 +37,7 @@ export function addDays(iso, n) {
 export function daysBetween(fromIso, toIso) {
     const [fy, fm, fd] = fromIso.split("-").map(Number);
     const [ty, tm, td] = toIso.split("-").map(Number);
-    return Math.round((Date.UTC(ty, tm - 1, td) - Date.UTC(fy, fm - 1, fd)) / 86400000);
+    return Math.round((Date.UTC(ty, tm - 1, td) - Date.UTC(fy, fm - 1, fd)) / DAY_MS);
 }
 
 // The Monday of iso's week.

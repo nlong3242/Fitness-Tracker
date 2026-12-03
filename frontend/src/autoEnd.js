@@ -7,22 +7,22 @@ import { updateLiveIndicator } from "./components/liveWorkout.js";
 import { showNoticeModal } from "./components/modals.js";
 import { renderHomePage } from "./views/home.js";
 import { warmHome } from "./views/home/warm.js";
-import { IDLE_END_MS } from "./utils/reminders.js";
+import { IDLE_END_MS, idleWords } from "./utils/reminders.js";
 
 /* Idle auto-end: a workout with no set logged, edited or deleted for
-   IDLE_LIMIT is finished exactly as the Finish button would (same calendar
-   entry, on the session's own date). A web page can't run while closed, so
+   IDLE_END_MS (utils/reminders.js, which warns before it) is finished
+   exactly as the Finish button would (same calendar entry, on the
+   session's own date). A web page can't run while closed, so
    this runs when the app opens, every minute while it's open, and whenever
    it comes back to the foreground; the user is told when it happens. */
 
-const IDLE_LIMIT_MS = IDLE_END_MS; // utils/reminders.js warns before it
 const CHECK_EVERY_MS = 60 * 1000;
 
 let ending = false;
 
 async function endIdleWorkout() {
     if (ending || state.currentSessionId === null || state.currentLastActivityAt === null) return;
-    if (Date.now() - state.currentLastActivityAt < IDLE_LIMIT_MS) return;
+    if (Date.now() - state.currentLastActivityAt < IDLE_END_MS) return;
 
     ending = true;
     const sessionId = state.currentSessionId;
@@ -55,7 +55,7 @@ async function endIdleWorkout() {
     const workout = findWorkout(workoutId);
     const name = workout ? workout.name : "Your workout";
     await showNoticeModal(
-        `${name} was ended automatically — nothing was logged for 5 hours. Your sets are saved.`);
+        `${name} was ended automatically — nothing was logged for ${idleWords(IDLE_END_MS)}. Your sets are saved.`);
     ending = false;
 }
 

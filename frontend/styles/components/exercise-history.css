@@ -1,7 +1,7 @@
 /* Exercise history — components/exerciseHistory.js, shown in the exercise
    popup's History tab (modals.js) and the exercise page's (exercisePage.js).
-   Two PR cards, then one framed block per past session with its sets as
-   small chips; ★ chips are PR sets. */
+   The record tiles, then one block per past session with its sets as
+   small chips; ★ chips are PR sets. Soft look at the end. */
 
 /* Popup tabs (History / Details). The body scrolls on its own so the
    Close button stays on screen however long the history gets. */

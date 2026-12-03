@@ -9,7 +9,7 @@
 
    Selectors are intentionally global (no `li.` prefix) so the same visual
    treatment applies to <li> rows AND to .exercise-card <div>s in the
-   live-workout flow — see SESSION_NOTES Phase 3 "CSS note". */
+   live-workout flow. */
 
 .draggable-row {
     touch-action: pan-y;

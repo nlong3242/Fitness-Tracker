@@ -8,8 +8,8 @@ import { KEYS, readJson, writeJson, forget } from "./utils/storage.js";
 
 /* "Started" workout: opened with Start but nothing logged yet, so no
    server session exists (sessions are created lazily on the first set).
-   Remembered on the device only, until local midnight, so the resume bar
-   can reopen it. Nothing is lost by dropping it, so it never prompts.
+   Remembered on the device only, until local midnight, so Home's Resume
+   button can reopen it. Nothing is lost by dropping it, so it never prompts.
    It also keeps startedAt, when Start was tapped: the stopwatch counts
    from it, and the session gets it when the first set creates it. */
 const STARTED_KEY = KEYS.startedWorkout;

@@ -51,7 +51,7 @@
 /* ---------- Soft look ----------
    The tabs (an exercise's Overview / History, here and in the live
    workout's popup): a capsule track, the chosen tab a white pill in pink.
-   Bodyweight's ranges keep the old look until that page is done. */
+   Bodyweight's ranges are the same switch (pages/bodyweight.css). */
 .tab-switch {
     padding: 4px;
     border-radius: 999px;

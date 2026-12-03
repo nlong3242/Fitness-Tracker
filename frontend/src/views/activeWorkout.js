@@ -129,12 +129,10 @@ async function prepareStart(workoutId, options) {
    - button: the Start button that was tapped (see prepareStart).
    - schedule: the ScheduledWorkout this session fulfills. A repeat rule's day
      that isn't saved yet (id null) is saved here, after any "discard the
-     other workout" question, so declining leaves it unsaved. If present, on
-     a successful finish (a real session was created and saved), the
-     schedule is PATCHed to COMPLETED. The PATCH is best-effort — failure is
-     swallowed so the summary still shows. If the user abandons or finishes
-     without logging a single set, no PATCH fires and the schedule stays
-     PLANNED.
+     other workout" question, so declining leaves it unsaved. Finishing
+     ticks it off on the calendar in the finish request itself
+     (finishWorkout.js, syncCalendar). With no set logged there's nothing
+     to finish, and the plan stays PLANNED.
    - onComplete: where to navigate when the workout flow ends. Called both
      after the "no session logged" early exit AND from the Back button on
      the workout summary. Default is renderWorkouts.
@@ -294,11 +292,11 @@ export async function startWorkout(workoutId, options) {
     // allows no style="" in markup.
     document.getElementById("preview-summary").style.display = "none";
 
-    // Leaving is safe now (the resume bar brings you back), so no guard.
+    // Leaving is safe now (Home's Resume button brings you back), so no guard.
     clearNavGuard();
     // No tab bar during a live workout (or the pages it opens, like the
     // picker); Workouts is lit for when it comes back after Finish. ‹ Home
-    // leaves the workout running (Home's Resume bar brings you back).
+    // leaves the workout running (Home's Resume button brings you back).
     highlightTab("workouts");
     setNavVisible(false);
     const homeBtn = document.getElementById("workout-home-btn");

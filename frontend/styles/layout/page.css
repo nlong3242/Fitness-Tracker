@@ -4,7 +4,7 @@
    - #app-content: the swappable view mount point declared in index.html
      (inside #app-scroll, sibling of #bottom-nav).
    - .page-actions: flex wrapper used at the top of every view to host
-     primary + secondary action buttons (see SESSION_NOTES "page-actions").
+     primary + secondary action buttons.
    - .empty-sessions: shared empty-state message used by workoutDetail
      ("No previous sessions yet"), libraryList ("No exercises yet"),
      and exercisePicker ("No exercises in <category>"). */

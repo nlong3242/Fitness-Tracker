@@ -20,6 +20,19 @@ const PLUGIN = "Reminders";
 export const IDLE_END_MS = 5 * 60 * 60 * 1000;
 const IDLE_WARN_MS = 15 * 60 * 1000;
 
+const MINUTE_MS = 60 * 1000;
+const HOUR_MS = 60 * MINUTE_MS;
+
+/* A length in words for the idle notices, so they follow the numbers
+   above: "4h 45m" short; "5 hours" or "15 minutes" long. */
+export function idleWords(ms, short = false) {
+    const h = Math.floor(ms / HOUR_MS), m = Math.round((ms % HOUR_MS) / MINUTE_MS);
+    if (short) return [h && h + "h", m && m + "m"].filter(Boolean).join(" ");
+    if (h && !m) return h + (h === 1 ? " hour" : " hours");
+    const total = Math.round(ms / MINUTE_MS);
+    return total + (total === 1 ? " minute" : " minutes");
+}
+
 function call(method, options) {
     return nativeCall(PLUGIN, method, options);
 }
@@ -84,5 +97,5 @@ export function remindIdle() {
         return;
     }
     remind("idle", state.currentLastActivityAt + IDLE_END_MS - IDLE_WARN_MS, "Still training?",
-        "Nothing's been logged for 4h 45m. Your workout ends itself in 15 minutes; log a set to keep it going.");
+        `Nothing's been logged for ${idleWords(IDLE_END_MS - IDLE_WARN_MS, true)}. Your workout ends itself in ${idleWords(IDLE_WARN_MS)}; log a set to keep it going.`);
 }

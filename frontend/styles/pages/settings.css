@@ -159,8 +159,9 @@ a.settings-row {
     color: var(--danger);
 }
 
-/* Timers page: the stopwatch's on/off switch (views/settings.js), a
-   pixel track with a square knob: sage and knob right when on. */
+/* The on/off switch (the Timers page, views/timers.js; Allowed apps,
+   views/blockApps.js): a track with a knob, sage and knob right when on.
+   Its soft look, a round knob, is further down. */
 .settings-switch-row {
     display: flex;
     align-items: center;
@@ -193,8 +194,8 @@ a.settings-row {
     }
 }
 
-/* The switch is border-box (48×26 inside its border); so is the knob, so
-   it sits 3px in from every side: left 3 when off, 48 - 3 - 20 = 25 when on. */
+/* The knob sits 3px in from every side: left 3 off, 25 on (the sums are
+   with its size, in the soft look further down). */
 .settings-switch-knob {
     box-sizing: border-box;
     position: absolute;
@@ -517,8 +518,8 @@ div.perm-row:active {
     box-shadow: inset 0 0 0 1.5px var(--border);
 }
 
-/* No border on the switch now (52×30 inside): a 24px knob sits 3px in
-   from every side, left 3 off and 52 - 3 - 24 = 25 on, as before. */
+/* No border on the switch (52×30 inside): a 24px knob sits 3px in from
+   every side, left 3 off and 52 - 3 - 24 = 25 on. */
 .settings-switch-knob {
     width: 24px;
     height: 24px;

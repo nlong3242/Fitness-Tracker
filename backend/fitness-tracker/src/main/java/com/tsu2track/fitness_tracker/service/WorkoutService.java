@@ -6,7 +6,6 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -51,7 +50,7 @@ public class WorkoutService {
         Set<Long> inProgress = new HashSet<>(sessionRepository.findWorkoutIdsInProgress(userId));
         return workoutRepository.findByUserIdOrderByIdAsc(userId).stream()
             .map(w -> toSummary(w, lastDone.get(w.getId()), inProgress.contains(w.getId())))
-            .collect(Collectors.toList());
+            .toList();
     }
 
     public WorkoutController.WorkoutSummary create(String name, WorkoutType type) {

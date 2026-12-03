@@ -430,9 +430,12 @@ export function keptWeek(weekStart) {
 
 // --- Exercise history ---
 
-// { records: { heaviest, bestSet } (each { weight, reps, date } | null),
-//   sessions: [{ sessionId, date, workoutId, sets: [{ weight, reps, side, pr }] }],
-//   hasMore } — finished sessions only, newest first.
+// { records: { logType, heaviest, bestSet, bestLeft, bestRight, fastestPace }
+//     (each { weight, reps, durationSeconds, distanceKm, date } | null),
+//   sessions: [{ sessionId, date, workoutId, logType,
+//               sets: [{ weight, reps, durationSeconds, distanceKm, rir, side, pr }] }],
+//   hasMore, trend: { metric, points: [{ date, side, value }] } (first page only) }
+//   — finished sessions only, newest first (ExerciseHistoryService.History).
 export function fetchExerciseHistory(exerciseId, page, size) {
     return requestJson("GET", `/exercises/${exerciseId}/history?page=${page}&size=${size}`);
 }

@@ -662,9 +662,9 @@ async function openScheduleModal(iso, openOptions) {
     if (!result) return;
 
     if (result.action === "create-new-workout") {
-        /* See "tab flash" notes: setActiveTab → renderCalendarPage paints
-           never reach the screen because the .then runs before the next
-           browser paint. */
+        /* The tab switch and the next page are drawn in one go, so the page
+           in between (the Workouts list here, the calendar on the way back)
+           never reaches the screen: no paint happens between them. */
         const wasDayPage = onDayPage;
         async function returnToScheduleModal(reopenOpts) {
             await returnToCalendar(iso, wasDayPage);

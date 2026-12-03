@@ -226,7 +226,7 @@
 }
 
 /* Modal pill — same shape as .filter-pill but tuned for cream-surface modals
-   (brown text vs cream text on dark). See SESSION_NOTES "Reusable Building Blocks". */
+   (brown text vs cream text on dark). */
 
 .modal-pill-row {
     display: flex;

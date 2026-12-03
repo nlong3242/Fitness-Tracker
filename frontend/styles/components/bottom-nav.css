@@ -158,6 +158,3 @@ body.nav-hidden,
 body:has(#app-content .task-flow) {
     --nav-height: 0px;
 }
-
-/* Only part of the home-indicator inset: the bar's buttons sit clear of
-   the indicator line without a tall empty band under them. */

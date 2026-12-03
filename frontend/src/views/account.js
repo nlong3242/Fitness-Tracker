@@ -121,9 +121,6 @@ export function renderDeleteAccountPage() {
     setShown(false);
 }
 
-/* Current password, then the new one twice, each with a Show/Hide (the
-   same parts as the login page, styles/pages/auth.css). On success
-   other devices are logged out and this one carries on. */
 /* Settings › Privacy policy: privacy.html's content inside the app, as on
    sign-up (the policy brings its own title). No tab bar while reading
    (.task-flow), like Settings itself; ‹ Settings is the way out. */
@@ -148,6 +145,9 @@ export async function renderPrivacyPage() {
     }
 }
 
+/* Current password, then the new one twice, each with a Show/Hide (the
+   same parts as the login page, styles/pages/auth.css). On success
+   other devices are logged out and this one carries on. */
 export function renderChangePasswordPage() {
     clearNavGuard();
     setRoute("#/settings/password");

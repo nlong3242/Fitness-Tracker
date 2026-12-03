@@ -127,8 +127,7 @@ export function renderHomePage(opts) {
     loadSteps();
 }
 
-// "Hi, <name>" under the title once there's a profile. Exported so the
-// set-up page can fill it in as it closes.
+// "Hi, <name>" under the title once there's a profile.
 function showGreeting() {
     const greeting = document.getElementById("home-greeting");
     if (!greeting) return;

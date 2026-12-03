@@ -18,6 +18,9 @@
    (debug) build honours an override, for pointing it somewhere else:
      localStorage.setItem("fitness.apiBase", "http://<host>:8080")
    Keep NATIVE_BUILD on one line: the build script replaces that line. */
+
+import { inNativeShell } from "./utils/native.js";
+
 const NATIVE_BUILD = { apiBase: "", debug: false };
 
 function nativeApiBase() {
@@ -36,7 +39,7 @@ function browserApiBase() {
     return `${location.protocol}//${location.hostname}:8080`;
 }
 
-export const API_BASE = window.Capacitor?.isNativePlatform?.()
+export const API_BASE = inNativeShell()
     ? nativeApiBase()
     : browserApiBase();
 

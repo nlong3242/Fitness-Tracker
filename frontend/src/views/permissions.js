@@ -1,6 +1,7 @@
 import { clearNavGuard } from "../components/bottomNav.js";
 import { setRoute } from "../router.js";
-import { healthAvailable, stepsAsked, askForSteps } from "../utils/health.js";
+import { stepsAsked, askForSteps } from "../utils/health.js";
+import { isNative } from "../utils/native.js";
 import { remindersStatus, askForReminders, openAppSettings } from "../utils/reminders.js";
 import { focusStatus, authorizeFocus } from "../utils/focus.js";
 import { ICON } from "./login.js";
@@ -49,7 +50,7 @@ const PERMISSIONS = [
 /* [{ key, label, why, state }] for those this phone has; state: "on",
    "off" (not asked), "denied", or "asked" (steps: asked, answer unknown). */
 async function permissionStates() {
-    if (!healthAvailable()) return [];
+    if (!isNative()) return [];
     const [notify, focus] = await Promise.all([remindersStatus(), focusStatus()]);
     const states = {
         steps: stepsAsked() ? "asked" : "off",
@@ -131,7 +132,7 @@ function introSeen() {
    Allow all (each of Apple's questions in turn) or Not now. Over the app,
    like the sign-up steps; not while those are up (they call it when done). */
 export async function showPermissionsIntro() {
-    if (!healthAvailable() || introSeen() || document.getElementById("permissions-screen")) return;
+    if (!isNative() || introSeen() || document.getElementById("permissions-screen")) return;
     const states = await permissionStates();
     if (states.length === 0 || document.getElementById("setup-screen")) return;
     writeFlag(INTRO_KEY, true);   // refused: shown again next start

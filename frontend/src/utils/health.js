@@ -12,18 +12,18 @@
    answers straight away). */
 
 import { KEYS, readFlag, writeFlag } from "./storage.js";
+import { isNative, nativeCall } from "./native.js";
 
 const PLUGIN = "Health";
 const ASKED_KEY = KEYS.healthStepsAsked;
 
+// Steps come from Health, which only the iPhone app can read.
 export function healthAvailable() {
-    const cap = window.Capacitor;
-    return !!cap && typeof cap.isNativePlatform === "function" && cap.isNativePlatform()
-        && typeof cap.nativePromise === "function";
+    return isNative();
 }
 
 function call(method, options) {
-    return window.Capacitor.nativePromise(PLUGIN, method, options || {});
+    return nativeCall(PLUGIN, method, options);
 }
 
 export function stepsAsked() {

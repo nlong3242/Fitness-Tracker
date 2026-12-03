@@ -25,6 +25,7 @@ import { state } from "../state.js";
 import { getStartedWorkoutId, getWorkoutStartedAt } from "../session.js";
 import { remind, forget } from "./reminders.js";
 import { KEYS, readText, writeText, readFlag, writeFlag } from "./storage.js";
+import { isNative, nativeCall } from "./native.js";
 
 const PLUGIN = "WorkoutFocus";
 const ON_KEY = KEYS.blockApps;
@@ -35,21 +36,15 @@ const MINUTES_KEY = KEYS.blockAppsMinutes;
 export const BLOCK_MINUTES = [60, 90, 120, 150, 180];
 const DEFAULT_BLOCK_MINUTES = 150;
 
-function native() {
-    const cap = window.Capacitor;
-    return !!cap && typeof cap.isNativePlatform === "function" && cap.isNativePlatform()
-        && typeof cap.nativePromise === "function";
-}
-
 function call(method, options) {
-    return window.Capacitor.nativePromise(PLUGIN, method, options || {});
+    return nativeCall(PLUGIN, method, options);
 }
 
 /* { available, authorized, allowedCount, blocking, paused }, or null where
    the setting can't be offered (a browser, a build without the plugin,
    iOS 15). */
 export async function focusStatus() {
-    if (!native()) return null;
+    if (!isNative()) return null;
     try {
         const status = await call("status");
         return status && status.available ? status : null;
@@ -142,7 +137,7 @@ let ready = false;
    current task, so a change in steps (the started workout giving way to
    its session) is one call, never a lift and a block. */
 export function syncFocus() {
-    if (!ready || scheduled || !native()) return;
+    if (!ready || scheduled || !isNative()) return;
     scheduled = true;
     setTimeout(apply, 0);
 }

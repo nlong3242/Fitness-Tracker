@@ -11,6 +11,7 @@
    and nothing else changes. An older build without the plugin, or a
    browser: nothing happens. */
 import { state } from "../state.js";
+import { isNative, nativeCall } from "./native.js";
 
 const PLUGIN = "Reminders";
 
@@ -19,20 +20,14 @@ const PLUGIN = "Reminders";
 export const IDLE_END_MS = 5 * 60 * 60 * 1000;
 const IDLE_WARN_MS = 15 * 60 * 1000;
 
-function native() {
-    const cap = window.Capacitor;
-    return !!cap && typeof cap.isNativePlatform === "function" && cap.isNativePlatform()
-        && typeof cap.nativePromise === "function";
-}
-
 function call(method, options) {
-    return window.Capacitor.nativePromise(PLUGIN, method, options || {});
+    return nativeCall(PLUGIN, method, options);
 }
 
 /* "granted", "denied" or "prompt" (not asked yet); null where there are
    no notifications (a browser, a build without the plugin). */
 export async function remindersStatus() {
-    if (!native()) return null;
+    if (!isNative()) return null;
     try {
         const { status } = await call("status");
         return status || null;
@@ -43,7 +38,7 @@ export async function remindersStatus() {
 
 // Apple's question (only ever shown once). Resolves whether it's allowed.
 export async function askForReminders() {
-    if (!native()) return false;
+    if (!isNative()) return false;
     try {
         const { granted } = await call("request");
         return !!granted;
@@ -55,13 +50,13 @@ export async function askForReminders() {
 // The app's page in iPhone Settings: where a refused permission is turned
 // on, since iOS asks only once.
 export function openAppSettings() {
-    if (!native()) return;
+    if (!isNative()) return;
     call("openSettings").catch(function() { /* a build without it */ });
 }
 
 // at: ms since 1970.
 export function remind(id, at, title, body) {
-    if (!native()) return;
+    if (!isNative()) return;
     call("schedule", { id, at, title, body }).catch(function() { /* a build without it */ });
 }
 
@@ -69,14 +64,14 @@ export function remind(id, at, title, body) {
    it, cold start included: the plugin keeps the tap until this listens).
    Nothing in a browser or a build without it. */
 export function onReminderTapped(fn) {
-    if (!native() || typeof window.Capacitor.addListener !== "function") return;
+    if (!isNative() || typeof window.Capacitor.addListener !== "function") return;
     try {
         window.Capacitor.addListener(PLUGIN, "tapped", function(data) { fn(data && data.id); });
     } catch (e) { /* a build without it */ }
 }
 
 export function forget(...ids) {
-    if (!native()) return;
+    if (!isNative()) return;
     call("cancel", { ids }).catch(function() { /* a build without it */ });
 }
 

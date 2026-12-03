@@ -18,6 +18,7 @@ import { renderStepsPage } from "./steps.js";
 import { renderBlockAppsPage, blockAppsSummary } from "./blockApps.js";
 import { focusStatus } from "../utils/focus.js";
 import { healthAvailable, stepsAsked, recentSteps, loadStepGoals, currentStepGoal } from "../utils/steps.js";
+import { isNative } from "../utils/native.js";
 import { escapeHtml, formatCount } from "../utils/format.js";
 import { alignPinnedHead } from "../utils/pageStrip.js";
 import { policyContent } from "./login.js";
@@ -76,7 +77,7 @@ export async function renderSettingsPage(notice = "") {
         <div class="settings-card settings-actions">
             ${row("settings-rest-btn", "Timers", timersSummary())}
             ${row("settings-focus-btn", "Block apps", "", "")}
-            ${healthAvailable() ? row("settings-perm-btn", "Permissions", "Steps, notifications, Screen Time") : ""}
+            ${isNative() ? row("settings-perm-btn", "Permissions", "Steps, notifications, Screen Time") : ""}
         </div>
         <div class="section-label">Account</div>
         <div class="settings-card settings-actions">

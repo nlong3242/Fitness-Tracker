@@ -7,6 +7,9 @@
    during a tap (the user's gesture), and does nothing elsewhere: Android
    and desktop get navigator.vibrate where it exists. Once the app runs in
    Capacitor, @capacitor/haptics can replace this. */
+
+import { isNative, nativeCall } from "./native.js";
+
 export function tapHaptic() {
     try {
         if (typeof navigator.vibrate === "function") {
@@ -35,10 +38,8 @@ export function tapHaptic() {
    or a browser without vibration: nothing. */
 export function doneHaptic() {
     try {
-        const cap = window.Capacitor;
-        if (cap && typeof cap.isNativePlatform === "function" && cap.isNativePlatform()
-                && typeof cap.nativePromise === "function") {
-            cap.nativePromise("Reminders", "haptic", {}).catch(() => {});
+        if (isNative()) {
+            nativeCall("Reminders", "haptic").catch(() => {});
             return;
         }
         if (typeof navigator.vibrate === "function") navigator.vibrate([40, 60, 40]);

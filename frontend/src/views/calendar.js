@@ -27,6 +27,7 @@ import { setRoute } from "../router.js";
 import { dateOf, isoOf } from "../utils/dates.js";
 import { backLinkHtml } from "../components/backLink.js";
 import { calendarSessionRoute } from "../utils/routes.js";
+import { WEEKDAY_LABELS, effectiveStatus, buildMonthGrid } from "./calendarGrid.js";
 
 /* state.workouts is loaded once at startup; exerciseCount goes stale
    whenever the user links or unlinks an exercise elsewhere. Refresh
@@ -47,8 +48,6 @@ function refreshWorkouts() {
 
 // navigateToCalendarDay is switching to the tab to show a day, not the month.
 let dayComing = false;
-
-const WEEKDAY_LABELS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
 let viewYear;
 let viewMonth;
@@ -256,40 +255,10 @@ function mountSchedulesIntoGrid(container, schedules) {
     });
 }
 
-/* Display-only rule: a PLANNED schedule whose date is in the past is
-   shown as SKIPPED (user didn't do it on time). The DB row keeps its
-   PLANNED status — this is purely how we render. Once stats or
-   reporting need a canonical value the backend can promote this. */
-function effectiveStatus(schedule, todayIso) {
-    if (schedule.status === "PLANNED" && schedule.date < todayIso) {
-        return "SKIPPED";
-    }
-    return schedule.status;
-}
-
 function stepMonth(delta) {
     const d = new Date(viewYear, viewMonth + delta, 1);
     viewYear = d.getFullYear();
     viewMonth = d.getMonth();
-}
-
-/* 6-row x 7-col grid (42 cells), Monday-start. Always 42 cells so grid
-   height is stable when navigating months. */
-function buildMonthGrid(year, month) {
-    const first = new Date(year, month, 1);
-    const mondayOffset = (first.getDay() + 6) % 7;
-    const start = new Date(year, month, 1 - mondayOffset);
-
-    const days = [];
-    for (let i = 0; i < 42; i++) {
-        const d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i);
-        days.push({
-            date: d,
-            iso: isoOf(d),
-            inMonth: d.getMonth() === month
-        });
-    }
-    return days;
 }
 
 function renderCellShell(day, todayIso) {

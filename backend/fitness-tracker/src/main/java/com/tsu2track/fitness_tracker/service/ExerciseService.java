@@ -225,6 +225,8 @@ public class ExerciseService {
         return result;
     }
 
+    // Both saves or neither: a failed link doesn't leave a new exercise behind.
+    @Transactional
     public Exercise createAndLinkToWorkout(Long workoutId, CreateExerciseRequest req) {
         Workout workout = ownedWorkout(workoutId);
         Exercise saved = exerciseRepository.save(buildExercise(req));

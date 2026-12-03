@@ -121,13 +121,14 @@ public class ExerciseController {
     }
 
     public static class OrderBody {
+        @Size(max = SessionController.MAX_IDS)
         private List<Long> orderedExerciseIds;
         public List<Long> getOrderedExerciseIds() { return orderedExerciseIds; }
         public void setOrderedExerciseIds(List<Long> orderedExerciseIds) { this.orderedExerciseIds = orderedExerciseIds; }
     }
 
     @PatchMapping("/workouts/{workoutId}/exercises/order")
-    public void reorderWorkoutExercises(@PathVariable Long workoutId, @RequestBody OrderBody body) {
+    public void reorderWorkoutExercises(@PathVariable Long workoutId, @Valid @RequestBody OrderBody body) {
         exerciseService.reorder(workoutId, body.getOrderedExerciseIds());
     }
 

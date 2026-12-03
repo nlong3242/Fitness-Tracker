@@ -3,6 +3,7 @@ package com.tsu2track.fitness_tracker;
 import static org.hamcrest.Matchers.hasSize;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -62,6 +63,9 @@ class SessionInputsWebTest {
             .andExpect(status().isBadRequest());
         send(post("/sessions/" + session + "/exercises"), "{\"exerciseIds\": " + tooMany + "}")
             .andExpect(status().isBadRequest());
+        send(patch("/workouts/" + workout + "/exercises/order"), "{\"orderedExerciseIds\": " + tooMany + "}")
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.errors[0].field").value("orderedExerciseIds"));
         // Nothing was finished by the refused ones.
         call(get("/sessions/" + session)).andExpect(jsonPath("$.finished").value(false));
     }

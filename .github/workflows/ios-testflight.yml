@@ -46,11 +46,9 @@ jobs:
     defaults:
       run:
         working-directory: mobile
-    env:
-      APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
-      APP_STORE_CONNECT_KEY_IDENTIFIER: ${{ secrets.APP_STORE_CONNECT_KEY_IDENTIFIER }}
-      APP_STORE_CONNECT_PRIVATE_KEY: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY }}
-      APP_STORE_APPLE_ID: ${{ secrets.APP_STORE_APPLE_ID }}
+    # The App Store Connect key is given only to the steps that call
+    # app-store-connect (it reads APP_STORE_CONNECT_* from the environment),
+    # not to the installs (npm, pip) or the other build steps.
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
 
@@ -68,14 +66,19 @@ jobs:
           sudo xcode-select -s "$XCODE"
           xcodebuild -version
 
+      # Pinned: a new release only when this line is changed. (Not
+      # hash-checked: that needs every dependency's hashes, for the Mac's
+      # Python, kept up to date here.)
       - name: Install codemagic-cli-tools
         run: |
           python3 -m venv "$RUNNER_TEMP/cm"
-          "$RUNNER_TEMP/cm/bin/pip" install --quiet codemagic-cli-tools
+          "$RUNNER_TEMP/cm/bin/pip" install --quiet codemagic-cli-tools==0.73.2
           echo "$RUNNER_TEMP/cm/bin" >> "$GITHUB_PATH"
 
+      # No package here needs an install script (none has one in
+      # package-lock.json), so none is run.
       - name: Install Capacitor
-        run: npm ci
+        run: npm ci --ignore-scripts
 
       - name: Copy ../frontend into the iOS project
         run: npx cap sync ios
@@ -89,6 +92,9 @@ jobs:
       - name: Signing certificate and App Store profile
         env:
           CERTIFICATE_PRIVATE_KEY: ${{ secrets.CERTIFICATE_PRIVATE_KEY }}
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          APP_STORE_CONNECT_KEY_IDENTIFIER: ${{ secrets.APP_STORE_CONNECT_KEY_IDENTIFIER }}
+          APP_STORE_CONNECT_PRIVATE_KEY: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY }}
         run: |
           keychain initialize
           app-store-connect fetch-signing-files com.tsu2track.app --type IOS_APP_STORE --create
@@ -98,6 +104,11 @@ jobs:
         run: xcode-project use-profiles
 
       - name: Build the signed Release ipa
+        env:
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          APP_STORE_CONNECT_KEY_IDENTIFIER: ${{ secrets.APP_STORE_CONNECT_KEY_IDENTIFIER }}
+          APP_STORE_CONNECT_PRIVATE_KEY: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY }}
+          APP_STORE_APPLE_ID: ${{ secrets.APP_STORE_APPLE_ID }}
         run: |
           # TestFlight needs a build number higher than the last upload.
           LATEST=$(app-store-connect get-latest-testflight-build-number "$APP_STORE_APPLE_ID" || echo 0)
@@ -112,8 +123,13 @@ jobs:
       # Upload only, as codemagic.yaml: internal testers get it in TestFlight
       # without a beta review.
       - name: Upload to App Store Connect
+        env:
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          APP_STORE_CONNECT_KEY_IDENTIFIER: ${{ secrets.APP_STORE_CONNECT_KEY_IDENTIFIER }}
+          APP_STORE_CONNECT_PRIVATE_KEY: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY }}
         run: app-store-connect publish --path "build/ios/ipa/*.ipa"
 
+      # A signed build, kept a few days only (to look into a failed upload).
       - name: Keep the ipa
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
@@ -121,7 +137,7 @@ jobs:
           name: Tsu2Track-ipa
           path: mobile/build/ios/ipa/*.ipa
           if-no-files-found: ignore
-          retention-days: 14
+          retention-days: 3
 
       - name: Remove the signing keychain
         if: always()

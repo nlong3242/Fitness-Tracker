@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 /* Writes the backend address into the copy of the front end bundled into
-   the iOS app. Run it after `npx cap sync ios` (codemagic.yaml does):
+   the iOS app. Run it after `npx cap sync ios` (the GitHub Actions
+   workflow .github/workflows/ios-testflight.yml does, as does the older
+   codemagic.yaml):
 
      API_BASE=https://<server> node scripts/set-api-base.cjs
      API_BASE=http://<pc tailnet ip>:8080 APP_DEBUG_BUILD=true node scripts/set-api-base.cjs
@@ -35,7 +37,7 @@ function fail(msg) {
 }
 
 if (!raw) fail("API_BASE is not set (e.g. https://<staging or production server>).");
-if (/__|[<>]|placeholder|\.invalid\b/i.test(raw)) fail(`API_BASE is still a placeholder (${raw}). Set it in Codemagic.`);
+if (/__|[<>]|placeholder|\.invalid\b/i.test(raw)) fail(`API_BASE is still a placeholder (${raw}). Set the repository's API_BASE_PRODUCTION / API_BASE_STAGING secret (or Codemagic's API_BASE).`);
 
 let url;
 try {

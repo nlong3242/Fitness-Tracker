@@ -37,6 +37,32 @@ export function formatCount(n) {
     return Number(formatDecimal(n)).toLocaleString("en-GB");
 }
 
+/* A set as text, by its log type: "80 kg × 4" (0 kg: "10 reps"),
+   "15 reps", "1:30", "5.2 km" (no distance: the time), "100 kg × 40 m",
+   "20 kg × 0:45" (no weight: the time). Options, as each place shows it:
+   - unit(u): a unit after its number; " kg" as plain text by default, the
+     History tab's are small (HTML);
+   - rir: " · RIR 2" after weight & reps and reps sets, when recorded (in
+     unit's style);
+   - time: the time after a distance too ("5.2 km · 28:45", "100 kg × 40 m
+     · 0:45"), when there is one. */
+export function setText(set, logType, { unit = u => ` ${u}`, rir = false, time = false } = {}) {
+    const rirPart = rir && set.rir != null ? unit(`· RIR ${set.rir}`) : "";
+    const kg = () => `${formatDecimal(set.weight)}${unit("kg")}`;
+    switch (logType) {
+        case "REPS": return `${set.reps} reps${rirPart}`;
+        case "TIME": return formatDuration(set.durationSeconds);
+        case "DISTANCE_TIME": return set.distanceKm != null
+            ? `${formatDecimal(set.distanceKm)}${unit("km")}` + (time ? ` · ${formatDuration(set.durationSeconds)}` : "")
+            : formatDuration(set.durationSeconds);
+        case "WEIGHT_TIME": return set.weight > 0
+            ? `${kg()} × ${formatDuration(set.durationSeconds)}` : formatDuration(set.durationSeconds);
+        case "WEIGHT_DISTANCE": return `${kg()} × ${formatMetres(set.distanceKm)}${unit("m")}`
+            + (time && set.durationSeconds != null ? ` · ${formatDuration(set.durationSeconds)}` : "");
+        default: return (set.weight > 0 ? `${kg()} × ${set.reps}` : `${set.reps} reps`) + rirPart;
+    }
+}
+
 // A distance kept in km, in metres: 0.04 → "40", 0.0125 → "12.5"
 // (Weight & distance sets).
 export function formatMetres(km) {

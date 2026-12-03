@@ -1,7 +1,7 @@
 import { fetchExerciseHistory } from "../api.js";
 import { findWorkout } from "../state.js";
 import { logTypeLabel } from "../config.js";
-import { escapeHtml, formatDuration, formatMetres, formatDayDate, formatDecimal } from "../utils/format.js";
+import { escapeHtml, formatDuration, formatMetres, formatDayDate, formatDecimal, setText } from "../utils/format.js";
 import { lineChartHtml } from "./lineChart.js";
 import { todayIso, addDays } from "../utils/dates.js";
 
@@ -275,35 +275,17 @@ function dividerHtml(logType, above) {
     return `<div class="exh-divider"><span>Logged as ${logTypeLabel(logType)} before ${when}</span></div>`;
 }
 
-// A set as its session logged it: "80 kg × 4" (0 kg: "10 reps"), "15 reps"
-// (either with " · RIR 2" when recorded),
-// "1:30", "5.2 km · 28:45" (no distance: just the time), or "100 kg × 40 m
-// · 0:45" (no time: without it).
-function setText(set, logType) {
-    const unit = u => `<span class="exh-unit"> ${u}</span>`;
-    switch (logType) {
-        case "REPS": return `${set.reps} reps${rirText(set)}`;
-        case "TIME": return formatDuration(set.durationSeconds);
-        case "DISTANCE_TIME": return set.distanceKm != null
-            ? `${formatDecimal(set.distanceKm)}${unit("km")} · ${formatDuration(set.durationSeconds)}`
-            : formatDuration(set.durationSeconds);
-        case "WEIGHT_TIME": return set.weight > 0
-            ? `${formatDecimal(set.weight)}${unit("kg")} × ${formatDuration(set.durationSeconds)}` : formatDuration(set.durationSeconds);
-        case "WEIGHT_DISTANCE": return `${formatDecimal(set.weight)}${unit("kg")} × ${formatMetres(set.distanceKm)}${unit("m")}`
-            + (set.durationSeconds != null ? ` · ${formatDuration(set.durationSeconds)}` : "");
-        default: return (set.weight > 0 ? `${formatDecimal(set.weight)}${unit("kg")} × ${set.reps}` : `${set.reps} reps`) + rirText(set);
-    }
-}
-
-function rirText(set) {
-    return set.rir != null ? `<span class="exh-unit"> · RIR ${set.rir}</span>` : "";
+// A set as its session logged it, units small, with its RIR and the time
+// after a distance (format.js setText).
+function loggedSetText(set, logType) {
+    return setText(set, logType, { unit: u => `<span class="exh-unit"> ${u}</span>`, rir: true, time: true });
 }
 
 // index: its place in the list when it can be opened (tapped), else null.
 function sessionHtml(s, index) {
     const workout = findWorkout(s.workoutId);
     const chip = set => `
-        <span class="exh-set${set.pr ? " pr" : ""}">${set.pr ? `<span class="exh-star" aria-label="PR">★</span>` : ""}${setText(set, s.logType)}</span>`;
+        <span class="exh-set${set.pr ? " pr" : ""}">${set.pr ? `<span class="exh-star" aria-label="PR">★</span>` : ""}${loggedSetText(set, s.logType)}</span>`;
     // Unilateral: one row per side, labelled once (L, then R).
     const rows = [[null, "", s.sets.filter(x => !x.side)],
                   ["LEFT", "L", s.sets.filter(x => x.side === "LEFT")],

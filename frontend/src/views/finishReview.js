@@ -1,4 +1,4 @@
-import { escapeHtml, formatCount, formatDecimal, formatDuration, formatMetres } from "../utils/format.js";
+import { escapeHtml, formatCount, formatDecimal, formatDuration, setText } from "../utils/format.js";
 import { logColumns } from "../config.js";
 import { alignPageStrips } from "../utils/pageStrip.js";
 
@@ -81,13 +81,12 @@ function bestOf(exercise) {
     if (columns.includes("metres")) {
         const best = s.reduce((a, b) => (b.weight > a.weight
             || (b.weight === a.weight && (b.distanceKm || 0) > (a.distanceKm || 0))) ? b : a);
-        return `${formatDecimal(best.weight)} kg × ${formatMetres(best.distanceKm)} m`;
+        return setText(best, "WEIGHT_DISTANCE");
     }
     if (exercise.logType === "WEIGHT_TIME") {
         const best = s.reduce((a, b) => (b.weight > a.weight
             || (b.weight === a.weight && (b.durationSeconds || 0) > (a.durationSeconds || 0))) ? b : a);
-        return best.weight > 0 ? `${formatDecimal(best.weight)} kg × ${formatDuration(best.durationSeconds)}`
-            : formatDuration(best.durationSeconds);
+        return setText(best, "WEIGHT_TIME");
     }
     if (columns.includes("km") && s.some(x => x.distanceKm != null)) {
         const best = Math.max(...s.map(x => x.distanceKm || 0));

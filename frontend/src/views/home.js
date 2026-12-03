@@ -13,7 +13,7 @@ import { viewSessionSummary, sessionSummaryRoute } from "./summary.js";
 import { getWorkoutStartedAt } from "../session.js";
 import { renderExercisePage } from "./exercisePage.js";
 import { viewWorkout } from "./workoutDetail.js";
-import { formatDuration, formatMetres, escapeHtml, formatDayDate, formatDecimal, formatCount } from "../utils/format.js";
+import { escapeHtml, formatDayDate, formatCount, setText } from "../utils/format.js";
 import { pixelArt } from "../utils/pixelArt.js";
 import { setRoute } from "../router.js";
 import { bodyWeightInRange, BODY_WEIGHT_RANGE_SHORT } from "../config.js";
@@ -811,7 +811,7 @@ function showLatestPr(pr) {
         return;
     }
     const sides = pr.sides.map(function(side) {
-        const one = prText(side, pr.logType);
+        const one = setText(side, pr.logType);
         return pr.sides.length > 1 || side.side ? `${side.side === "LEFT" ? "L" : "R"} ${one}` : one;
     }).join(" · ");
     document.getElementById("home-pr-label").textContent = `Latest PR · ${formatDayDate(pr.date)}`;
@@ -821,19 +821,6 @@ function showLatestPr(pr) {
     setRow(row, true, function() { openPrHistory(pr.exerciseId); });
 }
 
-// The best set, as the History tab shows it: "85 kg × 5" (0 kg: "12
-// reps"), "15 reps", "1:30", "5.2 km" (no distance: the time), "100 kg × 40 m".
-function prText(set, logType) {
-    switch (logType) {
-        case "REPS": return `${set.reps} reps`;
-        case "TIME": return formatDuration(set.durationSeconds);
-        case "DISTANCE_TIME": return set.distanceKm != null ? `${formatDecimal(set.distanceKm)} km` : formatDuration(set.durationSeconds);
-        case "WEIGHT_DISTANCE": return `${formatDecimal(set.weight)} kg × ${formatMetres(set.distanceKm)} m`;
-        case "WEIGHT_TIME": return set.weight > 0
-            ? `${formatDecimal(set.weight)} kg × ${formatDuration(set.durationSeconds)}` : formatDuration(set.durationSeconds);
-        default: return set.weight > 0 ? `${formatDecimal(set.weight)} kg × ${set.reps}` : `${set.reps} reps`;
-    }
-}
 
 async function openPrHistory(exerciseId) {
     let exercise;

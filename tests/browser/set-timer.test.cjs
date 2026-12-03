@@ -168,4 +168,18 @@ run({ prefix: "settimer", workoutName: "Unused", exercises: 1 }, "#/home", async
     check("run saved: 24:10 over 4.5 km", runSet.durationSeconds === 1450 && runSet.distanceKm === 4.5, JSON.stringify(runSet));
     await t.settle();
     check("the card shows 4.5 km · 24:10", await text(".exercise-card.active .set-input-row.timed.saved .set-timed-show") === "4.5 km · 24:10");
+
+    // 9. The sheet's label is the exercise's name as typed: a quote in it
+    // stays in the aria-label, not breaking out of it.
+    const labels = await page.evaluate(async () => {
+        const { openSheet } = await import("/src/components/sheet.js");
+        const h = openSheet({ label: 'Time My "Hold" <b>', html: "" });
+        const got = [h.sheet.getAttribute("aria-label"), h.sheet.querySelector(".sheet-handle").getAttribute("aria-label"),
+            h.sheet.attributes.length, h.sheet.querySelectorAll("b").length];
+        h.close();
+        return got;
+    });
+    check("sheet: a name with quotes is kept whole in its aria-labels",
+        labels[0] === 'Time My "Hold" <b>' && labels[1] === 'Close time my "hold" <b>' && labels[2] === 3 && labels[3] === 0,
+        JSON.stringify(labels));
 });

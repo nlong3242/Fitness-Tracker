@@ -5,7 +5,8 @@ import { clearDrafts, loadLiveExercises } from "./drafts.js";
 import { setActiveTab } from "./components/bottomNav.js";
 import { updateLiveIndicator } from "./components/liveWorkout.js";
 import { showNoticeModal } from "./components/modals.js";
-import { renderHomePage, warmHome } from "./views/home.js";
+import { renderHomePage } from "./views/home.js";
+import { warmHome } from "./views/home/warm.js";
 import { IDLE_END_MS } from "./utils/reminders.js";
 
 /* Idle auto-end: a workout with no set logged, edited or deleted for

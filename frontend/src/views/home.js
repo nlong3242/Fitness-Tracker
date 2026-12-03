@@ -1,168 +1,24 @@
 import { setActiveTab, clearNavGuard, highlightTab } from "../components/bottomNav.js";
-import { fetchOverview, fetchWeek, fetchBodyWeightSummary, keptOverview, keptWeek, keptBodyWeightSummary,
-    logBodyWeight, fetchSessionSets, fetchExercise } from "../api.js";
+import { fetchOverview, fetchWeek, keptOverview, keptWeek, keptBodyWeightSummary, fetchSessionSets } from "../api.js";
 import { state, findWorkout } from "../state.js";
 import { startWorkout } from "./activeWorkout.js";
 import { liveWorkout } from "../components/liveWorkout.js";
 import { resumeLiveWorkout } from "../components/resumeWorkout.js";
-import { renderBodyWeightPage } from "./bodyweight.js";
-import { renderStepsPage } from "./steps.js";
 import { renderSettingsPage } from "./settings.js";
 import { navigateToCalendarDay } from "./calendar.js";
 import { viewSessionSummary } from "./summary.js";
 import { sessionSummaryRoute } from "../utils/routes.js";
 import { getWorkoutStartedAt } from "../session.js";
-import { renderExercisePage } from "./exercisePage.js";
 import { viewWorkout } from "./workoutDetail.js";
-import { escapeHtml, formatDayDate, formatCount, setText } from "../utils/format.js";
-import { pixelArt } from "../utils/pixelArt.js";
+import { escapeHtml, formatDayDate, formatLongDate } from "../utils/format.js";
 import { setRoute } from "../router.js";
-import { bodyWeightInRange, BODY_WEIGHT_RANGE_SHORT } from "../config.js";
-import { healthAvailable, stepsAsked, askForSteps, recentSteps, loadStepGoals, currentStepGoal } from "../utils/steps.js";
-import { isoOf, todayIso, addDays, daysBetween, mondayIsoOf, thisMondayIso } from "../utils/dates.js";
+import { todayIso, addDays, daysBetween, mondayIsoOf, thisMondayIso } from "../utils/dates.js";
 import { KEYS, readJson, writeJson } from "../utils/storage.js";
-
-// The ▶ on a Start button (components/big-buttons.css .play-glyph).
-const PLAY = `<svg class="play-glyph" viewBox="0 0 10 12" aria-hidden="true"><path d="M0 0v12l10-6z"/></svg>`;
-
-// A digital bathroom scale from above: rounded corners, a readout at the
-// top with pink digits, and two foot pads.
-const SCALE = pixelArt([
-    "..oooooooooooo..",
-    ".offffffffffffo.",
-    "offfoooooooofffo",
-    "offfodndnndofffo",
-    "offfoooooooofffo",
-    "offffffffffffffo",
-    "offsssffffsssffo",
-    "offsssffffsssffo",
-    "offsssffffsssffo",
-    "offsssffffsssffo",
-    ".offffffffffffo.",
-    "..oooooooooooo..",
-], { o: "#3B2723", f: "#E8B4A4", s: "#D29C8B", d: "#FFFDF8", n: "#B8665A" }, "home-tile-icon");
-
-// A running shoe, toe to the right: a padded heel collar, the tongue the
-// highest point, laces stepping down to a rounded toe, forward-leaning
-// stripes, a deeper rose along the bottom and heel, and a chunky off-white
-// sole. 12 pixels tall like the scale, so the two tiles share a pixel size.
-const SNEAKER = pixelArt([
-    "........oooo............",
-    ".oooo..ollllo...........",
-    "olllloooffllwoo.........",
-    "omfffffffffwflwoo.......",
-    "omfffnfffnfffwflwoo.....",
-    "ommfnfffnffffffffffoo...",
-    "ommnmmmnmmmmmmmmmmmmmmo.",
-    "osssssssssssssssssssssso",
-    "oWWWWWWWWWWWWWWWWWWWWWWo",
-    "oWWeWWWeWWWeWWWeWWWeWWWo",
-    ".oWWWWWWWWWWWWWWWWWWWWo.",
-    "..oooooooooooooooooooo..",
-], { o: "#3B2723", f: "#E8B4A4", l: "#F2CDBF", m: "#CC8B78", s: "#D29C8B", n: "#B8665A", w: "#FBF5EA",
-     W: "#F7EFE6", e: "#E6D3C2" }, "home-tile-icon");
-
-// Settings: a line gear in the tab bar icons' style, 8 squared teeth
-// round a ring with a hole in the middle, drawn from points so it's even.
-const GEAR = (() => {
-    const pts = [];
-    for (let i = 0; i < 8; i++) {
-        const a = i * Math.PI / 4;
-        for (const [da, r] of [[-0.30, 7.2], [-0.20, 9.6], [0.20, 9.6], [0.30, 7.2]]) {
-            pts.push([12 + r * Math.cos(a + da), 12 + r * Math.sin(a + da)].map(n => n.toFixed(2)).join(" "));
-        }
-    }
-    return `<svg class="home-gear" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M${pts.join(" L")} Z"/><circle cx="12" cy="12" r="3"/></svg>`;
-})();
-
-// A soft sprig after the wordmark: two round pink buds and sage leaves,
-// edged in darker pink and green rather than the dark outline. Drawn
-// leaning left, towards the wordmark.
-const SPRIG = pixelArt([
-    "......rrr...",
-    ".....rPPpr..",
-    ".....rPppr..",
-    "......rrr...",
-    ".rrr...s....",
-    "rPPpr..s....",
-    "rPppr.s.....",
-    ".rrrsssLL...",
-    "......sLlL..",
-    ".LL..s.LlL..",
-    "LlLLs...LL..",
-    ".LlLs.......",
-    "..LLs.LL....",
-    "....sLlLL...",
-    "....s.LL....",
-    "....s.......",
-].map(row => [...row].reverse().join("")),
-{ r: "#C98275", P: "#F6D3CB", p: "#E8A99C", l: "#A9C795", L: "#6E9460", s: "#6E9460" }, "home-sprig");
-
-// The streak's flame.
-const FLAME = pixelArt([
-    "...o....",
-    "..ofo...",
-    "..offo..",
-    ".offfo.o",
-    ".offyfoo",
-    "offyyffo",
-    "ofyyyyfo",
-    "offyyffo",
-    ".oooooo.",
-], { o: "#3B2723", f: "#D29C8B", y: "#F8E0D7" }, "home-flame");
-
-// The card's heading icon.
-const DUMBBELL = pixelArt([
-    ".oo........oo.",
-    "offo......offo",
-    "offooooooooffo",
-    "offffffffffffo",
-    "offooooooooffo",
-    "offo......offo",
-    ".oo........oo.",
-], { o: "#3B2723", f: "#E8B4A4" }, "home-card-icon");
-
-// Latest PR: rose cup with handles, a highlight, stem and base.
-const TROPHY = pixelArt([
-    "..oooooooooo..",
-    "ooooffffffoooo",
-    "o..offffffo..o",
-    "o..offwfffo..o",
-    ".o.offwfffo.o.",
-    "..ooffffffoo..",
-    "....offffo....",
-    ".....offo.....",
-    ".....offo.....",
-    "...oooooooo...",
-    "...offffffo...",
-    "...oooooooo...",
-], { o: "#3B2723", f: "#E8B4A4", w: "#FFFDF8" }, "home-row-icon");
-
-// Last session: a calendar page, rose header with two rings, sage tick.
-const CAL_DONE = pixelArt(grid(14, 12, set => {
-    for (let x = 0; x < 14; x++) { set(x, 1, "o"); set(x, 4, "o"); set(x, 11, "o"); }
-    for (let y = 1; y < 12; y++) { set(0, y, "o"); set(13, y, "o"); }
-    for (let y = 2; y <= 3; y++) for (let x = 1; x <= 12; x++) set(x, y, "r");
-    for (let y = 5; y <= 10; y++) for (let x = 1; x <= 12; x++) set(x, y, "c");
-    for (const x of [3, 10]) { set(x, 0, "o"); set(x, 2, "o"); }
-    for (const [x, y] of [[3, 7], [4, 8], [5, 9], [6, 8], [7, 7], [8, 6], [9, 5]]) {
-        set(x, y, "g");
-        if (y + 1 <= 10) set(x, y + 1, "g");
-    }
-}), { o: "#3B2723", r: "#E8B4A4", c: "#FFFDF8", g: "#3F6E38" }, "home-row-icon");
-
-// A w × h pixel grid painted by set(x, y, colourKey), as pixelArt rows.
-function grid(w, h, paint) {
-    const g = Array.from({ length: h }, () => Array(w).fill("."));
-    paint((x, y, c) => { g[y][x] = c; });
-    return g.map(row => row.join(""));
-}
-
-// The tick on a done day's badge.
-const CHECK = `<svg class="home-check" viewBox="0 0 10 8" aria-hidden="true"><path d="M1 4l3 3 5-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square"/></svg>`;
-
-// The Steps tile: today against the goal, and the last 7 days.
-const STEP_DAYS = 7;
+import { PLAY, SCALE, GEAR, SPRIG, FLAME, DUMBBELL, TROPHY, CAL_DONE, CHECK } from "./home/icons.js";
+import { setCount, duration, workoutName } from "./home/text.js";
+import { wireWeightLogging, loadBodyWeight, showBodyWeight } from "./home/weightTile.js";
+import { showLatestPr, showLastSession } from "./home/rows.js";
+import { stepsTileBody, wireStepsTile, loadSteps } from "./home/stepsTile.js";
 
 /* Home starts on today (the Home tab, opening the app, a new day). Back
    from a page opened on Home (a summary, an exercise's History, the
@@ -337,15 +193,6 @@ function refreshHome() {
     }
 }
 
-/* Loads Home's data ahead, for after a change (which empties what api.js
-   keeps): Home then opens filled rather than with a "–" on every card.
-   Called after Finish, while the summary is on screen, and after a weigh-in. */
-export function warmHome() {
-    const today = todayIso();
-    fetchOverview(thisMondayIso(), today).catch(function() { /* Home loads it */ });
-    fetchBodyWeightSummary(today).catch(function() { /* Home loads it */ });
-}
-
 // Back to Home from a page opened on it: the same day selected.
 export function backToHome() {
     highlightTab("home");
@@ -376,7 +223,6 @@ function resetWeek(day) {
     overview = null;
     overviewFailed = false;
 }
-
 
 /* The strip: a run of days, Monday first, that scrolls freely and comes
    to rest on a day. Seven fill the width. It starts four weeks either
@@ -418,7 +264,6 @@ function pickDay(day, scroll) {
     renderWeek();
     if (scroll) scrollToWeek(start, scroll);
 }
-
 
 async function goToWeek(start, day, scroll) {
     // Already here if it was shown or fetched ahead this session.
@@ -570,7 +415,7 @@ function weekDaysHtml(start, days, today) {
         if (skipped) classes.push("skipped");
         if (date === today) classes.push("today");
         if (date === selected) classes.push("selected");
-        const label = longDate(date) + (date === today ? ", today" : "") + (done ? ", done" : planned ? ", planned" : skipped ? ", skipped" : "");
+        const label = formatLongDate(date) + (date === today ? ", today" : "") + (done ? ", done" : planned ? ", planned" : skipped ? ", skipped" : "");
         return `<button type="button" class="${classes.join(" ")}" data-date="${date}" aria-label="${label}" aria-pressed="${date === selected}">
                 <span class="home-day-letter">${letter}</span>
                 <span class="home-day-box">${Number(date.slice(8))}${done ? `<span class="home-day-badge">${CHECK}</span>` : ""}</span>
@@ -596,167 +441,6 @@ function renderWeekFoot() {
             : "<span>no streak yet</span>");
     }
     foot.innerHTML = html;
-}
-
-// Latest summary, kept for the input's "last time" hint.
-let weightSummary = null;
-
-/* Inline logging, today only. Log Weight swaps the number for an empty
-   input (last weight as a grey hint) with the keyboard up; tapping out or
-   Return saves. Empty or not above 0 cancels, so a stray tap never logs
-   anything. A failed save shows a retry line under the weight. */
-function wireWeightLogging() {
-    const valueEl = document.getElementById("home-weight-value");
-    const input = document.getElementById("home-weight-input");
-    const btn = document.getElementById("home-log-weight-btn");
-    const errorBtn = document.getElementById("home-weight-error");
-    const rangeEl = document.getElementById("home-weight-range");
-    let editing = false;
-    let endedAt = 0;   // when editing last ended (see btn.onclick)
-    let pendingKg = null;
-
-    function startEditing() {
-        editing = true;
-        rangeEl.hidden = true;
-        const last = weightSummary && weightSummary.latest;
-        input.value = "";
-        input.placeholder = last ? last.weightKg.toFixed(1) : "0.0";
-        valueEl.hidden = true;
-        input.hidden = false;
-        btn.textContent = "✓ Save";
-        btn.classList.add("save");
-        input.focus();   // inside the tap, so iOS opens the keyboard
-    }
-
-    function stopEditing() {
-        editing = false;
-        endedAt = Date.now();
-        input.hidden = true;
-        valueEl.hidden = false;
-        btn.textContent = "+ Log today";
-        btn.classList.remove("save");
-    }
-
-    async function save(kg) {
-        pendingKg = kg;
-        valueEl.textContent = kg.toFixed(1);
-        errorBtn.hidden = true;
-        // The week's change belonged to the old number; it comes back with
-        // the refreshed summary once this saves.
-        document.getElementById("home-weight-trend").hidden = true;
-        try {
-            await logBodyWeight(todayIso(), kg);
-        } catch (e) {
-            errorBtn.hidden = false;
-            return;
-        }
-        pendingKg = null;
-        loadBodyWeight();
-        // The change emptied what api.js keeps: load the rest again so
-        // Home opens filled next time too.
-        warmHome();
-    }
-
-    btn.onclick = function() {
-        // Tapping Save blurs the input first, which already saved; ignore the
-        // click that follows rather than reopening the input.
-        if (editing) { input.blur(); return; }
-        if (Date.now() - endedAt < 400) return;
-        startEditing();
-    };
-
-    input.onkeydown = function(e) {
-        if (e.key === "Enter") input.blur();
-        if (e.key === "Escape") { input.value = ""; input.blur(); }
-    };
-
-    /* A number out of the server's range (20 to 500 kg once rounded) isn't
-       saved: the tile keeps its weight and says why until the next try. */
-    input.onblur = function() {
-        if (!editing) return;
-        const kg = Number(input.value.trim().replace(",", "."));
-        stopEditing();
-        if (!(input.value.trim() && Number.isFinite(kg) && kg > 0)) return;
-        if (!bodyWeightInRange(kg)) {
-            rangeEl.textContent = BODY_WEIGHT_RANGE_SHORT;
-            rangeEl.hidden = false;
-            return;
-        }
-        save(kg);
-    };
-
-    errorBtn.onclick = function() {
-        if (pendingKg !== null) save(pendingKg);
-    };
-
-    // The rest of the tile opens the history page. Its own buttons and the
-    // input keep their jobs, and a tap that just ended editing is ignored.
-    const tile = document.getElementById("home-weight-tile");
-    tile.onclick = function(e) {
-        if (editing || e.target.closest("button, input")) return;
-        if (Date.now() - endedAt < 400) return;
-        renderBodyWeightPage({ from: "home" });
-    };
-    tile.onkeydown = function(e) {
-        if (e.target === tile && e.key === "Enter") renderBodyWeightPage({ from: "home" });
-    };
-}
-
-/* Fills the Bodyweight tile. Badge: TODAY / 1D AGO / 2D AGO / 3D AGO (short:
-   YESTERDAY or "2 DAYS AGO" would squeeze the title at 390px); from 4 days
-   old it's replaced by a "Last logged 24th Oct" note. Leaves the
-   placeholders if the request fails or the tile is gone. */
-async function loadBodyWeight() {
-    let summary;
-    try {
-        summary = await fetchBodyWeightSummary(todayIso());
-    } catch (e) {
-        return;
-    }
-    showBodyWeight(summary);
-}
-
-function showBodyWeight(summary) {
-    const valueEl = document.getElementById("home-weight-value");
-    if (!valueEl) return;
-    weightSummary = summary;
-
-    const badge = document.getElementById("home-weight-badge");
-    const trend = document.getElementById("home-weight-trend");
-    const note = document.getElementById("home-weight-note");
-    badge.className = "home-tile-badge";
-    badge.hidden = false;
-    note.hidden = true;
-    trend.hidden = true;
-
-    const latest = summary.latest;
-    if (!latest) {
-        valueEl.textContent = "–";
-        badge.textContent = "No log";
-        return;
-    }
-    valueEl.textContent = latest.weightKg.toFixed(1);
-
-    const days = daysBetween(latest.date, todayIso());
-    if (days === 0) {
-        badge.textContent = "Today";
-        badge.classList.add("logged");
-    } else if (days <= 3) {
-        badge.textContent = `${days}d ago`;
-    } else {
-        badge.hidden = true;
-        note.textContent = `Last logged ${ordinalDate(latest.date)}`;
-        note.hidden = false;
-    }
-
-    const change = summary.weekChange;
-    if (change !== null) {
-        trend.className = "home-tile-trend" + (change < 0 ? " down" : "");
-        trend.textContent = change === 0
-            ? "No change this week"
-            : `${change < 0 ? "▼" : "▲"} ${Math.abs(change).toFixed(1)} kg this week`;
-        trend.hidden = false;
-    }
 }
 
 /* Fills the stat cards. Leaves the "–" placeholders if the request fails or
@@ -790,80 +474,8 @@ function showStats(data) {
     renderWeek();
     loadAround(thisMondayIso());
 
-    showLatestPr(overview.latestPr || null);
-    showLastSession(overview.lastSession, overview.lastSessionSets || 0);
-}
-
-/* --- Latest PR and Last session rows ---
-   Latest PR: the newest ★ on any exercise's History tab, its date by the
-   label so the value gets the whole line: "Bench Press · 85 kg × 5", or
-   for a one-sided exercise each side that set it, "L 20 kg × 8 · R 18 kg
-   × 8". Only the name gives way (…); the numbers always show. */
-function showLatestPr(pr) {
-    const row = document.getElementById("home-pr-row");
-    if (!row) return;
-    if (!pr) {
-        setRow(row, false);
-        document.getElementById("home-pr-label").textContent = "Latest PR";
-        document.getElementById("home-pr-value").textContent = "None yet: log a workout to set one";
-        return;
-    }
-    const sides = pr.sides.map(function(side) {
-        const one = setText(side, pr.logType);
-        return pr.sides.length > 1 || side.side ? `${side.side === "LEFT" ? "L" : "R"} ${one}` : one;
-    }).join(" · ");
-    document.getElementById("home-pr-label").textContent = `Latest PR · ${formatDayDate(pr.date)}`;
-    document.getElementById("home-pr-value").innerHTML =
-        `<span class="home-row-name">${escapeHtml(pr.exerciseName)}</span><span class="home-row-nums"> · ${sides}</span>`;
-    row.setAttribute("aria-label", `Latest PR, ${formatDayDate(pr.date)}: ${pr.exerciseName}, ${sides}. Open its history`);
-    setRow(row, true, function() { openPrHistory(pr.exerciseId); });
-}
-
-
-async function openPrHistory(exerciseId) {
-    let exercise;
-    try {
-        exercise = await fetchExercise(exerciseId);
-    } catch (e) {
-        return;   // offline or gone: stay on Home
-    }
-    highlightTab("exercises");
-    renderExercisePage(exercise, {
-        routeFor: id => `#/exercises/${id}`,
-        tab: "history",
-        onBack: backToHome
-    });
-}
-
-/* Last session: "Pull Day · Sat 15 Nov", then "14 sets · 52 min" (no
-   length without a stopwatch time) → its summary, Back to Home. */
-function showLastSession(last, sets) {
-    const row = document.getElementById("home-last-row");
-    if (!row) return;
-    const value = document.getElementById("home-last-value");
-    const stats = document.getElementById("home-last-stats");
-    if (!last) {
-        setRow(row, false);
-        value.textContent = "No workouts yet";
-        stats.textContent = "";
-        return;
-    }
-    const name = workoutName(last.workoutId);
-    value.innerHTML = `<span class="home-row-name">${escapeHtml(name)}</span><span class="home-row-nums"> · ${formatDayDate(last.date)}</span>`;
-    stats.textContent = setCount(sets) + (last.durationSeconds ? ` · ${duration(last.durationSeconds)}` : "");
-    row.setAttribute("aria-label", `Last session: ${name}, ${formatDayDate(last.date)}, ${stats.textContent}. Open its summary`);
-    setRow(row, true, function() {
-        viewSessionSummary(last.workoutId, last.id, last.date, backToHome,
-            `${sessionSummaryRoute(last.workoutId, last.id, last.date)}&back=home`);
-    });
-}
-
-// A row with something to open is a live button with a ›; without, muted.
-function setRow(row, opens, onOpen) {
-    row.classList.toggle("none", !opens);
-    row.disabled = !opens;
-    row.onclick = opens ? onOpen : null;
-    if (!opens) row.removeAttribute("aria-label");
+    showLatestPr(overview.latestPr || null, backToHome);
+    showLastSession(overview.lastSession, overview.lastSessionSets || 0, backToHome);
 }
 
 /* --- The selected day's card ---
@@ -1084,18 +696,6 @@ function sessionStats(one) {
     return setCount(one.sets) + (one.durationSeconds ? ` · ${duration(one.durationSeconds)}` : "");
 }
 
-function setCount(n) {
-    return `${n} ${n === 1 ? "set" : "sets"}`;
-}
-
-// "52 min", "1 h 12 min", "2 h".
-function duration(seconds) {
-    const min = Math.max(1, Math.round(seconds / 60));
-    if (min < 60) return `${min} min`;
-    const h = Math.floor(min / 60);
-    return min % 60 ? `${h} h ${min % 60} min` : `${h} h`;
-}
-
 // "5 exercises"; "No exercises yet" for an empty workout.
 function exerciseCount(workoutId) {
     const workout = findWorkout(workoutId);
@@ -1112,151 +712,3 @@ function moreLink(more) {
 function sessionData(one) {
     return `data-workout="${one.workoutId}" data-session="${one.sessionId}" data-date="${selected}"`;
 }
-
-function workoutName(workoutId) {
-    const workout = findWorkout(workoutId);
-    return workout ? workout.name : "Workout";
-}
-
-/* Steps tile: today's count against the goal (saved with the account,
-   utils/steps.js), a meter, and under it the current streak: the flame
-   and the number, big and clear (rose with a streak, sunk with none; the
-   words are in its label for screen readers). The badge: Done once today
-   reaches the goal. Tapping it
-   opens the Steps page; Connect Health keeps its job. Filled by
-   loadSteps() from Apple Health. Sizes are set afterwards: the CSP allows
-   no style="" in markup. */
-function stepsTileBody() {
-    return `
-        <div class="home-tile-body">
-            ${SNEAKER}
-            <div class="home-tile-value"><span id="home-steps-value">–</span><span class="home-tile-unit" id="home-steps-goal"> / ${shortCount(currentStepGoal())}</span></div>
-        </div>
-        <div class="home-meter"><div class="home-meter-fill" id="home-steps-fill"></div></div>
-        <div class="home-steps-streak" id="home-steps-streak" role="img" hidden>
-            ${STREAK_FLAME}
-            <span class="home-steps-streak-num" id="home-steps-streak-num" aria-hidden="true">–</span>
-        </div>
-        <div class="home-tile-note" id="home-steps-note" hidden></div>
-        <button class="home-tile-btn" type="button" id="home-steps-connect" hidden>Connect Health</button>
-    `;
-}
-
-// The tile opens the Steps page; its Connect Health button doesn't.
-function wireStepsTile() {
-    const tile = document.getElementById("home-steps-tile");
-    tile.onclick = function(e) {
-        if (e.target.closest("button")) return;
-        renderStepsPage({ from: "home" });
-    };
-    tile.onkeydown = function(e) {
-        if (e.target === tile && e.key === "Enter") renderStepsPage({ from: "home" });
-    };
-}
-
-/* The tile from Apple Health. In a browser: a note that steps come from
-   Health in the iPhone app. In the app before Health was asked: Connect
-   Health (Apple's own permission screen, steps only). After: the counts.
-   iOS doesn't say if reading was refused (it looks like no steps), so a
-   week of nothing gets a note saying so. The last 7 days are read first;
-   only a streak running back past them reads further (up to a year, kept
-   for the session by utils/steps.js). */
-let stepsRequest = 0;
-async function loadSteps() {
-    const tile = document.getElementById("home-steps-tile");
-    if (!tile) return;
-    const streakBox = document.getElementById("home-steps-streak");
-    const note = document.getElementById("home-steps-note");
-    const connect = document.getElementById("home-steps-connect");
-    const badge = document.getElementById("home-steps-badge");
-    function show(state, text) {
-        // A week of nothing from Health: just the note (a streak of 0 says nothing).
-        streakBox.hidden = state !== "counts" || !!text;
-        note.hidden = !text;
-        note.textContent = text || "";
-        connect.hidden = state !== "connect";
-        if (state !== "counts") badge.hidden = true;
-    }
-    const request = ++stepsRequest;
-    const current = () => request === stepsRequest && tile.isConnected;
-    // The goal: as known at once, then as saved with the account.
-    const goalsLoaded = loadStepGoals().catch(function() { return null; });
-    goalsLoaded.then(function() {
-        if (current()) document.getElementById("home-steps-goal").textContent = ` / ${shortCount(currentStepGoal())}`;
-    });
-    if (!healthAvailable()) {
-        show("note", "From Apple Health, in the iPhone app");
-        return;
-    }
-    if (!stepsAsked()) {
-        show("connect");
-        connect.onclick = async function() {
-            connect.disabled = true;
-            try {
-                await askForSteps();
-            } catch (e) {
-                connect.disabled = false;
-                return;
-            }
-            loadSteps();
-        };
-        return;
-    }
-    let days, streak;
-    try {
-        ({ days, streak } = await recentSteps((await goalsLoaded) || [], STEP_DAYS));
-    } catch (e) {
-        if (current()) show("note", "Couldn't read Apple Health");
-        return;
-    }
-    if (!current()) return;
-    drawSteps(days.map(d => d.steps), streak);
-    show("counts", days.every(d => d.steps === 0) ? "None from Apple Health" : null);
-}
-
-// Today's count, the badge, the meter and the streak.
-function drawSteps(days, streak) {
-    const goal = currentStepGoal();
-    const today = days[days.length - 1];
-    document.getElementById("home-steps-value").textContent = formatCount(today);
-    document.getElementById("home-steps-goal").textContent = ` / ${shortCount(goal)}`;
-    const done = today >= goal;
-    const badge = document.getElementById("home-steps-badge");
-    badge.className = "home-tile-badge logged";
-    badge.textContent = "Done";
-    badge.hidden = !done;
-    document.getElementById("home-steps-fill").style.width = `${Math.min(100, Math.round((today / goal) * 100))}%`;
-    const n = streak.current;
-    const box = document.getElementById("home-steps-streak");
-    box.classList.toggle("none", n === 0);
-    box.setAttribute("aria-label", n === 0 ? "No streak yet"
-        : `${n}-day streak${streak.todayDone ? "" : ", today to go"}`);
-    document.getElementById("home-steps-streak-num").textContent = String(n);
-}
-
-// The streak's flame, sized for the tile.
-const STREAK_FLAME = FLAME.replace('class="home-flame"', 'class="home-flame home-steps-streak-flame"');
-
-// "10k" for a round thousand, else "8,500": keeps the goal short beside
-// today's count.
-function shortCount(n) {
-    return n >= 1000 && n % 1000 === 0 ? `${n / 1000}k` : formatCount(n);
-}
-
-
-// "24th Oct", with the year added when it isn't this year ("24th Oct 2025").
-function ordinalDate(yyyyMmDd) {
-    const [y, m, d] = yyyyMmDd.split("-").map(Number);
-    const teen = d % 100 >= 11 && d % 100 <= 13;
-    const suffix = teen ? "th" : ({ 1: "st", 2: "nd", 3: "rd" }[d % 10] || "th");
-    const month = new Date(y, m - 1, d).toLocaleDateString("en-GB", { month: "short" });
-    return `${d}${suffix} ${month}` + (y !== new Date().getFullYear() ? ` ${y}` : "");
-}
-
-
-// "Tuesday 17 November", for screen readers.
-function longDate(yyyyMmDd) {
-    const [y, m, d] = yyyyMmDd.split("-").map(Number);
-    return new Date(y, m - 1, d).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
-}
-

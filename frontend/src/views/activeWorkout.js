@@ -31,7 +31,7 @@ import { renderWorkoutSummary, viewSessionSummary } from "./summary.js";
 import { sessionSummaryRoute } from "../utils/routes.js";
 import { renderFinishReview } from "./finishReview.js";
 import { alignPinnedHead } from "../utils/pageStrip.js";
-import { warmHome } from "./home.js";
+import { warmHome } from "./home/warm.js";
 import { setRoute } from "../router.js";
 import { resetExercise } from "../components/resetExercise.js";
 import { resetWorkout } from "../components/resetWorkout.js";

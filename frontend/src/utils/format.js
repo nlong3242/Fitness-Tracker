@@ -125,3 +125,18 @@ export function lastDoneText(iso) {
     if (day === "Today" || day === "Yesterday") return `Done ${day.toLowerCase()}`;
     return `Last ${day}`;
 }
+
+// "24th Oct", with the year added when it isn't this year ("24th Oct 2025").
+export function formatOrdinalDate(yyyyMmDd) {
+    const [y, m, d] = yyyyMmDd.split("-").map(Number);
+    const teen = d % 100 >= 11 && d % 100 <= 13;
+    const suffix = teen ? "th" : ({ 1: "st", 2: "nd", 3: "rd" }[d % 10] || "th");
+    const month = new Date(y, m - 1, d).toLocaleDateString("en-GB", { month: "short" });
+    return `${d}${suffix} ${month}` + (y !== new Date().getFullYear() ? ` ${y}` : "");
+}
+
+// "Tuesday 17 November", for screen readers.
+export function formatLongDate(yyyyMmDd) {
+    const [y, m, d] = yyyyMmDd.split("-").map(Number);
+    return new Date(y, m - 1, d).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
+}

@@ -1,0 +1,192 @@
+/* Home's week strip (views/home.js): one long run of days, seven to the
+   width, under "Hi, name"; and the line under it ("1 / 3 sessions done
+   this week · 4-week streak"). Rounded days with a soft ring: done green
+   with a green glow and a round tick, planned light pink, skipped sunk,
+   the selected day a soft dark ring. */
+.home-week {
+    margin: 0 0 14px;
+    color: var(--text-on-bg);
+}
+
+/* Reaching to the screen's edges, so days slide in from the side; at rest
+   seven fill the width between the page's margins, the scroll coming to
+   rest on a day. The padding keeps the rings and badges unclipped. */
+.home-days {
+    position: relative;
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scroll-snap-type: x mandatory;
+    scroll-padding-inline: 16px;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+    padding: 6px 16px;
+    margin: -6px -16px 2px;
+}
+
+.home-days::-webkit-scrollbar {
+    display: none;
+}
+
+/* Each day is a button: its letter over its box. */
+.home-day {
+    flex: 0 0 calc((100% - 36px) / 7);
+    scroll-snap-align: start;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 7px;
+    padding: 0;
+    background: none;
+    border: none;
+    box-shadow: none;
+    color: inherit;
+    font-weight: 400;
+}
+
+.home-day:active {
+    transform: none;
+    box-shadow: none;
+}
+
+.home-day-letter {
+    font-size: 0.9em;
+    color: var(--text-muted);
+    padding: 1px 6px;
+    border-radius: 3px;
+}
+
+/* Today: its letter in a small dark pill, whichever day is selected. */
+.home-day.today .home-day-letter {
+    background-color: var(--frame);
+    color: var(--surface);
+    border-radius: 999px;
+    padding: 1px 8px;
+}
+
+.home-day-box {
+    position: relative;
+    width: 100%;
+    max-width: 42px;
+    aspect-ratio: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--text-muted);
+    font-size: 1.15em;
+    box-sizing: border-box;
+    border: none;
+    border-radius: 12px;
+    background-color: var(--surface);
+    box-shadow: var(--ring-soft);
+}
+
+/* Planned, still to do, and skipped: dashed. (border: none above leaves
+   the default medium width, so the dashes show at that width.) */
+.home-day.planned .home-day-box {
+    border-style: dashed;
+    border-color: var(--accent-pink-deep);
+}
+
+.home-day.skipped .home-day-box {
+    border-style: dashed;
+    border-color: var(--text-muted);
+}
+
+/* The round tick on a done day. */
+.home-day-badge {
+    position: absolute;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    top: -5px;
+    right: -5px;
+    width: 16px;
+    height: 16px;
+    border: none;
+    border-radius: 50%;
+    background-color: #5E8A50;
+    color: #ffffff;
+    box-shadow: 0 0 0 2px var(--bg);
+}
+
+.home-day.selected .home-day-box {
+    color: var(--text-primary);
+}
+
+.home-day:focus-visible {
+    outline: none;
+}
+
+.home-day:focus-visible .home-day-box {
+    outline: 2px dashed var(--frame);
+}
+
+/* "1 / 3 sessions done this week · 4-week streak" */
+.home-week-foot {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 18px;
+    font-size: 0.9em;
+    color: var(--text-on-bg-muted);
+}
+
+.home-week-foot b {
+    font-weight: 400;
+    color: var(--text-on-bg);
+}
+
+/* The bare buttons (the gear, the days) skip the shared pink hover; a
+   day's box takes the hover tint instead. */
+@media (hover: hover) {
+    .home-settings-btn:hover,
+    .home-day:hover {
+        background: none;
+    }
+}
+
+@media (hover: hover) {
+    .home-day:not(.done):not(.planned):hover .home-day-box {
+        background-color: var(--surface-hover);
+    }
+}
+
+/* The days' colours. A day can be planned and selected at once, so these
+   come after the dashed rules and before the selected ring. */
+.home-day.planned .home-day-box {
+    background-color: var(--accent-pink-light);
+    color: var(--accent-pink-deep);
+    box-shadow: var(--ring-pink-strong);
+}
+
+.home-day.skipped .home-day-box {
+    background-color: var(--surface-sunk);
+    box-shadow: 0 0 0 1.5px var(--border);
+}
+
+/* Done: green, keeping its number. */
+.home-day.done .home-day-box {
+    border-color: #5E8A50;
+    background-color: var(--action);
+    color: var(--text-primary);
+    box-shadow: 0 0 0 1.5px rgba(94, 138, 80, 0.55), 0 0 10px 1px rgba(94, 138, 80, 0.25);
+}
+
+.home-day.selected .home-day-box {
+    outline: none;
+    box-shadow: 0 0 0 2px var(--frame), 0 0 10px 1px rgba(59, 39, 35, 0.18);
+}
+
+.home-day.done.selected .home-day-box {
+    box-shadow: 0 0 0 2px #5E8A50, 0 0 10px 1px rgba(94, 138, 80, 0.35);
+}
+
+.home-day:focus-visible .home-day-box {
+    outline-offset: 3px;
+    border-radius: 12px;
+}

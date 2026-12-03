@@ -1,4 +1,4 @@
-/* Home's Bodyweight and Steps tiles (views/home.js, pages/home.css): side
+/* Home's Bodyweight and Steps tiles (views/home/weightTile.js and stepsTile.js, pages/home/tiles.css): side
    by side, 168px tall in every Bodyweight state (no log, typing, today,
    days ago, an old weigh-in's note, a week's change), titles in full.
    Inline logging still works: + Log today, type, Return saves; empty cancels;

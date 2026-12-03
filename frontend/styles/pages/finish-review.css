@@ -1,0 +1,103 @@
+/* The review before Finish (views/finishReview.js): the workout's totals,
+   then its exercises as a soft panel with thin solid lines, a › on the
+   rows that go back to their exercise. It shows in #preview-summary, next
+   to #exercise-cards in the live workout's page, so the exercises stay
+   mounted while it's up: going back keeps every unsaved box as it was. */
+#preview-summary {
+    margin: 14px 0 12px;
+}
+
+.finish-stats {
+    margin-bottom: 14px;
+}
+
+.finish-rows {
+    margin-bottom: 14px;
+    background-color: var(--surface);
+    padding: 2px 16px;
+    border: none;
+    border-radius: 18px;
+    box-shadow: var(--panel-soft);
+}
+
+.finish-row,
+.finish-row:active {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    min-height: 52px;
+    padding: 8px 0;
+    margin: 0;
+    text-align: left;
+    font-size: 1em;
+    font-weight: normal;
+    color: var(--text-primary);
+    background: none;
+    border: none;
+    border-bottom: 2px dashed var(--frame-soft);
+    border-radius: 0;
+    box-shadow: none;
+}
+
+@media (hover: hover) {
+    .finish-row:hover {
+        background: none;
+        opacity: 0.75;
+    }
+}
+
+.finish-row-text {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.finish-row-name {
+    overflow-wrap: anywhere;
+}
+
+.finish-row-sub {
+    font-size: 0.75em;
+    color: var(--text-muted);
+}
+
+.finish-row-count {
+    flex-shrink: 0;
+    font-size: 0.8em;
+    color: var(--text-muted);
+    display: inline-flex;
+    align-items: center;
+}
+
+/* An exercise with no sets: left out of the workout. */
+.finish-row.none {
+    opacity: 0.55;
+}
+
+.finish-stats .stat-unit {
+    margin-left: 6px;
+}
+
+.pinned-head .finish-stats .stat-unit {
+    margin-left: 2px;
+}
+
+/* The lines between the rows: thin and solid (pressed: dashed, from the
+   rule above). */
+.finish-row {
+    border-bottom: 1.5px solid var(--border);
+}
+
+.finish-row:last-child {
+    border-bottom: none;
+}
+
+.finish-row:not(.none) .finish-row-count::after {
+    content: "\203A";
+    margin-left: 8px;
+    font-size: 1.3em;
+    color: var(--text-muted);
+}

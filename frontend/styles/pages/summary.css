@@ -264,7 +264,7 @@
 }
 
 /* "Compared with Push Day, 14 Nov": the arrows compare with another
-   workout (pink box from active-workout.css's .last-done-note). */
+   workout (pink box from exercise-card.css's .last-done-note). */
 .summary-exercise-card .last-done-note {
     margin: 8px 0 2px;
 }

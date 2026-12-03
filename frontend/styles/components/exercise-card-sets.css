@@ -1,0 +1,225 @@
+/* The set rows inside the exercise on the live workout's page (and a
+   finished one's while editing it): over the shared rows of
+   components/set-input-row.css. Bigger, soft number boxes that glow (a
+   soft ring and halo, near-white inside so the numbers read): warm while
+   empty, green once logged, pink while typing, red if a save failed;
+   round set numbers; and each box sized to what goes in it. Loaded after
+   the pages (main.css), where these rules always were, rather than with
+   set-input-row.css: in that earlier place they would come before every
+   page's rules, which can't be shown to change nothing. */
+.exercise-card .set-input {
+    font-size: 1.3em;
+}
+
+.exercise-card .set-input-row .set-input-num {
+    font-size: 1.3em;
+}
+
+/* The number boxes, in every state. */
+.exercise-card .set-input-row {
+    gap: 8px;
+    padding: 5px 0;
+}
+
+.exercise-card .set-input,
+.exercise-card .set-input:focus,
+.exercise-card .set-input-row.saved .set-input,
+.exercise-card .set-input-row.save-failed .set-input {
+    border: none;
+    border-radius: 14px;
+    padding: 17px 16px;
+    background: var(--input-bg);
+    box-shadow: var(--glow-warm);
+}
+
+.exercise-card .set-input-row.saved .set-input {
+    background: #F5FAF0;
+    color: var(--action-text);
+    box-shadow: var(--glow-green);
+}
+
+.exercise-card .set-input:focus {
+    background: #FFFFFF;
+    box-shadow: var(--glow-pink);
+}
+
+.exercise-card .set-input-row.save-failed .set-input {
+    box-shadow: var(--glow-red);
+}
+
+/* The set numbers: round badges; solid green once logged; a green ring
+   while tapping it would log last time's numbers. */
+.exercise-card .set-input-num {
+    flex: 0 0 32px;
+    width: 32px;
+    height: 32px;
+    font-size: 1em;
+    border: none;
+    border-radius: 50%;
+    background: var(--surface-sunk);
+}
+
+.exercise-card .set-input-row.saved .set-input-num {
+    background: var(--action);
+    color: #fff;
+}
+
+.exercise-card .set-input-num.has-hint:not(.complete) {
+    border: none;
+    background: transparent;
+    box-shadow: inset 0 0 0 2px var(--action);
+}
+
+/* The headings' "Set": no badge, and it may spill out of its 32px. */
+.exercise-card .set-header-row .set-input-num {
+    height: auto;
+    background: none;
+    flex: 0 0 32px;
+    overflow: visible;
+}
+
+/* The × tucked in by the reps box. */
+.exercise-card .set-input-cancel,
+.exercise-card .set-input-cancel:active {
+    flex-basis: 20px;
+    width: 20px;
+}
+
+/* Box sizes by log type. Each box is sized to what goes in it, not
+   stretched across the row, and the boxes sit centred between the set
+   number and the ×:
+   - Weight & reps: two boxes, a wider gap between them.
+   - Reps only: one box, its number centred.
+   - Time: min and sec as two boxes with room for the ":" between.
+   - Distance & time, Weight & distance: narrower boxes so they fit a row.
+   The headings use the same sizes, so each sits over its box. */
+.exercise-card [id^="sets-"] {
+    --box: 92px;
+    --colon: 18px;
+    --cell-gap: 8px;
+    --time-box: calc(var(--box) * 0.68);
+}
+
+/* Rep sets (Kg, Reps, RIR or Reps, RIR): 16px between the boxes. */
+.exercise-card [id^="sets-"]:has([data-col="reps"]) {
+    --cell-gap: 16px;
+}
+
+.exercise-card [id^="sets-"]:has([data-col="time"]):not(:has([data-col="km"], [data-col="metres"])) {
+    --colon: 26px;
+    --time-box: 70px;
+}
+
+.exercise-card [id^="sets-"]:has([data-col="km"]) {
+    --box: 84px;
+    --colon: 16px;
+}
+
+.exercise-card [id^="sets-"]:has([data-col="metres"]) {
+    --box: 68px;
+    --colon: 14px;
+}
+
+.exercise-card [id^="sets-"]:has([data-col="reps"]):not(:has([data-col="weight"])) {
+    --box: 110px;
+}
+
+.exercise-card .set-input-cell,
+.exercise-card .set-header-cell {
+    flex: 0 0 var(--box);
+    max-width: none;
+}
+
+/* RIR (reps in reserve, 0–10): two digits at most, so a narrower box after
+   reps; weight, reps and RIR still fit a phone. Shrinks with the rest. */
+.exercise-card .set-input-cell[data-col="rir"],
+.exercise-card .set-header-cell[data-col="rir"] {
+    flex: 0 1 var(--rir-box, 56px);
+}
+
+/* Otherwise a box like the others, its number centred. */
+.exercise-card .set-input.rir-input {
+    text-align: center;
+}
+
+.exercise-card .set-input-cell + .set-input-cell,
+.exercise-card .set-header-cell + .set-header-cell {
+    margin-left: calc(var(--cell-gap) - 8px);
+}
+
+/* Centred: free space before the first box and after the last, so the
+   ↻ (when a save failed) and the × stay at the right. */
+.exercise-card .set-input-num + .set-input-cell,
+.exercise-card .set-input-num + .set-header-cell {
+    margin-left: auto;
+}
+
+.exercise-card .set-input-cell:has(+ :not(.set-input-cell)),
+.exercise-card .set-header-cell:last-child {
+    margin-right: auto;
+}
+
+.exercise-card [id^="sets-"]:has([data-col="reps"]):not(:has([data-col="weight"])) .reps-input {
+    text-align: center;
+}
+
+/* Time: two boxes, the ":" in the gap between them. The cell has the
+   pair's width; min and sec share it equally. */
+.exercise-card .set-time-cell {
+    flex: 0 1 calc(var(--time-box) * 2 + var(--colon));
+}
+
+.exercise-card .set-time {
+    gap: 0;
+}
+
+.exercise-card .set-time .set-input,
+.exercise-card .set-time-head {
+    flex: 1 1 0;
+    min-width: 0;
+}
+
+.exercise-card .set-time-colon {
+    flex: 0 0 var(--colon);
+    text-align: center;
+    color: var(--text-muted);
+}
+
+.exercise-card .set-time .set-input,
+.exercise-card .set-time .set-input:focus,
+.exercise-card .set-input-row.saved .set-time .set-input,
+.exercise-card .set-input-row.save-failed .set-time .set-input {
+    padding-left: 2px;
+    padding-right: 2px;
+}
+
+/* Never wrapped onto a second line: on a narrow phone (an SE, a mini,
+   Display Zoom) the boxes shrink to fit the row instead. A row only wraps
+   while it has an error to show, which takes its own line under it. */
+.exercise-card .set-input-row,
+.exercise-card .set-header-row {
+    flex-wrap: nowrap;
+}
+
+.exercise-card .set-input-row:has(.set-input-error:not(:empty)) {
+    flex-wrap: wrap;
+}
+
+.exercise-card .set-input-cell,
+.exercise-card .set-header-cell,
+.exercise-card .set-time-cell {
+    flex-shrink: 1;
+    min-width: 0;
+}
+
+.exercise-card .set-input-cell .set-input {
+    min-width: 0;
+    width: 100%;
+    box-sizing: border-box;
+}
+
+/* The headings' stand-in for the × keeps the ×'s width, so the headings
+   shrink exactly as the boxes under them do. */
+.exercise-card .set-header-row::after {
+    flex: 0 0 20px;
+}

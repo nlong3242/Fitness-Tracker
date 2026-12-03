@@ -353,7 +353,7 @@
 }
 
 /* ---------- Soft look ----------
-   As the live workout (pages/active-workout.css): no hard outlines. The
+   As the live workout (components/exercise-card.css): no hard outlines. The
    name box glows (pink while typing); Category, Unilateral and Type are
    capsules that light up pink; Logging, the muscles with Equipment, and
    Type are each a soft panel of rows, a row's choice in pink on its right

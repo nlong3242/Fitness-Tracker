@@ -1,0 +1,169 @@
+/* The exercises as pills under the live workout's title, and a finished
+   one's while editing it (views/activeWorkout.js, views/editSession.js):
+   slim capsules with a round number and the name's initials (BB). The
+   showing one glows pink, one with every set logged green. A tap jumps to
+   that exercise; a long press then a sideways drag reorders them
+   (mirrored into #exercise-cards, so each card's sets-N keeps working).
+
+   The rules for .exercise-pill on its own are the old square tabs' (kept
+   for what #exercise-pills .exercise-pill doesn't set); the capsules are
+   the #exercise-pills rules at the end. */
+#exercise-pills {
+    display: flex;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+    gap: 6px;
+    margin: 6px -16px 0;
+    padding: 2px 16px 10px;
+}
+
+#exercise-pills::-webkit-scrollbar {
+    display: none;
+}
+
+.exercise-pill {
+    flex-shrink: 0;
+    border-radius: 3px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    /* A swipe scrolls the row of pills sideways (or the page); a long press
+       then a move drags one (utils/dragDrop.js stops the scroll then). */
+    touch-action: pan-x pan-y;
+    /* The long press to drag must not select the number or pop iOS's callout. */
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+    transition: border-color 0.15s, background-color 0.15s, color 0.15s;
+    width: auto;
+    font-weight: normal;
+}
+
+.exercise-pill-name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.exercise-pill-count {
+    flex-shrink: 0;
+    color: var(--text-muted);
+}
+
+.exercise-pill-count:empty {
+    display: none;
+}
+
+/* A number box, the name, and on the showing one its count. */
+.exercise-pill,
+.exercise-pill:active {
+    height: 46px;
+    max-width: 200px;
+    gap: 8px;
+    padding: 0 12px 0 6px;
+    font-size: 0.9em;
+    color: var(--text-primary);
+    background: var(--surface);
+    border: 2px solid var(--frame);
+    box-shadow: 0 2px 0 var(--shadow-hard);
+}
+
+.exercise-pill-num {
+    flex-shrink: 0;
+    width: 28px;
+    height: 28px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    border: 2px solid var(--frame);
+    border-radius: 3px;
+    background: var(--surface);
+}
+
+.exercise-pill.active,
+.exercise-pill.active:active {
+    color: var(--text-primary);
+    background: var(--accent-pink-light);
+    border-color: var(--accent-pink-deep);
+    box-shadow: 0 2px 0 var(--accent-pink-deep);
+}
+
+.exercise-pill.active .exercise-pill-num {
+    border-color: var(--accent-pink-deep);
+}
+
+/* Every set logged. */
+.exercise-pill.done {
+    color: var(--text-primary);
+    border-color: var(--frame);
+}
+
+.exercise-pill.done .exercise-pill-num {
+    color: var(--action-text);
+    border-color: var(--action);
+}
+
+@media (hover: hover) {
+    .exercise-pill:hover:not(.active) {
+        transform: none;
+        background: var(--surface);
+        opacity: 0.85;
+    }
+}
+
+/* Initials on the pills (BB): no width cap or cut-off needed. */
+.exercise-pill {
+    max-width: none;
+}
+
+.exercise-pill .exercise-pill-name {
+    overflow: visible;
+    font-size: 1.15em;
+    letter-spacing: 0.04em;
+}
+
+/* The capsules: no hard outline, a soft ring; round numbers. */
+#exercise-pills .exercise-pill,
+#exercise-pills .exercise-pill:active {
+    height: 36px;
+    gap: 6px;
+    padding: 0 12px 0 5px;
+    font-size: 0.82em;
+    border: none;
+    border-radius: 999px;
+    background: var(--surface);
+    box-shadow: 0 0 0 1.5px var(--border), 0 3px 8px rgba(59, 39, 35, 0.08);
+}
+
+#exercise-pills .exercise-pill-num {
+    width: 26px;
+    height: 26px;
+    font-size: 0.9em;
+    border: none;
+    border-radius: 50%;
+    background: var(--surface-sunk);
+}
+
+#exercise-pills .exercise-pill.active,
+#exercise-pills .exercise-pill.active:active {
+    background: var(--accent-pink-light);
+    box-shadow: var(--glow-pink);
+}
+
+#exercise-pills .exercise-pill.active .exercise-pill-num {
+    background: var(--accent-pink-deep);
+    color: #fff;
+}
+
+#exercise-pills .exercise-pill.done {
+    box-shadow: var(--glow-green);
+}
+
+#exercise-pills .exercise-pill.done .exercise-pill-num {
+    background: var(--action);
+    color: #fff;
+}

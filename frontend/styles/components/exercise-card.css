@@ -1,0 +1,265 @@
+/* The exercise showing in the live workout, and a finished one's while
+   editing it (components/exerciseCard.js): on the page, not in a card. A
+   round number and the name (its category and equipment under it, and
+   ⋮ Replace / Remove at the right), then the sets in a soft panel with a
+   dashed + Add Set at its foot, and Notes in a panel of its own. The set
+   rows inside are components/exercise-card-sets.css.
+
+   The rules without .exercise-card in front (.exercise-card-num,
+   .exercise-sets-box, ...) are the old boxed look, kept for what the soft
+   panels further down don't set. */
+.exercise-card {
+    display: none;
+    color: var(--text-primary);
+    margin: 14px 0 12px;
+    padding: 0;
+    background: none;
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+}
+
+.exercise-card.active {
+    display: block;
+}
+
+.exercise-card h3 {
+    margin: 0 0 10px 0;
+    color: var(--text-primary);
+}
+
+.exercise-card-title {
+    cursor: pointer;
+    display: inline-block;
+}
+
+/* The number, the name, and the ⋮ at the right. */
+.exercise-card-head {
+    display: flex;
+    margin-bottom: 8px;
+    align-items: center;
+    gap: 10px;
+}
+
+.exercise-card-head .exercise-card-title {
+    min-width: 0;
+    margin: 0;
+    overflow-wrap: anywhere;
+    flex: none;
+    font-size: 1.2em;
+}
+
+/* "Last time: from Push, 3 Nov" under the name: the hints in the set rows
+   come from another workout, not this one. Pink box, like the library's
+   "Showing your Custom exercises only." (.custom-only-note). */
+.last-done-note {
+    margin: -4px 0 12px;
+    padding: 6px 10px;
+    background-color: var(--accent-pink-light);
+    border: 2px solid var(--accent-pink-shade);
+    border-radius: 3px;
+    color: var(--text-primary);
+    font-size: 1em;
+}
+
+.exercise-card-head .more-btn {
+    flex-shrink: 0;
+    margin-right: -8px;
+    margin-top: 0;
+}
+
+/* + Add Set and the Notes row: the panel's full width. (The summary's
+   Add Notes keeps the small shared style.) */
+.add-set-btn,
+.exercise-card .notes-toggle-btn {
+    display: block;
+    width: 100%;
+}
+
+@media (hover: hover) {
+    .exercise-card-title:hover {
+        color: var(--accent-pink-deep);
+    }
+}
+
+.exercise-card-name {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.exercise-card-sub {
+    font-size: 0.75em;
+    color: var(--text-muted);
+}
+
+.exercise-card-head .more-btn.plain {
+    margin-top: -6px;
+}
+
+/* + Add Set, dashed like Create Workout's + Add Exercise. */
+.add-set-btn,
+.add-set-btn:active {
+    min-height: 46px;
+    margin-top: 6px;
+    font-size: 0.95em;
+    background: transparent;
+    color: var(--accent-pink-deep);
+    border: 2px dashed var(--accent-pink-deep);
+    border-radius: 4px;
+    box-shadow: none;
+}
+
+@media (hover: hover) {
+    .add-set-btn:hover {
+        background: var(--accent-pink-deep);
+        color: white;
+    }
+}
+
+/* Notes: "Notes  Add a note  ›" as the panel's one row, or the note under
+   a Notes / Edit line. */
+.exercise-card .notes-toggle-btn,
+.exercise-card .notes-toggle-btn:active {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 0;
+    font-size: 1em;
+    text-align: left;
+    background: none;
+    border: none;
+    box-shadow: none;
+    color: var(--text-primary);
+    width: 100%;
+    min-height: 48px;
+}
+
+.notes-row-sub {
+    flex: 1;
+    font-size: 0.75em;
+    color: var(--text-muted);
+}
+
+.notes-row-chevron {
+    font-size: 1.3em;
+    color: var(--text-muted);
+}
+
+.exercise-card-num {
+    flex-shrink: 0;
+    width: 40px;
+    height: 40px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    font-size: 1.3em;
+    color: var(--text-primary);
+    background: var(--surface);
+    border: 2px solid var(--frame);
+    border-radius: 3px;
+    box-shadow: 0 2px 0 var(--shadow-hard);
+}
+
+.exercise-card .exercise-card-title {
+    font-size: 1.35em;
+}
+
+.exercise-sets-box,
+.exercise-card .notes-wrapper {
+    margin: 12px -8px 0;
+    background: var(--surface);
+    border: 2px solid var(--frame);
+    border-radius: 4px;
+    box-shadow: var(--panel-shadow);
+}
+
+.exercise-sets-box {
+    padding: 8px 12px 12px;
+}
+
+.exercise-sets-box .add-set-btn {
+    margin-top: 10px;
+}
+
+.exercise-card .notes-wrapper {
+    padding: 2px 12px;
+}
+
+.exercise-card .notes-box,
+.exercise-card .notes-box:hover {
+    position: relative;
+    margin: 0;
+    padding: 34px 0 12px;
+    font-size: 0.85em;
+    line-height: 1.45;
+    background: none;
+    border: none;
+}
+
+.exercise-card .notes-box::before,
+.exercise-card .notes-box::after {
+    position: absolute;
+    top: 10px;
+    line-height: 1.2;
+}
+
+.exercise-card .notes-box::before {
+    content: "Notes";
+    left: 0;
+    font-size: 1.18em;
+}
+
+.exercise-card .notes-box::after {
+    content: "Edit";
+    right: 0;
+    font-size: 0.8em;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--text-muted);
+}
+
+.exercise-card .notes-panel {
+    padding: 10px 0 12px;
+}
+
+/* The soft look: no hard outlines. The sets and Notes are soft rounded
+   panels (20px corners; 14px for what's inside them), on the same left
+   edge as the top, the pills and Prev / Next, 12px apart. */
+.exercise-card .exercise-card-head {
+    margin-bottom: 0;
+}
+
+.exercise-card .exercise-sets-box,
+.exercise-card .notes-wrapper {
+    margin: 12px 0 0;
+    border: none;
+    border-radius: 20px;
+    box-shadow: var(--panel-soft);
+}
+
+.exercise-card .exercise-sets-box {
+    padding: 6px 10px 12px;
+}
+
+.exercise-card .add-set-btn,
+.exercise-card .add-set-btn:active {
+    margin-top: 8px;
+    border-width: 1.5px;
+    border-radius: 14px;
+}
+
+/* The exercise's number by its name: a round badge, as the set numbers. */
+.exercise-card .exercise-card-num {
+    flex: 0 0 32px;
+    width: 32px;
+    height: 32px;
+    font-size: 1em;
+    border: none;
+    border-radius: 50%;
+    background: var(--surface);
+    box-shadow: 0 0 0 1.5px var(--border), 0 3px 8px rgba(59, 39, 35, 0.1);
+}

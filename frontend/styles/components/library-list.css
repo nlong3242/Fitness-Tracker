@@ -444,7 +444,7 @@
 
 /* ---------- Soft filters ----------
    The Filters sheet and the chips it leaves under the search, in the live
-   workout's soft look (pages/active-workout.css): no hard outlines, round
+   workout's soft look (components/exercise-card.css): no hard outlines, round
    capsules. A pick is light pink with a soft pink ring and glow. */
 .sheet.filter-sheet {
     border: none;

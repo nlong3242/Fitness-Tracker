@@ -1,0 +1,310 @@
+/* Home's Bodyweight and Steps tiles (views/home/weightTile.js,
+   views/home/stepsTile.js): two soft panels side by side at every width,
+   168px tall (a little shorter than square, so Home fits one screen).
+   Content that outgrows that makes the tile taller rather than cut off,
+   so keep each tile short.
+
+   The badges by the title (Logged, Done, ...). */
+.home-tile-badge.skipped {
+    background-color: var(--text-muted);
+    color: #ffffff;
+    border-color: var(--frame);
+}
+
+.home-tile-badge.planned {
+    border-color: var(--accent-pink-deep);
+}
+
+.home-tile-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin-bottom: 14px;
+}
+
+.home-tile {
+    min-height: 168px;
+    min-width: 0;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    background-color: var(--surface);
+    /* clear of the tan inner line on every side */
+    padding: 12px 14px;
+    color: var(--text-primary);
+}
+
+/* Title and badge share one line without crowding the edge. */
+.home-tile-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.home-tile-title {
+    font-size: 1.05em;
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.home-tile-badge {
+    flex-shrink: 0;
+    font-size: 0.66em;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    background-color: var(--surface-sunk);
+    color: var(--text-muted);
+    border: none;
+    border-radius: 999px;
+    padding: 2px 9px;
+}
+
+.home-tile-badge.logged {
+    background-color: var(--action);
+    color: var(--text-primary);
+    border-color: var(--frame);
+}
+
+.home-tile-body {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+}
+
+/* Both 12 pixels tall: 2px a pixel, so the scale and the shoe match. */
+.home-tile-icon {
+    flex: 0 0 auto;
+    height: 24px;
+    width: auto;
+}
+
+/* The number is what a glance is for: as big as "6,379 / 10k" still fits
+   beside the icon at 390px wide. A row, so while typing the box gives way
+   and "kg" stays inside the tile. */
+.home-tile-value {
+    display: flex;
+    align-items: baseline;
+    min-width: 0;
+    font-size: 1.6em;
+    line-height: 1;
+    white-space: nowrap;
+}
+
+.home-tile-unit {
+    flex: none;
+    white-space: pre;
+    font-size: 0.6em;
+    color: var(--text-muted);
+}
+
+/* The steps meter: a sunk rounded track with a rose fill. */
+.home-meter {
+    position: relative;
+    background-color: var(--input-bg);
+    height: 8px;
+    border: none;
+    border-radius: 999px;
+    overflow: hidden;
+    box-shadow: inset 0 0 0 1.5px var(--border);
+}
+
+.home-meter-fill {
+    height: 100%;
+    background-color: var(--accent-pink-shade);
+    border-radius: 999px;
+}
+
+.home-tile-trend {
+    font-size: 0.8em;
+    color: var(--text-muted);
+}
+
+.home-tile-trend.down {
+    color: var(--action-text);
+}
+
+/* Logging today's weight in the tile (weightTile.js wireWeightLogging):
+   the box sits where the number was, same size. 1.6em of 18px stays well
+   above the 16px that makes iOS zoom. */
+.home-weight-input {
+    flex: 0 1 3.2em;
+    width: 3.2em;
+    min-width: 0;
+    box-sizing: border-box;
+    padding: 2px 6px;
+    font-size: 1em;
+    line-height: 1;
+    color: var(--text-primary);
+    background-color: var(--input-bg);
+    border: none;
+    border-radius: 8px;
+    box-shadow: var(--glow-pink);
+}
+
+.home-weight-input:focus {
+    outline: none;
+}
+
+.home-weight-input::placeholder {
+    color: var(--text-muted);
+    opacity: 0.6;
+}
+
+/* Failed save: tap the line to try again. */
+.home-tile-error {
+    align-self: flex-start;
+    background: none;
+    border: none;
+    box-shadow: none;
+    padding: 0;
+    font-size: 0.8em;
+    color: var(--danger);
+    text-decoration: underline dotted;
+    text-underline-offset: 3px;
+}
+
+.home-tile-error:active {
+    transform: none;
+}
+
+/* A weight out of range (weightTile.js): the same red line, but just a note. */
+.home-tile-error.static {
+    text-decoration: none;
+}
+
+/* "Last logged 24th Oct" — replaces the badge once the weigh-in is 4+ days old. */
+.home-tile-note {
+    font-size: 0.8em;
+    color: var(--text-muted);
+}
+
+/* The tile's action (+ Log today, Connect Health): a footer under a thin
+   line, light rather than a block. A rounded pink ring, so it still reads
+   as something to tap; ✓ Save in green while typing. */
+.home-tile-btn,
+.home-tile-btn:active {
+    position: relative;
+    margin-top: auto;
+    width: 100%;
+    min-height: 34px;
+    padding: 4px 6px;
+    font-size: 0.95em;
+    color: var(--accent-pink-deep);
+    background: transparent;
+    transform: none;
+}
+
+.home-tile-btn::before {
+    content: "";
+    position: absolute;
+    left: -2px;
+    right: -2px;
+    top: -10px;
+    border-top: 2px dashed var(--border);
+}
+
+.home-tile-btn:active {
+    background-color: var(--accent-pink-light);
+}
+
+/* ✓ Save, while typing: green. */
+.home-tile-btn.save {
+    color: var(--action);
+    border-color: var(--action);
+}
+
+.home-tile-btn.save:active {
+    background-color: transparent;
+}
+
+@media (hover: hover) {
+    .home-tile-btn:hover {
+        background-color: var(--accent-pink-light);
+    }
+}
+
+@media (hover: hover) {
+    .home-tile-btn.save:hover {
+        background-color: transparent;
+        opacity: 0.8;
+    }
+}
+
+/* The current streak under the meter: the flame and the number, big
+   enough to read at a glance (the pixel font blurs when small). Rose with
+   a streak, sunk beige with none, like the Steps page's tiles. It sits at
+   the foot, so the tile keeps its height. */
+.home-steps-streak {
+    margin-top: auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    padding: 4px 8px;
+    background-color: var(--accent-pink-light);
+    border: none;
+    border-radius: 12px;
+    box-shadow: var(--ring-pink);
+}
+
+.home-steps-streak.none {
+    background-color: var(--surface-sunk);
+    border-color: var(--frame);
+    box-shadow: 0 0 0 1.5px var(--border);
+}
+
+.home-steps-streak-flame {
+    flex: 0 0 auto;
+    height: 27px;
+    width: auto;
+}
+
+.home-steps-streak-num {
+    font-size: 1.6em;
+    line-height: 1;
+    color: var(--text-primary);
+}
+
+/* No counts (stepsTile.js loadSteps): in a browser, before Apple Health is
+   connected, or nothing from it. The note or Connect Health sits at the
+   foot instead. */
+.home-steps-streak[hidden] {
+    display: none;
+}
+
+/* Empty until there are counts (stepsTile.js drawSteps sets its width). */
+#home-steps-fill {
+    width: 0;
+}
+
+#home-steps-note {
+    margin-top: auto;
+}
+
+#home-steps-streak:not([hidden]) + #home-steps-note {
+    margin-top: 0;
+}
+
+/* These come after the rules above, which they depend on: a planned
+   badge's colours over its border; the button's ring (pressed, it loses
+   ✓ Save's border colour); ✓ Save's green ring. */
+.home-tile-badge.planned {
+    background-color: var(--accent-pink-light);
+    color: var(--accent-pink-deep);
+}
+
+.home-tile-btn,
+.home-tile-btn:active {
+    border: none;
+    border-radius: 999px;
+    box-shadow: var(--ring-pink);
+}
+
+.home-tile-btn.save {
+    box-shadow: 0 0 0 1.5px var(--action);
+}

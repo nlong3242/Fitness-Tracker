@@ -88,7 +88,7 @@ public class ExerciseService {
     }
 
     public Exercise findById(Long id) {
-        Exercise exercise = usableExercise(id);
+        Exercise exercise = exerciseRepository.findUsable(id);
         notes.show(CurrentUser.id(), exercise);
         return exercise;
     }
@@ -140,8 +140,7 @@ public class ExerciseService {
     public void softDelete(Long id) {
         Long userId = CurrentUser.id();
         // 404 for another account's exercise, as for a missing one.
-        Exercise exercise = exerciseRepository.findUsable(id, userId)
-            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Exercise not found"));
+        Exercise exercise = exerciseRepository.findUsable(id);
         if (exercise.isBuiltIn()) {
             hidden.hide(userId, id);
             return;
@@ -152,7 +151,7 @@ public class ExerciseService {
 
     public Exercise updateNote(Long id, String content) {
         Long userId = CurrentUser.id();
-        Exercise exercise = usableExercise(id);
+        Exercise exercise = exerciseRepository.findUsable(id);
         String note = content == null || content.isEmpty() ? null : content;
         if (exercise.isBuiltIn()) {
             notes.set(userId, id, note);
@@ -170,7 +169,7 @@ public class ExerciseService {
     @Transactional
     public Exercise copyBuiltIn(Long id) {
         Long userId = CurrentUser.id();
-        Exercise original = usableExercise(id);
+        Exercise original = exerciseRepository.findUsable(id);
         if (!original.isBuiltIn()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Only built-in exercises are copied");
         }
@@ -229,10 +228,7 @@ public class ExerciseService {
 
     public Exercise linkToWorkout(Long workoutId, Long exerciseId) {
         Workout workout = ownedWorkout(workoutId);
-        Exercise exercise = usableExercise(exerciseId);
-        if (exercise.isDeleted()) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Exercise not found");
-        }
+        Exercise exercise = exerciseRepository.findUsableNotDeleted(exerciseId);
         Optional<WorkoutExercise> existing = workoutExerciseRepository.findByWorkout_IdAndExercise_Id(workoutId, exerciseId);
         if (existing.isPresent()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Exercise already in workout");
@@ -256,10 +252,7 @@ public class ExerciseService {
         ownedWorkout(workoutId);
         WorkoutExercise link = workoutExerciseRepository.findByWorkout_IdAndExercise_Id(workoutId, exerciseId)
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Exercise not in workout"));
-        Exercise replacement = usableExercise(replacementId);
-        if (replacement.isDeleted()) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Exercise not found");
-        }
+        Exercise replacement = exerciseRepository.findUsableNotDeleted(replacementId);
         if (workoutExerciseRepository.findByWorkout_IdAndExercise_Id(workoutId, replacementId).isPresent()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Exercise already in workout");
         }
@@ -291,18 +284,13 @@ public class ExerciseService {
 
     // Another account's workout or exercise is "not found", same as a missing one.
     private Workout ownedWorkout(Long workoutId) {
-        return workoutRepository.findByIdAndUserId(workoutId, CurrentUser.id())
-            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Workout not found"));
+        return workoutRepository.findOwned(workoutId);
     }
 
-    private Exercise usableExercise(Long exerciseId) {
-        return exerciseRepository.findUsable(exerciseId, CurrentUser.id())
-            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Exercise not found"));
-    }
 
     // Only Custom exercises change; a built-in one says so (the app offers a copy).
     private Exercise changeableExercise(Long exerciseId) {
-        Exercise exercise = usableExercise(exerciseId);
+        Exercise exercise = exerciseRepository.findUsable(exerciseId);
         if (exercise.isBuiltIn()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Built-in exercises can't be changed");
         }

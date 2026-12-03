@@ -8,7 +8,6 @@ import java.util.stream.Collectors;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
 
 import com.tsu2track.fitness_tracker.ApiFieldException;
 import com.tsu2track.fitness_tracker.RepeatDayClearedRepository;
@@ -22,7 +21,6 @@ import com.tsu2track.fitness_tracker.WorkoutRepeat;
 import com.tsu2track.fitness_tracker.WorkoutRepeatRepository;
 import com.tsu2track.fitness_tracker.WorkoutRepository;
 import com.tsu2track.fitness_tracker.dto.RepeatRequest;
-import com.tsu2track.fitness_tracker.security.CurrentUser;
 
 /* Setting, changing and stopping a workout's repeat rule. Changes only
    reach forward: the old rule ends the day before the new one starts (or
@@ -30,6 +28,11 @@ import com.tsu2track.fitness_tracker.security.CurrentUser;
    like weekly goals. "today" is the user's date, sent by the app. */
 @Service
 public class WorkoutRepeats {
+    // Rules are expanded day by day, so how far one is read is capped: the
+    // calendar's range (ScheduledWorkoutController) and Home's look ahead for
+    // the next plan (CalendarPlans; a rule plans at least once every 365 days).
+    public static final int MAX_EXPANSION_DAYS = 400;
+
     private final WorkoutRepeatRepository repeats;
     private final WorkoutRepository workouts;
     private final ScheduledWorkoutRepository scheduled;
@@ -120,7 +123,6 @@ public class WorkoutRepeats {
     }
 
     private Workout workout(Long workoutId) {
-        return workouts.findByIdAndUserId(workoutId, CurrentUser.id())
-            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Workout not found"));
+        return workouts.findOwned(workoutId);
     }
 }

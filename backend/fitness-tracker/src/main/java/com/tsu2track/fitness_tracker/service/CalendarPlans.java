@@ -29,7 +29,7 @@ public class CalendarPlans {
     // How far ahead Home looks for the next plan (a rule plans at least
     // once every 365 days). Always the limit, even with a saved plan further
     // out: rules are expanded day by day up to it (M13).
-    private static final int NEXT_LOOKAHEAD_DAYS = 400;
+    private static final int NEXT_LOOKAHEAD_DAYS = WorkoutRepeats.MAX_EXPANSION_DAYS;
 
     private final ScheduledWorkoutRepository scheduled;
     private final WorkoutRepeatRepository repeats;

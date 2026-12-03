@@ -8,7 +8,7 @@ import jakarta.validation.constraints.Min;
    one is needed. */
 public record SideRestRequest(
     Boolean on,
-    @Min(value = 15, message = "Rest time must be between 0:15 and 10:00.")
-    @Max(value = 600, message = "Rest time must be between 0:15 and 10:00.")
+    @Min(value = Limits.MIN_REST_SECONDS, message = Limits.REST_MESSAGE)
+    @Max(value = Limits.MAX_REST_SECONDS, message = Limits.REST_MESSAGE)
     Integer seconds
 ) {}

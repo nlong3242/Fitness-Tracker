@@ -21,6 +21,7 @@ import com.tsu2track.fitness_tracker.dto.CreateScheduledWorkoutRequest;
 import com.tsu2track.fitness_tracker.dto.UpdateScheduledWorkoutRequest;
 import com.tsu2track.fitness_tracker.security.CurrentUser;
 import com.tsu2track.fitness_tracker.service.CalendarPlans;
+import com.tsu2track.fitness_tracker.service.WorkoutRepeats;
 import com.tsu2track.fitness_tracker.validation.DateWindow;
 
 import jakarta.validation.Valid;
@@ -30,7 +31,7 @@ import jakarta.validation.Valid;
 public class ScheduledWorkoutController {
 
     // Repeat rules are expanded day by day, so a range is capped.
-    private static final long MAX_RANGE_DAYS = 400;
+    private static final long MAX_RANGE_DAYS = WorkoutRepeats.MAX_EXPANSION_DAYS;
 
     private final ScheduledWorkoutRepository scheduledWorkoutRepository;
     private final WorkoutRepository workoutRepository;

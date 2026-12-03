@@ -11,10 +11,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
 
 import com.tsu2track.fitness_tracker.Exercise;
 import com.tsu2track.fitness_tracker.ExerciseRepository;
@@ -92,8 +90,7 @@ public class ExerciseHistoryService {
 
     @Transactional(readOnly = true)
     public History history(Long exerciseId, int page, int size) {
-        Exercise exercise = exerciseRepository.findUsable(exerciseId, CurrentUser.id())
-            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Exercise not found"));
+        Exercise exercise = exerciseRepository.findUsable(exerciseId);
         LogType type = exercise.getLogType();
         List<ExerciseSet> sets = exerciseSetRepository.findFinishedSetsOldestFirst(exerciseId, CurrentUser.id());
 
@@ -160,12 +157,13 @@ public class ExerciseHistoryService {
 
     /* Each exercise's counted sets (as counts()) in the account's finished
        sessions. measure: what Best set compares first (higher wins);
-       then_by: what breaks a tie in it (lower wins). %s: an extra condition. */
+       then_by: what breaks a tie in it (lower wins). The %s: the one-rep
+       max (EPLEY_REPS), then an extra condition (countedSets). */
     private static final String COUNTED_SETS = """
         SELECT es.id, es.exercise_id, es.side, es.duration_seconds, e.log_type,
           s.date, s.id AS session_id,
           CASE e.log_type
-            WHEN 'WEIGHT_REPS' THEN es.weight * (1 + CAST(es.reps AS DOUBLE PRECISION) / 30)
+            WHEN 'WEIGHT_REPS' THEN %s
             WHEN 'REPS' THEN CAST(es.reps AS DOUBLE PRECISION)
             WHEN 'TIME' THEN CAST(es.duration_seconds AS DOUBLE PRECISION)
             WHEN 'DISTANCE_TIME' THEN CAST(COALESCE(es.distance_km, 0) AS DOUBLE PRECISION)
@@ -194,7 +192,7 @@ public class ExerciseHistoryService {
             ORDER BY c.measure DESC, c.then_by, c.date, c.session_id, c.id) AS n
           FROM (%s) c
         ) r WHERE r.n = 1
-        """.formatted(COUNTED_SETS.formatted(""));
+        """.formatted(countedSets(""));
 
     // Weight & distance only: the quickest set of each top group (one with
     // a time first). [id]
@@ -205,7 +203,7 @@ public class ExerciseHistoryService {
                      c.date, c.session_id, c.id) AS n
           FROM (%s) c
         ) r WHERE r.n = 1
-        """.formatted(COUNTED_SETS.formatted("AND e.log_type = 'WEIGHT_DISTANCE'"));
+        """.formatted(countedSets("AND e.log_type = 'WEIGHT_DISTANCE'"));
 
     @Transactional(readOnly = true)
     public LatestPr latestPr() {
@@ -351,8 +349,17 @@ public class ExerciseHistoryService {
         };
     }
 
+    // Epley's estimated one-rep max, weight × (1 + reps / 30): here and in
+    // the SQL (COUNTED_SETS), so Best set and the records agree.
+    static final int EPLEY_REPS = 30;
+
     private static double oneRepMax(Record r) {
-        return r.weight() * (1 + r.reps() / 30.0);
+        return r.weight() * (1 + r.reps() / (double) EPLEY_REPS);
+    }
+
+    private static String countedSets(String extraCondition) {
+        return COUNTED_SETS.formatted(
+            "es.weight * (1 + CAST(es.reps AS DOUBLE PRECISION) / " + EPLEY_REPS + ")", extraCondition);
     }
 
     // Seconds per km.

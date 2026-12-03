@@ -577,8 +577,7 @@ public class SessionService {
 
     private List<ExerciseSet> finishedSetsOf(Long exerciseId) {
         Long userId = CurrentUser.id();
-        exerciseRepository.findUsable(exerciseId, userId)
-            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Exercise not found"));
+        exerciseRepository.findUsable(exerciseId);
         return exerciseSetRepository.findFinishedSetsOldestFirst(exerciseId, userId);
     }
 
@@ -720,7 +719,7 @@ public class SessionService {
         finishedSession(sessionId);
         List<SessionExercise> current = sessionExerciseRepository.findBySession_IdOrderByPositionAsc(sessionId);
         int position = inSnapshot(current, exerciseId).getPosition();
-        Exercise replacement = usableExercise(replacementId);
+        Exercise replacement = exerciseRepository.findUsableNotDeleted(replacementId);
         for (SessionExercise entry : current) {
             if (entry.getExercise().getId().equals(replacementId)) {
                 throw new ResponseStatusException(HttpStatus.CONFLICT, replacement.getName() + " is already in this workout");
@@ -728,7 +727,7 @@ public class SessionService {
         }
         deleteFromSession(sessionId, exerciseId);
         // The bulk deletes clear what was loaded: fetch again to save.
-        sessionExerciseRepository.save(snapshotOf(ownedSession(sessionId), usableExercise(replacementId), position));
+        sessionExerciseRepository.save(snapshotOf(ownedSession(sessionId), exerciseRepository.findUsableNotDeleted(replacementId), position));
         return findSessionExercises(sessionId);
     }
 
@@ -754,11 +753,6 @@ public class SessionService {
         throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Exercise isn't in this workout");
     }
 
-    private Exercise usableExercise(Long exerciseId) {
-        return exerciseRepository.findUsable(exerciseId, CurrentUser.id())
-            .filter(e -> !e.isDeleted())
-            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Exercise not found"));
-    }
 
     public Optional<SessionController.SessionTotals> findPreviousTotals(Long workoutId, Long sessionId) {
         ownedWorkout(workoutId);
@@ -848,8 +842,7 @@ public class SessionService {
     // 404 for a session that isn't the account's, or an exercise it can't use.
     public ExerciseSet createSet(Long sessionId, Long exerciseId, CreateSetRequest req) {
         Session session = ownedSession(sessionId);
-        Exercise exercise = exerciseRepository.findUsable(exerciseId, CurrentUser.id())
-            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Exercise not found"));
+        Exercise exercise = exerciseRepository.findUsable(exerciseId);
         /* A finished workout can be edited (editing history), but only
            its own exercises, as they were logged: the finish snapshot's
            type and sidedness, not the exercise's current ones. A whole
@@ -937,8 +930,7 @@ public class SessionService {
 
     // Another account's workout or session is "not found", same as a missing one.
     private Workout ownedWorkout(Long workoutId) {
-        return workoutRepository.findByIdAndUserId(workoutId, CurrentUser.id())
-            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Workout not found"));
+        return workoutRepository.findOwned(workoutId);
     }
 
     private Session ownedSession(Long sessionId) {

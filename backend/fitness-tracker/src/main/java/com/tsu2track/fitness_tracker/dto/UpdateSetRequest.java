@@ -9,9 +9,9 @@ import jakarta.validation.constraints.PositiveOrZero;
 // As CreateSetRequest: the set's LogType decides which numbers it needs.
 // Every number is replaced, so a RIR left out is cleared.
 public record UpdateSetRequest(
-    @PositiveOrZero @DecimalMax("2000") Double weight,
-    @Min(1) @Max(9999) Integer reps,
-    @Min(1) @Max(59999) Integer durationSeconds,
-    @Positive @DecimalMax("1000") Double distanceKm,
-    @Min(0) @Max(10) Integer rir
+    @PositiveOrZero @DecimalMax(Limits.MAX_WEIGHT_KG) Double weight,
+    @Min(1) @Max(Limits.MAX_REPS) Integer reps,
+    @Min(1) @Max(Limits.MAX_DURATION_SECONDS) Integer durationSeconds,
+    @Positive @DecimalMax(Limits.MAX_DISTANCE_KM) Double distanceKm,
+    @Min(0) @Max(Limits.MAX_RIR) Integer rir
 ) {}

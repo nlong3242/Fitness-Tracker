@@ -8,10 +8,8 @@ import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
 
 import com.tsu2track.fitness_tracker.RepeatDayClearedRepository;
 import com.tsu2track.fitness_tracker.Session;
@@ -65,8 +63,7 @@ public class WorkoutService {
     @Transactional
     public WorkoutController.WorkoutSummary setType(Long id, WorkoutType type) {
         Long userId = CurrentUser.id();
-        Workout workout = workoutRepository.findByIdAndUserId(id, userId)
-            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Workout not found"));
+        Workout workout = workoutRepository.findOwned(id);
         workout.setType(type);
         Workout saved = workoutRepository.save(workout);
         LocalDate lastDone = sessionRepository.findFirstByUserIdAndWorkout_IdAndFinishedTrueOrderByDateDescIdDesc(userId, id)
@@ -76,8 +73,7 @@ public class WorkoutService {
 
     @Transactional
     public void delete(Long id) {
-        Workout workout = workoutRepository.findByIdAndUserId(id, CurrentUser.id())
-            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Workout not found"));
+        Workout workout = workoutRepository.findOwned(id);
         // Explicitly, not only by cascade: a Workout already loaded before its
         // rules were added wouldn't know about them.
         workoutRepeatRepository.deleteAll(workoutRepeatRepository.findByWorkout_IdOrderByStartDateAsc(id));

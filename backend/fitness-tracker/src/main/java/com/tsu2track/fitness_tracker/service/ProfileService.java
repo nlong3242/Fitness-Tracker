@@ -7,6 +7,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.function.Consumer;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -79,19 +80,13 @@ public class ProfileService {
     // app asks for one before anything else).
     @Transactional
     public UserProfile saveRestSeconds(int seconds) {
-        UserProfile profile = existing();
-        profile.setRestSeconds(seconds);
-        profile.setUpdatedAt(LocalDateTime.now(clock));
-        return profileRepository.save(profile);
+        return update(profile -> profile.setRestSeconds(seconds));
     }
 
     // Show the live workout's stopwatch or not, from Settings.
     @Transactional
     public UserProfile saveShowWorkoutTimer(boolean show) {
-        UserProfile profile = existing();
-        profile.setShowWorkoutTimer(show);
-        profile.setUpdatedAt(LocalDateTime.now(clock));
-        return profileRepository.save(profile);
+        return update(profile -> profile.setShowWorkoutTimer(show));
     }
 
     /* The daily step goal, from the Steps page, counting from `from` (the
@@ -104,16 +99,15 @@ public class ProfileService {
         if (steps % STEP_GOAL_INCREMENT != 0) {
             throw new ApiFieldException(HttpStatus.BAD_REQUEST, "steps", StepGoalRequest.MESSAGE);
         }
-        UserProfile profile = existing();
-        Long userId = profile.getUserId();
-        stepGoalChanges.deleteLaterThan(userId, from);
-        StepGoalChange change = stepGoalChanges.findByUserIdAndFromDate(userId, from)
-            .orElseGet(() -> new StepGoalChange(from, steps));
-        change.setSteps(steps);
-        stepGoalChanges.save(change);
-        profile.setStepGoal(steps);
-        profile.setUpdatedAt(LocalDateTime.now(clock));
-        return profileRepository.save(profile);
+        return update(profile -> {
+            Long userId = profile.getUserId();
+            stepGoalChanges.deleteLaterThan(userId, from);
+            StepGoalChange change = stepGoalChanges.findByUserIdAndFromDate(userId, from)
+                .orElseGet(() -> new StepGoalChange(from, steps));
+            change.setSteps(steps);
+            stepGoalChanges.save(change);
+            profile.setStepGoal(steps);
+        });
     }
 
     // The step goal's changes, oldest first; none = 10,000 throughout.
@@ -122,18 +116,22 @@ public class ProfileService {
     }
 
     public UserProfile saveRestTimerOn(boolean on) {
-        UserProfile profile = existing();
-        profile.setRestTimerOn(on);
-        profile.setUpdatedAt(LocalDateTime.now(clock));
-        return profileRepository.save(profile);
+        return update(profile -> profile.setRestTimerOn(on));
     }
 
     // The one-side rest's switch and/or length, from Settings.
     @Transactional
     public UserProfile saveSideRest(Boolean on, Integer seconds) {
+        return update(profile -> {
+            if (on != null) profile.setSideRestOn(on);
+            if (seconds != null) profile.setSideRestSeconds(seconds);
+        });
+    }
+
+    // One setting changed on the existing profile, its time stamped, saved.
+    private UserProfile update(Consumer<UserProfile> change) {
         UserProfile profile = existing();
-        if (on != null) profile.setSideRestOn(on);
-        if (seconds != null) profile.setSideRestSeconds(seconds);
+        change.accept(profile);
         profile.setUpdatedAt(LocalDateTime.now(clock));
         return profileRepository.save(profile);
     }

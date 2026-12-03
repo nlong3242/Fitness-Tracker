@@ -6,6 +6,10 @@ import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
+
+import com.tsu2track.fitness_tracker.security.CurrentUser;
 
 public interface ExerciseRepository extends JpaRepository<Exercise, Long> {
     List<Exercise> findByUserIdAndDeletedFalseOrderByNameAsc(Long userId);
@@ -21,4 +25,19 @@ public interface ExerciseRepository extends JpaRepository<Exercise, Long> {
     // exercises and the built-in ones. Changing one needs findByIdAndUserId.
     @Query("SELECT e FROM Exercise e WHERE e.id = :id AND (e.userId = :userId OR e.builtIn = true)")
     Optional<Exercise> findUsable(@Param("id") Long id, @Param("userId") Long userId);
+
+    // An exercise the logged-in account can use, deleted ones included (their
+    // history still shows). Another account's is a 404 "Exercise not found",
+    // same as a missing one.
+    default Exercise findUsable(Long id) {
+        return findUsable(id, CurrentUser.id())
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Exercise not found"));
+    }
+
+    // The same, but a deleted one is "not found" too: for adding or logging.
+    default Exercise findUsableNotDeleted(Long id) {
+        return findUsable(id, CurrentUser.id())
+            .filter(e -> !e.isDeleted())
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Exercise not found"));
+    }
 }

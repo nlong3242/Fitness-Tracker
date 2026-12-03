@@ -1,3 +1,5 @@
+import { formatShortDate } from "../utils/format.js";
+import { daysBetween } from "../utils/dates.js";
 /* A line chart over dates, as HTML: a head line, the chart, then the first
    and last date. Used by the bodyweight page and an exercise's History tab.
    Each line gets one square on its latest point (one on every point ran
@@ -42,20 +44,7 @@ export function lineChartHtml({ head, lines, fromIso, toIso, minSpan, label }) {
             ${drawn.map(d => d.line).join("")}
             ${drawn.map(d => d.mark).join("")}
         </svg>
-        <div class="chart-axis"><span>${shortDate(fromIso)}</span><span>${shortDate(toIso)}</span></div>
+        <div class="chart-axis"><span>${formatShortDate(fromIso)}</span><span>${formatShortDate(toIso)}</span></div>
     `;
 }
 
-function daysBetween(fromIso, toIso) {
-    const [fy, fm, fd] = fromIso.split("-").map(Number);
-    const [ty, tm, td] = toIso.split("-").map(Number);
-    return Math.round((Date.UTC(ty, tm - 1, td) - Date.UTC(fy, fm - 1, fd)) / 86400000);
-}
-
-// "25 Oct", with the year added when it isn't this year.
-function shortDate(iso) {
-    const [y, m, d] = iso.split("-").map(Number);
-    const opts = { day: "numeric", month: "short" };
-    if (y !== new Date().getFullYear()) opts.year = "numeric";
-    return new Date(y, m - 1, d).toLocaleDateString("en-GB", opts);
-}

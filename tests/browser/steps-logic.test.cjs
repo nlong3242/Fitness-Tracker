@@ -120,7 +120,7 @@ run({ prefix: "stepslogic", workoutName: "Steps Logic", exercises: 1 }, "#/home"
             for (let i = -13; i <= 7; i++) list.push({ date: S.addDays(sunday, i), steps: i <= 0 ? 7000 : 9000 });
             return {
                 changes,
-                monday: S.mondayOf(sunday), next: S.addDays(sunday, 1), back: S.addDays(S.addDays(sunday, 1), -1),
+                monday: S.mondayIsoOf(sunday), next: S.addDays(sunday, 1), back: S.addDays(S.addDays(sunday, 1), -1),
                 weeks: S.weeklyAverages(list)
             };
         }, sunday);

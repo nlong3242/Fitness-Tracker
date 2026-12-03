@@ -1,5 +1,6 @@
 import { API_BASE } from "./config.js";
 import { getToken, clearAccountStorage, clearAccountAndReload } from "./auth.js";
+import { todayIso } from "./utils/dates.js";
 
 // Called when the server says the login is missing, revoked or expired
 // (main.js shows the login page). The request still fails with ApiError.
@@ -351,7 +352,7 @@ export function fetchSessionsPage(workoutId, page, size) {
    it's done here, whatever the server's timezone; the server uses its own
    date if this one is more than a day out. */
 export async function createSession(workoutId, startedAt, planId) {
-    const body = { date: new Date().toLocaleDateString("en-CA") };
+    const body = { date: todayIso() };
     if (startedAt) body.startedAt = new Date(startedAt).toISOString();
     if (planId != null) body.scheduledWorkoutId = planId;
     const response = await request("POST", `/workouts/${workoutId}/sessions`, body);

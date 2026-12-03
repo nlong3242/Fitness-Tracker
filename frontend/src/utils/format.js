@@ -57,6 +57,14 @@ export function formatShortDate(yyyyMmDd) {
         : { day: "numeric", month: "short", year: "numeric" });
 }
 
+// "Tue 17 Nov", with the year added when it isn't this year.
+export function formatDayDate(yyyyMmDd) {
+    const [y, m, d] = yyyyMmDd.split("-").map(Number);
+    const opts = { weekday: "short", day: "numeric", month: "short" };
+    if (y !== new Date().getFullYear()) opts.year = "numeric";
+    return new Date(y, m - 1, d).toLocaleDateString("en-GB", opts).replace(",", "");
+}
+
 export function formatSessionDate(yyyyMmDd) {
     const [y, m, d] = yyyyMmDd.split("-").map(Number);
     return new Date(y, m - 1, d).toLocaleDateString("en-GB", {

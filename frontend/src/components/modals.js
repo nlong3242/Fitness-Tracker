@@ -3,6 +3,7 @@ import { attachLongPressDrag } from "../utils/dragDrop.js";
 import { renderExerciseHistory } from "./exerciseHistory.js";
 import { exerciseOverviewHtml } from "./exerciseOverview.js";
 import { bodyWeightInRange, BODY_WEIGHT_RANGE_MESSAGE } from "../config.js";
+import { addDays } from "../utils/dates.js";
 
 export function showConfirmModal(message, confirmLabel) {
     return new Promise(function(resolve) {
@@ -200,8 +201,7 @@ export function showWeighInModal(options) {
         } else {
             dateInput.max = todayIso;
             // Yesterday by default: today is usually logged from the home tile.
-            const [y, m, d] = todayIso.split("-").map(Number);
-            dateInput.value = new Date(y, m - 1, d - 1).toLocaleDateString("en-CA");
+            dateInput.value = addDays(todayIso, -1);
         }
 
         function chosenDate() { return entry ? entry.date : dateInput.value; }

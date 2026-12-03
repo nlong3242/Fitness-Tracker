@@ -1,8 +1,9 @@
 import { fetchExerciseHistory } from "../api.js";
 import { findWorkout } from "../state.js";
 import { logTypeLabel } from "../config.js";
-import { escapeHtml, formatDuration, formatMetres } from "../utils/format.js";
+import { escapeHtml, formatDuration, formatMetres, formatDayDate } from "../utils/format.js";
 import { lineChartHtml } from "./lineChart.js";
+import { todayIso, addDays } from "../utils/dates.js";
 
 /* An exercise's trend chart, PRs and past sessions, rendered into `container`. Used by
    the History tab of the exercise popup in a live workout (and the
@@ -113,7 +114,7 @@ function showTrend(container, trend) {
     for (const btn of container.querySelectorAll(".exh-range")) {
         btn.classList.toggle("selected", btn.dataset.range === trendRange);
     }
-    const today = new Date().toLocaleDateString("en-CA");
+    const today = todayIso();
     const days = RANGES.find(r => r.key === trendRange).days;
     const points = trend.points;   // oldest first
     const dates = ps => new Set(ps.map(p => p.date)).size;
@@ -163,11 +164,6 @@ const METRICS = {
     KG: { label: "Heaviest", format: v => `${kg(v)} kg`, minSpan: 5 },
 };
 
-function addDays(iso, n) {
-    const [y, m, d] = iso.split("-").map(Number);
-    return new Date(y, m - 1, d + n).toLocaleDateString("en-CA");
-}
-
 /* The PR cards, for the exercise's type now (records.logType; older
    sessions logged another way don't count). Weight & reps: Heaviest weight
    and Best set. Reps: Most reps. Time: Longest time. Distance & time:
@@ -210,21 +206,21 @@ function bestFormat(records) {
     let best;
     if (type === "WEIGHT_REPS") {
         best = { label: "Best set", value: r => `${kg(r.weight)}${unit("kg")} × ${r.reps}`,
-                 sub: r => `≈ ${Math.round(r.weight * (1 + r.reps / 30))} kg max · ${shortDate(r.date)}` };
+                 sub: r => `≈ ${Math.round(r.weight * (1 + r.reps / 30))} kg max · ${formatDayDate(r.date)}` };
     } else if (type === "WEIGHT_DISTANCE") {
         best = { label: "Best set", value: r => `${kg(r.weight)}${unit("kg")} × ${formatMetres(r.distanceKm)}${unit("m")}`,
-                 sub: r => `${r.durationSeconds != null ? formatDuration(r.durationSeconds) + " · " : ""}${shortDate(r.date)}` };
+                 sub: r => `${r.durationSeconds != null ? formatDuration(r.durationSeconds) + " · " : ""}${formatDayDate(r.date)}` };
     } else if (type === "WEIGHT_TIME") {
         best = { label: "Best set", value: r => r.weight > 0 ? `${kg(r.weight)}${unit("kg")} × ${formatDuration(r.durationSeconds)}`
                      : formatDuration(r.durationSeconds),
-                 sub: r => shortDate(r.date) };
+                 sub: r => formatDayDate(r.date) };
     } else if (type === "REPS") {
-        best = { label: "Most reps", value: r => `${r.reps}${unit("reps")}`, sub: r => shortDate(r.date) };
+        best = { label: "Most reps", value: r => `${r.reps}${unit("reps")}`, sub: r => formatDayDate(r.date) };
     } else if (type === "DISTANCE_TIME" && [records.bestSet, records.bestLeft, records.bestRight].some(r => r && r.distanceKm != null)) {
         best = { label: "Longest distance", value: r => r.distanceKm != null ? `${kg(r.distanceKm)}${unit("km")}` : formatDuration(r.durationSeconds),
-                 sub: r => `${r.distanceKm != null ? formatDuration(r.durationSeconds) + " · " : ""}${shortDate(r.date)}` };
+                 sub: r => `${r.distanceKm != null ? formatDuration(r.durationSeconds) + " · " : ""}${formatDayDate(r.date)}` };
     } else {
-        best = { label: "Longest time", value: r => formatDuration(r.durationSeconds), sub: r => shortDate(r.date) };
+        best = { label: "Longest time", value: r => formatDuration(r.durationSeconds), sub: r => formatDayDate(r.date) };
     }
     return best;
 }
@@ -234,7 +230,7 @@ function recordCardsHtml(records, best, card, unit) {
     // Heaviest weight leads with the weight alone; its reps stay as small
     // print so 87.5 × 1 and 87.5 × 9 can still be told apart.
     const h = records.heaviest;
-    if (h) cards.push(card("Heaviest weight", `${kg(h.weight)}${unit("kg")}`, `× ${h.reps} · ${shortDate(h.date)}`));
+    if (h) cards.push(card("Heaviest weight", `${kg(h.weight)}${unit("kg")}`, `× ${h.reps} · ${formatDayDate(h.date)}`));
 
     const sides = [["L", records.bestLeft], ["R", records.bestRight]].filter(([, r]) => r);
     let wide = "";
@@ -262,7 +258,7 @@ function recordCardsHtml(records, best, card, unit) {
     // Least time per km, e.g. "5:13 /km".
     const p = records.fastestPace;
     if (p) cards.push(card("Fastest pace", `${formatDuration(Math.round(p.durationSeconds / p.distanceKm))}${unit("/km")}`,
-        `${kg(p.distanceKm)} km · ${shortDate(p.date)}`));
+        `${kg(p.distanceKm)} km · ${formatDayDate(p.date)}`));
 
     if (cards.length === 0 && !wide) return "";
     // A lone card takes the full width, unless a wide card follows (then it
@@ -275,7 +271,7 @@ function recordCardsHtml(records, best, card, unit) {
    were logged another way than the newer one above (or, with none above
    yet, than the exercise is now). */
 function dividerHtml(logType, above) {
-    const when = above.date ? shortDate(above.date) : `the switch to ${logTypeLabel(above.logType)}`;
+    const when = above.date ? formatDayDate(above.date) : `the switch to ${logTypeLabel(above.logType)}`;
     return `<div class="exh-divider"><span>Logged as ${logTypeLabel(logType)} before ${when}</span></div>`;
 }
 
@@ -319,7 +315,7 @@ function sessionHtml(s, index) {
     return `
         <div class="exh-session${index === null ? "" : ` exh-session-open" data-index="${index}" role="button" tabindex="0`}">
             <div class="exh-session-head">
-                <span class="exh-session-date">${shortDate(s.date)}</span>
+                <span class="exh-session-date">${formatDayDate(s.date)}</span>
                 <span class="exh-session-workout">${escapeHtml(workout ? workout.name : "Workout")}</span>
             </div>
             ${rows}
@@ -331,11 +327,3 @@ function kg(n) {
     return String(Math.round(n * 100) / 100);
 }
 
-// "Tue 20 Oct", with the year added when it isn't this year.
-function shortDate(iso) {
-    const [y, m, d] = iso.split("-").map(Number);
-    const date = new Date(y, m - 1, d);
-    const opts = { weekday: "short", day: "numeric", month: "short" };
-    if (y !== new Date().getFullYear()) opts.year = "numeric";
-    return date.toLocaleDateString("en-GB", opts).replace(",", "");
-}

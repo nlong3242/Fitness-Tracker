@@ -10,6 +10,7 @@ import {
     dailySteps, goalOn, streaks, weekSoFar, rangeSummary, weeklyAverages, loadStepGoals, setStepGoal,
     healthAvailable, stepsAsked, askForSteps
 } from "../utils/steps.js";
+import { isoOf, dateOf, addDays, mondayIsoOf } from "../utils/dates.js";
 
 /* Steps — opened from the Steps tile on Home or the Steps row in Settings.
    Every count is read on the phone from Apple Health (utils/steps.js) and
@@ -167,7 +168,7 @@ function currentTab() {
    data.note says why ("browser", "connect", "failed"). */
 async function load() {
     const request = ++loadRequest;
-    const today = localIso(new Date());
+    const today = isoOf(new Date());
     const goalsP = loadStepGoals().catch(() => []);
     let days = null, note = null;
     if (!healthAvailable()) note = "browser";
@@ -349,7 +350,7 @@ function drawRange() {
     }
     const r = RANGES.find(x => x.key === range);
     // Days: the last N. Weeks: Monday weeks, this one (so far) last.
-    const start = r.days ? addDays(today, -(r.days - 1)) : addDays(mondayOf(today), -(r.weeks - 1) * 7);
+    const start = r.days ? addDays(today, -(r.days - 1)) : addDays(mondayIsoOf(today), -(r.weeks - 1) * 7);
     const shown = days.filter(d => d.date >= start);
     const sum = rangeSummary(shown, goals);
     const goal = goalOn(today, goals);
@@ -358,14 +359,14 @@ function drawRange() {
     if (r.days) {
         bars = shown.map(d => ({ value: d.steps, hit: d.steps >= goalOn(d.date, goals), current: d.date === today }));
         labels = r.days === 7
-            ? shown.map((d, i) => ({ at: i, text: "MTWTFSS"[(parse(d.date).getDay() + 6) % 7] }))
+            ? shown.map((d, i) => ({ at: i, text: "MTWTFSS"[(dateOf(d.date).getDay() + 6) % 7] }))
             : [0, 10, 20].map(i => ({ at: i, text: shortDate(shown[i].date) })).concat({ at: shown.length - 1, text: "Today" });
     } else {
         const weeks = weeklyAverages(shown);
         bars = weeks.map(w => ({
             value: w.average,
             hit: w.average >= goalOn(w.weekStart, goals),
-            current: w.weekStart === mondayOf(today)
+            current: w.weekStart === mondayIsoOf(today)
         }));
         labels = monthLabels(weeks.map(w => w.weekStart), r.weeks > 20 ? 8 : 3);
     }
@@ -403,7 +404,7 @@ function monthLabels(weekStarts, gap) {
         if (out.length && i - out[out.length - 1].at < gap) return;
         // The first week belongs to the month it ends in when that's next.
         const end = addDays(iso, 6);
-        const text = MONTHS[parse(i === 0 && end.slice(0, 7) !== month ? end : iso).getMonth()];
+        const text = MONTHS[dateOf(i === 0 && end.slice(0, 7) !== month ? end : iso).getMonth()];
         out.push({ at: i, text });
     });
     return out;
@@ -459,7 +460,7 @@ function openGoalSheet() {
                 saving = true;
                 save.disabled = true;
                 status.textContent = "";
-                const today = localIso(new Date());
+                const today = isoOf(new Date());
                 try {
                     // Saved, and put in the goals Home and Settings share.
                     const profile = await setStepGoal(value, today);
@@ -501,40 +502,20 @@ function shortCount(n) {
     return `${(n / 1000).toFixed(1).replace(/\.0$/, "")}k`;
 }
 
-function localIso(d) {
-    return d.toLocaleDateString("en-CA"); // YYYY-MM-DD in local time
-}
-
-function parse(iso) {
-    const [y, m, d] = iso.split("-").map(Number);
-    return new Date(y, m - 1, d);
-}
-
-function addDays(iso, n) {
-    const d = parse(iso);
-    d.setDate(d.getDate() + n);
-    return localIso(d);
-}
-
-function mondayOf(iso) {
-    const d = parse(iso);
-    return addDays(iso, -((d.getDay() + 6) % 7));
-}
-
 // "Sat 28 Nov"
 function rowDate(iso) {
-    const d = parse(iso);
+    const d = dateOf(iso);
     return `${d.toLocaleDateString("en-GB", { weekday: "short" })} ${d.getDate()} ${MONTHS[d.getMonth()]}`;
 }
 
 // "Saturday 28 November"
 function longDate(iso) {
-    return parse(iso).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
+    return dateOf(iso).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
 }
 
 // "1 Nov"
 function shortDate(iso) {
-    const d = parse(iso);
+    const d = dateOf(iso);
     return `${d.getDate()} ${MONTHS[d.getMonth()]}`;
 }
 
@@ -542,5 +523,5 @@ function shortDate(iso) {
 function monthName(iso, today) {
     const opts = { month: "long" };
     if (iso.slice(0, 4) !== today.slice(0, 4)) opts.year = "numeric";
-    return parse(iso).toLocaleDateString("en-GB", opts);
+    return dateOf(iso).toLocaleDateString("en-GB", opts);
 }

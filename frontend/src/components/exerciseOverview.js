@@ -1,7 +1,8 @@
 import { fetchExerciseHistory, fetchExerciseHistoryCount } from "../api.js";
 import { logTypeLabel } from "../config.js";
-import { escapeHtml, formatCategoryLabel } from "../utils/format.js";
+import { escapeHtml, formatCategoryLabel, formatShortDate } from "../utils/format.js";
 import { bestSetSummary } from "./exerciseHistory.js";
+import { todayIso, addDays, dateOf } from "../utils/dates.js";
 
 /* An exercise's Overview, read-only. On the exercise page (views/
    exercisePage.js) it starts with three tiles about you (opts.stats,
@@ -89,30 +90,20 @@ export async function fillOverviewStats(root, exerciseId) {
         for (const k of ["best", "last", "done"]) set(k, "–", "");
         return;
     }
-    set("best", best ? best.value : "–", best ? (best.side ? `${best.side} · ` : "") + dayMonth(best.date) : "No sets yet");
+    set("best", best ? best.value : "–", best ? (best.side ? `${best.side} · ` : "") + formatShortDate(best.date) : "No sets yet");
     const last = history.sessions[0];
-    set("last", last ? weekday(last.date) : "Never", last ? dayMonth(last.date) : "");
+    set("last", last ? weekday(last.date) : "Never", last ? formatShortDate(last.date) : "");
     set("done", String(count.sessions), count.sessions === 1 ? "time" : "times");
 }
 
 // "Today", "Yesterday", or "Sat".
 function weekday(iso) {
-    const today = new Date().toLocaleDateString("en-CA");
-    const d = new Date(today + "T00:00");
-    d.setDate(d.getDate() - 1);
+    const today = todayIso();
     if (iso === today) return "Today";
-    if (iso === d.toLocaleDateString("en-CA")) return "Yesterday";
-    const [y, m, day] = iso.split("-").map(Number);
-    return new Date(y, m - 1, day).toLocaleDateString("en-GB", { weekday: "short" });
+    if (iso === addDays(today, -1)) return "Yesterday";
+    return dateOf(iso).toLocaleDateString("en-GB", { weekday: "short" });
 }
 
-// "22 Nov", with the year when it isn't this one.
-function dayMonth(iso) {
-    const [y, m, d] = iso.split("-").map(Number);
-    const opts = { day: "numeric", month: "short" };
-    if (y !== new Date().getFullYear()) opts.year = "numeric";
-    return new Date(y, m - 1, d).toLocaleDateString("en-GB", opts);
-}
 
 /* "Time after your current workout" under Logged as while a change waits
    for the open workout to end. */

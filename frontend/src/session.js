@@ -3,6 +3,7 @@ import { showChoiceModal } from "./components/modals.js";
 import { createSession, deleteSession, ApiError, assertGone } from "./api.js";
 import { syncFocus } from "./utils/focus.js";
 import { remindIdle } from "./utils/reminders.js";
+import { todayIso } from "./utils/dates.js";
 
 /* "Started" workout: opened with Start but nothing logged yet, so no
    server session exists (sessions are created lazily on the first set).
@@ -11,10 +12,6 @@ import { remindIdle } from "./utils/reminders.js";
    It also keeps startedAt, when Start was tapped: the stopwatch counts
    from it, and the session gets it when the first set creates it. */
 const STARTED_KEY = "fitness.startedWorkout";
-
-function localToday() {
-    return new Date().toLocaleDateString("en-CA"); // YYYY-MM-DD, local time
-}
 
 /* startedAt: keep this time (an emptied session going back to "started");
    otherwise reopening the same started workout today keeps its time, and
@@ -26,7 +23,7 @@ export function markWorkoutStarted(workoutId, startedAt, planId) {
     const same = started && started.workoutId === workoutId;
     if (!startedAt) startedAt = same && started.startedAt ? started.startedAt : Date.now();
     if (planId === undefined) planId = same && started.planId != null ? started.planId : null;
-    startedInMemory = { workoutId, startedOn: localToday(), startedAt, planId };
+    startedInMemory = { workoutId, startedOn: todayIso(), startedAt, planId };
     try {
         localStorage.setItem(STARTED_KEY, JSON.stringify(startedInMemory));
     } catch (e) { /* storage unavailable: the bar just won't survive a reload */ }
@@ -46,7 +43,7 @@ function readStarted() {
     if (!started) {
         try { started = JSON.parse(localStorage.getItem(STARTED_KEY)); } catch (e) { started = null; }
     }
-    if (!started || started.startedOn !== localToday()) {
+    if (!started || started.startedOn !== todayIso()) {
         if (started) clearStartedWorkout();
         return null;
     }

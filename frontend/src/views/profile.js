@@ -3,6 +3,7 @@ import { setRoute } from "../router.js";
 import { fetchProfile, saveProfile } from "../api.js";
 import { state } from "../state.js";
 import { renderSettingsPage } from "./settings.js";
+import { isoOf, thisMondayIso } from "../utils/dates.js";
 
 /* The profile form: renderProfilePage(), edit it any time from Settings.
    Only the name is required; the rest can stay blank. A new account fills
@@ -63,7 +64,7 @@ function formHtml(saveLabel) {
 const MIN_AGE = 16;
 export const TOO_YOUNG = "You must be 16 or older to use Tsu2Track.";
 export function youngestBirth(today) {
-    return localIso(new Date(today.getFullYear() - MIN_AGE, today.getMonth(), today.getDate()));
+    return isoOf(new Date(today.getFullYear() - MIN_AGE, today.getMonth(), today.getDate()));
 }
 
 export function birthText(iso) {
@@ -74,16 +75,6 @@ export function birthText(iso) {
     if (now.getMonth() + 1 < m || (now.getMonth() + 1 === m && now.getDate() < d)) age--;
     const date = new Date(y, m - 1, d).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
     return age >= 0 ? `${date} · ${age}` : date;
-}
-
-export function localIso(date) {
-    return date.toLocaleDateString("en-CA"); // YYYY-MM-DD, local time
-}
-
-// This week's Monday (Monday-start weeks, like Home and the calendar).
-export function thisMonday() {
-    const now = new Date();
-    return new Date(now.getFullYear(), now.getMonth(), now.getDate() - (now.getDay() + 6) % 7);
 }
 
 // Fills the form from `profile` (or leaves it blank) and saves on submit;
@@ -104,7 +95,7 @@ function wireForm(profile, onSaved) {
     const oldest = new Date(today.getFullYear() - 120, today.getMonth(), today.getDate());
     // The picker stops at 16 years ago.
     birth.max = youngestBirth(today);
-    birth.min = localIso(oldest);
+    birth.min = isoOf(oldest);
 
     // Weekly goal: type it, or step it with − / +. − from 1 empties it (no
     // goal); + from empty starts at 1. Anything typed that isn't a number
@@ -151,7 +142,7 @@ function wireForm(profile, onSaved) {
     // What to tell the user, top to bottom; the server checks the same.
     function problem() {
         if (!name.value.trim()) return "Name is required.";
-        if (birth.value && birth.value >= localIso(today)) return "Date of birth must be in the past.";
+        if (birth.value && birth.value >= isoOf(today)) return "Date of birth must be in the past.";
         if (birth.value && birth.value > birth.max) return TOO_YOUNG;
         if (birth.value && birth.value < birth.min) return "Date of birth is too far in the past.";
         const h = height.value.trim();
@@ -180,7 +171,7 @@ function wireForm(profile, onSaved) {
                 birthDate: birth.value || null,
                 heightCm: height.value.trim() ? Number(height.value.trim()) : null,
                 weeklyGoal: goalNumber(),
-            }, localIso(thisMonday()));
+            }, thisMondayIso());
             if (!result.ok) {
                 const first = result.data && result.data.errors && result.data.errors[0];
                 showError(first && first.message ? first.message : "Something went wrong. Please try again.");

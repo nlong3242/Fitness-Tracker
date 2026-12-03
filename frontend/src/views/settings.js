@@ -20,6 +20,7 @@ import { healthAvailable, stepsAsked, recentSteps, loadStepGoals, currentStepGoa
 import { escapeHtml } from "../utils/format.js";
 import { alignPinnedHead } from "../utils/pageStrip.js";
 import { policyContent } from "./login.js";
+import { todayIso, daysBetween } from "../utils/dates.js";
 
 /* Settings — opened from the gear on Home: a card with who's logged in,
    then rows in sections, each with a line saying what's set:
@@ -140,7 +141,7 @@ function timersSummary() {
 /* "72.4 kg · 2 days ago" under Bodyweight: as last read this session at
    once, then the server's. */
 async function showBodyweightSummary() {
-    const today = new Date().toLocaleDateString("en-CA");
+    const today = todayIso();
     const draw = function(summary) {
         const sub = document.getElementById("settings-bodyweight-btn-sub");
         if (!sub || !summary) return;
@@ -176,7 +177,7 @@ async function showStepsSummary() {
 }
 
 function daysAgoText(iso, today) {
-    const days = Math.round((new Date(today) - new Date(iso)) / 86400000);
+    const days = daysBetween(iso, today);
     return days === 0 ? "today" : days === 1 ? "yesterday" : `${days} days ago`;
 }
 

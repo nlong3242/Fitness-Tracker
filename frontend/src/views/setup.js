@@ -2,11 +2,12 @@ import { saveProfile } from "../api.js";
 import { state } from "../state.js";
 import { ICON, stepHtml } from "./login.js";
 import { escapeHtml } from "../utils/format.js";
-import { birthText, localIso, thisMonday, MAX_GOAL, youngestBirth, TOO_YOUNG } from "./profile.js";
+import { birthText, MAX_GOAL, youngestBirth, TOO_YOUNG } from "./profile.js";
 import { renderHomePage } from "./home.js";
 import { renderCreateWorkoutPage } from "./workouts.js";
 import { setActiveTab } from "../components/bottomNav.js";
 import { showPermissionsIntro } from "./permissions.js";
+import { isoOf, thisMondayIso } from "../utils/dates.js";
 
 /* Sign-up steps 3–5 and Done, for an account with no profile yet: right
    after Create account (the app restarts logged in), or any later start
@@ -92,7 +93,7 @@ export function showSetupSteps() {
         const today = new Date();
         // The picker stops at 16 years ago (profile.js MIN_AGE).
         birth.max = youngestBirth(today);
-        birth.min = localIso(new Date(today.getFullYear() - 120, today.getMonth(), today.getDate()));
+        birth.min = isoOf(new Date(today.getFullYear() - 120, today.getMonth(), today.getDate()));
         birth.value = draft.birth;
         height.value = draft.height;
         const showBirth = () => { birthShown.innerHTML = birth.value ? birthText(birth.value) : ""; };
@@ -104,7 +105,7 @@ export function showSetupSteps() {
 
         // What to fix, in order; the server checks the same (profile.js).
         function problem() {
-            if (draft.birth && draft.birth >= localIso(today)) return "Date of birth must be in the past.";
+            if (draft.birth && draft.birth >= isoOf(today)) return "Date of birth must be in the past.";
             if (draft.birth && draft.birth > birth.max) return TOO_YOUNG;
             if (draft.birth && draft.birth < birth.min) return "Date of birth is too far in the past.";
             const h = draft.height;
@@ -122,7 +123,7 @@ export function showSetupSteps() {
                     birthDate: withAbout && draft.birth ? draft.birth : null,
                     heightCm: withAbout && draft.height ? Number(draft.height) : null,
                     weeklyGoal: draft.goal
-                }, localIso(thisMonday()));
+                }, thisMondayIso());
                 if (!result.ok) {
                     const first = result.data && result.data.errors && result.data.errors[0];
                     showError(first && first.message ? first.message : "Something went wrong. Please try again.");

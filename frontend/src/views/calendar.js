@@ -24,6 +24,7 @@ import {
 } from "../api.js";
 import { state, findWorkout } from "../state.js";
 import { setRoute } from "../router.js";
+import { dateOf, isoOf } from "../utils/dates.js";
 
 /* state.workouts is loaded once at startup; exerciseCount goes stale
    whenever the user links or unlinks an exercise elsewhere. Refresh
@@ -66,7 +67,7 @@ export async function renderCalendarPage() {
         const today = new Date();
         viewYear = today.getFullYear();
         viewMonth = today.getMonth();
-        selectedIso = isoDate(today);
+        selectedIso = isoOf(today);
     }
     if (dayComing) return;
     refreshWorkouts();
@@ -102,7 +103,7 @@ async function renderMonth() {
     onDayPage = false;
     setRoute(`#/calendar/${viewYear}-${String(viewMonth + 1).padStart(2, "0")}`);
     const container = document.getElementById("app-content");
-    const todayIso = isoDate(new Date());
+    const todayIso = isoOf(new Date());
     const days = buildMonthGrid(viewYear, viewMonth);
     const monthLabel = new Date(viewYear, viewMonth, 1)
         .toLocaleDateString("en-US", { month: "long", year: "numeric" });
@@ -160,7 +161,7 @@ async function renderMonth() {
         const t = new Date();
         viewYear = t.getFullYear();
         viewMonth = t.getMonth();
-        selectedIso = isoDate(t);
+        selectedIso = isoOf(t);
         renderMonth();
     };
 
@@ -207,7 +208,7 @@ async function renderAgenda(iso) {
         el.innerHTML = `<p class="calendar-hint">Tap a day to see its plans.</p>`;
         return;
     }
-    const todayIso = isoDate(new Date());
+    const todayIso = isoOf(new Date());
     const day = dateOf(iso);
     const label = day.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
     el.innerHTML = `
@@ -220,7 +221,7 @@ async function renderAgenda(iso) {
 }
 
 function mountSchedulesIntoGrid(container, schedules) {
-    const todayIso = isoDate(new Date());
+    const todayIso = isoOf(new Date());
     const byDate = new Map();
     for (const s of schedules) {
         if (!byDate.has(s.date)) byDate.set(s.date, []);
@@ -275,7 +276,7 @@ function buildMonthGrid(year, month) {
         const d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i);
         days.push({
             date: d,
-            iso: isoDate(d),
+            iso: isoOf(d),
             inMonth: d.getMonth() === month
         });
     }
@@ -295,18 +296,6 @@ function renderCellShell(day, todayIso) {
     `;
 }
 
-function dateOf(iso) {
-    const [y, m, d] = iso.split("-").map(Number);
-    return new Date(y, m - 1, d);
-}
-
-function isoDate(d) {
-    const y = d.getFullYear();
-    const m = String(d.getMonth() + 1).padStart(2, "0");
-    const day = String(d.getDate()).padStart(2, "0");
-    return `${y}-${m}-${day}`;
-}
-
 function workoutNameById(workoutId) {
     const w = state.workouts.find(function(w) { return w.id === workoutId; });
     return w ? w.name : "(unknown workout)";
@@ -322,7 +311,7 @@ async function renderDayDetail(iso) {
     onDayPage = true;
     setRoute(`#/calendar/${iso}`);
     const container = document.getElementById("app-content");
-    const todayIso = isoDate(new Date());
+    const todayIso = isoOf(new Date());
     const isToday = iso === todayIso;
     const isPast = iso < todayIso;
     const day = dateOf(iso);
@@ -361,7 +350,7 @@ async function renderDayDetail(iso) {
 /* A day's plans into #day-schedules, by status: Planned, Done, Skipped,
    a card of rows each. current(): still the page that asked. */
 async function fillSchedules(iso, current) {
-    const todayIso = isoDate(new Date());
+    const todayIso = isoOf(new Date());
     let schedules;
     try {
         [schedules] = await Promise.all([fetchSchedulesByDate(iso), workoutsFresh]);
@@ -574,7 +563,7 @@ function openWorkoutDetailFromSchedule(schedule, dayIso) {
 }
 
 function startFromSchedule(schedule, dayIso, btn) {
-    if (dayIso > isoDate(new Date())) return; // a later day: Start is greyed out (renderScheduleRow)
+    if (dayIso > isoOf(new Date())) return; // a later day: Start is greyed out (renderScheduleRow)
     if (!findWorkout(schedule.workoutId)) {
         showErrorBanner("Couldn't find this workout — it may have been deleted.");
         return;
@@ -661,7 +650,7 @@ async function deleteScheduleAction(schedule, dayIso) {
 }
 
 async function rescheduleSchedule(schedule) {
-    const todayIso = isoDate(new Date());
+    const todayIso = isoOf(new Date());
     const result = await showRescheduleModal({
         currentIso: schedule.date,
         todayIso: todayIso,

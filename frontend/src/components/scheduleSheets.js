@@ -1,6 +1,7 @@
 import { escapeHtml, lastDoneText } from "../utils/format.js";
 import { WEEKDAY_NAMES, firstRepeatDay, repeatLabel } from "../utils/repeat.js";
 import { openSheet } from "./filterSheet.js";
+import { dateOf, addDays } from "../utils/dates.js";
 
 /* The schedule sheets (styles/components/schedule-sheet.css): up from the
    bottom like Filters (filterSheet.js openSheet), closed with a drag down,
@@ -21,23 +22,6 @@ const STRIP_DAYS = 14;
 const CALENDAR_ICON = `<svg class="sch-more-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
     stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/>
     <path d="M3 10h18"/><path d="M8 3v4"/><path d="M16 3v4"/></svg>`;
-
-function dateOf(iso) {
-    const [y, m, d] = iso.split("-").map(Number);
-    return new Date(y, m - 1, d);
-}
-
-function isoOf(date) {
-    const m = String(date.getMonth() + 1).padStart(2, "0");
-    const d = String(date.getDate()).padStart(2, "0");
-    return `${date.getFullYear()}-${m}-${d}`;
-}
-
-function addDays(iso, n) {
-    const d = dateOf(iso);
-    d.setDate(d.getDate() + n);
-    return isoOf(d);
-}
 
 // "Thu 3 Dec"
 function dayText(iso) {

@@ -13,11 +13,12 @@ import { viewSessionSummary, sessionSummaryRoute } from "./summary.js";
 import { getWorkoutStartedAt } from "../session.js";
 import { renderExercisePage } from "./exercisePage.js";
 import { viewWorkout } from "./workoutDetail.js";
-import { formatDuration, formatMetres, escapeHtml } from "../utils/format.js";
+import { formatDuration, formatMetres, escapeHtml, formatDayDate } from "../utils/format.js";
 import { pixelArt } from "../utils/pixelArt.js";
 import { setRoute } from "../router.js";
 import { bodyWeightInRange, BODY_WEIGHT_RANGE_SHORT } from "../config.js";
 import { healthAvailable, stepsAsked, askForSteps, recentSteps, loadStepGoals, currentStepGoal } from "../utils/steps.js";
+import { isoOf, todayIso, addDays, daysBetween, mondayIsoOf, thisMondayIso } from "../utils/dates.js";
 
 // The ▶ on a Start button (components/big-buttons.css .play-glyph).
 const PLAY = `<svg class="play-glyph" viewBox="0 0 10 12" aria-hidden="true"><path d="M0 0v12l10-6z"/></svg>`;
@@ -252,14 +253,14 @@ export function renderHomePage(opts) {
     renderWeek();
     scrollToWeek(week.start, "instant");
     // A kept day in another week: fetch that week's days.
-    if (week.start !== thisMonday()) goToWeek(week.start, selected);
+    if (week.start !== thisMondayIso()) goToWeek(week.start, selected);
     wireWeightLogging();
     wireStepsTile();
     /* Filled at once with what was last loaded this session, if nothing has
        changed since (api.js keeps answers until a change is sent), then
        refreshed: no "–" on every card each time Home is opened. */
-    const today = localIso(new Date());
-    const knownStats = keptOverview(thisMonday(), today);
+    const today = todayIso();
+    const knownStats = keptOverview(thisMondayIso(), today);
     if (knownStats) showStats(knownStats);
     const knownWeight = keptBodyWeightSummary(today);
     if (knownWeight) showBodyWeight(knownWeight);
@@ -314,7 +315,7 @@ document.addEventListener("visibilitychange", function() {
     hiddenAt = null;
     const input = document.getElementById("home-weight-input");
     if (input && !input.hidden) return;
-    if (localIso(new Date()) !== shownOn) renderHomePage();
+    if (todayIso() !== shownOn) renderHomePage();
     else if (awayFor >= REFRESH_AFTER_MS) refreshHome();
 });
 
@@ -323,7 +324,7 @@ function refreshHome() {
     loadBodyWeight();
     loadSteps();
     // Another week on screen: its days too (this week's come with the stats).
-    if (week.start !== thisMonday()) {
+    if (week.start !== thisMondayIso()) {
         const start = week.start;
         const request = ++weekRequest;
         fetchWeek(start).then(function(days) {
@@ -338,8 +339,8 @@ function refreshHome() {
    keeps): Home then opens filled rather than with a "–" on every card.
    Called after Finish, while the summary is on screen, and after a weigh-in. */
 export function warmHome() {
-    const today = localIso(new Date());
-    fetchOverview(thisMonday(), today).catch(function() { /* Home loads it */ });
+    const today = todayIso();
+    fetchOverview(thisMondayIso(), today).catch(function() { /* Home loads it */ });
     fetchBodyWeightSummary(today).catch(function() { /* Home loads it */ });
 }
 
@@ -354,7 +355,7 @@ const DAY_KEY = "fitness.homeDay";
 
 function rememberDay() {
     try {
-        sessionStorage.setItem(DAY_KEY, JSON.stringify({ day: selected, on: localIso(new Date()) }));
+        sessionStorage.setItem(DAY_KEY, JSON.stringify({ day: selected, on: todayIso() }));
     } catch (e) { /* private mode etc.: Back just starts on today */ }
 }
 
@@ -362,26 +363,22 @@ function rememberDay() {
 function rememberedDay() {
     try {
         const kept = JSON.parse(sessionStorage.getItem(DAY_KEY));
-        if (kept && kept.on === localIso(new Date()) && /^\d{4}-\d{2}-\d{2}$/.test(kept.day)) return kept.day;
+        if (kept && kept.on === todayIso() && /^\d{4}-\d{2}-\d{2}$/.test(kept.day)) return kept.day;
     } catch (e) { /* nothing kept */ }
     return null;
 }
 
 // day: the day to select (null: today), its week shown.
 function resetWeek(day) {
-    shownOn = localIso(new Date());
-    selected = day || localIso(new Date());
-    const [y, m, d] = selected.split("-").map(Number);
-    week = { start: localIso(mondayOf(new Date(y, m - 1, d))), days: null };
+    shownOn = todayIso();
+    selected = day || todayIso();
+    week = { start: mondayIsoOf(selected), days: null };
     thisWeekDays = null;
     weekStreak = null;
     overview = null;
     overviewFailed = false;
 }
 
-function thisMonday() {
-    return localIso(mondayOf(new Date()));
-}
 
 /* The strip: a run of days, Monday first, that scrolls freely and comes
    to rest on a day. Seven fill the width. It starts four weeks either
@@ -400,7 +397,7 @@ function wireWeek() {
         if (day) pickDay(day.dataset.date);
     };
     document.getElementById("home-today-btn").onclick = function() {
-        pickDay(localIso(new Date()), "smooth");
+        pickDay(todayIso(), "smooth");
     };
     let restTimer = null;
     daysEl.addEventListener("scroll", function() {
@@ -414,7 +411,7 @@ function wireWeek() {
    or "instant"): its week brought into view, Monday at the left. Picking
    a day on screen leaves the strip where it is. */
 function pickDay(day, scroll) {
-    const start = mondayIso(day);
+    const start = mondayIsoOf(day);
     if (start !== week.start) {
         goToWeek(start, day, scroll);
         return;
@@ -424,14 +421,10 @@ function pickDay(day, scroll) {
     if (scroll) scrollToWeek(start, scroll);
 }
 
-function mondayIso(day) {
-    const [y, m, d] = day.split("-").map(Number);
-    return localIso(mondayOf(new Date(y, m - 1, d)));
-}
 
 async function goToWeek(start, day, scroll) {
     // Already here if it was shown or fetched ahead this session.
-    week = { start, days: start === thisMonday() ? thisWeekDays : keptWeek(start) || null };
+    week = { start, days: start === thisMondayIso() ? thisWeekDays : keptWeek(start) || null };
     selected = day;
     renderWeek();
     if (scroll) scrollToWeek(start, scroll);
@@ -447,7 +440,7 @@ async function goToWeek(start, day, scroll) {
         return;   // the boxes stay plain; picking again or Today can try again
     }
     if (request !== weekRequest || week.start !== start || !document.getElementById("home-days")) return;
-    if (start === thisMonday()) thisWeekDays = days;
+    if (start === thisMondayIso()) thisWeekDays = days;
     week.days = days;
     renderWeek();
     loadAround(start);
@@ -458,7 +451,7 @@ async function goToWeek(start, day, scroll) {
 const loadingWeeks = new Set();
 function loadWeeks(starts) {
     for (const other of starts) {
-        if (other === thisMonday() || loadingWeeks.has(other) || keptWeek(other)) continue;
+        if (other === thisMondayIso() || loadingWeeks.has(other) || keptWeek(other)) continue;
         loadingWeeks.add(other);
         fetchWeek(other).then(function() { renderStrip(); })
             .catch(function() { /* fetched when picked */ })
@@ -490,8 +483,8 @@ function dayStep(daysEl) {
 
 function renderWeek() {
     if (!renderStrip()) return;
-    const today = localIso(new Date());
-    document.getElementById("home-sel-date").textContent = dayHeading(selected);
+    const today = todayIso();
+    document.getElementById("home-sel-date").textContent = formatDayDate(selected);
     document.getElementById("home-today-btn").classList.toggle("here", selected === today);
     rememberDay();
     renderWeekFoot();
@@ -538,7 +531,7 @@ function growStrip() {
 // added: weeks put in at the start, so the days on screen stay put.
 function drawDays(daysEl, added) {
     const left = daysEl.scrollLeft;
-    const today = localIso(new Date());
+    const today = todayIso();
     let html = "";
     for (let w = 0; w < stripWeeks; w++) {
         const start = addDays(stripFrom, 7 * w);
@@ -559,7 +552,7 @@ function scrollToWeek(start, behavior) {
 // A week's days if they're in already, or null.
 function daysOf(start) {
     if (start === week.start) return week.days;
-    return (start === thisMonday() ? thisWeekDays : keptWeek(start)) || null;
+    return (start === thisMondayIso() ? thisWeekDays : keptWeek(start)) || null;
 }
 
 /* One week's seven days; the picked day's week's are .in-week (the week
@@ -595,7 +588,7 @@ function renderWeekFoot() {
     const foot = document.getElementById("home-week-foot");
     if (!week.days) { foot.innerHTML = ""; return; }
     const n = week.days.reduce(function(sum, day) { return sum + day.sessions.length; }, 0);
-    const isThisWeek = week.start === thisMonday();
+    const isThisWeek = week.start === thisMondayIso();
     const goal = isThisWeek && state.profile && state.profile.weeklyGoal;
     const count = goal ? `${n} / ${goal} ${goal === 1 ? "session" : "sessions"}` : `${n} ${n === 1 ? "session" : "sessions"}`;
     let html = `<span><b>${count}</b> done ${isThisWeek ? "this" : "that"} week</span>`;
@@ -654,7 +647,7 @@ function wireWeightLogging() {
         // the refreshed summary once this saves.
         document.getElementById("home-weight-trend").hidden = true;
         try {
-            await logBodyWeight(localIso(new Date()), kg);
+            await logBodyWeight(todayIso(), kg);
         } catch (e) {
             errorBtn.hidden = false;
             return;
@@ -718,7 +711,7 @@ function wireWeightLogging() {
 async function loadBodyWeight() {
     let summary;
     try {
-        summary = await fetchBodyWeightSummary(localIso(new Date()));
+        summary = await fetchBodyWeightSummary(todayIso());
     } catch (e) {
         return;
     }
@@ -746,7 +739,7 @@ function showBodyWeight(summary) {
     }
     valueEl.textContent = latest.weightKg.toFixed(1);
 
-    const days = daysBetween(latest.date, localIso(new Date()));
+    const days = daysBetween(latest.date, todayIso());
     if (days === 0) {
         badge.textContent = "Today";
         badge.classList.add("logged");
@@ -771,10 +764,10 @@ function showBodyWeight(summary) {
 /* Fills the stat cards. Leaves the "–" placeholders if the request fails or
    the user has already navigated away (the cards are no longer in the DOM). */
 async function loadStats() {
-    const today = localIso(new Date());
+    const today = todayIso();
     let data;
     try {
-        data = await fetchOverview(localIso(mondayOf(new Date())), today);
+        data = await fetchOverview(thisMondayIso(), today);
     } catch (e) {
         // Offline or the server's down: keep what's shown (a refresh keeps
         // its data); on a first load, let today's card start something.
@@ -795,9 +788,9 @@ function showStats(data) {
     weekStreak = overview.weekStreak;
     thisWeekDays = overview.weekDays || null;
     // This week on screen takes the fresh days (a refresh may bring new ones).
-    if (week.start === thisMonday()) week.days = thisWeekDays;
+    if (week.start === thisMondayIso()) week.days = thisWeekDays;
     renderWeek();
-    loadAround(thisMonday());
+    loadAround(thisMondayIso());
 
     showLatestPr(overview.latestPr || null);
     showLastSession(overview.lastSession, overview.lastSessionSets || 0);
@@ -821,10 +814,10 @@ function showLatestPr(pr) {
         const one = prText(side, pr.logType);
         return pr.sides.length > 1 || side.side ? `${side.side === "LEFT" ? "L" : "R"} ${one}` : one;
     }).join(" · ");
-    document.getElementById("home-pr-label").textContent = `Latest PR · ${dayHeading(pr.date)}`;
+    document.getElementById("home-pr-label").textContent = `Latest PR · ${formatDayDate(pr.date)}`;
     document.getElementById("home-pr-value").innerHTML =
         `<span class="home-row-name">${escapeHtml(pr.exerciseName)}</span><span class="home-row-nums"> · ${sides}</span>`;
-    row.setAttribute("aria-label", `Latest PR, ${dayHeading(pr.date)}: ${pr.exerciseName}, ${sides}. Open its history`);
+    row.setAttribute("aria-label", `Latest PR, ${formatDayDate(pr.date)}: ${pr.exerciseName}, ${sides}. Open its history`);
     setRow(row, true, function() { openPrHistory(pr.exerciseId); });
 }
 
@@ -875,9 +868,9 @@ function showLastSession(last, sets) {
         return;
     }
     const name = workoutName(last.workoutId);
-    value.innerHTML = `<span class="home-row-name">${escapeHtml(name)}</span><span class="home-row-nums"> · ${dayHeading(last.date)}</span>`;
+    value.innerHTML = `<span class="home-row-name">${escapeHtml(name)}</span><span class="home-row-nums"> · ${formatDayDate(last.date)}</span>`;
     stats.textContent = setCount(sets) + (last.durationSeconds ? ` · ${duration(last.durationSeconds)}` : "");
-    row.setAttribute("aria-label", `Last session: ${name}, ${dayHeading(last.date)}, ${stats.textContent}. Open its summary`);
+    row.setAttribute("aria-label", `Last session: ${name}, ${formatDayDate(last.date)}, ${stats.textContent}. Open its summary`);
     setRow(row, true, function() {
         viewSessionSummary(last.workoutId, last.id, last.date, backToHome,
             `${sessionSummaryRoute(last.workoutId, last.id, last.date)}&back=home`);
@@ -909,7 +902,7 @@ function setRow(row, opens, onOpen) {
 function renderDayCard() {
     const el = document.getElementById("home-day-card");
     if (!el) return;
-    const today = localIso(new Date());
+    const today = todayIso();
     const isToday = selected === today;
     const info = week.days ? week.days[daysBetween(week.start, selected)] : null;
     const sessions = info ? info.sessions : [];
@@ -925,7 +918,7 @@ function renderDayCard() {
     } else if (!info) {
         // Still loading: nothing to say yet, and Start waits (today may have
         // a plan to link it to). Failed: today can still start something.
-        c = { name: "–", sub: "", foot: isToday ? startAnyButton(!overviewFailed && week.start === thisMonday()) : "" };
+        c = { name: "–", sub: "", foot: isToday ? startAnyButton(!overviewFailed && week.start === thisMondayIso()) : "" };
     } else if (isToday && plans.length) {
         c = todayPlanCard(plans, sessions, today);
     } else if (sessions.length === 1) {
@@ -949,7 +942,7 @@ function renderDayCard() {
         const next = overview && overview.nextPlanned;
         const upcoming = next && next.date > today;
         c = { name: "Nothing planned today",
-            sub: upcoming ? `Next up: <b>${escapeHtml(workoutName(next.workoutId))}</b> · ${dayHeading(next.date)}`
+            sub: upcoming ? `Next up: <b>${escapeHtml(workoutName(next.workoutId))}</b> · ${formatDayDate(next.date)}`
                 : "Pick a workout, or plan one in the calendar",
             foot: startAnyButton() };
     } else if (plans.length) {
@@ -1009,7 +1002,7 @@ function todayPlanCard(plans, sessions, today) {
         sub = `<button type="button" class="home-card-done" data-action="summary" ${sessionData(last)}>${CHECK}<span>${escapeHtml(last.workoutName)} done earlier · ${setCount(last.sets)}</span> <span class="home-chevron">&#8250;</span></button>` + more;
     } else {
         const lastDone = next && overview.nextLastDone;
-        sub = exerciseCount(workoutId) + (lastDone ? ` · last done ${dayHeading(lastDone)}` : "") + more;
+        sub = exerciseCount(workoutId) + (lastDone ? ` · last done ${formatDayDate(lastDone)}` : "") + more;
     }
     const canStart = workout && workout.exerciseCount > 0;
     return { badge: "Planned", badgeClass: "planned", name, sub, opens: workoutId,
@@ -1047,7 +1040,7 @@ function wireDayCard() {
         if (action === "calendar") navigateToCalendarDay(selected);
         if (action === "resume") resumeLiveWorkout({ button: btn });
         if (action === "start") {
-            const today = localIso(new Date());
+            const today = todayIso();
             const next = overview && overview.nextPlanned;
             const schedule = next && next.date === today && String(next.workoutId) === btn.dataset.workout ? next : null;
             startWorkout(Number(btn.dataset.workout), {
@@ -1083,7 +1076,7 @@ async function showLiveDetails(live) {
         return;
     }
     const now = document.getElementById("home-card-sub");
-    if (!now || state.currentSessionId !== sessionId || selected !== localIso(new Date())) return;
+    if (!now || state.currentSessionId !== sessionId || selected !== todayIso()) return;
     now.textContent = (sets.length ? `${setCount(sets.length)} logged` : "Nothing logged yet") + started;
 }
 
@@ -1269,19 +1262,6 @@ function shortCount(n) {
     return n >= 1000 && n % 1000 === 0 ? `${n / 1000}k` : n.toLocaleString("en-NZ");
 }
 
-// Monday-start weeks, matching the calendar view.
-function mondayOf(d) {
-    const monday = new Date(d.getFullYear(), d.getMonth(), d.getDate());
-    monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7));
-    return monday;
-}
-
-// Whole calendar days from one YYYY-MM-DD to another.
-function daysBetween(fromIso, toIso) {
-    const [fy, fm, fd] = fromIso.split("-").map(Number);
-    const [ty, tm, td] = toIso.split("-").map(Number);
-    return Math.round((Date.UTC(ty, tm - 1, td) - Date.UTC(fy, fm - 1, fd)) / 86400000);
-}
 
 // "24th Oct", with the year added when it isn't this year ("24th Oct 2025").
 function ordinalDate(yyyyMmDd) {
@@ -1292,13 +1272,6 @@ function ordinalDate(yyyyMmDd) {
     return `${d}${suffix} ${month}` + (y !== new Date().getFullYear() ? ` ${y}` : "");
 }
 
-// "Tue 17 Nov", with the year added when it isn't this year.
-function dayHeading(yyyyMmDd) {
-    const [y, m, d] = yyyyMmDd.split("-").map(Number);
-    const opts = { weekday: "short", day: "numeric", month: "short" };
-    if (y !== new Date().getFullYear()) opts.year = "numeric";
-    return new Date(y, m - 1, d).toLocaleDateString("en-GB", opts).replace(",", "");
-}
 
 // "Tuesday 17 November", for screen readers.
 function longDate(yyyyMmDd) {
@@ -1306,12 +1279,3 @@ function longDate(yyyyMmDd) {
     return new Date(y, m - 1, d).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
 }
 
-// The YYYY-MM-DD n days after (before, if negative) another.
-function addDays(yyyyMmDd, n) {
-    const [y, m, d] = yyyyMmDd.split("-").map(Number);
-    return localIso(new Date(y, m - 1, d + n));
-}
-
-function localIso(d) {
-    return d.toLocaleDateString("en-CA"); // YYYY-MM-DD in local time
-}

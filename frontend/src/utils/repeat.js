@@ -1,3 +1,4 @@
+import { isoOf } from "./dates.js";
 /* A workout's repeating plan: weekly on some days (weekdays: bit 0 = Monday ...
    bit 6 = Sunday) or every N days from startDate. */
 
@@ -7,11 +8,6 @@ function localDate(iso) {
     return new Date(`${iso}T12:00:00`);
 }
 
-function localIso(d) {
-    const m = String(d.getMonth() + 1).padStart(2, "0");
-    const day = String(d.getDate()).padStart(2, "0");
-    return `${d.getFullYear()}-${m}-${day}`;
-}
 
 // Index into WEEKDAY_NAMES of a yyyy-mm-dd date.
 function weekdayIndex(iso) {
@@ -23,8 +19,8 @@ export function firstRepeatDay({ weekdays, startDate, endDate }) {
     let first = startDate;
     if (weekdays) {
         const d = localDate(startDate);
-        while (!(weekdays & (1 << weekdayIndex(localIso(d))))) d.setDate(d.getDate() + 1);
-        first = localIso(d);
+        while (!(weekdays & (1 << weekdayIndex(isoOf(d))))) d.setDate(d.getDate() + 1);
+        first = isoOf(d);
     }
     return endDate && first > endDate ? null : first;
 }

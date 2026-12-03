@@ -31,6 +31,7 @@
 import { fetchStepGoals, saveStepGoal } from "../api.js";
 import { getToken } from "../auth.js";
 import { healthAvailable, stepsAsked, askForSteps, dailyStepTotals } from "./health.js";
+import { todayIso, addDays, daysBetween, mondayIsoOf } from "./dates.js";
 
 export { healthAvailable, stepsAsked, askForSteps };
 
@@ -38,42 +39,9 @@ const DEFAULT_STEP_GOAL = 10000;
 // The longest range read at once (Best streak and Trends' 1Y look back a year).
 const MAX_STEP_DAYS = 365;
 
-// --- Days ---
-
-function pad(n) {
-    return String(n).padStart(2, "0");
-}
-
-// The local "YYYY-MM-DD" of a Date.
-export function isoOf(d) {
-    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-}
-
-export function todayIso() {
-    return isoOf(new Date());
-}
-
-function dateOf(iso) {
-    const [y, m, d] = iso.split("-").map(Number);
-    return new Date(y, m - 1, d);
-}
-
-// iso moved by n days (by the calendar, so a clock change doesn't matter).
-export function addDays(iso, n) {
-    const d = dateOf(iso);
-    return isoOf(new Date(d.getFullYear(), d.getMonth(), d.getDate() + n));
-}
-
-// The Monday of iso's week.
-export function mondayOf(iso) {
-    const d = dateOf(iso);
-    return addDays(iso, -((d.getDay() + 6) % 7));
-}
-
-// Days from a to b (b later is positive), whole days whatever the clocks did.
-function daysBetween(a, b) {
-    return Math.round((dateOf(b) - dateOf(a)) / 86400000);
-}
+// The day helpers (utils/dates.js) are passed on for steps-logic's test,
+// which loads this module alone.
+export { todayIso, addDays, mondayIsoOf } from "./dates.js";
 
 // --- Reading from Health ---
 
@@ -181,7 +149,7 @@ export async function recentSteps(goals, count = 7) {
    once it's reached ("6 of 6 days at goal"). */
 export function weekSoFar(days, goals, todayIso) {
     const byDate = new Map((days || []).map(d => [d.date, d.steps]));
-    const monday = mondayOf(todayIso);
+    const monday = mondayIsoOf(todayIso);
     const week = [];
     let reachedCount = 0, of = 0;
     for (let i = 0; i < 7; i++) {
@@ -224,7 +192,7 @@ export function rangeSummary(days, goals) {
 export function weeklyAverages(days) {
     const weeks = new Map();
     for (const d of days || []) {
-        const start = mondayOf(d.date);
+        const start = mondayIsoOf(d.date);
         const w = weeks.get(start) || { total: 0, count: 0 };
         w.total += d.steps;
         w.count++;

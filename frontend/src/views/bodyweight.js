@@ -6,6 +6,7 @@ import { showWeighInModal, showConfirmModal, showNoticeModal } from "../componen
 import { lineChartHtml } from "../components/lineChart.js";
 import { createMoreButton } from "../components/actionMenu.js";
 import { alignPinnedHead } from "../utils/pageStrip.js";
+import { isoOf, dateOf, addDays } from "../utils/dates.js";
 
 /* Bodyweight history — opened from the Bodyweight tile on Home or from
    Settings. A card with the latest weight, the change over the chosen
@@ -91,7 +92,7 @@ export async function renderBodyWeightPage(options) {
     }
     if (!document.getElementById("bw-list")) return;   // navigated away meanwhile
 
-    const today = localIso(new Date());
+    const today = isoOf(new Date());
     const byDate = new Map(entries.map(e => [e.date, e.weightKg]));
 
     function openModal(entry) {
@@ -197,7 +198,7 @@ function showList(entries, openModal, remove) {
     list.innerHTML = months.map(m => `
         <div class="section-label bw-month">${m.label} <span class="section-count">${m.rows.length}</span></div>
         <div class="bw-rows">${m.rows.map(r => {
-            const d = parse(r.date);
+            const d = dateOf(r.date);
             const change = r.change === null ? ""
                 : r.change === 0 ? "±0"
                 : `${r.change > 0 ? "+" : "−"}${Math.abs(r.change).toFixed(1)}`;
@@ -227,29 +228,14 @@ function showList(entries, openModal, remove) {
     }
 }
 
-function localIso(d) {
-    return d.toLocaleDateString("en-CA"); // YYYY-MM-DD in local time
-}
-
-function parse(iso) {
-    const [y, m, d] = iso.split("-").map(Number);
-    return new Date(y, m - 1, d);
-}
-
-function addDays(iso, n) {
-    const d = parse(iso);
-    d.setDate(d.getDate() + n);
-    return localIso(d);
-}
-
 // "Sat 25"
 function rowDate(iso) {
-    const d = parse(iso);
+    const d = dateOf(iso);
     return `${d.toLocaleDateString("en-GB", { weekday: "short" })} ${d.getDate()}`;
 }
 
 // "October 2026"
 function monthLabel(iso) {
-    return parse(iso).toLocaleDateString("en-GB", { month: "long", year: "numeric" });
+    return dateOf(iso).toLocaleDateString("en-GB", { month: "long", year: "numeric" });
 }
 

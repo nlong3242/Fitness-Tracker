@@ -1,0 +1,204 @@
+/* A set row's video (utils/setVideo.js), in the iPhone app only: the ⋮ that
+   takes the place of the row's × (Record video, Choose video, Delete set;
+   with a video: Play, Share, Replace, Delete video, Delete set), and the
+   camera badge on the set number while the row has one.
+
+   The video follows the row, not just its set:
+   - filmed before the set is saved (or while it's saving), it waits under
+     a draft key, kept with the row's draft (drafts.js), and moves to the
+     set's id once the set has one (saved());
+   - a set emptied or gone from the server leaves the row; its video goes
+     back under a draft key with it (unsaved()), for the set the row
+     saves next;
+   - removing the row deletes it (deleted()).
+
+   createRowVideo(row, { numEl, deleteRow, onChange }): numEl gets the
+   badge; deleteRow() is what × did; onChange() after the video changes
+   (the row re-saves its draft). Returns the ⋮ button's owner: { button,
+   saved(set), unsaved(), deleted(), draftKey(), restoreDraft(key) }. */
+import { createMoreButton, showActionMenu } from "./actionMenu.js";
+import { showConfirmModal, showNoticeModal, showChoiceModal } from "./modals.js";
+import { openAppSettings } from "../utils/reminders.js";
+import {
+    hasSetVideo, loadSetVideos, recordSetVideo, chooseSetVideo, playSetVideo, shareSetVideo,
+    moveSetVideo, deleteSetVideos, draftVideoKey, isDraftVideoKey, setVideosListed
+} from "../utils/setVideo.js";
+
+export function createRowVideo(row, { numEl, deleteRow, onChange }) {
+    // Where this row's video is kept: its set's id, a draft key, or null.
+    let key = null;
+    let busy = false;
+
+    // The set's key once it has an id (not while it's still on its way).
+    function setKey() {
+        const set = row._savedSet;
+        return set && set.id != null && !set.pending ? String(set.id) : null;
+    }
+
+    function refresh() {
+        if (!key) {
+            const k = setKey();
+            if (k && hasSetVideo(k)) key = k;
+        }
+        // Gone from the phone (only known once its list has been read).
+        if (key && setVideosListed() && !hasSetVideo(key)) key = null;
+        numEl.classList.toggle("has-video", key !== null);
+        button.setAttribute("aria-label", `Options for this set${key ? " (has a video)" : ""}`);
+    }
+
+    const button = createMoreButton("Options for this set", function() {
+        refresh();
+        return key ? withVideoItems() : noVideoItems();
+    });
+    button.classList.add("plain", "set-input-more");
+
+    function noVideoItems() {
+        return [
+            { label: "Record video", onSelect: () => run(() => keep("record")) },
+            { label: "Choose video", onSelect: () => run(() => keep("pick")) },
+            { label: "Delete set", danger: true, onSelect: () => run(removeRow) }
+        ];
+    }
+
+    function withVideoItems() {
+        return [
+            { label: "Play video", onSelect: () => run(play) },
+            { label: "Share video", onSelect: () => run(() => shareSetVideo(key)) },
+            { label: "Replace video", onSelect: () => run(replace) },
+            { label: "Delete video", danger: true, onSelect: () => run(deleteVideo) },
+            { label: "Delete set", danger: true, onSelect: () => run(removeRow) }
+        ];
+    }
+
+    // One at a time: a second tap while the camera or a question is open
+    // does nothing.
+    async function run(action) {
+        if (busy) return;
+        busy = true;
+        try {
+            await action();
+        } finally {
+            busy = false;
+        }
+    }
+
+    async function keep(method) {
+        // Under the set's id if it has one, else a draft key (a new one, so
+        // a failed recording never touches a video the row already has).
+        const target = setKey() || (isDraftVideoKey(key) ? key : draftVideoKey());
+        const result = method === "record" ? await recordSetVideo(target) : await chooseSetVideo(target);
+        if (!result.saved) {
+            await explain(result.reason);
+            return;
+        }
+        // A draft replaced by a new one: the old one goes.
+        if (key && key !== target) await deleteSetVideos([key]);
+        key = target;
+        // The set got its id while the camera was open.
+        const k = setKey();
+        if (isDraftVideoKey(key) && k && await moveSetVideo(key, k)) key = k;
+        refresh();
+        onChange();
+    }
+
+    async function explain(reason) {
+        if (reason === "cancelled") return;
+        if (reason === "denied") {
+            const open = await showConfirmModal(
+                "Tsu2Track can't use the camera. Turn on Camera for Tsu2Track in iPhone Settings.", "Open Settings");
+            if (open) openAppSettings();
+            return;
+        }
+        if (reason === "no-camera") {
+            await showNoticeModal("This iPhone has no camera to record with.");
+            return;
+        }
+        await showNoticeModal("The video couldn't be saved. Try again.");
+    }
+
+    async function play() {
+        if (await playSetVideo(key)) return;
+        // Gone from the phone meanwhile: the badge goes too.
+        await loadSetVideos(true);
+        refresh();
+        onChange();
+        await showNoticeModal("This set's video isn't on this phone any more.");
+    }
+
+    async function replace() {
+        const how = await showChoiceModal("Replace this set's video?", [
+            { label: "Record a new one", value: "record" },
+            { label: "Choose one", value: "pick" }
+        ]);
+        if (how) await keep(how);
+    }
+
+    async function deleteVideo() {
+        const ok = await showConfirmModal(
+            "Delete this set's video? It's only kept in Tsu2Track, unless you saved it to Photos.", "Delete video");
+        if (!ok) return;
+        await deleteSetVideos([key]);
+        key = null;
+        refresh();
+        onChange();
+    }
+
+    async function removeRow() {
+        if (key) {
+            const ok = await showConfirmModal("Delete this set and its video?", "Delete set");
+            if (!ok) return;
+        }
+        await deleteRow();
+    }
+
+    loadSetVideos().then(refresh);
+    refresh();
+
+    /* saved / unsaved / deleted run one after another: a set gone from the
+       server is unsaved() then, at once, saved() as a new set, and the
+       second must see where the first left the video. */
+    let chain = Promise.resolve();
+    function inTurn(step) {
+        chain = chain.then(step, step);
+        return chain;
+    }
+
+    return {
+        button,
+        // The row's set has its id: a waiting video moves to it.
+        saved: set => inTurn(async function() {
+            if (isDraftVideoKey(key) && set && set.id != null) {
+                if (await moveSetVideo(key, set)) key = String(set.id);
+                refresh();
+                onChange();
+            } else {
+                refresh();
+            }
+        }),
+        // The row's set is gone, the row stays: its video waits on the row.
+        unsaved: () => inTurn(async function() {
+            if (!key || isDraftVideoKey(key)) return;
+            const draft = draftVideoKey();
+            key = (await moveSetVideo(key, draft)) ? draft : null;
+            refresh();
+            onChange();
+        }),
+        // The row is gone: so is its video.
+        deleted: () => inTurn(async function() {
+            if (!key) return;
+            const gone = key;
+            key = null;
+            await deleteSetVideos([gone]);
+        }),
+        draftKey() {
+            return isDraftVideoKey(key) ? key : null;
+        },
+        // A draft row put back after a reload, with the video it had.
+        restoreDraft(draft) {
+            if (!isDraftVideoKey(draft)) return;
+            key = draft;
+            loadSetVideos().then(refresh);
+            refresh();
+        }
+    };
+}

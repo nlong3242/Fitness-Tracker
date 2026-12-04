@@ -5,6 +5,8 @@ import { ensureCurrentSession, maybeCleanupOrphanSession, touchActivity, markWor
 import { saveExerciseDrafts } from "../drafts.js";
 import { logColumns, optionalColumns, MAX_SET_WEIGHT_KG, MAX_SET_DISTANCE_KM, MAX_RIR } from "../config.js";
 import { formatDecimal } from "../utils/format.js";
+import { setVideosAvailable } from "../utils/setVideo.js";
+import { createRowVideo } from "./setRowVideo.js";
 import {
     boxValues, formatSeconds, fitKmText, kmBoxResizes, cellHtml, setRows, partnerOf,
     updateHeaderVisibility, renumberSetRows
@@ -164,6 +166,14 @@ export function createInputRow(workout, exercise, exerciseIndex, side, savedSet)
     }
     refreshTapState();
 
+    /* In the iPhone app the × becomes a ⋮ with the set's video items
+       (components/setRowVideo.js); Delete set is in it. */
+    const video = setVideosAvailable()
+        ? createRowVideo(row, { numEl, deleteRow: () => track(removeRow()), onChange: () => saveDraft() })
+        : null;
+    row._video = video;
+    if (video) cancelBtn.replaceWith(video.button);
+
     /* A timed row's button: what's in its boxes, "100 kg · 40 m · 0:45",
        "4.5 km · 24:10", "20 kg · 0:45", "0:45" ("no time" for an optional
        one left out). */
@@ -293,6 +303,11 @@ export function createInputRow(workout, exercise, exerciseIndex, side, savedSet)
         if (container) saveExerciseDrafts(workout.id, exercise.id, container);
     }
 
+    // A video filmed before the set saved (drafts.js keeps it with the row).
+    row._draftVideoKey = function() {
+        return video ? video.draftKey() : null;
+    };
+
     // What drafts.js keeps of this row: the typed boxes, or null if none.
     row._draftValues = function() {
         const d = {};
@@ -305,6 +320,7 @@ export function createInputRow(workout, exercise, exerciseIndex, side, savedSet)
     // Restore a draft into this (unsaved) row; a complete one was a failed
     // save, so it is retried.
     row._applyDraft = function(d) {
+        if (d.v && video) video.restoreDraft(d.v);
         fill(d);
         onInputChange();
         if (isComplete()) persist();
@@ -461,6 +477,7 @@ export function createInputRow(workout, exercise, exerciseIndex, side, savedSet)
                 // The same object stays in exercise.sets, now with its id.
                 Object.assign(pending, await createSet(isPast ? pastSessionId : state.currentSessionId, exercise.id, body));
                 delete pending.pending;
+                if (video) video.saved(pending);
             }
             saveDraft();
             goneRetried = false;
@@ -519,6 +536,7 @@ export function createInputRow(workout, exercise, exerciseIndex, side, savedSet)
             const idx = exercise.sets.indexOf(row._savedSet);
             if (idx >= 0) exercise.sets.splice(idx, 1);
             row._savedSet = null;
+            if (video) video.unsaved();
             return true;
         }
         if (isPast || state.currentSessionId === null) return false;
@@ -553,6 +571,7 @@ export function createInputRow(workout, exercise, exerciseIndex, side, savedSet)
             const idx = exercise.sets.indexOf(saved);
             if (idx >= 0) exercise.sets.splice(idx, 1);
             clearFailed();
+            if (video) video.unsaved();
         } catch (e) {
             row._savedSet = saved;
             // persist re-decides on retry: still incomplete → delete again,
@@ -595,6 +614,7 @@ export function createInputRow(workout, exercise, exerciseIndex, side, savedSet)
         const km = r.querySelector(".km-input");
         if (km) kmBoxResizes.unobserve(km);
         r.remove();
+        if (r._video) r._video.deleted();
     }
 
     async function afterRowsRemoved() {

@@ -5,7 +5,8 @@
    Shape: { workoutId, exercises: { [exerciseId]: { BOTH|LEFT|RIGHT: [values] } } }
    where values holds the typed boxes of a row: w, r, km, m, s (min and
    sec), only those with something typed, e.g. { w: "80" }
-   (setInputRow.js _draftValues).
+   (setInputRow.js _draftValues), plus v: the draft key of a video filmed
+   before the set saved (components/setRowVideo.js), if any.
    Only one workout is ever in progress, so only one workout's drafts are
    kept. Drafts are positional per side but ignore saved rows: on resume
    they fill the first unsaved rows, after the saved sets (which is also
@@ -35,9 +36,10 @@ export function saveExerciseDrafts(workoutId, exerciseId, setsContainer) {
         // a draft, so closing the app meanwhile doesn't lose it.
         if (row._savedSet && !row._savedSet.pending) continue;
         const values = row._draftValues();
-        if (!values) continue;
+        const video = row._draftVideoKey ? row._draftVideoKey() : null;
+        if (!values && !video) continue;
         const key = sideKey(row.dataset.side);
-        (lists[key] = lists[key] || []).push(values);
+        (lists[key] = lists[key] || []).push(video ? { ...(values || {}), v: video } : values);
     }
     let all = read();
     if (!all || all.workoutId !== workoutId) all = { workoutId, exercises: {} };

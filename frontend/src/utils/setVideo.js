@@ -23,6 +23,13 @@ function call(method, options) {
 // Keys that have a video, as far as this page knows.
 const known = new Set();
 let loaded = null;
+// Whether the phone's list has been read at least once (until then, a key
+// not in `known` may still have a video).
+let listed = false;
+
+export function setVideosListed() {
+    return listed || !setVideosAvailable();
+}
 
 export function setVideosAvailable() {
     return isNative();
@@ -51,6 +58,7 @@ export function loadSetVideos(force) {
     loaded = call("list").then(function(result) {
         known.clear();
         for (const v of (result && result.videos) || []) known.add(String(v.key));
+        listed = true;
         return known;
     }).catch(function() {
         loaded = null;
@@ -112,19 +120,31 @@ export async function shareSetVideo(setOrKey) {
     }
 }
 
-// A draft row's video, now that its set has an id. Replaces any video the
-// set had. → true if there was one to move.
-export async function attachDraftVideo(draftKey, set) {
-    if (!setVideosAvailable() || !known.has(draftKey)) return false;
-    const to = videoKey(set);
+// Moves a video to another key (replacing any video there). → true if
+// there was one to move; false without asking the phone if this page
+// knows of none under fromKey.
+export async function moveSetVideo(fromKey, toKey) {
+    const from = videoKey(fromKey), to = videoKey(toKey);
+    if (!setVideosAvailable() || !known.has(from)) return false;
+    if (from === to) return true;
     try {
-        const { renamed } = await call("rename", { from: draftKey, to });
-        known.delete(draftKey);
+        const { renamed } = await call("rename", { from, to });
+        known.delete(from);
         if (renamed) known.add(to);
         return !!renamed;
     } catch (e) {
         return false;
     }
+}
+
+// A draft row's video, now that its set has an id. Replaces any video the
+// set had. → true if there was one to move.
+export function attachDraftVideo(draftKey, set) {
+    return moveSetVideo(draftKey, set);
+}
+
+export function isDraftVideoKey(key) {
+    return typeof key === "string" && key.startsWith("draft-");
 }
 
 // Deletes the videos of these sets or keys (those with none are skipped).

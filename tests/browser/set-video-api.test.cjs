@@ -85,6 +85,23 @@ run({ prefix: "setvideoapi", workoutName: "Set Video API", exercises: 1 }, "#/ho
     await setStub({ pick: "saved", bytes: 2500 });
     r = await V(async V => [await V.chooseSetVideo(43), V.hasSetVideo(43)]);
     check("pick: saved under the set's key", eq(r, [{ saved: true }, true]) && (await stub()).videos[K(43)] === 2500, JSON.stringify(r));
+    await setStub({ pickProgress: [0, 0.3, 1] });
+    r = await V(async V => {
+        const seen = [];
+        const result = await V.chooseSetVideo(44, { onProgress: f => seen.push(f) });
+        return { result, seen };
+    });
+    check("pick with onProgress: each fraction as Photos hands it over, then saved",
+        eq(r, { result: { saved: true }, seen: [0, 0.3, 1] }), JSON.stringify(r));
+    await setStub({ pick: "cancelled" });
+    r = await V(async V => {
+        const seen = [];
+        const result = await V.chooseSetVideo(45, { onProgress: f => seen.push(f) });
+        return { result, seen };
+    });
+    check("…cancelled: no progress at all", eq(r, { result: { saved: false, reason: "cancelled" }, seen: [] }), JSON.stringify(r));
+    await page.evaluate(k => { delete window.__videoStub.videos[k]; }, K(44));
+    await setStub({ pick: "saved", pickProgress: null });
 
     r = await V(V => V.recordSetVideo("../43"));
     check("a key the plugin refuses: 'failed', nothing kept", eq(r, { saved: false, reason: "failed" }) && Object.keys((await stub()).videos).length === 4, JSON.stringify(r));

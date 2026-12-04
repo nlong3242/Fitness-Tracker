@@ -23,6 +23,7 @@
 import { createMoreButton, showActionMenu } from "./actionMenu.js";
 import { showConfirmModal, showNoticeModal, showChoiceModal } from "./modals.js";
 import { openAppSettings } from "../utils/reminders.js";
+import { showVideoProgress } from "./videoProgress.js";
 import {
     hasSetVideo, loadSetVideos, recordSetVideo, chooseSetVideo, playSetVideo, shareSetVideo,
     moveSetVideo, deleteSetVideos, draftVideoKey, isDraftVideoKey, setVideosListed, videoKey, ensureVideoAccount
@@ -98,7 +99,16 @@ export function createRowVideo(row, { numEl, deleteRow, deleteAsks = false, onCh
             await explain("failed");
             return;
         }
-        const result = method === "record" ? await recordSetVideo(target) : await chooseSetVideo(target);
+        // A chosen one takes a moment to come over from Photos: a bar shows
+        // how far, from when the picker closes (recording is instant).
+        let bar = null;
+        const result = method === "record" ? await recordSetVideo(target) : await chooseSetVideo(target, {
+            onProgress: function(fraction) {
+                if (!bar) bar = showVideoProgress();
+                bar.set(fraction);
+            }
+        });
+        if (bar) bar.close();
         if (!result.saved) {
             await explain(result.reason);
             return;

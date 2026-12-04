@@ -42,7 +42,10 @@
      "granted" default, "denied" or "prompt"), record, pick (what the next
      record / pick answers: "saved" default, or a reason: "cancelled",
      "denied", "no-camera", "failed"), shared (what share answers,
-     true default), bytes (a new video's size, 1000 default) }. Like the
+     true default), bytes (a new video's size, 1000 default),
+     pickProgress (fractions a saved pick sends as "pickProgress" events
+     first, e.g. [0, 0.45, 1]; with pickHold it stops after the second
+     to last until window.__videoStub.release is true) }. Like the
      plugin, a key that isn't letters, digits, "-" and "_" is refused
      ("bad-key"). Kept over a reload in window.__videoStub; play and
      share add the key to its played / sharedKeys lists. Left out,
@@ -76,6 +79,11 @@ function stubInPage(key, now) {
     const install = () => {
         window.Capacitor = {
             isNativePlatform: () => true,
+            // Plugin events (notifyListeners), sent by the stand-ins below.
+            addListener: (plugin, event, fn) => {
+                (window.__capListeners = window.__capListeners || []).push({ plugin, event, fn });
+                return { remove() {} };
+            },
             nativePromise: async (plugin, method, options) => {
                 window.__healthCalls.push({ plugin, method, options });
                 if (plugin === "WorkoutFocus" && saved.focus) {
@@ -138,6 +146,19 @@ function stubInPage(key, now) {
                         let answer = v[method] || "saved";
                         if (method === "record" && v.camera === "denied") answer = "denied";
                         if (answer !== "saved") return { saved: false, reason: answer };
+                        if (method === "pick" && v.pickProgress) {
+                            const send = fraction => (window.__capListeners || [])
+                                .filter(l => l.plugin === "SetVideo" && l.event === "pickProgress")
+                                .forEach(l => l.fn({ key: options.key, fraction }));
+                            const steps = v.pickProgress;
+                            for (let i = 0; i < steps.length; i++) {
+                                if (v.pickHold && i === steps.length - 1) {
+                                    while (!window.__videoStub.release) await new Promise(r => setTimeout(r, 50));
+                                }
+                                send(steps[i]);
+                                await new Promise(r => setTimeout(r, 20));
+                            }
+                        }
                         v.videos[options.key] = v.bytes || 1000;
                         keep();
                         return { saved: true };

@@ -89,3 +89,50 @@
     border-radius: 50%;
     background: var(--accent-pink-deep) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2.6' stroke-linejoin='round'%3E%3Crect x='2' y='6' width='14' height='12' rx='3'/%3E%3Cpath d='M16 10.5l6-3.5v10l-6-3.5z'/%3E%3C/svg%3E") center / 12px 12px no-repeat;
 }
+
+/* "Adding video… 45%" (components/videoProgress.js): a small card with a
+   bar, a banner at the top (clear of the workout's buttons at the bottom)
+   while a chosen video comes over from Photos; under the pop-ups
+   (modals.css: 1000), over the page. */
+.video-progress {
+    position: fixed;
+    left: 50%;
+    top: max(12px, calc(env(safe-area-inset-top) + 8px));
+    z-index: 900;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    width: min(80vw, 320px);
+    box-sizing: border-box;
+    padding: 12px 16px;
+    transform: translateX(-50%);
+    border-radius: 14px;
+    background-color: var(--surface);
+    box-shadow: var(--ring-soft), 0 6px 18px rgba(59, 39, 35, 0.18);
+    pointer-events: none;
+}
+
+.video-progress-text {
+    font-size: 0.95em;
+}
+
+.video-progress-pct {
+    color: var(--accent-pink-deep);
+}
+
+.video-progress-track {
+    display: block;
+    height: 6px;
+    border-radius: 3px;
+    background-color: var(--surface-sunk);
+    overflow: hidden;
+}
+
+.video-progress-fill {
+    display: block;
+    width: 0;
+    height: 100%;
+    border-radius: 3px;
+    background-color: var(--accent-pink-deep);
+    transition: width 0.2s ease-out;
+}

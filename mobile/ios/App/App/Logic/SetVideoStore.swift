@@ -60,6 +60,17 @@ struct SetVideoStore {
         }
     }
 
+    // A file handed over for the app to keep (the picker's temporary copy,
+    // deleted by iOS afterwards anyway): moved, not copied a second time;
+    // copied only if it can't be moved.
+    func take(_ source: URL, as key: String) throws {
+        do {
+            try store(source, as: key, copy: false)
+        } catch {
+            try store(source, as: key, copy: true)
+        }
+    }
+
     // A draft's video moved to its set. False if "from" has none.
     func rename(from: String, to: String) throws -> Bool {
         guard from != to else { return file(for: from) != nil }

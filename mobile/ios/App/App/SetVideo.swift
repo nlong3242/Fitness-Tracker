@@ -25,8 +25,10 @@ import Capacitor
      "cancelled", "denied" (camera refused: Settings is the way back) or
      "no-camera".
    - pick { key } → { saved, reason? }: Apple's photo picker, videos only,
-     the file copied exactly as it is (no conversion). Needs no Photos
-     permission. reason "cancelled" or "failed".
+     the file kept exactly as it is (no conversion). Needs no Photos
+     permission. reason "cancelled" or "failed". Once one is chosen,
+     "pickProgress" events { key, fraction } (0 at once, then as Photos
+     hands it over, an iCloud download included) until it resolves.
    - play { key } → { played }: full screen, starts at once; false if the
      key has no video.
    - share { key } → { completed, activity? }: the share sheet with the file.
@@ -55,6 +57,8 @@ public class SetVideoPlugin: CAPPlugin, CAPBridgedPlugin,
     // One at a time (a second while one is open is refused with "busy").
     private var pendingCall: CAPPluginCall?
     private var pendingKey: String?
+    // Watches a picked video being handed over, for pickProgress.
+    private var pickProgress: NSKeyValueObservation?
 
     // MARK: - Files (SetVideoStore.swift does the work; tested there)
 
@@ -194,18 +198,34 @@ public class SetVideoPlugin: CAPPlugin, CAPBridgedPlugin,
             call.resolve(["saved": false, "reason": results.isEmpty ? "cancelled" : "failed"])
             return
         }
-        // The file handed over is deleted when this callback returns: copy it inside.
-        provider.loadFileRepresentation(forTypeIdentifier: UTType.movie.identifier) { url, _ in
+        // Photos copies the video out to the app (downloading it from iCloud
+        // first if need be): the slow part. The page shows how far it is.
+        notifyListeners("pickProgress", data: ["key": key, "fraction": 0.0])
+        // The file handed over is deleted when this callback returns: moved
+        // into the store inside it (SetVideoStore.take).
+        let progress = provider.loadFileRepresentation(forTypeIdentifier: UTType.movie.identifier) { url, _ in
+            DispatchQueue.main.async {
+                self.pickProgress?.invalidate()
+                self.pickProgress = nil
+            }
             guard let url = url else {
                 call.resolve(["saved": false, "reason": "failed"])
                 return
             }
             do {
-                try SetVideoPlugin.store(url, as: key, copy: true)
+                try SetVideoStore.app().take(url, as: key)
                 call.resolve(["saved": true])
             } catch {
                 call.resolve(["saved": false, "reason": "failed"])
             }
+        }
+        // At most every 2 %, so the page isn't flooded.
+        var sent = 0.0
+        pickProgress = progress.observe(\.fractionCompleted) { [weak self] p, _ in
+            let fraction = min(1, max(0, p.fractionCompleted))
+            guard fraction - sent >= 0.02 else { return }
+            sent = fraction
+            self?.notifyListeners("pickProgress", data: ["key": key, "fraction": fraction])
         }
     }
 

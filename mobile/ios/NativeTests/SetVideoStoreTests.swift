@@ -29,6 +29,23 @@ final class SetVideoStoreTests: XCTestCase {
         return try FileManager.default.contentsOfDirectory(atPath: store.folder.path).sorted()
     }
 
+    // MARK: - Taking a picked file
+
+    func testTakeMovesTheHandedOverFileInsteadOfCopyingIt() throws {
+        let picked = try source("picked.MOV", bytes: 42)
+        try store.take(picked, as: "a7-5")
+        XCTAssertEqual(try names(), ["a7-5.mov"])
+        XCTAssertFalse(FileManager.default.fileExists(atPath: picked.path), "moved, not copied")
+        XCTAssertEqual(store.list().totalBytes, 42)
+    }
+
+    func testTakeReplacesTheSetsOldVideo() throws {
+        try store.take(try source("first.mp4", bytes: 5), as: "a7-5")
+        try store.take(try source("second.mov", bytes: 9), as: "a7-5")
+        XCTAssertEqual(try names(), ["a7-5.mov"])
+        XCTAssertEqual(store.list().totalBytes, 9)
+    }
+
     // MARK: - Keys
 
     func testKeysAreSetIdsOrDraftKeys() {

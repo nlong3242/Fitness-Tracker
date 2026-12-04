@@ -157,16 +157,38 @@ export async function recordSetVideo(setOrKey) {
     return keep(setOrKey, "record");
 }
 
-// The photo picker (videos only), the chosen one copied under the key.
-export async function chooseSetVideo(setOrKey) {
-    return keep(setOrKey, "pick");
+/* The photo picker (videos only), the chosen one kept under the key.
+   onProgress(fraction 0–1): once one is chosen, as Photos hands it over
+   (the slow part for a long one, or one in iCloud); not called if the
+   picker is cancelled. */
+export async function chooseSetVideo(setOrKey, { onProgress } = {}) {
+    return keep(setOrKey, "pick", onProgress);
 }
 
-async function keep(setOrKey, method) {
+// pickProgress events from the plugin, to the call waiting on that key.
+const progressFor = new Map();
+let listening = false;
+
+function listenForProgress() {
+    if (listening || typeof window.Capacitor.addListener !== "function") return;
+    listening = true;
+    try {
+        window.Capacitor.addListener(PLUGIN, "pickProgress", function(data) {
+            const fn = data && progressFor.get(data.key);
+            if (fn) fn(Math.min(1, Math.max(0, Number(data.fraction) || 0)));
+        });
+    } catch (e) { /* no progress shown: the video still saves */ }
+}
+
+async function keep(setOrKey, method, onProgress) {
     if (!setVideosAvailable()) return { saved: false, reason: "unavailable" };
     await ensureVideoAccount();
     const key = videoKey(setOrKey);
     if (!mine(key)) return { saved: false, reason: "failed" };
+    if (onProgress) {
+        listenForProgress();
+        progressFor.set(key, onProgress);
+    }
     try {
         const result = await call(method, { key });
         if (result && result.saved) {
@@ -176,6 +198,8 @@ async function keep(setOrKey, method) {
         return { saved: false, reason: (result && result.reason) || "failed" };
     } catch (e) {
         return { saved: false, reason: "failed" };
+    } finally {
+        if (onProgress) progressFor.delete(key);
     }
 }
 

@@ -11,6 +11,8 @@
      draft key, and the next set the row saves gets it;
    - Delete video / Delete set (with a video) ask first, and delete the
      video; a set without one goes at once, as × did;
+   - a video chosen from Photos: "Adding video… 45%" with a bar while it
+     comes over, gone once it's kept;
    - the camera refused: the row says so and offers Settings. */
 const { run } = require("./harness.cjs");
 const { installHealthStub } = require("./healthStub.cjs");
@@ -102,10 +104,21 @@ run({ prefix: "setvideorows", workoutName: "Video Day", exercises: 1 }, "#/worko
     await pick("Share video");
     check("Share: the share sheet with it", JSON.stringify((await stub()).sharedKeys) === JSON.stringify([K(set1.id)]));
 
-    await setStub({ bytes: 2222 });
+    // Photos handing it over: held at 45% so the bar can be seen.
+    await setStub({ bytes: 2222, pickProgress: [0, 0.45, 1], pickHold: true });
     await menu(0);
     await pick("Replace video");
     let text = await modal("Choose one");
+    const shown = await t.waitFor(() => /45%/.test((document.getElementById("video-progress") || {}).textContent || ""));
+    const bar = shown && await page.$eval("#video-progress", b => ({
+        text: b.textContent.replace(/\s+/g, " ").trim(), fill: b.querySelector(".video-progress-fill").style.width,
+        top: Math.round(b.getBoundingClientRect().top) }));
+    check("choosing from Photos: \"Adding video… 45%\" with a bar while it comes over",
+        shown && bar.text === "Adding video… 45%" && bar.fill === "45%" && bar.top >= 8 && bar.top < 40, JSON.stringify(bar));
+    await t.shot("set-video-04-adding");
+    await page.evaluate(() => { window.__videoStub.release = true; });
+    check("…gone once it's kept", await t.waitFor(() => !document.getElementById("video-progress")));
+    await setStub({ pickProgress: null, pickHold: false, release: false });
     check("Replace asks how; a chosen one takes the old one's place",
         /Replace/.test(text) && (await stub()).videos[K(set1.id)] === 2222 && (await videoKeys()).length === 1, `${text} ${JSON.stringify((await stub()).videos)}`);
 

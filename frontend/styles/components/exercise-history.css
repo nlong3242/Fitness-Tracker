@@ -130,12 +130,12 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 6px;
+    gap: 8px;
 }
 
 /* L and R sets of a unilateral exercise sit on their own rows. */
 .exh-set-row + .exh-set-row {
-    margin-top: 6px;
+    margin-top: 8px;
 }
 
 .exh-row-side {
@@ -354,8 +354,13 @@
     border-top: 1.5px solid var(--border);
 }
 
+/* A set: big enough to read at a glance and to tap (a filmed one plays).
+   Plain inline text inside, so the spaces in "85 kg × 3" stay. */
 .exh-set {
-    padding: 3px 10px;
+    display: inline-block;
+    padding: 6px 14px;
+    font-size: 1.1em;
+    line-height: 1.35;
     border: none;
     border-radius: 999px;
     background-color: var(--surface);

@@ -123,9 +123,21 @@ run({ prefix: "setvideowatch", workoutName: "Watch Day", exercises: 2 }, "#/work
         eq(await marked(`${CHIP(s1)}, ${CHIP(s2)}, ${CHIP(s3)}`), [true, true, false]), JSON.stringify(await marked(`${CHIP(s1)}, ${CHIP(s2)}, ${CHIP(s3)}`)));
     const cam = await page.$eval(CHIP(s2), e => {
         const after = getComputedStyle(e, "::after"), chip = e.getBoundingClientRect();
-        return { content: after.content, width: after.width, oneLine: chip.height < 40 };
+        return { content: after.content, width: after.width, oneLine: chip.height < 44, tall: chip.height >= 32 };
     });
-    check("…a small camera at the chip's end, the chip on one line", cam.content !== "none" && cam.width === "15px" && cam.oneLine, JSON.stringify(cam));
+    check("…a small camera at the chip's end, the chip on one line and easy to tap",
+        cam.content !== "none" && cam.width === "18px" && cam.oneLine && cam.tall, JSON.stringify(cam));
+    // As drawn: the "k" of "kg" starts a space's width after the number ends.
+    const spaced = await page.$$eval(".exh-set", cs => cs.map(c => {
+        const unit = c.querySelector(".exh-unit");
+        const num = document.createRange(), k = document.createRange();
+        num.selectNodeContents(unit.previousSibling);
+        const text = unit.firstChild;
+        k.setStart(text, text.data.indexOf("k"));
+        k.setEnd(text, text.data.indexOf("k") + 1);
+        return Math.round(k.getBoundingClientRect().left - num.getBoundingClientRect().right);
+    }));
+    check("…the chips keep their spaces (\"85 kg × 3\", not \"85kg\")", spaced.every(gap => gap >= 2), JSON.stringify(spaced));
     await t.shot("set-video-watch-03-history");
     await page.click(CHIP(s2));
     await t.settle();

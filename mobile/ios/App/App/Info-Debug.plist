@@ -98,7 +98,11 @@
 	<key>UIViewControllerBasedStatusBarAppearance</key>
 	<true/>
 	<key>NSCameraUsageDescription</key>
-	<string>Tsu2Track uses the camera only when you choose to take a profile photo.</string>
+	<string>Tsu2Track uses the camera when you choose to take a profile photo or record a video of a set.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Tsu2Track records sound with the videos you take of your sets.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>Tsu2Track saves a set's video to your Photos only when you choose Save Video.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Tsu2Track opens your photos only when you choose a profile photo.</string>
 	<key>NSHealthShareUsageDescription</key>

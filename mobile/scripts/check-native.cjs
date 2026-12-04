@@ -1,0 +1,134 @@
+/* Checks the iPhone app's wiring that Windows can't build to see, and that
+   would otherwise only show up as a failed TestFlight build or a plugin
+   that quietly does nothing on the phone:
+
+   1. every Swift file in ios/App/App is in App.xcodeproj and compiled
+      (a file left out of project.pbxproj is simply not built);
+   2. every in-app plugin is registered in AppViewController
+      (WorkoutFocus.swift), and the methods it lists in pluginMethods are
+      the @objc methods it has (one missing from the list is "not
+      implemented" in JS);
+   3. every plugin method the frontend calls (a utils wrapper's
+      `const PLUGIN = "X"` + call("m"), or nativeCall("X", "m")) exists;
+      npm plugins (Health) are left out;
+   4. Info.plist and Info-Debug.plist ask for the same permissions, and
+      each API that needs a permission text has it (iOS ends the app
+      without one).
+
+   node mobile/scripts/check-native.cjs  (also run by
+   .github/workflows/ios-tests.yml and before a TestFlight build). */
+const fs = require("fs");
+const path = require("path");
+
+const mobile = path.join(__dirname, "..");
+const appDir = path.join(mobile, "ios", "App", "App");
+const pbxproj = fs.readFileSync(path.join(mobile, "ios", "App", "App.xcodeproj", "project.pbxproj"), "utf8");
+const frontendSrc = path.join(mobile, "..", "frontend", "src");
+
+const problems = [];
+
+function walk(dir, keep, skip) {
+    const out = [];
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        const full = path.join(dir, entry.name);
+        if (entry.isDirectory()) {
+            if (!skip.includes(entry.name)) out.push(...walk(full, keep, skip));
+        } else if (keep(entry.name)) {
+            out.push(full);
+        }
+    }
+    return out;
+}
+
+// ---- 1. Swift files in the Xcode project ----
+
+// public/ is the copied frontend (cap sync), not code.
+const swiftFiles = walk(appDir, n => n.endsWith(".swift"), ["public", "Assets.xcassets", "Base.lproj"]);
+for (const file of swiftFiles) {
+    const rel = path.relative(appDir, file).split(path.sep).join("/");
+    const name = path.basename(file);
+    const ref = new RegExp(`/\\* ${escape(name)} \\*/ = \\{isa = PBXFileReference;[^}]*path = "?${escape(rel)}"?;`);
+    if (!ref.test(pbxproj)) problems.push(`${rel}: not in App.xcodeproj (no file reference with path = ${rel})`);
+    if (!pbxproj.includes(`/* ${name} in Sources */ = {isa = PBXBuildFile;`)) problems.push(`${rel}: not compiled (no "${name} in Sources" build file)`);
+    const inPhase = new RegExp(`isa = PBXSourcesBuildPhase;[^}]*${escape(`/* ${name} in Sources */`)}`);
+    if (!inPhase.test(pbxproj)) problems.push(`${rel}: not in a Sources build phase`);
+}
+
+function escape(s) {
+    return s.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
+}
+
+// ---- 2. Plugins: registered, methods listed ----
+
+const swiftText = Object.fromEntries(swiftFiles.map(f => [f, fs.readFileSync(f, "utf8")]));
+const allSwift = Object.values(swiftText).join("\n");
+const plugins = {};   // jsName -> { className, methods }
+for (const [file, text] of Object.entries(swiftText)) {
+    const classRe = /class (\w+): CAPPlugin, CAPBridgedPlugin/g;
+    let m;
+    while ((m = classRe.exec(text))) {
+        const className = m[1];
+        const body = text.slice(m.index);
+        const jsName = (body.match(/jsName = "(\w+)"/) || [])[1];
+        const listBlock = (body.match(/pluginMethods: \[CAPPluginMethod\] = \[([\s\S]*?)\n    \]/) || [])[1] || "";
+        const listed = [...listBlock.matchAll(/name: "(\w+)"/g)].map(x => x[1]);
+        const objc = [...body.matchAll(/@objc func (\w+)\(_ call: CAPPluginCall\)/g)].map(x => x[1]);
+        const where = path.basename(file);
+        if (!jsName) problems.push(`${where}: ${className} has no jsName`);
+        for (const name of listed) if (!objc.includes(name)) problems.push(`${where}: ${className} lists "${name}" but has no @objc func ${name}(_ call: CAPPluginCall)`);
+        for (const name of objc) if (!listed.includes(name)) problems.push(`${where}: ${className}.${name} is not in pluginMethods (JS gets "not implemented")`);
+        if (!/class AppViewController[\s\S]*?capacitorDidLoad\(\)[\s\S]*?\n    \}/.test(allSwift)) {
+            problems.push("AppViewController.capacitorDidLoad not found");
+        } else {
+            const didLoad = allSwift.match(/class AppViewController[\s\S]*?capacitorDidLoad\(\)([\s\S]*?)\n    \}/)[1];
+            if (!didLoad.includes(`registerPluginInstance(${className}())`)) problems.push(`${className} is not registered in AppViewController.capacitorDidLoad`);
+        }
+        if (jsName) plugins[jsName] = { className, methods: listed };
+    }
+}
+
+// ---- 3. What the frontend calls ----
+
+for (const file of walk(frontendSrc, n => n.endsWith(".js"), [])) {
+    const text = fs.readFileSync(file, "utf8");
+    const rel = path.relative(path.join(mobile, ".."), file).split(path.sep).join("/");
+    const calls = [];
+    for (const m of text.matchAll(/nativeCall\("(\w+)",\s*"(\w+)"/g)) calls.push([m[1], m[2]]);
+    const plugin = (text.match(/const PLUGIN = "(\w+)"/) || [])[1];
+    if (plugin) for (const m of text.matchAll(/\bcall\("(\w+)"/g)) calls.push([plugin, m[1]]);
+    for (const [name, method] of calls) {
+        if (!plugins[name]) continue;   // an npm plugin (Health): its own package
+        if (!plugins[name].methods.includes(method)) problems.push(`${rel}: calls ${name}.${method}, which the Swift plugin doesn't have`);
+    }
+}
+
+// ---- 4. Permission texts ----
+
+function usageKeys(file) {
+    const text = fs.readFileSync(path.join(appDir, file), "utf8");
+    return new Set([...text.matchAll(/<key>(NS\w+UsageDescription)<\/key>\s*<string>([^<]+)<\/string>/g)].map(m => m[1]));
+}
+const release = usageKeys("Info.plist");
+const debug = usageKeys("Info-Debug.plist");
+for (const key of release) if (!debug.has(key)) problems.push(`Info-Debug.plist is missing ${key} (Info.plist has it)`);
+for (const key of debug) if (!release.has(key)) problems.push(`Info.plist is missing ${key} (Info-Debug.plist has it)`);
+
+// An API in Swift → the text iOS needs before it's used.
+const needs = [
+    [/AVCaptureDevice\.requestAccess\(for: \.video|sourceType = \.camera/, "NSCameraUsageDescription"],
+    [/AVCaptureDevice\.requestAccess\(for: \.audio|mediaTypes = \[UTType\.movie/, "NSMicrophoneUsageDescription"],
+    [/UIActivityViewController/, "NSPhotoLibraryAddUsageDescription"]
+];
+for (const [api, key] of needs) {
+    if (!api.test(allSwift)) continue;
+    for (const [file, keys] of [["Info.plist", release], ["Info-Debug.plist", debug]]) {
+        if (!keys.has(key)) problems.push(`${file} is missing ${key}, which the Swift code needs (${api.source})`);
+    }
+}
+
+if (problems.length) {
+    console.error(`Native wiring: ${problems.length} problem(s)`);
+    for (const p of problems) console.error(" - " + p);
+    process.exit(1);
+}
+console.log(`Native wiring OK: ${swiftFiles.length} Swift files, plugins ${Object.keys(plugins).sort().join(", ")}`);

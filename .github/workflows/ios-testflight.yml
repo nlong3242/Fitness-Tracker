@@ -58,6 +58,11 @@ jobs:
           cache: npm
           cache-dependency-path: mobile/package-lock.json
 
+      # Fails in seconds what would fail the build after signing, or ship a
+      # plugin that does nothing (ios-tests.yml runs the same on every push).
+      - name: Check native wiring
+        run: node scripts/check-native.cjs
+
       # Like Codemagic's "xcode: latest": the newest Xcode on the machine
       # (App Store uploads must use a recent SDK).
       - name: Use the newest Xcode
@@ -65,6 +70,10 @@ jobs:
           XCODE=$(ls -d /Applications/Xcode_*.app | grep -v -i beta | sort -V | tail -1)
           sudo xcode-select -s "$XCODE"
           xcodebuild -version
+
+      - name: Swift logic tests
+        working-directory: mobile/ios
+        run: swift test
 
       # Pinned: a new release only when this line is changed. (Not
       # hash-checked: that needs every dependency's hashes, for the Mac's

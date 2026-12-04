@@ -1,0 +1,269 @@
+import Foundation
+import UIKit
+import AVFoundation
+import AVKit
+import PhotosUI
+import UniformTypeIdentifiers
+import Capacitor
+
+/* Videos of sets, kept on the phone only (the server never sees them).
+   frontend/src/utils/setVideo.js calls it as the "SetVideo" plugin.
+
+   Each video is one file in the app's own folder, Documents/set-videos/
+   (SetVideoStore.swift), named after its key: the set's id ("123.mov"),
+   or a draft key for a row not saved yet, renamed to the set's id once it
+   saves. Nothing goes to Photos by itself: share opens the share
+   sheet, whose "Save Video" puts it there (NSPhotoLibraryAddUsageDescription).
+
+   Keys are letters, digits, "-" and "_" only (no paths); anything else is
+   refused with "bad-key".
+
+   - status → { camera, microphone }: each "granted", "denied" or "prompt".
+   - record { key } → { saved, reason? }: Apple's camera screen in video
+     mode, original quality, no practical time limit. Asks for the camera
+     (and microphone) first if not asked yet. saved false with reason
+     "cancelled", "denied" (camera refused: Settings is the way back) or
+     "no-camera".
+   - pick { key } → { saved, reason? }: Apple's photo picker, videos only,
+     the file copied exactly as it is (no conversion). Needs no Photos
+     permission. reason "cancelled" or "failed".
+   - play { key } → { played }: full screen, starts at once; false if the
+     key has no video.
+   - share { key } → { completed, activity? }: the share sheet with the file.
+   - rename { from, to } → { renamed }: a draft's video moved to its set.
+     An existing video under "to" is replaced.
+   - remove { keys }: their files deleted (missing ones are skipped).
+   - list → { videos: [{ key, bytes }], totalBytes }. */
+@objc(SetVideoPlugin)
+public class SetVideoPlugin: CAPPlugin, CAPBridgedPlugin,
+    UIImagePickerControllerDelegate, UINavigationControllerDelegate, PHPickerViewControllerDelegate {
+    public let identifier = "SetVideoPlugin"
+    public let jsName = "SetVideo"
+    public let pluginMethods: [CAPPluginMethod] = [
+        CAPPluginMethod(name: "status", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "record", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "pick", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "play", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "share", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "rename", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "remove", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "list", returnType: CAPPluginReturnPromise)
+    ]
+
+    // The record/pick in progress: its call and the key it saves under.
+    // One at a time (a second while one is open is refused with "busy").
+    private var pendingCall: CAPPluginCall?
+    private var pendingKey: String?
+
+    // MARK: - Files (SetVideoStore.swift does the work; tested there)
+
+    private static func validKey(_ key: String?) -> String? {
+        return SetVideoStore.validKey(key)
+    }
+
+    private static func file(for key: String) -> URL? {
+        return (try? SetVideoStore.app())?.file(for: key)
+    }
+
+    private static func store(_ source: URL, as key: String, copy: Bool) throws {
+        try SetVideoStore.app().store(source, as: key, copy: copy)
+    }
+
+    // MARK: - Permissions
+
+    private static func statusText(_ status: AVAuthorizationStatus) -> String {
+        switch status {
+        case .notDetermined: return "prompt"
+        case .authorized: return "granted"
+        default: return "denied"
+        }
+    }
+
+    @objc func status(_ call: CAPPluginCall) {
+        call.resolve([
+            "camera": SetVideoPlugin.statusText(AVCaptureDevice.authorizationStatus(for: .video)),
+            "microphone": SetVideoPlugin.statusText(AVCaptureDevice.authorizationStatus(for: .audio))
+        ])
+    }
+
+    // MARK: - Record
+
+    @objc func record(_ call: CAPPluginCall) {
+        guard let key = SetVideoPlugin.validKey(call.getString("key")) else { call.reject("bad-key"); return }
+        guard UIImagePickerController.isSourceTypeAvailable(.camera),
+              (UIImagePickerController.availableMediaTypes(for: .camera) ?? []).contains(UTType.movie.identifier) else {
+            call.resolve(["saved": false, "reason": "no-camera"])
+            return
+        }
+        // Both questions up front, so neither interrupts the recording.
+        // A refused microphone still records, silently.
+        AVCaptureDevice.requestAccess(for: .video) { cameraOk in
+            AVCaptureDevice.requestAccess(for: .audio) { _ in
+                DispatchQueue.main.async {
+                    guard cameraOk else {
+                        call.resolve(["saved": false, "reason": "denied"])
+                        return
+                    }
+                    self.presentCamera(call, key: key)
+                }
+            }
+        }
+    }
+
+    private func presentCamera(_ call: CAPPluginCall, key: String) {
+        guard pendingCall == nil else { call.reject("busy"); return }
+        guard let presenter = bridge?.viewController else { call.resolve(["saved": false, "reason": "failed"]); return }
+        let picker = UIImagePickerController()
+        picker.sourceType = .camera
+        picker.mediaTypes = [UTType.movie.identifier]
+        picker.cameraCaptureMode = .video
+        picker.videoQuality = .typeHigh
+        picker.videoMaximumDuration = 60 * 60
+        picker.delegate = self
+        pendingCall = call
+        pendingKey = key
+        presenter.present(picker, animated: true)
+    }
+
+    public func imagePickerController(_ picker: UIImagePickerController, didFinishPickingMediaWithInfo info: [UIImagePickerController.InfoKey: Any]) {
+        picker.dismiss(animated: true)
+        guard let call = pendingCall, let key = pendingKey else { return }
+        pendingCall = nil
+        pendingKey = nil
+        guard let url = info[.mediaURL] as? URL else {
+            call.resolve(["saved": false, "reason": "failed"])
+            return
+        }
+        do {
+            try SetVideoPlugin.store(url, as: key, copy: false)
+            call.resolve(["saved": true])
+        } catch {
+            call.resolve(["saved": false, "reason": "failed"])
+        }
+    }
+
+    public func imagePickerControllerDidCancel(_ picker: UIImagePickerController) {
+        picker.dismiss(animated: true)
+        pendingCall?.resolve(["saved": false, "reason": "cancelled"])
+        pendingCall = nil
+        pendingKey = nil
+    }
+
+    // MARK: - Pick
+
+    @objc func pick(_ call: CAPPluginCall) {
+        guard let key = SetVideoPlugin.validKey(call.getString("key")) else { call.reject("bad-key"); return }
+        DispatchQueue.main.async {
+            guard self.pendingCall == nil else { call.reject("busy"); return }
+            guard let presenter = self.bridge?.viewController else { call.resolve(["saved": false, "reason": "failed"]); return }
+            var config = PHPickerConfiguration()
+            config.filter = .videos
+            config.selectionLimit = 1
+            // The video as it is, not converted to a more compatible format.
+            config.preferredAssetRepresentationMode = .current
+            let picker = PHPickerViewController(configuration: config)
+            picker.delegate = self
+            self.pendingCall = call
+            self.pendingKey = key
+            presenter.present(picker, animated: true)
+        }
+    }
+
+    public func picker(_ picker: PHPickerViewController, didFinishPicking results: [PHPickerResult]) {
+        picker.dismiss(animated: true)
+        guard let call = pendingCall, let key = pendingKey else { return }
+        pendingCall = nil
+        pendingKey = nil
+        guard let provider = results.first?.itemProvider,
+              provider.hasItemConformingToTypeIdentifier(UTType.movie.identifier) else {
+            call.resolve(["saved": false, "reason": results.isEmpty ? "cancelled" : "failed"])
+            return
+        }
+        // The file handed over is deleted when this callback returns: copy it inside.
+        provider.loadFileRepresentation(forTypeIdentifier: UTType.movie.identifier) { url, _ in
+            guard let url = url else {
+                call.resolve(["saved": false, "reason": "failed"])
+                return
+            }
+            do {
+                try SetVideoPlugin.store(url, as: key, copy: true)
+                call.resolve(["saved": true])
+            } catch {
+                call.resolve(["saved": false, "reason": "failed"])
+            }
+        }
+    }
+
+    // MARK: - Play and share
+
+    @objc func play(_ call: CAPPluginCall) {
+        guard let key = SetVideoPlugin.validKey(call.getString("key")) else { call.reject("bad-key"); return }
+        DispatchQueue.main.async {
+            guard let url = SetVideoPlugin.file(for: key), let presenter = self.bridge?.viewController else {
+                call.resolve(["played": false])
+                return
+            }
+            let player = AVPlayer(url: url)
+            let screen = AVPlayerViewController()
+            screen.player = player
+            screen.modalPresentationStyle = .fullScreen
+            presenter.present(screen, animated: true) {
+                player.play()
+                call.resolve(["played": true])
+            }
+        }
+    }
+
+    @objc func share(_ call: CAPPluginCall) {
+        guard let key = SetVideoPlugin.validKey(call.getString("key")) else { call.reject("bad-key"); return }
+        DispatchQueue.main.async {
+            guard let url = SetVideoPlugin.file(for: key), let presenter = self.bridge?.viewController else {
+                call.resolve(["completed": false])
+                return
+            }
+            let sheet = UIActivityViewController(activityItems: [url], applicationActivities: nil)
+            // An iPad shows it as a popover, which needs an anchor.
+            if let popover = sheet.popoverPresentationController {
+                popover.sourceView = presenter.view
+                popover.sourceRect = CGRect(x: presenter.view.bounds.midX, y: presenter.view.bounds.maxY, width: 0, height: 0)
+                popover.permittedArrowDirections = []
+            }
+            sheet.completionWithItemsHandler = { activity, completed, _, _ in
+                var result: [String: Any] = ["completed": completed]
+                if let activity = activity { result["activity"] = activity.rawValue }
+                call.resolve(result)
+            }
+            presenter.present(sheet, animated: true)
+        }
+    }
+
+    // MARK: - Keep, delete, list
+
+    @objc func rename(_ call: CAPPluginCall) {
+        guard let from = SetVideoPlugin.validKey(call.getString("from")),
+              let to = SetVideoPlugin.validKey(call.getString("to")) else { call.reject("bad-key"); return }
+        do {
+            let renamed = try SetVideoStore.app().rename(from: from, to: to)
+            call.resolve(["renamed": renamed])
+        } catch {
+            call.resolve(["renamed": false])
+        }
+    }
+
+    @objc func remove(_ call: CAPPluginCall) {
+        let keys = (call.getArray("keys", String.self) ?? []).compactMap { SetVideoPlugin.validKey($0) }
+        (try? SetVideoStore.app())?.remove(keys)
+        call.resolve()
+    }
+
+    @objc func list(_ call: CAPPluginCall) {
+        guard let listed = (try? SetVideoStore.app())?.list() else {
+            call.resolve(["videos": [] as [Any], "totalBytes": 0])
+            return
+        }
+        call.resolve([
+            "videos": listed.videos.map { ["key": $0.key, "bytes": $0.bytes] as [String: Any] },
+            "totalBytes": listed.totalBytes
+        ])
+    }
+}

@@ -3,7 +3,8 @@
   "private": true,
   "description": "Capacitor shell that wraps ../frontend as the iOS app.",
   "scripts": {
-    "sync": "cap sync ios"
+    "sync": "cap sync ios",
+    "check": "node scripts/check-native.cjs"
   },
   "dependencies": {
     "@capacitor/core": "^8.5.3",

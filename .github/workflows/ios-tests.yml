@@ -1,0 +1,56 @@
+# Checks the iPhone app's native side on every push and pull request that
+# touches it, without building the app (that's ios-testflight.yml, by hand):
+#   - wiring: Swift files in the Xcode project, plugins registered, the
+#     frontend's plugin calls, permission texts (mobile/scripts/check-native.cjs);
+#   - logic: `swift test` on the Foundation-only code in
+#     mobile/ios/App/App/Logic (mobile/ios/Package.swift, NativeTests/),
+#     on GitHub's Macs (free for a public repo).
+name: iOS tests
+
+on:
+  push:
+    paths:
+      - "mobile/**"
+      - "frontend/src/**"
+      - ".github/workflows/ios-tests.yml"
+  pull_request:
+    paths:
+      - "mobile/**"
+      - "frontend/src/**"
+      - ".github/workflows/ios-tests.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  wiring:
+    name: Native wiring
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version: "24"
+
+      - run: node mobile/scripts/check-native.cjs
+
+  logic:
+    name: Swift logic tests
+    runs-on: macos-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: mobile/ios
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+
+      # The newest Xcode on the machine, as the TestFlight build uses.
+      - name: Use the newest Xcode
+        run: |
+          XCODE=$(ls -d /Applications/Xcode_*.app | grep -v -i beta | sort -V | tail -1)
+          sudo xcode-select -s "$XCODE"
+          swift --version
+
+      - run: swift test

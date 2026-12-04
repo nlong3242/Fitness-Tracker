@@ -451,5 +451,6 @@ class AppViewController: CAPBridgeViewController {
     override open func capacitorDidLoad() {
         bridge?.registerPluginInstance(WorkoutFocusPlugin())
         bridge?.registerPluginInstance(RemindersPlugin())
+        bridge?.registerPluginInstance(SetVideoPlugin())
     }
 }

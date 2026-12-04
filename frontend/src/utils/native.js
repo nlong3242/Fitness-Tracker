@@ -1,5 +1,5 @@
 /* The iPhone app: the Capacitor shell around these pages, and its native
-   plugins (Health, Reminders, WorkoutFocus). In a browser there is none,
+   plugins (Health, Reminders, WorkoutFocus, SetVideo). In a browser there is none,
    and the callers do without. No DOM needed: config.js reads it at load. */
 
 // Inside the iPhone app, able to call its plugins.

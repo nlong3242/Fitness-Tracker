@@ -4,6 +4,9 @@
 # Build outputs
 target/
 node_modules/
+# swift test (mobile/ios/Package.swift)
+mobile/ios/.build/
+mobile/ios/.swiftpm/
 
 # Local data
 *.db

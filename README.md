@@ -1,8 +1,8 @@
 # Tsu2Track (Fitness-Tracker)
 
-[![Backend tests](https://github.com/nlong3242/Fitness-Tracker/actions/workflows/backend-tests.yml/badge.svg?branch=master)](https://github.com/nlong3242/Fitness-Tracker/actions/workflows/backend-tests.yml) [![Browser tests](https://github.com/nlong3242/Fitness-Tracker/actions/workflows/browser-tests.yml/badge.svg?branch=master)](https://github.com/nlong3242/Fitness-Tracker/actions/workflows/browser-tests.yml)
+[![Backend tests](https://github.com/nlong3242/Fitness-Tracker/actions/workflows/backend-tests.yml/badge.svg?branch=master)](https://github.com/nlong3242/Fitness-Tracker/actions/workflows/backend-tests.yml) [![Browser tests](https://github.com/nlong3242/Fitness-Tracker/actions/workflows/browser-tests.yml/badge.svg?branch=master)](https://github.com/nlong3242/Fitness-Tracker/actions/workflows/browser-tests.yml) [![iOS tests](https://github.com/nlong3242/Fitness-Tracker/actions/workflows/ios-tests.yml/badge.svg?branch=master)](https://github.com/nlong3242/Fitness-Tracker/actions/workflows/ios-tests.yml)
 
-A mobile-first workout tracker: plan workouts, log every set at the gym, and see how you're doing against last time. It's an iPhone app (Capacitor, on TestFlight) over a Spring Boot backend on Railway with Postgres. In the iPhone app it can also **block distracting apps** while you train (Screen Time) and read your **steps** from Apple Health.
+A mobile-first workout tracker: plan workouts, log every set at the gym, and see how you're doing against last time. It's an iPhone app (Capacitor, on TestFlight) over a Spring Boot backend on Railway with Postgres. In the iPhone app it can also **block distracting apps** while you train (Screen Time), **film your sets** (videos kept on the phone) and read your **steps** from Apple Health. An Android version is planned.
 
 <p>
   <img src="docs/screenshots/home.png" alt="Home: week strip, today's workout, bodyweight and steps tiles" width="260">
@@ -12,11 +12,12 @@ A mobile-first workout tracker: plan workouts, log every set at the gym, and see
 
 ## Testing
 
-487 backend tests (run on both H2 and Postgres) and 80 browser test scripts. Both run on GitHub Actions for every push and pull request.
+522 backend tests (run on both H2 and Postgres), 106 browser test scripts, and Swift tests for the iPhone app's native code. All run on GitHub Actions for every push and pull request.
 
 - **Service and repository tests** (`@DataJpaTest`) run the business logic and queries against an in-memory database, such as auth, bodyweight, exercise history and finishing a workout.
 - **MockMvc tests** call the REST endpoints the way the app does, checking status codes, JSON and validation. [`DataIsolationTest`](backend/fitness-tracker/src/test/java/com/tsu2track/fitness_tracker/DataIsolationTest.java) has account B try every endpoint with account A's ids, and expects "not found" each time.
 - **Browser tests** drive the real app in Chrome with Puppeteer. Each run starts its own backend with a throwaway database, so real data is never touched.
+- **iOS tests** run on GitHub's Mac runners: Swift unit tests for the native logic kept in `mobile/ios/App/App/Logic` (such as the set video store), and a wiring check that every plugin method the pages call exists in Swift.
 
 How to run them is under [Running the tests](#running-the-tests).
 
@@ -36,6 +37,8 @@ How to run them is under [Running the tests](#running-the-tests).
 - **Arrows against last time**: green `+2.5` / red `-2` show how each box compares with the same set last time.
 - **Offline-tolerant**: a failed save turns the row red with a ↻ retry. Half-typed rows are kept on the device and survive a reload.
 - **Exercise types**: weight × reps, reps only (bodyweight), time (planks), distance + time (cardio), and weight + distance in metres with an optional time (carries and sleds). One-sided exercises log left and right separately.
+- **RIR** (reps in reserve): an optional narrow box after reps on rep sets (0–10), with last time's as its hint; shown in the summary and the exercise's history.
+- **One-side rest**: after the first side of a one-sided set, a shorter rest (0:30 to start, its own switch and length in Settings › Timers) before the other side.
 - **Change exercises mid-workout**: add, replace, remove, reorder or reset an exercise for today. At Finish you choose **Today only** or **Update the workout from now on**.
 - **Hints from other workouts**: an exercise never done in this workout uses the last time you did it anywhere, and says where ("Last time: from Push Day, 14 Nov").
 - **Rest timer**: starts on its own when you log a set, using your rest time (it can be turned off in Settings). A soft card lets you set the time with −/+ 15 s or a quick time (0:30 to 5:00) before starting, and shows a ring with −15s / +15s / Skip while resting. A green **Rest's over** pill shows when it ends (a notification if the app is in the background). It keeps the right time through sleep, reloads and closing the app.
@@ -49,6 +52,13 @@ How to run them is under [Running the tests](#running-the-tests).
 - A block left behind is lifted whenever the app opens with no workout in progress.
 - **Notes** per exercise.
 
+### Set videos (iPhone app)
+- **A ⋮ on each set row**: Record video (Apple's camera, original quality, no practical time limit) or Choose video from Photos (no Photos permission needed; an "Adding video… 45%" banner while it comes over). A filmed set shows a small camera on its number.
+- **Watch, share, replace, delete** from the same ⋮ in a live workout, while editing a finished one, and on the summary. Tapping a camera chip on an exercise's History tab plays it. Share opens the share sheet (Save Video puts it in Photos; AirDrop, Messages, Files too).
+- **Kept on the phone only**, in the app (nothing goes to the server). Filming before the set is saved works: the video waits on the row and goes with the set when it saves.
+- **Goes with its set**: deleting a set, an exercise's history, a session, a workout or the account deletes its videos, and the warnings say which sets were filmed. A daily tidy-up removes videos whose sets no longer exist. Each account on a shared phone only sees its own.
+- **Settings › Set videos**: how many and how much space, and Delete all.
+
 ### After a workout
 - **Summary**: totals (exercises, sets, reps, volume, time) and each exercise compared with the previous session.
 - **Past sessions** per workout, grouped by month, each opening its summary. A session can be deleted from its ⋮ or from its summary's ⋮, and its calendar day goes back to planned (or is cleared).
@@ -57,7 +67,7 @@ How to run them is under [Running the tests](#running-the-tests).
   - **An emptied workout is tidied away**: a past workout left with no sets at all is deleted when you leave its page (its calendar day goes back to planned), or at the next app start if the app was closed on it.
 
 ### Exercise library
-- **309 built-in exercises**, a curated modern list (machines and cables, Smith machine, landmine and trap bar work, carries, sleds and HYROX-style conditioning), each with 3–4 short cues, its main muscles, how it is logged and the other names it goes by, plus your own **Custom** ones. Search (by name or another name: "OHP" finds Overhead Press), a Filters sheet (category, muscle, one or both sides, bodyweight only) that says how many match, and an eye icon to show only Custom exercises.
+- **309 built-in exercises**, a curated modern list (machines and cables, Smith machine, landmine and trap bar work, carries, sleds and HYROX-style conditioning), each with 3–4 short cues, its main muscles, how it is logged and the other names it goes by, plus your own **Custom** ones. Search (by name or another name: "OHP" finds Overhead Press), a Filters sheet (category, muscle, one or both sides, equipment) that says how many match, and an eye icon to show only Custom exercises.
 - **Exercise page**: an Overview tab (cues and details) and a History tab (every session, records, and a trend chart of each day's best over 1M / 3M / 1Y / All).
 - **Create and edit** your own exercises (category, type, equipment, compound/isolation, one-sided). Built-ins are read-only, and Edit offers a Custom copy.
 - **Reset exercise**: deletes an exercise's finished history in every workout and keeps the exercise.
@@ -80,17 +90,17 @@ How to run them is under [Running the tests](#running-the-tests).
 ### Accounts
 - A first open shows a **Welcome** page and five **intro slides** (real screens of the app, Block apps among them), then a **privacy page** (tick to agree) and **sign-up in five steps**: invite code, email and password (the account is made here), name, weekly goal, and an optional date of birth and height. Then "Make my first workout" or look around first. Closing the app part-way through picks up again at the name.
 - **Log in** has its own page; after logging out, or when a login expires, the app opens straight on it. Each account only sees its own data.
-- A **profile** (name, optional date of birth, height, weekly goal), edited in Settings.
-- **Permissions**: the iPhone app asks for Steps, Notifications and Screen Time together on first start (Allow all, or Not now); Settings › Permissions shows each.
+- A **profile** (name, optional date of birth, height, weekly goal), edited in Settings, with an optional **profile photo**: tap the avatar to add one, then move and scale it in a round window (drag, pinch or the slider). Saved as a small 256 px JPEG with the account and deleted with it.
+- **Permissions**: the iPhone app asks for Steps, Notifications and Screen Time together on first start (Allow all, or Not now); Settings › Permissions shows each, plus Camera & microphone (asked the first time you film a set).
 - **Settings**: edit the profile, set the timers (rest time, stopwatch on/off), Block apps, Permissions, change the password, log out on this device or everywhere, and **delete the account** (password again, then a final "are you sure"; the account and everything in it go for good, shared built-in exercises stay).
 
 ## Tech stack
 
-- **Backend**: Java 25, Spring Boot 4 (Web MVC, Data JPA, Security, Validation), Postgres in production and an H2 file on the PC, Flyway migrations (`V1`–`V28`, shared plus a few per database), built-in rate limits, Maven wrapper
+- **Backend**: Java 25, Spring Boot 4 (Web MVC, Data JPA, Security, Validation), Postgres in production and an H2 file on the PC, Flyway migrations (`V1`–`V32`, shared plus a few per database), built-in rate limits, Maven wrapper
 - **Hosting**: [Railway](https://railway.com/) builds the root `Dockerfile` (the jar with `frontend/` as its static files) and serves pages and API from one HTTPS address; pushing `master` deploys. Steps in [`deploy/README.md`](deploy/README.md)
 - **Frontend**: plain HTML, CSS and JavaScript modules, no framework or build step, with a hash router
-- **iOS**: [Capacitor](https://capacitorjs.com/) wrapping `frontend/` (`mobile/`), with native plugins for Screen Time (FamilyControls, ManagedSettings, a DeviceActivity extension), Apple Health steps and local notifications; signed TestFlight builds on Codemagic (`codemagic.yaml`)
-- **Tests**: JUnit 5, MockMvc and `@DataJpaTest` for the backend, Puppeteer browser tests (`tests/browser`), and GitHub Actions CI
+- **iOS**: [Capacitor](https://capacitorjs.com/) wrapping `frontend/` (`mobile/`), with native plugins for Screen Time (FamilyControls, ManagedSettings, a DeviceActivity extension), Apple Health steps, local notifications and set videos (camera, photo picker, player, share sheet); signed TestFlight builds on GitHub Actions' Macs, started by hand (`.github/workflows/ios-testflight.yml`; `codemagic.yaml` is the older Codemagic version)
+- **Tests**: JUnit 5, MockMvc and `@DataJpaTest` for the backend, Puppeteer browser tests (`tests/browser`), XCTest for the native Swift logic (`mobile/ios/NativeTests`), and GitHub Actions CI
 
 ## Project layout
 
@@ -142,13 +152,13 @@ Open the printed `http://<tailscale-ip>:5500` in Safari on the phone and add it 
 
 ## Running the tests
 
-- **Backend** (487 tests, in-memory database, safe to run while the app is up):
+- **Backend** (522 tests, in-memory database, safe to run while the app is up):
   ```
   cd backend/fitness-tracker
   ./mvnw test
   ```
   They also run on GitHub Actions for every push and pull request, once on H2 and once on Postgres.
-- **Browser** (80 scripts covering Home, the tab bar and Back links, page transitions, onboarding and sign-up, the calendar, set logging, the live workout's layout and tabs, the timers, changing exercises mid-workout, Reset, editing a finished workout, the library, Workouts and the picker, Steps and Block apps (with a stand-in for the iPhone's Health and Screen Time), Settings and account deletion). They start their own backend on port 8091 with a throwaway database and the front end on 5591, so real data is never touched. They need Java and Chrome or Edge, and also run on GitHub Actions in headless Chrome.
+- **Browser** (106 scripts covering Home, the tab bar and Back links, page transitions, onboarding and sign-up, the calendar, set logging, the live workout's layout and tabs, the timers, changing exercises mid-workout, Reset, editing a finished workout, the library, Workouts and the picker, Steps, Block apps and set videos (with a stand-in for the iPhone's Health, Screen Time and camera), Settings, the profile photo and account deletion). They start their own backend on port 8091 with a throwaway database and the front end on 5591, so real data is never touched. They need Java and Chrome or Edge, and also run on GitHub Actions in headless Chrome.
   ```
   cd tests/browser
   npm install
@@ -156,6 +166,11 @@ Open the printed `http://<tailscale-ip>:5500` in Safari on the phone and add it 
   npm test -- set-logging  # only files whose name contains this
   ```
   Screenshots go to `test screenshots/` at the repo root.
+- **iOS** (the native code): the wiring check runs anywhere with Node; the Swift tests need a Mac with Xcode, and run on GitHub's Mac runners for every push that touches `mobile/` or `frontend/src/`.
+  ```
+  node mobile/scripts/check-native.cjs   # every plugin method the pages call exists in Swift
+  cd mobile/ios && swift test            # the Swift logic tests (Mac only)
+  ```
 
 ## API overview
 
@@ -178,5 +193,5 @@ Every call except sign-up, login and `GET /health` needs `Authorization: Bearer 
 ## Roadmap
 
 - App Store release after TestFlight testing
-- An Equipment filter for the library and picker
+- An Android version (Capacitor Android, Health Connect, Block apps through an Accessibility service), built and released through Google Play's internal testing
 - Assisted exercises logged so that less assistance reads as progress

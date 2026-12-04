@@ -37,6 +37,16 @@
      { at, title, body }. focus.notify: the permission, "granted" (default),
      "prompt" or "denied"; request turns "prompt" into "granted".
      focus.denied: Screen Time permission refused.
+   video: also answer as the SetVideo plugin (set videos, utils/setVideo.js),
+     starting from { videos: { key: bytes }, camera, microphone (each
+     "granted" default, "denied" or "prompt"), record, pick (what the next
+     record / pick answers: "saved" default, or a reason: "cancelled",
+     "denied", "no-camera", "failed"), shared (what share answers,
+     true default), bytes (a new video's size, 1000 default) }. Like the
+     plugin, a key that isn't letters, digits, "-" and "_" is refused
+     ("bad-key"). Kept over a reload in window.__videoStub; play and
+     share add the key to its played / sharedKeys lists. Left out,
+     SetVideo calls fail, as in a build without it.
    permissionsIntro: true leaves the first-launch Permissions page to
      show; left out, it's marked seen, so it doesn't cover other tests.
 
@@ -61,6 +71,7 @@ function stubInPage(key, now) {
     window.__stubSteps = saved.fn ? new Function("return (" + saved.fn + ")")() : saved.map;
     window.__stubFailQuery = !!saved.failQuery;
     window.__focusStub = saved.focus || null;
+    window.__videoStub = saved.video || null;
     if (!window.__healthCalls) window.__healthCalls = [];
     const install = () => {
         window.Capacitor = {
@@ -98,6 +109,56 @@ function stubInPage(key, now) {
                     if (method === "cancel") { for (const id of options.ids) delete window.__reminders[id]; return {}; }
                     throw new Error("unexpected " + method);
                 }
+                if (plugin === "SetVideo" && saved.video) {
+                    const v = saved.video;
+                    const keep = () => sessionStorage.setItem(key, JSON.stringify(saved));
+                    const ok = k => typeof k === "string" && /^[A-Za-z0-9_-]{1,100}$/.test(k);
+                    v.videos = v.videos || {};
+                    v.played = v.played || [];
+                    v.sharedKeys = v.sharedKeys || [];
+                    window.__videoStub = v;
+                    if (method === "status") return { camera: v.camera || "granted", microphone: v.microphone || "granted" };
+                    if (method === "list") {
+                        const videos = Object.keys(v.videos).sort().map(k => ({ key: k, bytes: v.videos[k] }));
+                        return { videos, totalBytes: videos.reduce((n, x) => n + x.bytes, 0) };
+                    }
+                    if (method === "remove") {
+                        for (const k of options.keys || []) if (ok(k)) delete v.videos[k];
+                        keep();
+                        return {};
+                    }
+                    if (!ok(options.key) && method !== "rename") throw new Error("bad-key");
+                    if (method === "record" || method === "pick") {
+                        let answer = v[method] || "saved";
+                        if (method === "record" && v.camera === "denied") answer = "denied";
+                        if (answer !== "saved") return { saved: false, reason: answer };
+                        v.videos[options.key] = v.bytes || 1000;
+                        keep();
+                        return { saved: true };
+                    }
+                    if (method === "play") {
+                        if (!(options.key in v.videos)) return { played: false };
+                        v.played.push(options.key);
+                        keep();
+                        return { played: true };
+                    }
+                    if (method === "share") {
+                        if (!(options.key in v.videos)) return { completed: false };
+                        v.sharedKeys.push(options.key);
+                        keep();
+                        const completed = v.shared !== false;
+                        return completed ? { completed, activity: "com.apple.UIKit.activity.SaveToCameraRoll" } : { completed };
+                    }
+                    if (method === "rename") {
+                        if (!ok(options.from) || !ok(options.to)) throw new Error("bad-key");
+                        if (!(options.from in v.videos)) return { renamed: false };
+                        v.videos[options.to] = v.videos[options.from];
+                        if (options.from !== options.to) delete v.videos[options.from];
+                        keep();
+                        return { renamed: true };
+                    }
+                    throw new Error("unexpected " + method);
+                }
                 if (plugin !== "Health") throw new Error("unexpected plugin " + plugin);
                 if (method === "requestAuthorization") {
                     return { readAuthorized: ["steps"], readDenied: [], writeAuthorized: [], writeDenied: [] };
@@ -132,7 +193,7 @@ function toSaved(steps) {
     return { fn: null, map: steps || {} };
 }
 
-async function installHealthStub(page, { steps, asked, failQuery = false, focus = null, permissionsIntro = false } = {}) {
+async function installHealthStub(page, { steps, asked, failQuery = false, focus = null, video = null, permissionsIntro = false } = {}) {
     if (!registered.has(page)) {
         registered.add(page);
         await page.evaluateOnNewDocument(stubInPage, KEY, false);
@@ -146,7 +207,7 @@ async function installHealthStub(page, { steps, asked, failQuery = false, focus 
             if (asked === true) localStorage.setItem("fitness.healthStepsAsked", "1");
             if (asked === false) localStorage.removeItem("fitness.healthStepsAsked");
         } catch (e) { /* the app then asks */ }
-    }, KEY, { ...toSaved(steps), failQuery, focus }, asked, permissionsIntro);
+    }, KEY, { ...toSaved(steps), failQuery, focus, video }, asked, permissionsIntro);
     await page.evaluate(stubInPage, KEY, true);
 }
 

@@ -2,9 +2,11 @@
    plugin (healthStub.cjs, video):
    - a workout's summary (views/summary.js): a ⋮ at the end of each set's
      row, as on the set-logging page but with only the video's items
-     (Record / Choose; Play / Share / Replace / Delete video); the camera
-     badge on a filmed set's number; a tap anywhere else on a row still
-     opens the workout for editing, filmed or not;
+     (Record / Choose; Play / Share / Replace / Delete video) and Delete
+     set; the camera badge on a filmed set's number; a tap anywhere else
+     on a row still opens the workout for editing, filmed or not;
+   - Delete set there always asks (naming the set, and its video), then
+     the summary is drawn again; a workout's only set takes the workout;
    - an exercise's History (components/filmedSets.js): a filmed set's chip
      has a camera; a tap plays it (the page stays), elsewhere on the
      session still opens it;
@@ -81,8 +83,8 @@ run({ prefix: "setvideowatch", workoutName: "Watch Day", exercises: 2 }, "#/work
     await t.shot("set-video-watch-01-summary");
 
     let labels = await menu(s1);
-    check("⋮ on a filmed set: Play, Share, Replace, Delete video (no Delete set)",
-        eq(labels, ["Play video", "Share video", "Replace video", "Delete video"]), JSON.stringify(labels));
+    check("⋮ on a filmed set: Play, Share, Replace, Delete video, Delete set",
+        eq(labels, ["Play video", "Share video", "Replace video", "Delete video", "Delete set"]), JSON.stringify(labels));
     await t.shot("set-video-watch-02-summary-menu");
     await choose("Play video");
     check("…Play: full screen; the summary stays",
@@ -97,7 +99,7 @@ run({ prefix: "setvideowatch", workoutName: "Watch Day", exercises: 2 }, "#/work
     check("…Replace: the chosen one in its place, from the summary", (await videos())[K(s1)] === 4321, JSON.stringify(await videos()));
 
     labels = await menu(s2);
-    check("⋮ on a set with none: Record, Choose", eq(labels, ["Record video", "Choose video"]), JSON.stringify(labels));
+    check("⋮ on a set with none: Record, Choose, Delete set", eq(labels, ["Record video", "Choose video", "Delete set"]), JSON.stringify(labels));
     await choose("Record video");
     check("…Record: kept under the set, badged", K(s2) in (await videos()) && (await marked(ROW(s2)))[0], JSON.stringify(await videos()));
 
@@ -132,4 +134,51 @@ run({ prefix: "setvideowatch", workoutName: "Watch Day", exercises: 2 }, "#/work
     await page.click(CHIP(s3));
     await page.waitForSelector("#edit-session-back-btn");
     check("…a tap on a set without one opens the session, as before", eq(await played(), [K(s1), K(s2)]));
+
+    // --- Delete set from the summary (sets 1 and 2 filmed, 3 not) ---
+    const serverSets = async id => (await t.api("GET", `/sessions/${id}/sets`)).map(x => x.id);
+    const benchCount = () => page.$eval(".summary-exercise-card .summary-exercise-count", e => e.textContent);
+    await openSummary();
+    await t.waitFor(sel => !!document.querySelector(sel), ROW(s1) + ".has-video");
+    await menu(s1);
+    await choose("Delete set");
+    let msg = await t.confirmText();
+    check("Delete set asks, naming the set and its video", msg === `Delete set 1 of ${bench.name} and its video?`, msg);
+    await t.shot("set-video-watch-04-delete-set");
+    await page.click(".modal-cancel");
+    await t.settle();
+    check("…Cancel keeps both", (await serverSets(s.id)).includes(s1) && K(s1) in (await videos()));
+    await menu(s1);
+    await choose("Delete set");
+    await t.confirmText();
+    await page.click(".modal-confirm");
+    await page.waitForFunction(id => !document.querySelector(`.summary-set-num[data-set-id="${id}"]`), {}, s1);
+    await t.settle();
+    const nums = await page.$$eval(".summary-exercise-card:first-child .summary-set-num span", ns => ns.map(n => n.textContent));
+    check("…Delete set: the set and its video go; the summary drawn again (2 sets, numbered 1, 2)",
+        !(await serverSets(s.id)).includes(s1) && !(K(s1) in (await videos())) && (await benchCount()) === "2 sets" && eq(nums, ["1", "2"])
+            && page.url().endsWith(summaryHash),
+        JSON.stringify({ nums, count: await benchCount(), videos: await videos() }));
+    await menu(s3);
+    await choose("Delete set");
+    msg = await t.confirmText();
+    check("a set with no video: asked too, without the video", msg === `Delete set 2 of ${bench.name}?`, msg);
+    await page.click(".modal-confirm");
+    await page.waitForFunction(id => !document.querySelector(`.summary-set-num[data-set-id="${id}"]`), {}, s3);
+    check("…gone; the filmed one left keeps its video", !(await serverSets(s.id)).includes(s3) && K(s2) in (await videos()));
+
+    // A workout with one set: deleting it deletes the workout.
+    const one = await t.finishedSession(workout.id, [[bench, { weight: 50, reps: 5 }]]);
+    const [only] = await serverSets(one.id);
+    await t.reloadAt(`#/workouts/${workout.id}/sessions/${one.id}?date=${one.date}`);
+    await page.waitForSelector(ROW(only));
+    await t.settle();
+    await menu(only);
+    await choose("Delete set");
+    msg = await t.confirmText();
+    check("the workout's only set: the question says the workout goes too",
+        msg === `Delete set 1 of ${bench.name}? It's this workout's only set, so the workout is deleted too.`, msg);
+    await page.click(".modal-confirm");
+    await page.waitForFunction(h => !location.hash.startsWith(h), { timeout: 10000 }, `#/workouts/${workout.id}/sessions/${one.id}`);
+    check("…the workout is gone, the page left as Back would", await t.sessionGone(workout.id, one.id), page.url());
 });

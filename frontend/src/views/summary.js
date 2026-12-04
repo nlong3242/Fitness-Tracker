@@ -7,6 +7,8 @@ import {
     fetchPreviousTotals,
     fetchSession,
     deleteSession,
+    deleteSet,
+    removeSessionIfEmpty,
     addSessionExercises
 } from "../api.js";
 import { deltaSpan, formatCount, formatDecimal, formatDuration, formatMetres, formatSessionDate, formatShortDate, escapeHtml } from "../utils/format.js";
@@ -25,7 +27,7 @@ import { renderMultiSelectExercisePicker } from "./exercisePicker.js";
 import { backLinkHtml } from "../components/backLink.js";
 import { sessionSummaryRoute } from "../utils/routes.js";
 import { createRowVideo } from "../components/setRowVideo.js";
-import { setVideosAvailable } from "../utils/setVideo.js";
+import { setVideosAvailable, hasSetVideo } from "../utils/setVideo.js";
 
 /* route: where the summary was opened from, as a hash route (router.js);
    defaults to the workout's past sessions. One with done=1 is the summary
@@ -191,10 +193,10 @@ export async function renderWorkoutSummary(workout, sessionId, sessionDate, opti
     // A finished session: a ⋮ by the name with Add exercise (picked,
     // then its editing page opens on the first of them) and Delete
     // (asks first, then goes where Back goes).
+    const reopenSummary = opts.reopen || function() {
+        return viewSessionSummary(workout.id, sessionId, sessionDate, onBack);
+    };
     if (sessionId !== null) {
-        const reopenSummary = opts.reopen || function() {
-            return viewSessionSummary(workout.id, sessionId, sessionDate, onBack);
-        };
         const addExercises = async function() {
             let have;
             try {
@@ -352,19 +354,52 @@ export async function renderWorkoutSummary(workout, sessionId, sessionDate, opti
             };
         }
 
-        if (setVideosAvailable()) addVideoButtons(exerciseCard, exercise.sets);
+        if (setVideosAvailable()) {
+            addSetButtons(exerciseCard, exercise.sets, sessionId === null ? null : function(set, label, hasVideo, deleteVideo) {
+                const others = exercises.reduce((n, ex) => n + ex.sets.length, 0) - 1;
+                return deleteOneSet(set, `set ${label} of ${exercise.name}`, hasVideo, others === 0, deleteVideo);
+            });
+        }
         cards.appendChild(exerciseCard);
     });
     exercisesContainer.appendChild(cards);
+
+    /* Delete set from a row's ⋮: always asked first (a finished workout),
+       naming the set and its video; the summary is then drawn again. The
+       workout's only set: the workout goes too (an emptied past workout
+       is tidied away, editSession.js) and the page goes where Back goes.
+       deleteVideo(): its video goes once the set has, before the redraw. */
+    async function deleteOneSet(set, name, hasVideo, last, deleteVideo) {
+        const question = `Delete ${name}${hasVideo ? " and its video" : ""}?`
+            + (last ? " It's this workout's only set, so the workout is deleted too." : "");
+        if (!(await showConfirmModal(question, last ? "Delete workout" : "Delete set"))) return;
+        try {
+            await deleteSet(set.id);
+        } catch (e) {
+            await showNoticeModal("Couldn't delete the set. Check your connection and try again.");
+            return;
+        }
+        await deleteVideo();
+        if (last) {
+            try {
+                if ((await removeSessionIfEmpty(sessionId)).removed) {
+                    onBack();
+                    return;
+                }
+            } catch (e) { /* kept: shown empty, tidied later as any emptied one */ }
+        }
+        reopenSummary();
+    }
 }
 
 /* iPhone app: a ⋮ at the end of each set's row, as on the set-logging
-   page (components/setRowVideo.js) but with only the video's items:
-   Record / Choose, or Play / Share / Replace / Delete video. The camera
-   badge marks the number of a set with one. The rest of the row taps as
-   before (opening the workout to edit). A row with no set (one side of a
+   page (components/setRowVideo.js): Record / Choose, or Play / Share /
+   Replace / Delete video, then Delete set (a finished workout's:
+   onDeleteSet asks and deletes it; left out where there's none). The camera badge
+   marks the number of a set with one. The rest of the row taps as before
+   (opening the workout to edit). A row with no set (one side of a
    unilateral pair) and the header get an empty cell, to keep the columns. */
-function addVideoButtons(card, sets) {
+function addSetButtons(card, sets, onDeleteSet) {
     card.classList.add("with-videos");
     const byId = new Map(sets.map(s => [String(s.id), s]));
     for (const row of card.querySelectorAll(".summary-set-header, .summary-set-row")) {
@@ -374,7 +409,13 @@ function addVideoButtons(card, sets) {
             row.appendChild(document.createElement("div"));
             continue;
         }
-        const video = createRowVideo({ _savedSet: set }, { numEl, onChange: function() {} });
+        const label = numEl.textContent.trim();
+        const video = createRowVideo({ _savedSet: set }, {
+            numEl,
+            deleteRow: onDeleteSet && (() => onDeleteSet(set, label, hasSetVideo(set), () => video.deleted())),
+            deleteAsks: true,
+            onChange: function() {}
+        });
         video.button.classList.add("summary-set-more");
         row.appendChild(video.button);
     }

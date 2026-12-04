@@ -13,11 +13,12 @@
    - removing the row deletes it (deleted()).
    Keys name the account ("a7-123", "a7-draft-…"; utils/setVideo.js).
 
-   createRowVideo(row, { numEl, deleteRow, onChange }): numEl gets the
-   badge; deleteRow() is what × did (left out: no Delete set, as on a
-   summary's read-only rows, views/summary.js, where row is just
-   { _savedSet }); onChange() after the video changes (the row re-saves
-   its draft). Returns the ⋮ button's owner: { button,
+   createRowVideo(row, { numEl, deleteRow, deleteAsks, onChange }): numEl
+   gets the badge; deleteRow() is what × did (left out: no Delete set);
+   deleteAsks: deleteRow asks its own question, so a set with a video isn't
+   asked about twice (a summary's rows, views/summary.js, where row is
+   just { _savedSet }); onChange() after the video changes (the row
+   re-saves its draft). Returns the ⋮ button's owner: { button,
    saved(set), unsaved(), deleted(), draftKey(), restoreDraft(key) }. */
 import { createMoreButton, showActionMenu } from "./actionMenu.js";
 import { showConfirmModal, showNoticeModal, showChoiceModal } from "./modals.js";
@@ -27,7 +28,7 @@ import {
     moveSetVideo, deleteSetVideos, draftVideoKey, isDraftVideoKey, setVideosListed, videoKey, ensureVideoAccount
 } from "../utils/setVideo.js";
 
-export function createRowVideo(row, { numEl, deleteRow, onChange }) {
+export function createRowVideo(row, { numEl, deleteRow, deleteAsks = false, onChange }) {
     // Where this row's video is kept: its set's key, a draft key, or null.
     let key = null;
     let busy = false;
@@ -155,7 +156,7 @@ export function createRowVideo(row, { numEl, deleteRow, onChange }) {
     }
 
     async function removeRow() {
-        if (key) {
+        if (key && !deleteAsks) {
             const ok = await showConfirmModal("Delete this set and its video?", "Delete set");
             if (!ok) return;
         }

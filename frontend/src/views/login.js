@@ -430,14 +430,13 @@ function policyHtml() {
         </div>`;
 }
 
-/* The policy's own page (privacy.html, bundled with the app), minus its
-   links back to the app. Also Settings › Privacy policy's. */
+/* The policy's own page (privacy.html, bundled with the app): its
+   content. Also Settings › Privacy policy's. */
 export async function policyContent() {
     const response = await fetch("privacy.html", { cache: "no-cache" });
     if (!response.ok) throw new Error(String(response.status));
     const doc = new DOMParser().parseFromString(await response.text(), "text/html");
     const main = doc.querySelector("main.policy");
     if (!main) throw new Error("no policy");
-    main.querySelectorAll(".back-top, .back").forEach(el => el.remove());
     return [...main.children].map(el => document.importNode(el, true));
 }

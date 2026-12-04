@@ -1,9 +1,11 @@
-# One image that serves both the app's pages (frontend/) and the API.
+# One image: the API, plus the privacy policy page (the App Store needs a
+# public address for it). The app itself is not served here: the iPhone app
+# carries its own copy of frontend/ and only calls the API.
 # Build from the repo root, which is what Railway does when it finds this
 # file there:   docker build -t tsu2track .
 # .dockerignore (next to this file) keeps everything else out of the build.
 
-# ---- Build stage: the backend jar, with the front end inside it ----
+# ---- Build stage: the backend jar, with the privacy page inside it ----
 FROM eclipse-temurin:25-jdk AS build
 WORKDIR /app
 
@@ -13,11 +15,15 @@ COPY backend/fitness-tracker/mvnw backend/fitness-tracker/pom.xml ./
 RUN chmod +x mvnw && ./mvnw -q -B dependency:go-offline
 
 COPY backend/fitness-tracker/src src
-# The front end goes into Spring's static folder, so it ends up in the jar
-# (BOOT-INF/classes/static) and Spring serves it: / and /index.html, /src/,
-# /styles/, /fonts/, /icons/, /images/ and /privacy.html. No extra setting
-# is needed: classpath:/static/ is one of Spring Boot's default locations.
-COPY frontend src/main/resources/static
+# Only the privacy page and the four files it loads go into Spring's static
+# folder (classpath:/static/, a default location), so the jar serves
+# /privacy.html and nothing else of the front end. They're the only static
+# paths open without a login (TokenAuthFilter.PUBLIC_GET_PATHS).
+COPY frontend/privacy.html src/main/resources/static/privacy.html
+COPY frontend/icons/favicon.png src/main/resources/static/icons/favicon.png
+COPY frontend/styles/base/variables.css src/main/resources/static/styles/base/variables.css
+COPY frontend/styles/privacy.css src/main/resources/static/styles/privacy.css
+COPY frontend/fonts/jersey10-latin.woff2 src/main/resources/static/fonts/jersey10-latin.woff2
 RUN ./mvnw -q -B package -DskipTests
 
 # ---- Run stage: just a Java runtime and the jar ----

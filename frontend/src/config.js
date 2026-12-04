@@ -1,9 +1,10 @@
 /* Where the backend is.
 
    Browser:
-   - Served by the backend itself (Railway, or the jar / Docker image on
-     :8080): the page and the API share one address, so the API is the
-     page's own origin. That's any page on the default port (https://x/,
+   - Served by the backend itself (a jar on :8080 with the pages in its
+     static folder; Railway's image only serves privacy.html, so there's
+     no app at its address): the page and the API share one address, so
+     the API is the page's own origin. That's any page on the default port (https://x/,
      http://x/) or on 8080.
    - Served by a separate static server on any other port (Live Server
      on 5500 from dev-phone.ps1, the browser tests' 5591/56xx): the

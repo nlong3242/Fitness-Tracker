@@ -105,18 +105,24 @@ class SecurityWebTest {
 
     // --- Open pages and the health check ---
 
+    // Only the privacy page is open; the app's pages aren't served, even
+    // when their files are there (test resources have index.html and
+    // src/main.js, as an image built the old way would).
     @Test
-    void theAppsPagesOpenWithoutATokenButTheApiDoesNot() throws Exception {
-        mvc.perform(get("/index.html")).andExpect(status().isOk());
-        mvc.perform(get("/")).andExpect(status().isOk());
+    void onlyThePrivacyPageOpensWithoutATokenNotTheAppOrTheApi() throws Exception {
         mvc.perform(get("/privacy.html")).andExpect(status().isOk());
-        mvc.perform(get("/src/main.js")).andExpect(status().isOk());
+
+        mvc.perform(get("/")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/index.html")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/src/main.js")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/styles/main.css")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/images/onboarding/log.webp")).andExpect(status().isUnauthorized());
 
         mvc.perform(get("/workouts")).andExpect(status().isUnauthorized());
         mvc.perform(get("/auth/me")).andExpect(status().isUnauthorized());
         mvc.perform(get("/sessions/overview")).andExpect(status().isUnauthorized());
         // Open for GET only.
-        mvc.perform(post("/index.html")).andExpect(status().isUnauthorized());
+        mvc.perform(post("/privacy.html")).andExpect(status().isUnauthorized());
     }
 
     @Test
@@ -131,7 +137,7 @@ class SecurityWebTest {
     @Test
     void everyResponseHasTheSecurityHeaders() throws Exception {
         for (var request : new org.springframework.test.web.servlet.RequestBuilder[] {
-                get("/index.html"), get("/workouts"), get("/health") }) {
+                get("/privacy.html"), get("/workouts"), get("/health") }) {
             mvc.perform(request)
                 .andExpect(header().string("Content-Security-Policy", CSP))
                 .andExpect(header().string("X-Content-Type-Options", "nosniff"))

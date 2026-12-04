@@ -97,7 +97,7 @@ How to run them is under [Running the tests](#running-the-tests).
 ## Tech stack
 
 - **Backend**: Java 25, Spring Boot 4 (Web MVC, Data JPA, Security, Validation), Postgres in production and an H2 file on the PC, Flyway migrations (`V1`–`V32`, shared plus a few per database), built-in rate limits, Maven wrapper
-- **Hosting**: [Railway](https://railway.com/) builds the root `Dockerfile` (the jar with `frontend/` as its static files) and serves pages and API from one HTTPS address; pushing `master` deploys. Steps in [`deploy/README.md`](deploy/README.md)
+- **Hosting**: [Railway](https://railway.com/) builds the root `Dockerfile` and serves the API over HTTPS, plus the public privacy policy page. The app's own pages aren't served there: the iPhone app carries them and only calls the API. Pushing `master` deploys. Steps in [`deploy/README.md`](deploy/README.md)
 - **Frontend**: plain HTML, CSS and JavaScript modules, no framework or build step, with a hash router
 - **iOS**: [Capacitor](https://capacitorjs.com/) wrapping `frontend/` (`mobile/`), with native plugins for Screen Time (FamilyControls, ManagedSettings, a DeviceActivity extension), Apple Health steps, local notifications and set videos (camera, photo picker, player, share sheet); signed TestFlight builds on GitHub Actions' Macs, started by hand (`.github/workflows/ios-testflight.yml`; `codemagic.yaml` is the older Codemagic version)
 - **Tests**: JUnit 5, MockMvc and `@DataJpaTest` for the backend, Puppeteer browser tests (`tests/browser`), XCTest for the native Swift logic (`mobile/ios/NativeTests`), and GitHub Actions CI

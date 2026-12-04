@@ -35,12 +35,14 @@ public class TokenAuthFilter extends OncePerRequestFilter {
 
     public static final Set<String> OPEN_PATHS = Set.of("/auth/signup", "/auth/login");
 
-    /* GETs open without a token: the health check and the front end's files,
-       when the server also serves the app (one address, as on Railway).
-       Everything else, the whole API, still needs one. */
+    /* GETs open without a token: the health check, and the privacy policy
+       page with the four files it loads (the App Store needs a public
+       address for it; the Dockerfile puts only these in the jar). The app's
+       own pages aren't served: the iPhone app carries them. Everything
+       else, the whole API, needs a token. */
     public static final List<String> PUBLIC_GET_PATHS = List.of(
-        "/", "/index.html", "/manifest.webmanifest", "/privacy.html", "/health",
-        "/src/**", "/styles/**", "/fonts/**", "/icons/**", "/images/**");
+        "/health", "/privacy.html", "/icons/favicon.png",
+        "/styles/base/variables.css", "/styles/privacy.css", "/fonts/jersey10-latin.woff2");
     public static final RequestMatcher PUBLIC_GETS = new OrRequestMatcher(PUBLIC_GET_PATHS.stream()
         .map(path -> (RequestMatcher) PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.GET, path))
         .toList());

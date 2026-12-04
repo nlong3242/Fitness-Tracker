@@ -68,7 +68,7 @@ environment's own Postgres and stay correct if Railway changes its password or a
 | `SPRING_DATASOURCE_USERNAME` | `${{Postgres.PGUSER}}` | Database login. |
 | `SPRING_DATASOURCE_PASSWORD` | `${{Postgres.PGPASSWORD}}` | Database password. |
 | `APP_INVITE_CODE` | a new random code, see below | Needed to sign up. **Different in staging and production.** |
-| `APP_CORS_ORIGINS` | `capacitor://localhost` | Lets the iOS app call the API. The web app is on the same address, so it needs no entry. |
+| `APP_CORS_ORIGINS` | `capacitor://localhost` | Lets the iOS app call the API. Nothing else: the server doesn't serve the app's pages (only the privacy policy), so no website needs to call it. |
 | `TZ` | `Pacific/Auckland` | Server clock on NZ time. (Also set in the image.) |
 
 Don't set `PORT`: Railway sets it and the app listens on it.
@@ -117,11 +117,13 @@ After saving the variables Railway offers to **Deploy** the change. Do that.
 With `<addr>` being the generated address:
 
 1. `https://<addr>/health` shows `ok`.
-2. `https://<addr>/` loads the app, and you can sign up with that environment's invite code.
-   `https://<addr>/privacy.html` shows the privacy policy.
-3. In the browser's developer tools (Network → the page → Response Headers):
+2. `https://<addr>/privacy.html` shows the privacy policy, in its pixel-font headings. It's the
+   only page served: `https://<addr>/` and `/index.html` answer 401 (the iPhone app carries
+   its own pages and only calls the API). Sign up in a TestFlight build pointed at it, with that
+   environment's invite code.
+3. In the browser's developer tools (Network → privacy.html → Response Headers):
    `Content-Security-Policy` and `Strict-Transport-Security` are there.
-4. `http://<addr>/` (plain http) ends up on `https://`.
+4. `http://<addr>/privacy.html` (plain http) ends up on `https://`.
 5. In the deploy log: `Flyway ... Successfully applied` (first start) or
    `Schema "public" is up to date` (later ones), and no H2 lines.
 6. **Client IP** check, below.

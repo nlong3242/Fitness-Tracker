@@ -24,6 +24,8 @@ import { editPastSession } from "./editSession.js";
 import { renderMultiSelectExercisePicker } from "./exercisePicker.js";
 import { backLinkHtml } from "../components/backLink.js";
 import { sessionSummaryRoute } from "../utils/routes.js";
+import { createRowVideo } from "../components/setRowVideo.js";
+import { setVideosAvailable } from "../utils/setVideo.js";
 
 /* route: where the summary was opened from, as a hash route (router.js);
    defaults to the workout's past sessions. One with done=1 is the summary
@@ -113,7 +115,7 @@ function setRowHtml(label, columns, set, prev) {
         : `<div class="summary-set-cell summary-set-empty">-</div>`).join("");
     return `
         <div class="summary-set-row" data-cols="${columns.length}">
-            <div class="summary-set-num"><span>${label}</span></div>
+            <div class="summary-set-num"${set && set.id != null ? ` data-set-id="${set.id}"` : ""}><span>${label}</span></div>
             ${cells}
         </div>
     `;
@@ -350,9 +352,32 @@ export async function renderWorkoutSummary(workout, sessionId, sessionDate, opti
             };
         }
 
+        if (setVideosAvailable()) addVideoButtons(exerciseCard, exercise.sets);
         cards.appendChild(exerciseCard);
     });
     exercisesContainer.appendChild(cards);
+}
+
+/* iPhone app: a ⋮ at the end of each set's row, as on the set-logging
+   page (components/setRowVideo.js) but with only the video's items:
+   Record / Choose, or Play / Share / Replace / Delete video. The camera
+   badge marks the number of a set with one. The rest of the row taps as
+   before (opening the workout to edit). A row with no set (one side of a
+   unilateral pair) and the header get an empty cell, to keep the columns. */
+function addVideoButtons(card, sets) {
+    card.classList.add("with-videos");
+    const byId = new Map(sets.map(s => [String(s.id), s]));
+    for (const row of card.querySelectorAll(".summary-set-header, .summary-set-row")) {
+        const numEl = row.querySelector(".summary-set-num");
+        const set = numEl && byId.get(numEl.dataset.setId);
+        if (!set) {
+            row.appendChild(document.createElement("div"));
+            continue;
+        }
+        const video = createRowVideo({ _savedSet: set }, { numEl, onChange: function() {} });
+        video.button.classList.add("summary-set-more");
+        row.appendChild(video.button);
+    }
 }
 
 // A stat's value; volume with its kg.

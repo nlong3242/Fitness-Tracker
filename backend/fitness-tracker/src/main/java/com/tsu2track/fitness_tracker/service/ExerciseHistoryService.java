@@ -52,7 +52,8 @@ public class ExerciseHistoryService {
         this.entityManager = entityManager;
     }
 
-    public record HistorySet(double weight, int reps, Integer durationSeconds, Double distanceKm,
+    // id: the set's, for its video on the phone (the app's History).
+    public record HistorySet(Long id, double weight, int reps, Integer durationSeconds, Double distanceKm,
                              Integer rir, Side side, boolean pr) {}
     public record HistorySession(Long sessionId, LocalDate date, Long workoutId, LogType logType,
                                  List<HistorySet> sets) {}
@@ -118,7 +119,7 @@ public class ExerciseHistoryService {
             Session session = set.getSession();
             sessions.computeIfAbsent(session.getId(), id ->
                     new HistorySession(id, session.getDate(), session.getWorkoutId(), set.getLogType(), new ArrayList<>()))
-                .sets().add(new HistorySet(set.getWeight(), set.getReps(), set.getDurationSeconds(),
+                .sets().add(new HistorySet(set.getId(), set.getWeight(), set.getReps(), set.getDurationSeconds(),
                     set.getDistanceKm(), set.getRir(), set.getSide(), starred.contains(set.getId())));
         }
 

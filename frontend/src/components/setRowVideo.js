@@ -14,8 +14,10 @@
    Keys name the account ("a7-123", "a7-draft-…"; utils/setVideo.js).
 
    createRowVideo(row, { numEl, deleteRow, onChange }): numEl gets the
-   badge; deleteRow() is what × did; onChange() after the video changes
-   (the row re-saves its draft). Returns the ⋮ button's owner: { button,
+   badge; deleteRow() is what × did (left out: no Delete set, as on a
+   summary's read-only rows, views/summary.js, where row is just
+   { _savedSet }); onChange() after the video changes (the row re-saves
+   its draft). Returns the ⋮ button's owner: { button,
    saved(set), unsaved(), deleted(), draftKey(), restoreDraft(key) }. */
 import { createMoreButton, showActionMenu } from "./actionMenu.js";
 import { showConfirmModal, showNoticeModal, showChoiceModal } from "./modals.js";
@@ -54,11 +56,13 @@ export function createRowVideo(row, { numEl, deleteRow, onChange }) {
     });
     button.classList.add("plain", "set-input-more");
 
+    const deleteSetItem = deleteRow ? [{ label: "Delete set", danger: true, onSelect: () => run(removeRow) }] : [];
+
     function noVideoItems() {
         return [
             { label: "Record video", onSelect: () => run(() => keep("record")) },
             { label: "Choose video", onSelect: () => run(() => keep("pick")) },
-            { label: "Delete set", danger: true, onSelect: () => run(removeRow) }
+            ...deleteSetItem
         ];
     }
 
@@ -68,7 +72,7 @@ export function createRowVideo(row, { numEl, deleteRow, onChange }) {
             { label: "Share video", onSelect: () => run(() => shareSetVideo(key)) },
             { label: "Replace video", onSelect: () => run(replace) },
             { label: "Delete video", danger: true, onSelect: () => run(deleteVideo) },
-            { label: "Delete set", danger: true, onSelect: () => run(removeRow) }
+            ...deleteSetItem
         ];
     }
 

@@ -1,6 +1,7 @@
 import { fetchExerciseHistory } from "../api.js";
 import { findWorkout } from "../state.js";
 import { logTypeLabel } from "../config.js";
+import { markFilmedSets } from "./filmedSets.js";
 import { escapeHtml, formatDuration, formatMetres, formatDayDate, formatDecimal, setText } from "../utils/format.js";
 import { lineChartHtml } from "./lineChart.js";
 import { todayIso, addDays } from "../utils/dates.js";
@@ -81,6 +82,8 @@ export async function renderExerciseHistory(container, exerciseId, opts) {
         });
         list.insertAdjacentHTML("beforeend", html.join(""));
         more.hidden = !history.hasMore;
+        // A set with a video: the camera mark; a tap plays it (iPhone app).
+        markFilmedSets(list);
     }
     append(first);
     if (onOpen) {
@@ -285,7 +288,7 @@ function loggedSetText(set, logType) {
 function sessionHtml(s, index) {
     const workout = findWorkout(s.workoutId);
     const chip = set => `
-        <span class="exh-set${set.pr ? " pr" : ""}">${set.pr ? `<span class="exh-star" aria-label="PR">★</span>` : ""}${loggedSetText(set, s.logType)}</span>`;
+        <span class="exh-set${set.pr ? " pr" : ""}"${set.id != null ? ` data-set-id="${set.id}"` : ""}>${set.pr ? `<span class="exh-star" aria-label="PR">★</span>` : ""}${loggedSetText(set, s.logType)}</span>`;
     // Unilateral: one row per side, labelled once (L, then R).
     const rows = [[null, "", s.sets.filter(x => !x.side)],
                   ["LEFT", "L", s.sets.filter(x => x.side === "LEFT")],

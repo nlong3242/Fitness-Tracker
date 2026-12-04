@@ -11,6 +11,22 @@ export function setUnauthorizedHandler(fn) {
     onUnauthorized = fn;
 }
 
+/* Called after a change that deleted sets in bulk (a workout, a past
+   session, an exercise's history, ...), once the server has said yes: the
+   app tidies the set videos kept on the phone (utils/setVideo.js; main.js
+   wires it). Single sets (deleteSet) are handled where they're deleted. */
+let onSetsDeleted = function() {};
+
+export function setSetsDeletedHandler(fn) {
+    onSetsDeleted = fn;
+}
+
+async function deletesSets(promise) {
+    const result = await promise;
+    try { onSetsDeleted(); } catch (e) { /* never the change's problem */ }
+    return result;
+}
+
 /* Answers kept from earlier reads, so a page opened again draws at once
    and then refreshes (keptAnswer / requestKept). Any change sent to the
    server empties it, before and after: nothing kept can be older than a
@@ -262,7 +278,7 @@ export function updateWorkout(workoutId, data) {
 }
 
 export function deleteWorkout(workoutId) {
-    return requestGone("DELETE", `/workouts/${workoutId}`);
+    return deletesSets(requestGone("DELETE", `/workouts/${workoutId}`));
 }
 
 // --- Workout exercises ---
@@ -313,8 +329,8 @@ export function fetchExerciseHistoryCount(exerciseId) {
 // Reset exercise: deletes all of its finished history; answers { sets, sessions }.
 // keepSessionId: a finished workout being edited keeps the exercise (no sets).
 export function resetExerciseHistory(exerciseId, keepSessionId) {
-    return requestJson("DELETE", `/exercises/${exerciseId}/history`
-        + (keepSessionId ? `?keepSessionId=${keepSessionId}` : ""));
+    return deletesSets(requestJson("DELETE", `/exercises/${exerciseId}/history`
+        + (keepSessionId ? `?keepSessionId=${keepSessionId}` : "")));
 }
 
 // Leaving a past workout's page after a Reset there: an emptied one goes.
@@ -329,7 +345,7 @@ export function fetchWorkoutHistoryCount(workoutId) {
 
 // Reset workout: deletes every finished session of it; answers { sets, sessions }.
 export function resetWorkoutHistory(workoutId) {
-    return requestJson("DELETE", `/workouts/${workoutId}/history`);
+    return deletesSets(requestJson("DELETE", `/workouts/${workoutId}/history`));
 }
 
 // The workout's exercises become exactly these, in order ("Update the
@@ -387,7 +403,7 @@ export async function createSession(workoutId, startedAt, planId) {
 }
 
 export function deleteSession(sessionId) {
-    return requestGone("DELETE", `/sessions/${sessionId}`);
+    return deletesSets(requestGone("DELETE", `/sessions/${sessionId}`));
 }
 
 // finishedAt (optional, ms timestamp): when the workout ended; now if not
@@ -583,6 +599,16 @@ export function updateSet(setId, body) {
     return requestJson("PUT", `/sets/${setId}`, body);
 }
 
+/* Which of these set ids still exist in this account, up to
+   EXISTING_SET_IDS_MAX a call (the server's cap). → [ids], ascending.
+   Another account's ids read as gone. For the set-video tidy-up. */
+export const EXISTING_SET_IDS_MAX = 200;
+
+export async function existingSetIds(ids) {
+    const { ids: found } = await requestJson("POST", "/sets/existing", { ids });
+    return found;
+}
+
 // A set that's already gone (404: deleted on another device, or with its
 // workout) counts as deleted: that's what was wanted.
 export async function deleteSet(setId) {
@@ -735,9 +761,9 @@ export function addSessionExercises(sessionId, exerciseIds) {
 }
 
 export function removeSessionExercise(sessionId, exerciseId) {
-    return requestJson("DELETE", `/sessions/${sessionId}/exercises/${exerciseId}`);
+    return deletesSets(requestJson("DELETE", `/sessions/${sessionId}/exercises/${exerciseId}`));
 }
 
 export function replaceSessionExercise(sessionId, exerciseId, replacementId) {
-    return requestJson("PUT", `/sessions/${sessionId}/exercises/${exerciseId}/replace/${replacementId}`);
+    return deletesSets(requestJson("PUT", `/sessions/${sessionId}/exercises/${exerciseId}/replace/${replacementId}`));
 }

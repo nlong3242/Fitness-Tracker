@@ -2,6 +2,7 @@ package com.tsu2track.fitness_tracker.service;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.util.List;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -94,6 +95,16 @@ public class SetService {
         ExerciseSet set = ownedSet(setId);
         if (set.getSession() != null) touch(set.getSession());
         exerciseSetRepository.delete(set);
+    }
+
+    /* Which of these set ids are this account's and still there: the app's
+       video tidy-up (frontend utils/setVideo.js) deletes the videos of the
+       rest. Another account's id is left out, exactly like a deleted one,
+       so nothing about other accounts can be learned from it. */
+    public List<Long> existingSetIds(List<Long> ids) {
+        if (ids.isEmpty()) return List.of();
+        return exerciseSetRepository.findOwnedIds(ids.stream().distinct().toList(), CurrentUser.id())
+            .stream().sorted().toList();
     }
 
     private ExerciseSet ownedSet(Long setId) {

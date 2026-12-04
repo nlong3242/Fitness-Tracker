@@ -18,6 +18,9 @@ const { installHealthStub } = require("./healthStub.cjs");
 run({ prefix: "setvideorows", workoutName: "Video Day", exercises: 1 }, "#/workouts", async t => {
     const { page, check, workout } = t;
     const [bench] = await t.api("GET", `/workouts/${workout.id}/exercises`);
+    // Video keys name the account: "a<id>-<set>".
+    const me = await t.api("GET", "/auth/me");
+    const K = id => `a${me.id}-${id}`;
     // Last time: three sets, so the card opens with three rows.
     await t.finishedSession(workout.id, [
         [bench, { weight: 80, reps: 5 }], [bench, { weight: 80, reps: 5 }], [bench, { weight: 80, reps: 5 }]
@@ -85,7 +88,7 @@ run({ prefix: "setvideorows", workoutName: "Video Day", exercises: 1 }, "#/worko
     check("⋮ on a set with no video: Record, Choose, Delete set", JSON.stringify(labels) === JSON.stringify(["Record video", "Choose video", "Delete set"]), JSON.stringify(labels));
     await t.shot("set-video-01-menu");
     await pick("Record video");
-    check("recorded: kept under the set's id", JSON.stringify(await videoKeys()) === JSON.stringify([String(set1.id)]), JSON.stringify(await videoKeys()));
+    check("recorded: kept under the set's id", JSON.stringify(await videoKeys()) === JSON.stringify([K(set1.id)]), JSON.stringify(await videoKeys()));
     check("…its number gets the camera badge", JSON.stringify(await badges()) === "[true,false,false]", JSON.stringify(await badges()));
     await t.shot("set-video-02-badge");
 
@@ -94,23 +97,23 @@ run({ prefix: "setvideorows", workoutName: "Video Day", exercises: 1 }, "#/worko
         JSON.stringify(labels) === JSON.stringify(["Play video", "Share video", "Replace video", "Delete video", "Delete set"]), JSON.stringify(labels));
     await t.shot("set-video-03-menu-video");
     await pick("Play video");
-    check("Play: the set's video full screen", JSON.stringify((await stub()).played) === JSON.stringify([String(set1.id)]), JSON.stringify((await stub()).played));
+    check("Play: the set's video full screen", JSON.stringify((await stub()).played) === JSON.stringify([K(set1.id)]), JSON.stringify((await stub()).played));
     await menu(0);
     await pick("Share video");
-    check("Share: the share sheet with it", JSON.stringify((await stub()).sharedKeys) === JSON.stringify([String(set1.id)]));
+    check("Share: the share sheet with it", JSON.stringify((await stub()).sharedKeys) === JSON.stringify([K(set1.id)]));
 
     await setStub({ bytes: 2222 });
     await menu(0);
     await pick("Replace video");
     let text = await modal("Choose one");
     check("Replace asks how; a chosen one takes the old one's place",
-        /Replace/.test(text) && (await stub()).videos[String(set1.id)] === 2222 && (await videoKeys()).length === 1, `${text} ${JSON.stringify((await stub()).videos)}`);
+        /Replace/.test(text) && (await stub()).videos[K(set1.id)] === 2222 && (await videoKeys()).length === 1, `${text} ${JSON.stringify((await stub()).videos)}`);
 
     // --- Filmed before the numbers ---
     await menu(1);
     await pick("Record video");
     let keys = await videoKeys();
-    const draft = keys.find(k => k.startsWith("draft-"));
+    const draft = keys.find(k => k.includes("-draft-"));
     check("an empty row filmed: the video waits under a draft key, badged",
         !!draft && JSON.stringify(await badges()) === "[true,true,false]", JSON.stringify(keys));
     const kept = await page.evaluate(() => localStorage.getItem("fitness.setDrafts"));
@@ -122,7 +125,7 @@ run({ prefix: "setvideorows", workoutName: "Video Day", exercises: 1 }, "#/worko
     const set2 = await logSet(1, 82.5, 5);
     keys = await videoKeys();
     check("the row saves: the video moves to its set, no draft left",
-        JSON.stringify(keys) === JSON.stringify([String(set1.id), String(set2.id)].sort()) && JSON.stringify(await badges()) === "[true,true,false]", JSON.stringify(keys));
+        JSON.stringify(keys) === JSON.stringify([K(set1.id), K(set2.id)].sort()) && JSON.stringify(await badges()) === "[true,true,false]", JSON.stringify(keys));
     const draftsLeft = await page.evaluate(() => localStorage.getItem("fitness.setDrafts"));
     check("…and the draft is gone", !draftsLeft || !draftsLeft.includes("draft-"), draftsLeft);
 
@@ -135,21 +138,21 @@ run({ prefix: "setvideorows", workoutName: "Video Day", exercises: 1 }, "#/worko
     await t.settle();
     keys = await videoKeys();
     check("set emptied (deleted, row kept): its video back under a draft key, still badged",
-        keys.includes(String(set1.id)) && !keys.includes(String(set2.id)) && keys.some(k => k.startsWith("draft-")) && (await badges())[1], JSON.stringify(keys));
+        keys.includes(K(set1.id)) && !keys.includes(K(set2.id)) && keys.some(k => k.includes("-draft-")) && (await badges())[1], JSON.stringify(keys));
     const set2b = await logSet(1, 85, 3);
     keys = await videoKeys();
-    check("…typed again: the new set gets it", JSON.stringify(keys) === JSON.stringify([String(set1.id), String(set2b.id)].sort()), JSON.stringify(keys));
+    check("…typed again: the new set gets it", JSON.stringify(keys) === JSON.stringify([K(set1.id), K(set2b.id)].sort()), JSON.stringify(keys));
 
     // --- Delete video ---
     await menu(1);
     await pick("Delete video");
     text = await modal("Cancel");
-    check("Delete video asks first (Cancel keeps it)", /Delete this set's video/.test(text) && (await videoKeys()).includes(String(set2b.id)), text);
+    check("Delete video asks first (Cancel keeps it)", /Delete this set's video/.test(text) && (await videoKeys()).includes(K(set2b.id)), text);
     await menu(1);
     await pick("Delete video");
     await modal("Delete video");
     check("…Delete video: gone, the badge too, the set kept",
-        !(await videoKeys()).includes(String(set2b.id)) && JSON.stringify(await badges()) === "[true,false,false]"
+        !(await videoKeys()).includes(K(set2b.id)) && JSON.stringify(await badges()) === "[true,false,false]"
             && (await page.$$(ROWS)).length === 3, JSON.stringify(await videoKeys()));
 
     // --- Delete set ---
@@ -165,7 +168,7 @@ run({ prefix: "setvideorows", workoutName: "Video Day", exercises: 1 }, "#/worko
     await t.waitFor(arg => { const [sel, n] = arg.split("@"); return document.querySelectorAll(sel).length === Number(n); }, ROWS + "@2");
     const sets = await t.liveSets();
     check("…Delete set: the row, the set (80x5) and its video go",
-        (await page.$$(ROWS)).length === 2 && JSON.stringify(sets) === JSON.stringify(["85x3"]) && !(await videoKeys()).includes(String(set1.id)),
+        (await page.$$(ROWS)).length === 2 && JSON.stringify(sets) === JSON.stringify(["85x3"]) && !(await videoKeys()).includes(K(set1.id)),
         JSON.stringify({ sets, keys: await videoKeys(), rows: (await page.$$(ROWS)).length }));
     await menu(0);
     deleted = t.response("DELETE", /\/sets\/\d+/);

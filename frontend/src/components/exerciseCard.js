@@ -7,6 +7,7 @@ import { escapeHtml, formatShortDate, formatCategoryLabel } from "../utils/forma
 import { logColumns, optionalColumns } from "../config.js";
 import { openSetTimer } from "./setTimer.js";
 import { STOPWATCH_ICON } from "./restTimer.js";
+import { hasSetVideo } from "../utils/setVideo.js";
 
 /* An exercise's card on the set-logging page, shared by the live workout
    (views/activeWorkout.js) and editing a finished one (views/editSession.js). */
@@ -22,12 +23,45 @@ export function setHints(exercise, lastSets, elsewhere) {
     }
 }
 
-// Replace / Remove asking first: "The set you logged for Bench is deleted."
-// / "The 3 sets … are deleted."
-export function loggedSetsGo(n, name) {
-    return n === 1
-        ? `The set you logged for ${name} is deleted.`
-        : `The ${n} sets you logged for ${name} are deleted.`;
+/* Replace / Remove asking first: "The set you logged for Bench is deleted."
+   / "The 3 sets … are deleted." With the exercise's sets (an exercise:
+   its sets and sidedness), the videos that go with them too (iPhone app):
+   "…, and its video." / "…, and the video of set 2." / "…, and the
+   videos of sets L1 and R2." / "…, and their videos." */
+export function loggedSetsGo(n, name, exercise) {
+    const sets = n === 1
+        ? `The set you logged for ${name} is deleted`
+        : `The ${n} sets you logged for ${name} are deleted`;
+    const filmed = exercise ? filmedSetLabels(exercise) : [];
+    if (!filmed.length) return sets + ".";
+    if (n === 1) return sets + ", and its video.";
+    if (filmed.length === n) return sets + ", and their videos.";
+    if (filmed.length === 1) return sets + `, and the video of set ${filmed[0]}.`;
+    return sets + `, and the videos of sets ${filmed.slice(0, -1).join(", ")} and ${filmed[filmed.length - 1]}.`;
+}
+
+/* The labels the rows show (1, 2, … or L1, R1, …; setRows.js
+   renumberSetRows) of the exercise's sets that have a video: read off its
+   card (empty rows count in the numbering there), else worked out from
+   the sets' order. */
+function filmedSetLabels(exercise) {
+    const card = document.querySelector(`.exercise-card[data-exercise-id="${exercise.id}"]`);
+    if (card) {
+        return [...card.querySelectorAll(".set-input-row")]
+            .filter(row => row._savedSet && hasSetVideo(row._savedSet))
+            .map(row => row.querySelector(".set-input-num").textContent.trim());
+    }
+    const one = exercise.unilateral === true;
+    let all = 0, left = 0, right = 0;
+    const labels = [];
+    for (const set of exercise.sets || []) {
+        let label;
+        if (!one) label = String(++all);
+        else if (set.side === "LEFT") label = `L${++left}`;
+        else label = `R${++right}`;
+        if (hasSetVideo(set)) labels.push(label);
+    }
+    return labels;
 }
 
 /* A timed card (Plank, a run, a carry): its rows show only what's logged

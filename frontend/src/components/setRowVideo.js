@@ -11,6 +11,7 @@
      back under a draft key with it (unsaved()), for the set the row
      saves next;
    - removing the row deletes it (deleted()).
+   Keys name the account ("a7-123", "a7-draft-…"; utils/setVideo.js).
 
    createRowVideo(row, { numEl, deleteRow, onChange }): numEl gets the
    badge; deleteRow() is what × did; onChange() after the video changes
@@ -21,18 +22,19 @@ import { showConfirmModal, showNoticeModal, showChoiceModal } from "./modals.js"
 import { openAppSettings } from "../utils/reminders.js";
 import {
     hasSetVideo, loadSetVideos, recordSetVideo, chooseSetVideo, playSetVideo, shareSetVideo,
-    moveSetVideo, deleteSetVideos, draftVideoKey, isDraftVideoKey, setVideosListed
+    moveSetVideo, deleteSetVideos, draftVideoKey, isDraftVideoKey, setVideosListed, videoKey, ensureVideoAccount
 } from "../utils/setVideo.js";
 
 export function createRowVideo(row, { numEl, deleteRow, onChange }) {
-    // Where this row's video is kept: its set's id, a draft key, or null.
+    // Where this row's video is kept: its set's key, a draft key, or null.
     let key = null;
     let busy = false;
 
-    // The set's key once it has an id (not while it's still on its way).
+    // The set's key once it has an id (not while it's still on its way),
+    // and the account is known.
     function setKey() {
         const set = row._savedSet;
-        return set && set.id != null && !set.pending ? String(set.id) : null;
+        return set && set.id != null && !set.pending ? videoKey(set) : null;
     }
 
     function refresh() {
@@ -83,9 +85,14 @@ export function createRowVideo(row, { numEl, deleteRow, onChange }) {
     }
 
     async function keep(method) {
-        // Under the set's id if it has one, else a draft key (a new one, so
+        await ensureVideoAccount();
+        // Under the set's key if it has one, else a draft key (a new one, so
         // a failed recording never touches a video the row already has).
         const target = setKey() || (isDraftVideoKey(key) ? key : draftVideoKey());
+        if (!target) {
+            await explain("failed");
+            return;
+        }
         const result = method === "record" ? await recordSetVideo(target) : await chooseSetVideo(target);
         if (!result.saved) {
             await explain(result.reason);
@@ -168,7 +175,7 @@ export function createRowVideo(row, { numEl, deleteRow, onChange }) {
         // The row's set has its id: a waiting video moves to it.
         saved: set => inTurn(async function() {
             if (isDraftVideoKey(key) && set && set.id != null) {
-                if (await moveSetVideo(key, set)) key = String(set.id);
+                if (await moveSetVideo(key, set)) key = videoKey(set);
                 refresh();
                 onChange();
             } else {

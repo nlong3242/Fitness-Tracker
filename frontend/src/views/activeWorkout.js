@@ -1,5 +1,6 @@
 import { state, findWorkout } from "../state.js";
 import { fetchStartData, saveRepeatDay, deleteSet, ApiError } from "../api.js";
+import { deleteSetVideos } from "../utils/setVideo.js";
 import { showConfirmModal, showNoticeModal } from "../components/modals.js";
 import { createMoreButton } from "../components/actionMenu.js";
 import { setHints, appendExerciseCard, loggedSetsGo } from "../components/exerciseCard.js";
@@ -180,6 +181,9 @@ export async function startWorkout(workoutId, options) {
     async function deleteLoggedSets(exercise) {
         // Sets still on their way first: they need their ids to go.
         await settleSaves();
+        // Their videos on the phone go with them (those of sets deleted
+        // before a failure too).
+        const gone = [];
         try {
             for (const set of exercise.sets.slice()) {
                 try {
@@ -187,6 +191,7 @@ export async function startWorkout(workoutId, options) {
                 } catch (e) {
                     if (!(e instanceof ApiError && e.status === 404)) throw e;
                 }
+                gone.push(set);
                 exercise.sets.splice(exercise.sets.indexOf(set), 1);
                 touchActivity();
             }
@@ -195,13 +200,15 @@ export async function startWorkout(workoutId, options) {
             await showNoticeModal("Couldn't delete the logged sets. Check your connection and try again.");
             reopen(exercise.id);
             return false;
+        } finally {
+            deleteSetVideos(gone);
         }
     }
 
     async function removeExercise(exercise) {
         const n = exercise.sets.length;
         const confirmed = await showConfirmModal(n > 0
-            ? `Remove ${exercise.name}? ${loggedSetsGo(n, "it")}`
+            ? `Remove ${exercise.name}? ${loggedSetsGo(n, "it", exercise)}`
             : `Remove ${exercise.name} from today's workout?`, "Remove");
         if (!confirmed) return;
         if (!(await deleteLoggedSets(exercise))) return;
@@ -229,7 +236,7 @@ export async function startWorkout(workoutId, options) {
                 const n = exercise.sets.length;
                 if (n > 0) {
                     const confirmed = await showConfirmModal(
-                        `Replace ${exercise.name} with ${replacement.name}? ${loggedSetsGo(n, exercise.name)}`,
+                        `Replace ${exercise.name} with ${replacement.name}? ${loggedSetsGo(n, exercise.name, exercise)}`,
                         "Replace");
                     if (!confirmed) { reopen(exercise.id); return; }
                     if (!(await deleteLoggedSets(exercise))) return;

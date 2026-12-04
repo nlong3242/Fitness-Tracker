@@ -7,6 +7,7 @@ import { clearAccountAndReload } from "../auth.js";
 import { policyContent } from "./login.js";
 import { backLinkHtml } from "../components/backLink.js";
 import { showNotice } from "./settingsNotice.js";
+import { deleteAllMySetVideos } from "../utils/setVideo.js";
 
 /* Leaving the account: Log out, Log out everywhere and Delete account;
    and the Change password and Privacy policy pages. */
@@ -115,6 +116,9 @@ export function renderDeleteAccountPage() {
             submit.disabled = false;
             return;
         }
+        // The account's set videos on this phone go with it (before the
+        // account's id is forgotten; another account's stay).
+        await deleteAllMySetVideos();
         endLoginOnThisDevice();
     };
 

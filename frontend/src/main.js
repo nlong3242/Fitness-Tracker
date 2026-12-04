@@ -1,5 +1,6 @@
 import { state, findWorkout } from "./state.js";
-import { fetchWorkouts, fetchUnfinishedSession, fetchMe, fetchProfile, setUnauthorizedHandler, ApiError } from "./api.js";
+import { fetchWorkouts, fetchUnfinishedSession, fetchMe, fetchProfile, setUnauthorizedHandler, setSetsDeletedHandler, ApiError } from "./api.js";
+import { tidySetVideos, tidySetVideosDaily } from "./utils/setVideo.js";
 import { getToken, rememberLoggedInHere } from "./auth.js";
 import { renderBottomNav } from "./components/bottomNav.js";
 import { renderLoginPage } from "./views/login.js";
@@ -61,6 +62,8 @@ function checkLoginWhenShown() {
     document.addEventListener("visibilitychange", function() {
         if (document.visibilityState !== "visible" || !getToken()) return;
         if (document.getElementById("auth-screen")) return;
+        // Back to the app on a new day: the set videos' tidy-up too.
+        tidySetVideosDaily();
         if (Date.now() - lastLoginCheck < LOGIN_CHECK_EVERY_MS) return;
         lastLoginCheck = Date.now();
         fetchMe().catch(function() { /* 401 handled in api.js; offline: try next time */ });
@@ -123,6 +126,10 @@ async function bootstrap() {
     if (!needsProfile) showPermissionsIntro();
     // A past workout emptied on its editing page while the app closed there.
     tidyLeftSessions();
+    // Set videos: tidied after any bulk delete of sets, and once a day
+    // (utils/setVideo.js; iPhone app only).
+    setSetsDeletedHandler(tidySetVideos);
+    tidySetVideosDaily();
     startIdleWatch();
     checkLoginWhenShown();
 }

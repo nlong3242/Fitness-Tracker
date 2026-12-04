@@ -160,7 +160,7 @@ export async function editPastSession(workoutId, sessionId, sessionDate, options
                 const replacement = selected[0];
                 const n = exercise.sets.length;
                 if (n > 0 && !(await showConfirmModal(
-                        `Replace ${exercise.name} with ${replacement.name}? ${loggedSetsGo(n, exercise.name)}`, "Replace"))) {
+                        `Replace ${exercise.name} with ${replacement.name}? ${loggedSetsGo(n, exercise.name, exercise)}`, "Replace"))) {
                     return rebuild(exercise.id);
                 }
                 try {
@@ -178,7 +178,7 @@ export async function editPastSession(workoutId, sessionId, sessionDate, options
         await settle();
         const n = exercise.sets.length;
         if (!(await showConfirmModal(n > 0
-                ? `Remove ${exercise.name}? ${loggedSetsGo(n, "it")}`
+                ? `Remove ${exercise.name}? ${loggedSetsGo(n, "it", exercise)}`
                 : `Remove ${exercise.name} from this workout?`, "Remove"))) return;
         const index = workout.exercises.indexOf(exercise);
         try {

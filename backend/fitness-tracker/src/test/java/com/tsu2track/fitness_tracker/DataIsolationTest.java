@@ -102,6 +102,9 @@ class DataIsolationTest {
             .andExpect(status().isNotFound());
         call(b, get("/workouts/" + workout + "/exercises/" + exercise + "/last-sets"))
             .andExpect(jsonPath("$", hasSize(0)));
+        // The set-video tidy-up's check: A's set reads as gone, like a deleted one.
+        send(b, post("/sets/existing"), "{\"ids\": [" + set + "]}").andExpect(jsonPath("$.ids", hasSize(0)));
+        send(a, post("/sets/existing"), "{\"ids\": [" + set + "]}").andExpect(jsonPath("$.ids", hasSize(1)));
     }
 
     @Test

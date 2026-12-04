@@ -2,17 +2,32 @@
    (mobile/ios/App/App/SetVideo.swift) keeps each one as a file on the
    phone. The server never knows about them.
 
-   A video is kept under a key: a saved set's id ("123"), or a draft key
-   (draftVideoKey()) for a row filmed before its numbers are saved, moved
-   to the set's id by attachDraftVideo() once it saves.
+   A video is kept under a key that names its account: "a7-123" for set
+   123 of account 7, or a draft key "a7-draft-…" (draftVideoKey()) for a
+   row filmed before its numbers are saved, moved to the set's key once it
+   saves. The account matters because two accounts can share a phone, and
+   the server answers another account's set as "not found", just as it
+   answers a deleted one: only this account's own videos are ever listed,
+   counted, tidied or deleted here. The account id comes from /auth/me,
+   kept on the phone (KEYS.videoAccount; Log out forgets it).
 
    In a browser setVideosAvailable() is false: the callers hide the video
    items, and every function here answers as if there were no videos
    (nothing is called). hasSetVideo() answers from a list kept in memory,
    filled by loadSetVideos() and kept up to date by the calls below, so
-   rows can be drawn without waiting on the phone. */
+   rows can be drawn without waiting on the phone.
+
+   A video lives as long as its set. One set deleted from its row takes its
+   video at once (setRowVideo.js); anything that deletes sets in bulk runs
+   the tidy-up when the server has said yes (api.js onSetsDeleted), and it
+   also runs once a day, for sets deleted in a browser or on another
+   device, or while the app was closed: see tidySetVideos. */
 
 import { isNative, nativeCall } from "./native.js";
+import { KEYS, readText, writeText } from "./storage.js";
+import { fetchMe, existingSetIds, EXISTING_SET_IDS_MAX } from "../api.js";
+import { getStartedWorkoutId } from "../session.js";
+import { todayIso } from "./dates.js";
 
 const PLUGIN = "SetVideo";
 
@@ -20,7 +35,85 @@ function call(method, options) {
     return nativeCall(PLUGIN, method, options);
 }
 
-// Keys that have a video, as far as this page knows.
+export function setVideosAvailable() {
+    return isNative();
+}
+
+// ---- The account ----
+
+let account = readText(KEYS.videoAccount);
+let asking = null;
+
+// This account's id, as text, or null until it's known.
+export function videoAccount() {
+    return account;
+}
+
+// The account's id, asked of the server the first time. null when it
+// can't be had (offline): the caller then does nothing with videos.
+export function ensureVideoAccount() {
+    if (account) return Promise.resolve(account);
+    if (!asking) {
+        asking = fetchMe().then(function(me) {
+            if (me && me.id != null) {
+                account = String(me.id);
+                writeText(KEYS.videoAccount, account);
+            }
+            return account;
+        }).catch(function() {
+            return null;
+        }).finally(function() {
+            asking = null;
+        });
+    }
+    return asking;
+}
+
+function prefix() {
+    return account ? `a${account}-` : null;
+}
+
+// Whether a key is this account's.
+function mine(key) {
+    const p = prefix();
+    return p !== null && typeof key === "string" && key.startsWith(p);
+}
+
+/* The key for a set ({ id }), a set id, or a key already made: "a7-123".
+   null while the account isn't known (or for a set without an id). */
+export function videoKey(setOrKey) {
+    if (setOrKey == null) return null;
+    if (typeof setOrKey === "object") return setOrKey.id != null && prefix() ? prefix() + setOrKey.id : null;
+    const s = String(setOrKey);
+    if (/^a\d+-/.test(s)) return s;
+    return prefix() ? prefix() + s : null;
+}
+
+// A key for a row with no set yet ("a7-draft-…"); null while the account
+// isn't known. Only letters, digits and "-" (the plugin refuses the rest).
+export function draftVideoKey() {
+    if (!prefix()) return null;
+    const random = (globalThis.crypto && crypto.randomUUID)
+        ? crypto.randomUUID().replace(/-/g, "")
+        : Math.random().toString(36).slice(2) + Date.now().toString(36);
+    return prefix() + "draft-" + random;
+}
+
+export function isDraftVideoKey(key) {
+    return typeof key === "string" && /^a\d+-draft-/.test(key);
+}
+
+// The set id in one of this account's set keys ("a7-123" → 123), or null.
+export function setIdOfKey(key) {
+    if (!mine(key) || isDraftVideoKey(key)) return null;
+    const id = Number(key.slice(prefix().length));
+    return Number.isInteger(id) && id > 0 ? id : null;
+}
+
+// ---- What's on the phone ----
+
+// Keys that have a video, as far as this page knows (every account's;
+// only this account's keys are ever asked about).
 const known = new Set();
 let loaded = null;
 // Whether the phone's list has been read at least once (until then, a key
@@ -31,31 +124,14 @@ export function setVideosListed() {
     return listed || !setVideosAvailable();
 }
 
-export function setVideosAvailable() {
-    return isNative();
-}
-
-// A set's key; a draft key stays as it is.
-export function videoKey(setOrKey) {
-    if (setOrKey && typeof setOrKey === "object") return String(setOrKey.id);
-    return String(setOrKey);
-}
-
-// A key for a row with no set yet. Only letters, digits and "-" (the
-// plugin refuses anything else).
-export function draftVideoKey() {
-    const random = (globalThis.crypto && crypto.randomUUID)
-        ? crypto.randomUUID().replace(/-/g, "")
-        : Math.random().toString(36).slice(2) + Date.now().toString(36);
-    return "draft-" + random;
-}
-
-// Fills the in-memory list once (again with force). Never throws: a
-// failure leaves the list as it was.
+// Fills the in-memory list once (again with force), after making sure the
+// account is known. Never throws: a failure leaves the list as it was.
 export function loadSetVideos(force) {
     if (!setVideosAvailable()) return Promise.resolve(known);
     if (loaded && !force) return loaded;
-    loaded = call("list").then(function(result) {
+    loaded = ensureVideoAccount().then(function() {
+        return call("list");
+    }).then(function(result) {
         known.clear();
         for (const v of (result && result.videos) || []) known.add(String(v.key));
         listed = true;
@@ -68,8 +144,11 @@ export function loadSetVideos(force) {
 }
 
 export function hasSetVideo(setOrKey) {
-    return known.has(videoKey(setOrKey));
+    const key = videoKey(setOrKey);
+    return key !== null && known.has(key);
 }
+
+// ---- Recording and choosing ----
 
 /* Apple's camera screen, then the video kept under the key.
    → { saved, reason }: reason "cancelled", "denied" (camera refused: offer
@@ -85,7 +164,9 @@ export async function chooseSetVideo(setOrKey) {
 
 async function keep(setOrKey, method) {
     if (!setVideosAvailable()) return { saved: false, reason: "unavailable" };
+    await ensureVideoAccount();
     const key = videoKey(setOrKey);
+    if (!mine(key)) return { saved: false, reason: "failed" };
     try {
         const result = await call(method, { key });
         if (result && result.saved) {
@@ -98,11 +179,15 @@ async function keep(setOrKey, method) {
     }
 }
 
+// ---- Watching and sharing ----
+
 // Full screen. → true if it played (false: no video under the key).
 export async function playSetVideo(setOrKey) {
     if (!setVideosAvailable()) return false;
+    const key = videoKey(setOrKey);
+    if (!mine(key)) return false;
     try {
-        const { played } = await call("play", { key: videoKey(setOrKey) });
+        const { played } = await call("play", { key });
         return !!played;
     } catch (e) {
         return false;
@@ -112,20 +197,24 @@ export async function playSetVideo(setOrKey) {
 // The share sheet ("Save Video" puts it in Photos). → true if shared.
 export async function shareSetVideo(setOrKey) {
     if (!setVideosAvailable()) return false;
+    const key = videoKey(setOrKey);
+    if (!mine(key)) return false;
     try {
-        const { completed } = await call("share", { key: videoKey(setOrKey) });
+        const { completed } = await call("share", { key });
         return !!completed;
     } catch (e) {
         return false;
     }
 }
 
+// ---- Moving and deleting ----
+
 // Moves a video to another key (replacing any video there). → true if
 // there was one to move; false without asking the phone if this page
 // knows of none under fromKey.
 export async function moveSetVideo(fromKey, toKey) {
     const from = videoKey(fromKey), to = videoKey(toKey);
-    if (!setVideosAvailable() || !known.has(from)) return false;
+    if (!setVideosAvailable() || !mine(from) || !mine(to) || !known.has(from)) return false;
     if (from === to) return true;
     try {
         const { renamed } = await call("rename", { from, to });
@@ -143,15 +232,12 @@ export function attachDraftVideo(draftKey, set) {
     return moveSetVideo(draftKey, set);
 }
 
-export function isDraftVideoKey(key) {
-    return typeof key === "string" && key.startsWith("draft-");
-}
-
-// Deletes the videos of these sets or keys (those with none are skipped).
-// Never throws: a set is deleted whether or not its video could be.
+// Deletes the videos of these sets or keys (those with none are skipped;
+// another account's never). Never throws: a set is deleted whether or not
+// its video could be.
 export async function deleteSetVideos(setsOrKeys) {
     if (!setVideosAvailable()) return;
-    const keys = setsOrKeys.map(videoKey);
+    const keys = setsOrKeys.map(videoKey).filter(mine);
     for (const key of keys) known.delete(key);
     if (!keys.length) return;
     try {
@@ -159,22 +245,89 @@ export async function deleteSetVideos(setsOrKeys) {
     } catch (e) { /* left on the phone; the tidy-up finds it later */ }
 }
 
-// For Settings: { count, totalBytes }.
-export async function setVideoStorage() {
-    if (!setVideosAvailable()) return { count: 0, totalBytes: 0 };
+// This account's video keys, read from the phone again.
+export async function mySetVideoKeys() {
+    if (!setVideosAvailable()) return [];
+    await loadSetVideos(true);
+    return [...known].filter(mine);
+}
+
+// Deletes every video of this account (Delete account, Settings' Delete
+// all). → how many there were.
+export async function deleteAllMySetVideos() {
+    const keys = await mySetVideoKeys();
+    await deleteSetVideos(keys);
+    return keys.length;
+}
+
+// ---- The tidy-up ----
+
+let tidying = null;
+let tidyAgain = false;
+
+/* Deletes this account's videos whose sets are gone (the server is asked
+   which still exist: POST /sets/existing), and its draft videos when no
+   workout is in progress here (no row can be waiting for them). Any
+   failure (offline, the phone's list unreadable, the account unknown)
+   deletes nothing. A call while one runs runs once more afterwards.
+   → { deleted } or null if it couldn't run. Never throws. */
+export function tidySetVideos() {
+    if (!setVideosAvailable()) return Promise.resolve(null);
+    if (tidying) {
+        tidyAgain = true;
+        return tidying;
+    }
+    tidying = tidyOnce().finally(function() {
+        tidying = null;
+        if (tidyAgain) {
+            tidyAgain = false;
+            tidySetVideos();
+        }
+    });
+    return tidying;
+}
+
+async function tidyOnce() {
     try {
-        const { videos, totalBytes } = await call("list");
-        return { count: (videos || []).length, totalBytes: totalBytes || 0 };
+        if (!(await ensureVideoAccount())) return null;
+        const { videos } = await call("list");
+        const keys = (videos || []).map(v => String(v.key)).filter(mine);
+        const ids = keys.map(setIdOfKey).filter(id => id !== null);
+        const alive = new Set();
+        for (let i = 0; i < ids.length; i += EXISTING_SET_IDS_MAX) {
+            for (const id of await existingSetIds(ids.slice(i, i + EXISTING_SET_IDS_MAX))) alive.add(id);
+        }
+        const draftsGo = getStartedWorkoutId() === null;
+        const gone = keys.filter(function(key) {
+            if (isDraftVideoKey(key)) return draftsGo;
+            const id = setIdOfKey(key);
+            return id !== null && !alive.has(id);
+        });
+        await deleteSetVideos(gone);
+        writeText(KEYS.videoTidiedOn, todayIso());
+        return { deleted: gone.length };
     } catch (e) {
-        return { count: 0, totalBytes: 0 };
+        return null;
     }
 }
 
-// Every video's key, for the tidy-up and "Delete all".
-export async function allSetVideoKeys() {
-    if (!setVideosAvailable()) return [];
-    await loadSetVideos(true);
-    return [...known];
+// The tidy-up, if it hasn't run today (app start, back to the app).
+export function tidySetVideosDaily() {
+    if (!setVideosAvailable() || readText(KEYS.videoTidiedOn) === todayIso()) return Promise.resolve(null);
+    return tidySetVideos();
+}
+
+// For Settings: this account's { count, totalBytes }.
+export async function setVideoStorage() {
+    if (!setVideosAvailable()) return { count: 0, totalBytes: 0 };
+    try {
+        await ensureVideoAccount();
+        const { videos } = await call("list");
+        const own = (videos || []).filter(v => mine(String(v.key)));
+        return { count: own.length, totalBytes: own.reduce((n, v) => n + (v.bytes || 0), 0) };
+    } catch (e) {
+        return { count: 0, totalBytes: 0 };
+    }
 }
 
 // { camera, microphone }: "granted", "denied" or "prompt"; null in a browser

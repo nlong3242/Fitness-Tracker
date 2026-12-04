@@ -26,6 +26,10 @@ public interface ExerciseSetRepository extends JpaRepository<ExerciseSet, Long> 
         """)
     List<Object[]> findSessionTotals(@Param("workoutId") Long workoutId);
     long countBySession_Id(Long sessionId);
+
+    // Which of these ids are sets of this account (POST /sets/existing).
+    @Query("SELECT s.id FROM ExerciseSet s WHERE s.id IN :ids AND s.session.userId = :userId")
+    List<Long> findOwnedIds(@Param("ids") List<Long> ids, @Param("userId") Long userId);
     boolean existsBySession_Id(Long sessionId);
 
     // Reset workout's question: the sets in the workout's finished sessions.

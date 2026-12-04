@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.tsu2track.fitness_tracker.dto.CreateSetRequest;
+import com.tsu2track.fitness_tracker.dto.SetIdsRequest;
 import com.tsu2track.fitness_tracker.dto.UpdateSetRequest;
 import com.tsu2track.fitness_tracker.service.LastTimeService;
 import com.tsu2track.fitness_tracker.service.SessionHistoryService;
@@ -87,5 +88,15 @@ public class ExerciseSetController {
     @DeleteMapping("/sets/{setId}")
     public void deleteSet(@PathVariable Long setId) {
         setService.deleteSet(setId);
+    }
+
+    public record SetIds(List<Long> ids) {}
+
+    /* Which of these set ids still exist in this account, ascending (up to
+       SetIdsRequest.MAX_IDS a call). For the app's set videos, kept on the
+       phone by set id: a video whose set isn't listed is deleted there. */
+    @PostMapping("/sets/existing")
+    public SetIds existingSets(@RequestBody @Valid SetIdsRequest body) {
+        return new SetIds(setService.existingSetIds(body.ids()));
     }
 }

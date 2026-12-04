@@ -33,6 +33,14 @@ export function formatDecimal(n) {
 }
 
 // 2730 → "2,730", 62.5 → "62.5": formatDecimal with thousands marked.
+// A file size as iPhone Settings shows it (1000s): "0 MB", "350 MB", "1.2 GB".
+export function formatBytes(bytes) {
+    const mb = (bytes || 0) / 1e6;
+    if (mb < 1000) return `${mb > 0 && mb < 1 ? 1 : Math.round(mb)} MB`;
+    const gb = mb / 1000;
+    return `${gb < 10 ? gb.toFixed(1) : Math.round(gb)} GB`;
+}
+
 export function formatCount(n) {
     return Number(formatDecimal(n)).toLocaleString("en-GB");
 }

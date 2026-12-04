@@ -330,6 +330,18 @@ export async function setVideoStorage() {
     }
 }
 
+// Apple's camera and microphone questions (those not asked yet), for
+// Settings › Permissions. → { camera, microphone } as videoPermissions.
+export async function askVideoPermissions() {
+    if (!setVideosAvailable()) return null;
+    try {
+        const { camera, microphone } = await call("askAccess");
+        return { camera, microphone };
+    } catch (e) {
+        return null;
+    }
+}
+
 // { camera, microphone }: "granted", "denied" or "prompt"; null in a browser
 // or a build without the plugin.
 export async function videoPermissions() {

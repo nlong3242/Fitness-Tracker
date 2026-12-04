@@ -41,6 +41,7 @@ public class SetVideoPlugin: CAPPlugin, CAPBridgedPlugin,
     public let jsName = "SetVideo"
     public let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "status", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "askAccess", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "record", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "pick", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "play", returnType: CAPPluginReturnPromise),
@@ -84,6 +85,20 @@ public class SetVideoPlugin: CAPPlugin, CAPBridgedPlugin,
             "camera": SetVideoPlugin.statusText(AVCaptureDevice.authorizationStatus(for: .video)),
             "microphone": SetVideoPlugin.statusText(AVCaptureDevice.authorizationStatus(for: .audio))
         ])
+    }
+
+    // Apple's camera and microphone questions, one after the other (each
+    // asked only once; after that this just answers as status does):
+    // Settings › Permissions and the first start's intro.
+    @objc func askAccess(_ call: CAPPluginCall) {
+        AVCaptureDevice.requestAccess(for: .video) { _ in
+            AVCaptureDevice.requestAccess(for: .audio) { _ in
+                call.resolve([
+                    "camera": SetVideoPlugin.statusText(AVCaptureDevice.authorizationStatus(for: .video)),
+                    "microphone": SetVideoPlugin.statusText(AVCaptureDevice.authorizationStatus(for: .audio))
+                ])
+            }
+        }
     }
 
     // MARK: - Record

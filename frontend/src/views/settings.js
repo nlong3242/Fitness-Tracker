@@ -19,11 +19,13 @@ import { showNotice } from "./settingsNotice.js";
 import { CAMERA, setAvatarLetter, wirePhoto } from "./settingsPhoto.js";
 import { logOut, logOutEverywhere, renderChangePasswordPage, renderDeleteAccountPage, renderPrivacyPage } from "./account.js";
 import { renderRestTimerPage } from "./timers.js";
+import { renderSetVideosPage, setVideosSummary } from "./setVideos.js";
+import { setVideosAvailable, setVideoStorage } from "../utils/setVideo.js";
 
 /* Settings — opened from the gear on Home: a card with who's logged in,
    then rows in sections, each with a line saying what's set:
    You (Profile, Bodyweight, Steps), Workouts (Timers, and in the iPhone
-   app Block apps), Account (Change password,
+   app Block apps, Set videos and Permissions), Account (Change password,
    Privacy policy, Log out, Log out everywhere, Delete account).
    No tab bar (bottom-nav.css .task-flow): ‹ Home is the way out. Home,
    the title and who's logged in stay put (layout/page.css .pinned-head);
@@ -72,7 +74,8 @@ export async function renderSettingsPage(notice = "") {
         <div class="settings-card settings-actions">
             ${row("settings-rest-btn", "Timers", timersSummary())}
             ${row("settings-focus-btn", "Block apps", "", "")}
-            ${isNative() ? row("settings-perm-btn", "Permissions", "Steps, notifications, Screen Time") : ""}
+            ${setVideosAvailable() ? row("settings-videos-btn", "Set videos", "…") : ""}
+            ${isNative() ? row("settings-perm-btn", "Permissions", "Steps, notifications, Screen Time, camera") : ""}
         </div>
         <div class="section-label">Account</div>
         <div class="settings-card settings-actions">
@@ -106,6 +109,14 @@ export async function renderSettingsPage(notice = "") {
         renderPermissionsPage();
     };
     showBlockAppsRow();
+    const videosBtn = document.getElementById("settings-videos-btn");
+    if (videosBtn) {
+        videosBtn.onclick = function() { renderSetVideosPage(); };
+        setVideoStorage().then(function(storage) {
+            const sub = document.getElementById("settings-videos-btn-sub");
+            if (sub) sub.textContent = setVideosSummary(storage);
+        });
+    }
 
     try {
         const me = await fetchMe();

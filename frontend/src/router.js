@@ -9,6 +9,7 @@ import { renderChangePasswordPage, renderDeleteAccountPage, renderPrivacyPage } 
 import { renderRestTimerPage } from "./views/timers.js";
 import { renderBlockAppsPage } from "./views/blockApps.js";
 import { renderPermissionsPage } from "./views/permissions.js";
+import { renderSetVideosPage } from "./views/setVideos.js";
 import { renderProfilePage } from "./views/profile.js";
 import { startWorkout } from "./views/activeWorkout.js";
 import { viewWorkout } from "./views/workoutDetail.js";
@@ -34,6 +35,7 @@ import { KEYS, readJson, writeJson } from "./utils/storage.js";
      #/settings/profile                      #/settings/rest
      #/settings/delete-account               #/settings/focus  (Block apps)
      #/settings/permissions                  #/settings/privacy
+     #/settings/videos  (Set videos)
      #/workouts                              #/workouts/12
        #/workouts/12?back=home (or back=calendar/2026-10-25, calendar/2026-10): opened from there
      #/workouts/12/sessions                  #/workouts/12/sessions/345?date=2026-10-24
@@ -122,6 +124,7 @@ async function openRoute(parts, params) {
             else if (parts[1] === "rest") renderRestTimerPage();
             else if (parts[1] === "focus") await renderBlockAppsPage();
             else if (parts[1] === "permissions") await renderPermissionsPage();
+            else if (parts[1] === "videos") await renderSetVideosPage();
             else if (parts[1] === "privacy") await renderPrivacyPage();
             else if (parts[1] === "profile") await renderProfilePage();
             else await renderSettingsPage();

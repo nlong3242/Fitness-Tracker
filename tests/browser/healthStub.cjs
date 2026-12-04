@@ -118,6 +118,12 @@ function stubInPage(key, now) {
                     v.sharedKeys = v.sharedKeys || [];
                     window.__videoStub = v;
                     if (method === "status") return { camera: v.camera || "granted", microphone: v.microphone || "granted" };
+                    // Apple's questions: one not asked yet gets v.answer (default granted).
+                    if (method === "askAccess") {
+                        for (const k of ["camera", "microphone"]) if ((v[k] || "granted") === "prompt") v[k] = v.answer || "granted";
+                        keep();
+                        return { camera: v.camera || "granted", microphone: v.microphone || "granted" };
+                    }
                     if (method === "list") {
                         const videos = Object.keys(v.videos).sort().map(k => ({ key: k, bytes: v.videos[k] }));
                         return { videos, totalBytes: videos.reduce((n, x) => n + x.bytes, 0) };

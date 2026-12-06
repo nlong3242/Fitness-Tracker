@@ -15,7 +15,9 @@ import AVKit
    Like Apple's: record/stop with the clock running, flip camera, pinch to
    zoom, then the take plays in a loop with Retake and Use Video. 1080p,
    at most an hour. The screen stays upright; the video is saved the way
-   the phone was held when recording started (CameraTurn). */
+   the phone was held when recording started (CameraTurn). As in Apple's,
+   the microphone is on only while recording (micOn / micOff): opening
+   the camera doesn't touch the sound, so the music doesn't stutter. */
 /* The app's sound setup, one for its whole life: plays and records
    alongside other apps (.mixWithOthers), so the gym music never stops for
    the camera or for watching a set's video. Set once at launch
@@ -127,6 +129,7 @@ final class SetVideoCameraController: UIViewController, AVCaptureFileOutputRecor
     private let sessionQueue = DispatchQueue(label: "set-video-camera")
     private let movieOutput = AVCaptureMovieFileOutput()
     private var videoInput: AVCaptureDeviceInput?
+    private var micInput: AVCaptureDeviceInput?   // only while recording
 
     // Main thread.
     private var recording = false
@@ -184,7 +187,7 @@ final class SetVideoCameraController: UIViewController, AVCaptureFileOutputRecor
         previewView.previewLayer.session = session
         previewView.previewLayer.videoGravity = .resizeAspectFill
         sessionQueue.async {
-            MixingAudio.activate()
+            // Picture only: no sound touched until recording (micOn).
             let ok = self.configureSession()
             if ok { self.session.startRunning() }
             DispatchQueue.main.async {
@@ -292,6 +295,37 @@ final class SetVideoCameraController: UIViewController, AVCaptureFileOutputRecor
 
     // MARK: - Capture session
 
+    /* Recording starts: the microphone on (sessionQueue). Not before, as
+       in Apple's Camera app: turning a microphone on is what makes other
+       apps' sound stutter for a moment, so opening the camera (picture
+       only) touches no sound at all. A refused microphone still records,
+       silently. */
+    private func micOn() {
+        guard micInput == nil, AVCaptureDevice.authorizationStatus(for: .audio) == .authorized,
+              let mic = AVCaptureDevice.default(for: .audio),
+              let input = try? AVCaptureDeviceInput(device: mic) else { return }
+        MixingAudio.activate()
+        // The sound hardware kept at the rate it's playing at, so the
+        // microphone doesn't make it switch (the switch is the stutter).
+        let audio = AVAudioSession.sharedInstance()
+        try? audio.setPreferredSampleRate(audio.sampleRate)
+        session.beginConfiguration()
+        if session.canAddInput(input) {
+            session.addInput(input)
+            micInput = input
+        }
+        session.commitConfiguration()
+    }
+
+    // Recording over: the microphone off again (sessionQueue).
+    private func micOff() {
+        guard let input = micInput else { return }
+        session.beginConfiguration()
+        session.removeInput(input)
+        session.commitConfiguration()
+        micInput = nil
+    }
+
     private func configureSession() -> Bool {
         session.beginConfiguration()
         defer { session.commitConfiguration() }
@@ -304,14 +338,7 @@ final class SetVideoCameraController: UIViewController, AVCaptureFileOutputRecor
               session.canAddInput(input) else { return false }
         session.addInput(input)
         videoInput = input
-
-        // A refused microphone still records, silently.
-        if AVCaptureDevice.authorizationStatus(for: .audio) == .authorized,
-           let mic = AVCaptureDevice.default(for: .audio),
-           let micInput = try? AVCaptureDeviceInput(device: mic),
-           session.canAddInput(micInput) {
-            session.addInput(micInput)
-        }
+        // No microphone yet: it goes on only while recording (micOn).
 
         guard session.canAddOutput(movieOutput) else { return false }
         session.addOutput(movieOutput)
@@ -341,6 +368,7 @@ final class SetVideoCameraController: UIViewController, AVCaptureFileOutputRecor
                     connection.videoOrientation = SetVideoCameraController.orientation(angle)
                 }
             }
+            self.micOn()
             self.movieOutput.startRecording(to: file, recordingDelegate: self)
         }
     }
@@ -430,7 +458,6 @@ final class SetVideoCameraController: UIViewController, AVCaptureFileOutputRecor
         sessionQueue.async {
             if wasSound { MixingAudio.endSolo() }
             if self.captureStopped {
-                MixingAudio.activate()
                 self.session.startRunning()
                 self.captureStopped = false
             }
@@ -473,6 +500,7 @@ final class SetVideoCameraController: UIViewController, AVCaptureFileOutputRecor
            let done = error.userInfo[AVErrorRecordingSuccessfullyFinishedKey] as? Bool {
             usable = done
         }
+        sessionQueue.async { self.micOff() }
         DispatchQueue.main.async {
             self.recording = false
             self.clockTimer?.invalidate()

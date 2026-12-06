@@ -7,7 +7,9 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     var window: UIWindow?
 
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
-        // Override point for customization after application launch.
+        // No "Undo Typing" panel when the phone shakes: in the gym it
+        // shakes all the time (racking a bar, the phone in a pocket).
+        application.applicationSupportsShakeToEdit = false
         return true
     }
 

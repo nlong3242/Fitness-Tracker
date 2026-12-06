@@ -13,7 +13,8 @@
       npm plugins (Health) are left out;
    4. Info.plist and Info-Debug.plist ask for the same permissions, and
       each API that needs a permission text has it (iOS ends the app
-      without one).
+      without one);
+   5. app-wide settings stay set (shake-to-undo off).
 
    node mobile/scripts/check-native.cjs  (also run by
    .github/workflows/ios-tests.yml and before a TestFlight build). */
@@ -124,6 +125,13 @@ for (const [api, key] of needs) {
     for (const [file, keys] of [["Info.plist", release], ["Info-Debug.plist", debug]]) {
         if (!keys.has(key)) problems.push(`${file} is missing ${key}, which the Swift code needs (${api.source})`);
     }
+}
+
+// ---- 5. App-wide settings ----
+
+// Shaking the phone (all the time in a gym) must not pop "Undo Typing".
+if (!/applicationSupportsShakeToEdit = false/.test(swiftText[path.join(appDir, "AppDelegate.swift")] || "")) {
+    problems.push("AppDelegate.swift no longer sets applicationSupportsShakeToEdit = false (shake pops the Undo panel)");
 }
 
 if (problems.length) {

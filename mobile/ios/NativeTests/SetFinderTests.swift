@@ -212,6 +212,27 @@ final class SetFinderTests: XCTestCase {
         XCTAssertEqual(range, SetVideoExportPlan.Range(start: 44.5, end: 72))
     }
 
+    // Walking away close to the phone and back to it, both bigger than the
+    // set further off (reported on the phone: the walk away was taken).
+    func testWalkingToTheBenchAndBackDoNotOutscoreASmallerSet() {
+        let parts: [(Part, Double, Double)] = [(.phone, 0, 4), (.bigSet, 5, 13), (.set, 40, 55), (.bigSet, 72, 80), (.phone, 81, 85)]
+        let found = SetFinder.find(Self.clip(85, parts))
+        XCTAssertEqual(found.setStart, 39.5)
+        XCTAssertEqual(found.setEnd, 55)
+        XCTAssertEqual(handles(85, parts), SetVideoExportPlan.Range(start: 37.5, end: 58))
+    }
+
+    // A video already trimmed to the set: no phone movement, the handles
+    // open on (nearly) all of it.
+    func testAnAlreadyTrimmedVideoKeepsItAll() {
+        XCTAssertEqual(handles(25, [(.set, 0, 25)]), SetVideoExportPlan.Range(start: 0, end: 25))
+        XCTAssertEqual(handles(30, [(.set, 1, 28)]), SetVideoExportPlan.Range(start: 0, end: 30))
+        XCTAssertEqual(handles(25, [(.bigSet, 0, 25)]), SetVideoExportPlan.Range(start: 0, end: 25),
+                       "a set filling the picture isn't moved 5 s on: there's no Set down")
+        XCTAssertEqual(handles(4, [(.set, 0, 4)]), SetVideoExportPlan.Range(start: 0, end: 4), "too short for a set: all of it")
+        XCTAssertEqual(handles(30, [(.set, 0, 26), (.phone, 27, 30)]), SetVideoExportPlan.Range(start: 0, end: 27))
+    }
+
     // Filmed from far away: too few squares for the whole picture to count
     // (reported on the phone: the handles opened at set down + 5 s).
     func testFarAwayTheSetIsFoundInItsFewSquares() {

@@ -13,7 +13,9 @@ import Foundation
      wobble as it settles still count as setting it down.
    - In between, the set is the stretch of steady movement with the most
      of it (gaps under 4 s joined, at least 5 s long), measured against the
-     clip's own quiet level.
+     clip's own quiet level. The 10 s after Set down and before Picked up
+     (walking to the bench and back, close to the phone) don't count
+     towards the most.
      If nothing passes (filmed from far away, the person a few squares
      wide), the same is looked for in just the busiest squares.
    - The squares busy during it are the set area (the bench). The start is
@@ -39,6 +41,7 @@ public enum SetFinder {
     static let settlingShare = 0.4       // the wobble right after set down, of all squares
     static let hotShare = 0.5            // far away: squares at least half as busy as the busiest; half of them moving
     static let hotMinSeconds = 5.0       // ...and the busiest moved at least this long
+    static let walkSeconds = 10.0        // after Set down and before Picked up: not scored
     static let smoothing = 2             // samples either side
     static let quietPercentile = 0.2
     static let quietTimes = 2.0
@@ -181,7 +184,13 @@ public enum SetFinder {
             }))
             runs = stretches(signal, lo: lo, hi: hi, level: hotShare, gap: Int(joinGapSeconds * r)).filter(longEnough)
         }
-        guard let core = runs.max(by: { total(signal, $0) < total(signal, $1) }) else { return found }
+        // Walking away after setting the phone down and back to pick it up
+        // can be bigger than a set further off: their 10 s don't score.
+        let walk = Int(walkSeconds * r)
+        let from = found.setDown != nil ? lo + walk : lo
+        let to = found.pickedUp != nil ? hi - walk : hi
+        let score = { (run: ClosedRange<Int>) -> Double in total(signal, from: max(run.lowerBound, from), to: min(run.upperBound, to)) }
+        guard let core = runs.max(by: { score($0) < score($1) }) else { return found }
 
         // The set area: squares busy in at least a quarter of the set.
         var counts = [Int](repeating: 0, count: squares)
@@ -247,7 +256,9 @@ public enum SetFinder {
         var start: Double, end: Double
         if let s = f.setStart, let e = f.setEnd {
             start = max(down, s - 2)
-            if f.areaCoversFrame { start = max(start, down + 5) }
+            // Clear of setting the phone down; an already trimmed video
+            // (no Set down) keeps its start.
+            if f.areaCoversFrame && f.setDown != nil { start = max(start, down + 5) }
             end = min(up, e + 3)
         } else if f.setDown != nil {
             start = down + 5
@@ -297,7 +308,8 @@ public enum SetFinder {
         return out
     }
 
-    static func total(_ v: [Double], _ r: ClosedRange<Int>) -> Double {
-        return r.reduce(0) { $0 + v[$1] }
+    static func total(_ v: [Double], from: Int, to: Int) -> Double {
+        guard from <= to else { return 0 }
+        return (from...to).reduce(0) { $0 + v[$1] }
     }
 }

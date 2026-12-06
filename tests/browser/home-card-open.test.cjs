@@ -27,6 +27,8 @@ run({ prefix: "homeopen", workoutName: "Open Day", exercises: 1 }, "#/home", asy
         return ok;
     };
     async function selectDay(date) {
+        // Run on a Sunday, tomorrow is next week's Monday: on a week first.
+        if (!(await page.$(`.home-day.in-week[data-date="${date}"]`))) await t.scrollWeek(1);
         await t.tap(`.home-day.in-week[data-date="${date}"]`);
         await page.waitForSelector(`.home-day.in-week.selected[data-date="${date}"]`);
         await t.settle();

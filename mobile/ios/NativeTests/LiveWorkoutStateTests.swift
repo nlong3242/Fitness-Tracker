@@ -216,7 +216,7 @@ final class LiveWorkoutStateTests: XCTestCase {
 
     func testTheListIsRead() throws {
         let s = try state(["exercises": list])
-        XCTAssertEqual(s.exercises.map(.id), [55, 60, 61, 62])
+        XCTAssertEqual(s.exercises.map { $0.id }, [55, 60, 61, 62])
         XCTAssertEqual(s.exercises[1], LiveExercise(id: 60, name: "Arnold Press", setLabel: "L1", setsDone: 0, setCount: 2, target: "14 kg × 10"))
         XCTAssertNil(s.exercises[2].setLabel)
         XCTAssertNil(s.exercises[2].target)
@@ -273,7 +273,7 @@ final class LiveWorkoutStateTests: XCTestCase {
     func testTheListFitsTheCard() throws {
         // iOS refuses a card's data over 4 KB: the most exercises, long names.
         let long = (1...LiveWorkoutState.maxExercises).map { i -> [String: Any] in
-            ["id": 1000 + i, "name": "Single-Arm Cable Rear Delt Fly (i)", "setLabel": "L10", "setsDone": 9, "setCount": 10,
+            ["id": 1000 + i, "name": "Single-Arm Cable Rear Delt Fly " + String(i), "setLabel": "L10", "setsDone": 9, "setCount": 10,
              "target": "1250.5 kg × 999 m · 1:02:03"]
         }
         var d = sent(["exerciseId": 1001, "exerciseCount": LiveWorkoutState.maxExercises, "exercises": long,

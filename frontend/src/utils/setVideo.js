@@ -150,7 +150,7 @@ export function hasSetVideo(setOrKey) {
 
 // ---- Recording and choosing ----
 
-/* Apple's camera screen, then the video kept under the key.
+/* The camera screen (music keeps playing), then the video kept under the key.
    → { saved, reason }: reason "cancelled", "denied" (camera refused: offer
    openAppSettings, reminders.js), "no-camera", "failed" or "unavailable" (a browser). */
 export async function recordSetVideo(setOrKey) {

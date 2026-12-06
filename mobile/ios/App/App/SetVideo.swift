@@ -19,8 +19,9 @@ import Capacitor
    refused with "bad-key".
 
    - status → { camera, microphone }: each "granted", "denied" or "prompt".
-   - record { key } → { saved, reason? }: Apple's camera screen in video
-     mode, original quality, no practical time limit. Asks for the camera
+   - record { key } → { saved, reason? }: our camera screen
+     (SetVideoCamera.swift, so music keeps playing), 1080p, up to an
+     hour, Retake / Use Video after. Asks for the camera
      (and microphone) first if not asked yet. saved false with reason
      "cancelled", "denied" (camera refused: Settings is the way back) or
      "no-camera".
@@ -38,7 +39,7 @@ import Capacitor
    - list → { videos: [{ key, bytes }], totalBytes }. */
 @objc(SetVideoPlugin)
 public class SetVideoPlugin: CAPPlugin, CAPBridgedPlugin,
-    UIImagePickerControllerDelegate, UINavigationControllerDelegate, PHPickerViewControllerDelegate {
+    PHPickerViewControllerDelegate {
     public let identifier = "SetVideoPlugin"
     public let jsName = "SetVideo"
     public let pluginMethods: [CAPPluginMethod] = [
@@ -109,8 +110,7 @@ public class SetVideoPlugin: CAPPlugin, CAPBridgedPlugin,
 
     @objc func record(_ call: CAPPluginCall) {
         guard let key = SetVideoPlugin.validKey(call.getString("key")) else { call.reject("bad-key"); return }
-        guard UIImagePickerController.isSourceTypeAvailable(.camera),
-              (UIImagePickerController.availableMediaTypes(for: .camera) ?? []).contains(UTType.movie.identifier) else {
+        guard AVCaptureDevice.default(for: .video) != nil else {
             call.resolve(["saved": false, "reason": "no-camera"])
             return
         }
@@ -132,40 +132,27 @@ public class SetVideoPlugin: CAPPlugin, CAPBridgedPlugin,
     private func presentCamera(_ call: CAPPluginCall, key: String) {
         guard pendingCall == nil else { call.reject("busy"); return }
         guard let presenter = bridge?.viewController else { call.resolve(["saved": false, "reason": "failed"]); return }
-        let picker = UIImagePickerController()
-        picker.sourceType = .camera
-        picker.mediaTypes = [UTType.movie.identifier]
-        picker.cameraCaptureMode = .video
-        picker.videoQuality = .typeHigh
-        picker.videoMaximumDuration = 60 * 60
-        picker.delegate = self
         pendingCall = call
         pendingKey = key
-        presenter.present(picker, animated: true)
-    }
-
-    public func imagePickerController(_ picker: UIImagePickerController, didFinishPickingMediaWithInfo info: [UIImagePickerController.InfoKey: Any]) {
-        picker.dismiss(animated: true)
-        guard let call = pendingCall, let key = pendingKey else { return }
-        pendingCall = nil
-        pendingKey = nil
-        guard let url = info[.mediaURL] as? URL else {
-            call.resolve(["saved": false, "reason": "failed"])
-            return
+        let camera = SetVideoCameraController { [weak self] outcome in
+            guard let self = self, let call = self.pendingCall, let key = self.pendingKey else { return }
+            self.pendingCall = nil
+            self.pendingKey = nil
+            switch outcome {
+            case .cancelled:
+                call.resolve(["saved": false, "reason": "cancelled"])
+            case .failed:
+                call.resolve(["saved": false, "reason": "failed"])
+            case .recorded(let url):
+                do {
+                    try SetVideoPlugin.store(url, as: key, copy: false)
+                    call.resolve(["saved": true])
+                } catch {
+                    call.resolve(["saved": false, "reason": "failed"])
+                }
+            }
         }
-        do {
-            try SetVideoPlugin.store(url, as: key, copy: false)
-            call.resolve(["saved": true])
-        } catch {
-            call.resolve(["saved": false, "reason": "failed"])
-        }
-    }
-
-    public func imagePickerControllerDidCancel(_ picker: UIImagePickerController) {
-        picker.dismiss(animated: true)
-        pendingCall?.resolve(["saved": false, "reason": "cancelled"])
-        pendingCall = nil
-        pendingKey = nil
+        presenter.present(camera, animated: true)
     }
 
     // MARK: - Pick

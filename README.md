@@ -53,7 +53,7 @@ How to run them is under [Running the tests](#running-the-tests).
 - **Notes** per exercise.
 
 ### Set videos (iPhone app)
-- **A ⋮ on each set row**: Record video (Apple's camera, original quality, no practical time limit) or Choose video from Photos (no Photos permission needed; an "Adding video… 45%" banner while it comes over). A filmed set shows a small camera on its number.
+- **A ⋮ on each set row**: Record video (the app's own camera, 1080p, up to an hour, music keeps playing) or Choose video from Photos (no Photos permission needed; an "Adding video… 45%" banner while it comes over). A filmed set shows a small camera on its number.
 - **Watch, share, replace, delete** from the same ⋮ in a live workout, while editing a finished one, and on the summary. Tapping a camera chip on an exercise's History tab plays it. Share opens the share sheet (Save Video puts it in Photos; AirDrop, Messages, Files too).
 - **Kept on the phone only**, in the app (nothing goes to the server). Filming before the set is saved works: the video waits on the row and goes with the set when it saves.
 - **Goes with its set**: deleting a set, an exercise's history, a session, a workout or the account deletes its videos, and the warnings say which sets were filmed. A daily tidy-up removes videos whose sets no longer exist. Each account on a shared phone only sees its own.

@@ -22,6 +22,8 @@
 		7E5A1C012F00000000000015 /* Reminders.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E5A1C012F00000000000014 /* Reminders.swift */; };
 		7E5A1C012F00000000000032 /* SetVideo.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E5A1C012F00000000000031 /* SetVideo.swift */; };
 		7E5A1C012F00000000000034 /* SetVideoStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E5A1C012F00000000000033 /* SetVideoStore.swift */; };
+		7E5A1C012F00000000000036 /* SetVideoCamera.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E5A1C012F00000000000035 /* SetVideoCamera.swift */; };
+		7E5A1C012F00000000000038 /* SetVideoCameraLogic.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E5A1C012F00000000000037 /* SetVideoCameraLogic.swift */; };
 		7E5A1C012F00000000000021 /* FocusMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E5A1C012F00000000000020 /* FocusMonitor.swift */; };
 		7E5A1C012F00000000000025 /* FocusMonitor.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 7E5A1C012F00000000000024 /* FocusMonitor.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
@@ -69,6 +71,8 @@
 		7E5A1C012F00000000000014 /* Reminders.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Reminders.swift; sourceTree = "<group>"; };
 		7E5A1C012F00000000000031 /* SetVideo.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SetVideo.swift; sourceTree = "<group>"; };
 		7E5A1C012F00000000000033 /* SetVideoStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Logic/SetVideoStore.swift; sourceTree = "<group>"; };
+		7E5A1C012F00000000000035 /* SetVideoCamera.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SetVideoCamera.swift; sourceTree = "<group>"; };
+		7E5A1C012F00000000000037 /* SetVideoCameraLogic.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Logic/SetVideoCameraLogic.swift; sourceTree = "<group>"; };
 		7E5A1C012F00000000000020 /* FocusMonitor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FocusMonitor.swift; sourceTree = "<group>"; };
 		7E5A1C012F00000000000022 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		7E5A1C012F00000000000023 /* FocusMonitor.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = FocusMonitor.entitlements; sourceTree = "<group>"; };
@@ -121,6 +125,8 @@
 				7E5A1C012F00000000000014 /* Reminders.swift */,
 				7E5A1C012F00000000000031 /* SetVideo.swift */,
 				7E5A1C012F00000000000033 /* SetVideoStore.swift */,
+				7E5A1C012F00000000000035 /* SetVideoCamera.swift */,
+				7E5A1C012F00000000000037 /* SetVideoCameraLogic.swift */,
 				50379B222058CBB4000EE86E /* capacitor.config.json */,
 				504EC3071FED79650016851F /* AppDelegate.swift */,
 				504EC30B1FED79650016851F /* Main.storyboard */,
@@ -265,6 +271,8 @@
 				7E5A1C012F00000000000015 /* Reminders.swift in Sources */,
 				7E5A1C012F00000000000032 /* SetVideo.swift in Sources */,
 				7E5A1C012F00000000000034 /* SetVideoStore.swift in Sources */,
+				7E5A1C012F00000000000036 /* SetVideoCamera.swift in Sources */,
+				7E5A1C012F00000000000038 /* SetVideoCameraLogic.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

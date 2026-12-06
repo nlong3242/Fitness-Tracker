@@ -119,7 +119,8 @@ for (const key of debug) if (!release.has(key)) problems.push(`Info.plist is mis
 const needs = [
     [/AVCaptureDevice\.requestAccess\(for: \.video|sourceType = \.camera/, "NSCameraUsageDescription"],
     [/AVCaptureDevice\.requestAccess\(for: \.audio|mediaTypes = \[UTType\.movie/, "NSMicrophoneUsageDescription"],
-    [/UIActivityViewController/, "NSPhotoLibraryAddUsageDescription"]
+    [/UIActivityViewController/, "NSPhotoLibraryAddUsageDescription"],
+    [/PHPhotoLibrary\.requestAuthorization/, "NSPhotoLibraryUsageDescription"]
 ];
 for (const [api, key] of needs) {
     if (!api.test(allSwift)) continue;
@@ -254,9 +255,12 @@ if (!exporter) {
 // the exporter; never the original kept as it is.
 const plugin = codeOf("SetVideo.swift");
 const recordBody = (plugin.match(/case \.recorded\(let url\):([\s\S]*?)\n\s*\}\n/) || [])[1] || "";
-if (!/self\.trim\(url,/.test(recordBody)) problems.push("SetVideo.swift: a recording no longer goes through the trim screen (case .recorded → trim)");
+if (!/self\.trim\(\.file\(url\),/.test(recordBody)) problems.push("SetVideo.swift: a recording no longer goes through the trim screen (case .recorded → trim)");
 const pickBody = (plugin.match(/loadFileRepresentation\(([\s\S]*?)\n        \}\n/) || [])[1] || "";
-if (!/self\.trim\(own,/.test(pickBody)) problems.push("SetVideo.swift: a picked video no longer goes through the trim screen (loadFileRepresentation → trim)");
+if (!/self\.trim\(\.file\(own\),/.test(pickBody)) problems.push("SetVideo.swift: a picked video copied out of Photos no longer goes through the trim screen (loadFileRepresentation → trim)");
+const inPlaceBody = (plugin.match(/requestAVAsset\(forVideo:([\s\S]*?)\n        \}\n/) || [])[1] || "";
+if (!/self\.trim\(\.photos\(/.test(inPlaceBody)) problems.push("SetVideo.swift: a video read in place in Photos no longer goes through the trim screen (requestAVAsset → trim)");
+if (!/PHPickerConfiguration\(photoLibrary: \.shared\(\)\)/.test(plugin)) problems.push("SetVideo.swift: the picker isn't on the photo library (no asset ids: every pick would be copied out)");
 if (/SetVideoStore\.app\(\)\.take\(|\.store\(url, as: key/.test(plugin)) problems.push("SetVideo.swift: keeps an original as it is; it must be trimmed and processed (SetVideoExport)");
 const trimBody = (plugin.match(/private func trim\(([\s\S]*?)\n    \}\n/) || [])[1] || "";
 if (!/SetVideoTrimController\(/.test(trimBody) || !/SetVideoExport\.run\(/.test(trimBody)) {

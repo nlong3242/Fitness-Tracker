@@ -4,15 +4,16 @@ import { stepsAsked, askForSteps } from "../utils/health.js";
 import { isNative } from "../utils/native.js";
 import { remindersStatus, askForReminders, openAppSettings } from "../utils/reminders.js";
 import { focusStatus, authorizeFocus } from "../utils/focus.js";
-import { videoPermissions, askVideoPermissions } from "../utils/setVideo.js";
+import { videoPermissions, askVideoPermissions, askPhotoPermission } from "../utils/setVideo.js";
 import { ICON } from "./login.js";
 import { KEYS, readFlag, writeFlag } from "../utils/storage.js";
 import { backLinkHtml } from "../components/backLink.js";
 
 /* The iPhone's permissions, in one place: Steps (Apple Health),
    Notifications (rest over, apps unblocked, a workout about to end),
-   Screen Time (Block apps) and Camera & microphone (set videos: on only
-   with both; either refused is Off). Asked together the first time the iPhone app
+   Screen Time (Block apps), Camera & microphone (set videos: on only
+   with both; either refused is Off) and Photos (a set's video chosen
+   from Photos opens at once; Limited Access counts as on). Asked together the first time the iPhone app
    opens (showPermissionsIntro, once), and kept in Settings › Permissions,
    where one not given can be allowed later.
 
@@ -39,7 +40,9 @@ const ICONS = {
         <rect class="perm-fill" x="8" y="11.6" width="8" height="6.2" rx="1.3"/>
         <circle class="perm-hole" cx="12" cy="14.7" r="1"/>`,
     // A video camera.
-    camera: `<rect x="2" y="6" width="14" height="12" rx="3"/><path d="M16 10.5l6-3.5v10l-6-3.5z"/>`
+    camera: `<rect x="2" y="6" width="14" height="12" rx="3"/><path d="M16 10.5l6-3.5v10l-6-3.5z"/>`,
+    // A picture: a frame with a sun and a hill.
+    photos: `<rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="9.5" r="1.8"/><path d="M3.5 18l5.5-5.5 4 4 2.5-2.5 5 5"/>`
 };
 
 const TICK = `<svg class="perm-tick" viewBox="0 0 14 14" aria-hidden="true"><path d="M2 7l3 3 7-7"/></svg>`;
@@ -49,7 +52,8 @@ const PERMISSIONS = [
     { key: "steps", label: "Steps", why: "Your daily steps from Apple Health, read only." },
     { key: "notify", label: "Notifications", why: "Rest's over, apps unblocked, and before an idle workout ends itself." },
     { key: "focus", label: "Screen Time", why: "Blocks other apps during a workout, if you turn on Block apps." },
-    { key: "camera", label: "Camera & microphone", why: "Videos of your sets, kept on this phone." }
+    { key: "camera", label: "Camera & microphone", why: "Videos of your sets, kept on this phone." },
+    { key: "photos", label: "Photos", why: "A set's video chosen from Photos opens at once." }
 ];
 
 // Camera & microphone as one: on with both, denied if either was refused.
@@ -68,7 +72,8 @@ async function permissionStates() {
         steps: stepsAsked() ? "asked" : "off",
         notify: notify === null ? null : notify === "granted" ? "on" : notify === "denied" ? "denied" : "off",
         focus: focus === null ? null : focus.authorized ? "on" : focus.denied ? "denied" : "off",
-        camera: cameraState(video)
+        camera: cameraState(video),
+        photos: !video || !video.photos ? null : video.photos === "granted" ? "on" : video.photos === "denied" ? "denied" : "off"
     };
     return PERMISSIONS.filter(p => states[p.key] !== null).map(p => ({ ...p, state: states[p.key] }));
 }
@@ -79,6 +84,7 @@ async function ask(key) {
     else if (key === "notify") await askForReminders();
     else if (key === "focus") await authorizeFocus();
     else if (key === "camera") await askVideoPermissions();
+    else if (key === "photos") await askPhotoPermission();
 }
 
 /* A Settings row: the whole row is the button (Allow: Apple's question;

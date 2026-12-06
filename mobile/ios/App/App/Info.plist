@@ -90,7 +90,7 @@
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>Tsu2Track saves a set's video to your Photos only when you choose Save Video.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Tsu2Track opens your photos only when you choose a profile photo.</string>
+	<string>Tsu2Track opens your photos only when you choose a profile photo or a video of a set, so a chosen video opens at once without being copied first.</string>
 	<!-- The Lock Screen card for the workout in progress (LiveWorkout.swift),
 	     and its link back in: tsu2track://live?exercise=55 (SceneDelegate). -->
 	<key>NSSupportsLiveActivities</key>

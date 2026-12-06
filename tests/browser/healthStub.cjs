@@ -38,8 +38,8 @@
      "prompt" or "denied"; request turns "prompt" into "granted".
      focus.denied: Screen Time permission refused.
    video: also answer as the SetVideo plugin (set videos, utils/setVideo.js),
-     starting from { videos: { key: bytes }, camera, microphone (each
-     "granted" default, "denied" or "prompt"), record, pick (what the next
+     starting from { videos: { key: bytes }, camera, microphone, photos
+     (each "granted" default, "denied" or "prompt"), record, pick (what the next
      record / pick answers: "saved" default, or a reason: "cancelled",
      "denied", "no-camera", "failed"), shared (what share answers,
      true default), bytes (a new video's size, 1000 default),
@@ -130,12 +130,18 @@ function stubInPage(key, now) {
                     v.sharedKeys = v.sharedKeys || [];
                     v.sharedNames = v.sharedNames || [];
                     window.__videoStub = v;
-                    if (method === "status") return { camera: v.camera || "granted", microphone: v.microphone || "granted" };
+                    const access = () => ({ camera: v.camera || "granted", microphone: v.microphone || "granted", photos: v.photos || "granted" });
+                    if (method === "status") return access();
+                    if (method === "askPhotos") {
+                        if ((v.photos || "granted") === "prompt") v.photos = v.answer || "granted";
+                        keep();
+                        return access();
+                    }
                     // Apple's questions: one not asked yet gets v.answer (default granted).
                     if (method === "askAccess") {
                         for (const k of ["camera", "microphone"]) if ((v[k] || "granted") === "prompt") v[k] = v.answer || "granted";
                         keep();
-                        return { camera: v.camera || "granted", microphone: v.microphone || "granted" };
+                        return access();
                     }
                     if (method === "list") {
                         const videos = Object.keys(v.videos).sort().map(k => ({ key: k, bytes: v.videos[k] }));
@@ -150,6 +156,8 @@ function stubInPage(key, now) {
                     if (method === "record" || method === "pick") {
                         let answer = v[method] || "saved";
                         if (method === "record" && v.camera === "denied") answer = "denied";
+                        // A pick asks for Photos first, as the plugin does.
+                        if (method === "pick" && v.photos === "prompt") { v.photos = v.answer || "granted"; keep(); }
                         if (answer !== "saved") return { saved: false, reason: answer };
                         if (method === "pick" && v.pickProgress) {
                             const send = fraction => (window.__capListeners || [])

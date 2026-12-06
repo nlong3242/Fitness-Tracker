@@ -103,15 +103,33 @@ run({ prefix: "setvideoset", workoutName: "Settings Day", exercises: 1 }, "#/hom
     check("…the microphone refused: Off, pointing to iPhone Settings", rows.includes("camera:settings") && /iPhone Settings/.test(sub), `${rows.join(",")} ${sub}`);
     await t.shot("set-video-settings-03-permissions");
 
+    // --- Permissions: Photos ---
+    await page.evaluate(() => { window.__videoStub.microphone = "granted"; window.__videoStub.photos = "prompt"; sessionStorage.setItem("__healthStub",
+        JSON.stringify({ ...JSON.parse(sessionStorage.getItem("__healthStub")), video: window.__videoStub })); });
+    await reloadAt("#/settings/permissions");
+    await page.waitForSelector('#perm-list [data-key="photos"]');
+    rows = await permRows("#perm-list");
+    check("Permissions: Photos, not asked: Allow", rows.includes("photos:allow"), rows.join(","));
+    await page.click('#perm-list [data-key="photos"]');
+    await t.waitFor(() => !!document.querySelector('#perm-list [data-key="photos"] .perm-state.on'));
+    check("…Allow: Apple's Photos question, then On", (await calls()).includes("askPhotos"));
+    await page.evaluate(() => { window.__videoStub.photos = "denied"; sessionStorage.setItem("__healthStub",
+        JSON.stringify({ ...JSON.parse(sessionStorage.getItem("__healthStub")), video: window.__videoStub })); });
+    await reloadAt("#/settings/permissions");
+    await page.waitForSelector('#perm-list [data-key="photos"]');
+    rows = await permRows("#perm-list");
+    check("…refused: Off, pointing to iPhone Settings", rows.includes("photos:settings"), rows.join(","));
+
     // --- The first start's intro ---
-    await installHealthStub(page, { asked: true, permissionsIntro: true, video: { camera: "prompt", microphone: "prompt" } });
+    await installHealthStub(page, { asked: true, permissionsIntro: true, video: { camera: "prompt", microphone: "prompt", photos: "prompt" } });
     await reloadAt("#/home");
     await page.waitForSelector("#permissions-screen .perm-row");
     await t.settle();
     rows = await permRows("#permissions-screen");
-    check("first start: the intro lists Camera & microphone to allow", rows.includes("camera:allow"), rows.join(","));
+    check("first start: the intro lists Camera & microphone and Photos to allow", rows.includes("camera:allow") && rows.includes("photos:allow"), rows.join(","));
     await page.click("#perm-allow-all");
     await t.waitFor(() => !document.getElementById("permissions-screen"));
-    const v = await page.evaluate(() => ({ camera: window.__videoStub.camera, microphone: window.__videoStub.microphone }));
-    check("…Allow all asks it too", (await calls()).includes("askAccess") && v.camera === "granted" && v.microphone === "granted", JSON.stringify(v));
+    const v = await page.evaluate(() => ({ camera: window.__videoStub.camera, microphone: window.__videoStub.microphone, photos: window.__videoStub.photos }));
+    check("…Allow all asks them too", (await calls()).includes("askAccess") && (await calls()).includes("askPhotos")
+        && v.camera === "granted" && v.microphone === "granted" && v.photos === "granted", JSON.stringify(v));
 });

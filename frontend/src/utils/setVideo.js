@@ -369,24 +369,29 @@ export async function setVideoStorage() {
 }
 
 // Apple's camera and microphone questions (those not asked yet), for
-// Settings › Permissions. → { camera, microphone } as videoPermissions.
+// Settings › Permissions. → { camera, microphone, photos } as videoPermissions.
 export async function askVideoPermissions() {
-    if (!setVideosAvailable()) return null;
-    try {
-        const { camera, microphone } = await call("askAccess");
-        return { camera, microphone };
-    } catch (e) {
-        return null;
-    }
+    return permissionCall("askAccess");
 }
 
-// { camera, microphone }: "granted", "denied" or "prompt"; null in a browser
-// or a build without the plugin.
+// Apple's Photos question (if not asked yet): with it, a chosen video opens
+// at once, read where it is in Photos rather than copied out first.
+export async function askPhotoPermission() {
+    return permissionCall("askPhotos");
+}
+
+/* { camera, microphone, photos }: "granted", "denied" or "prompt" (photos
+   "granted" includes Limited Access; undefined from a build before it);
+   null in a browser or a build without the plugin. */
 export async function videoPermissions() {
+    return permissionCall("status");
+}
+
+async function permissionCall(method) {
     if (!setVideosAvailable()) return null;
     try {
-        const { camera, microphone } = await call("status");
-        return { camera, microphone };
+        const { camera, microphone, photos } = await call(method);
+        return { camera, microphone, photos };
     } catch (e) {
         return null;
     }

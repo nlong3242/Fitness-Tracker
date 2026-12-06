@@ -18,7 +18,10 @@ import Capacitor
    Keys are letters, digits, "-" and "_" only (no paths); anything else is
    refused with "bad-key".
 
-   - status → { camera, microphone }: each "granted", "denied" or "prompt".
+   - status → { camera, microphone, photos }: each "granted", "denied" or
+     "prompt" (photos "granted" includes Limited Access: enough here).
+   - askAccess → the same, after Apple's camera and microphone questions.
+   - askPhotos → the same, after Apple's Photos question.
    - record { key } → { saved, reason? }: our camera screen
      (SetVideoCamera.swift, so music keeps playing), 1080p, up to 10
      minutes, Retake / Use Video after, then the trim screen. Asks for the
@@ -26,10 +29,13 @@ import Capacitor
      reason "cancelled", "denied" (camera refused: Settings is the way
      back), "no-camera" or "failed".
    - pick { key } → { saved, reason? }: Apple's photo picker, videos only.
-     Needs no Photos permission. reason "cancelled" or "failed". Once one
-     is chosen, "pickProgress" events { key, fraction } (0 at once, then
-     as Photos hands it over, an iCloud download included) until the trim
-     screen opens.
+     Asks for Photos access first (once). With it, the chosen video is
+     read straight from Photos, nothing copied, so the trim screen opens
+     at once and only the stretch kept is ever read. Without it (refused,
+     or a video outside Limited Access), Photos copies the whole video out
+     first, as before. reason "cancelled" or "failed". Once one is chosen,
+     "pickProgress" events { key, fraction } (0 at once, then as it comes
+     over, an iCloud download included, 1 when the trim screen opens).
 
    Recorded or picked, every video then goes through the trim screen
    (SetVideoTrim.swift: the handles start around the set, at most 2:00),
@@ -55,6 +61,7 @@ public class SetVideoPlugin: CAPPlugin, CAPBridgedPlugin,
     public let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "status", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "askAccess", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "askPhotos", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "record", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "pick", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "play", returnType: CAPPluginReturnPromise),
@@ -97,11 +104,37 @@ public class SetVideoPlugin: CAPPlugin, CAPBridgedPlugin,
         }
     }
 
+    // Photos: Limited Access is enough (what was chosen is readable).
+    private static func photosText(_ status: PHAuthorizationStatus) -> String {
+        switch status {
+        case .notDetermined: return "prompt"
+        case .authorized, .limited: return "granted"
+        default: return "denied"
+        }
+    }
+
+    private static var photosStatus: PHAuthorizationStatus {
+        return PHPhotoLibrary.authorizationStatus(for: .readWrite)
+    }
+
+    private static func allStatus() -> [String: Any] {
+        return [
+            "camera": statusText(AVCaptureDevice.authorizationStatus(for: .video)),
+            "microphone": statusText(AVCaptureDevice.authorizationStatus(for: .audio)),
+            "photos": photosText(photosStatus)
+        ]
+    }
+
     @objc func status(_ call: CAPPluginCall) {
-        call.resolve([
-            "camera": SetVideoPlugin.statusText(AVCaptureDevice.authorizationStatus(for: .video)),
-            "microphone": SetVideoPlugin.statusText(AVCaptureDevice.authorizationStatus(for: .audio))
-        ])
+        call.resolve(SetVideoPlugin.allStatus())
+    }
+
+    // Apple's Photos question (asked only once): Settings › Permissions,
+    // the first start's intro, and the first pick.
+    @objc func askPhotos(_ call: CAPPluginCall) {
+        PHPhotoLibrary.requestAuthorization(for: .readWrite) { _ in
+            call.resolve(SetVideoPlugin.allStatus())
+        }
     }
 
     // Apple's camera and microphone questions, one after the other (each
@@ -110,10 +143,7 @@ public class SetVideoPlugin: CAPPlugin, CAPBridgedPlugin,
     @objc func askAccess(_ call: CAPPluginCall) {
         AVCaptureDevice.requestAccess(for: .video) { _ in
             AVCaptureDevice.requestAccess(for: .audio) { _ in
-                call.resolve([
-                    "camera": SetVideoPlugin.statusText(AVCaptureDevice.authorizationStatus(for: .video)),
-                    "microphone": SetVideoPlugin.statusText(AVCaptureDevice.authorizationStatus(for: .audio))
-                ])
+                call.resolve(SetVideoPlugin.allStatus())
             }
         }
     }
@@ -156,7 +186,7 @@ public class SetVideoPlugin: CAPPlugin, CAPBridgedPlugin,
             case .failed:
                 call.resolve(["saved": false, "reason": "failed"])
             case .recorded(let url):
-                self.trim(url, call: call, key: key)
+                self.trim(.file(url), call: call, key: key)
             }
         }
         presenter.present(camera, animated: true)
@@ -166,20 +196,27 @@ public class SetVideoPlugin: CAPPlugin, CAPBridgedPlugin,
 
     @objc func pick(_ call: CAPPluginCall) {
         guard let key = SetVideoPlugin.validKey(call.getString("key")) else { call.reject("bad-key"); return }
-        DispatchQueue.main.async {
-            guard self.pendingCall == nil, !self.trimming else { call.reject("busy"); return }
-            guard let presenter = self.bridge?.viewController else { call.resolve(["saved": false, "reason": "failed"]); return }
-            var config = PHPickerConfiguration()
-            config.filter = .videos
-            config.selectionLimit = 1
-            // The video as it is, not converted to a more compatible format.
-            config.preferredAssetRepresentationMode = .current
-            let picker = PHPickerViewController(configuration: config)
-            picker.delegate = self
-            self.pendingCall = call
-            self.pendingKey = key
-            presenter.present(picker, animated: true)
+        // Photos access first (asked once; answered at once after that).
+        PHPhotoLibrary.requestAuthorization(for: .readWrite) { _ in
+            DispatchQueue.main.async { self.presentPicker(call, key: key) }
         }
+    }
+
+    private func presentPicker(_ call: CAPPluginCall, key: String) {
+        guard pendingCall == nil, !trimming else { call.reject("busy"); return }
+        guard let presenter = bridge?.viewController else { call.resolve(["saved": false, "reason": "failed"]); return }
+        // From the photo library itself, so the choice comes with its
+        // asset id (read in place below, if access allows).
+        var config = PHPickerConfiguration(photoLibrary: .shared())
+        config.filter = .videos
+        config.selectionLimit = 1
+        // The video as it is, not converted to a more compatible format.
+        config.preferredAssetRepresentationMode = .current
+        let picker = PHPickerViewController(configuration: config)
+        picker.delegate = self
+        pendingCall = call
+        pendingKey = key
+        presenter.present(picker, animated: true)
     }
 
     public func picker(_ picker: PHPickerViewController, didFinishPicking results: [PHPickerResult]) {
@@ -187,18 +224,56 @@ public class SetVideoPlugin: CAPPlugin, CAPBridgedPlugin,
         guard let call = pendingCall, let key = pendingKey else { return }
         pendingCall = nil
         pendingKey = nil
-        guard let provider = results.first?.itemProvider,
-              provider.hasItemConformingToTypeIdentifier(UTType.movie.identifier) else {
+        guard let result = results.first,
+              result.itemProvider.hasItemConformingToTypeIdentifier(UTType.movie.identifier) else {
             call.resolve(["saved": false, "reason": results.isEmpty ? "cancelled" : "failed"])
             return
         }
-        // Photos copies the video out to the app (downloading it from iCloud
-        // first if need be): the slow part. The page shows how far it is.
-        notifyListeners("pickProgress", data: ["key": key, "fraction": 0.0])
-        // The file handed over is deleted when this callback returns: moved
-        // out to a file of our own inside it, which the trim screen reads
-        // and which is deleted once the kept stretch is saved.
         trimming = true
+        notifyListeners("pickProgress", data: ["key": key, "fraction": 0.0])
+        // Straight from Photos when access allows; else a copy.
+        let status = SetVideoPlugin.photosStatus
+        if let id = result.assetIdentifier, status == .authorized || status == .limited,
+           let asset = PHAsset.fetchAssets(withLocalIdentifiers: [id], options: nil).firstObject {
+            readInPlace(asset, id: id, provider: result.itemProvider, call: call, key: key)
+        } else {
+            copyOut(result.itemProvider, call: call, key: key)
+        }
+    }
+
+    /* The video read where it is in Photos: nothing copied (an iCloud-only
+       one is downloaded first, with progress). Falls back to a copy if
+       Photos won't hand it over this way. */
+    private func readInPlace(_ asset: PHAsset, id: String, provider: NSItemProvider, call: CAPPluginCall, key: String) {
+        let options = PHVideoRequestOptions()
+        options.isNetworkAccessAllowed = true
+        options.deliveryMode = .highQualityFormat
+        options.version = .current
+        var sent = 0.0
+        options.progressHandler = { [weak self] progress, _, _, _ in
+            let fraction = min(0.99, max(0, progress))
+            guard fraction - sent >= 0.02 else { return }
+            sent = fraction
+            self?.notifyListeners("pickProgress", data: ["key": key, "fraction": fraction])
+        }
+        PHImageManager.default().requestAVAsset(forVideo: asset, options: options) { video, _, _ in
+            DispatchQueue.main.async {
+                guard let video = video, !video.tracks(withMediaType: .video).isEmpty else {
+                    self.copyOut(provider, call: call, key: key)
+                    return
+                }
+                self.notifyListeners("pickProgress", data: ["key": key, "fraction": 1.0])
+                self.trim(.photos(id: id, asset: video), call: call, key: key)
+            }
+        }
+    }
+
+    /* Photos copies the whole video out to the app (downloading it from
+       iCloud first if need be): the slow way, without Photos access. The
+       file handed over is deleted when this callback returns: moved out
+       to a file of our own inside it, which the trim screen reads and
+       which is deleted once the kept stretch is saved. */
+    private func copyOut(_ provider: NSItemProvider, call: CAPPluginCall, key: String) {
         let progress = provider.loadFileRepresentation(forTypeIdentifier: UTType.movie.identifier) { url, _ in
             var own: URL?
             if let url = url {
@@ -217,13 +292,14 @@ public class SetVideoPlugin: CAPPlugin, CAPBridgedPlugin,
                     call.resolve(["saved": false, "reason": "failed"])
                     return
                 }
-                self.trim(own, call: call, key: key)
+                self.notifyListeners("pickProgress", data: ["key": key, "fraction": 1.0])
+                self.trim(.file(own), call: call, key: key)
             }
         }
         // At most every 2 %, so the page isn't flooded.
         var sent = 0.0
         pickProgress = progress.observe(\.fractionCompleted) { [weak self] p, _ in
-            let fraction = min(1, max(0, p.fractionCompleted))
+            let fraction = min(0.99, max(0, p.fractionCompleted))
             guard fraction - sent >= 0.02 else { return }
             sent = fraction
             self?.notifyListeners("pickProgress", data: ["key": key, "fraction": fraction])
@@ -232,19 +308,38 @@ public class SetVideoPlugin: CAPPlugin, CAPBridgedPlugin,
 
     // MARK: - Trim and keep
 
-    /* The trim screen for a video of our own (a recording, or a picked
-       one copied out of Photos), then the chosen stretch processed and
-       kept under key. The source file is deleted either way. Main thread. */
-    private func trim(_ source: URL, call: CAPPluginCall, key: String) {
+    /* What the trim screen shows: a file of our own (a recording, or a
+       picked one copied out of Photos; deleted once done with) or a video
+       read in place in Photos (its asset id kept for later steps). */
+    enum TrimSource {
+        case file(URL)
+        case photos(id: String, asset: AVAsset)
+
+        var asset: AVAsset {
+            switch self {
+            case .file(let url): return AVURLAsset(url: url)
+            case .photos(_, let asset): return asset
+            }
+        }
+
+        func discard() {
+            if case .file(let url) = self { try? FileManager.default.removeItem(at: url) }
+        }
+    }
+
+    /* The trim screen, then the chosen stretch processed and kept under
+       key. Main thread. */
+    private func trim(_ source: TrimSource, call: CAPPluginCall, key: String) {
         trimming = true
+        let asset = source.asset
         let done = { (result: [String: Any]) in
-            try? FileManager.default.removeItem(at: source)
+            source.discard()
             self.trimming = false
             call.resolve(result)
         }
         guard bridge?.viewController != nil else { done(["saved": false, "reason": "failed"]); return }
         var screen: SetVideoTrimController?
-        screen = SetVideoTrimController(asset: AVURLAsset(url: source)) { outcome in
+        screen = SetVideoTrimController(asset: asset) { outcome in
             guard let trimScreen = screen else { return }
             switch outcome {
             case .cancelled:
@@ -252,7 +347,7 @@ public class SetVideoPlugin: CAPPlugin, CAPBridgedPlugin,
                 done(["saved": false, "reason": "cancelled"])
             case .save(let range):
                 let out = FileManager.default.temporaryDirectory.appendingPathComponent("kept-\(UUID().uuidString).mov")
-                SetVideoExport.run(asset: AVURLAsset(url: source), start: range.start, end: range.end, to: out, progress: { fraction in
+                SetVideoExport.run(asset: asset, start: range.start, end: range.end, to: out, progress: { fraction in
                     DispatchQueue.main.async { trimScreen.showSaving(fraction) }
                 }) { result in
                     DispatchQueue.main.async {

@@ -148,7 +148,7 @@ run({ prefix: "setvideoapi", workoutName: "Set Video API", exercises: 1 }, "#/ho
     check("storage: this account's count and bytes only (not the other's 7000)",
         eq(r, { count: 4, totalBytes: 5000 + 1000 + 2500 + 2500 }), JSON.stringify(r));
     r = await V(V => V.videoPermissions());
-    check("permissions: camera and microphone", eq(r, { camera: "granted", microphone: "prompt" }), JSON.stringify(r));
+    check("permissions: camera, microphone and Photos", eq(r, { camera: "granted", microphone: "prompt", photos: "granted" }), JSON.stringify(r));
 
     // --- Delete ---
     r = await V(async (V, OTHER) => {

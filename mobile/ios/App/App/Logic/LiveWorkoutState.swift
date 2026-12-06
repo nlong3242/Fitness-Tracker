@@ -141,6 +141,22 @@ public struct LiveWorkoutState: Codable, Hashable {
         return resting(at: now) ? "Resting · \(place)" : place
     }
 
+    // The expanded Dynamic Island's, beside the camera: "Resting · 1/4", "Exercise 1/4".
+    public func islandHead(at now: Date) -> String {
+        let place = "\(exerciseNumber)/\(exerciseCount)"
+        return resting(at: now) ? "Resting · \(place)" : "Exercise \(place)"
+    }
+
+    /* The compact Dynamic Island's, ready: the exercise in a word, as the
+       pill fits ("Barbell Bench Press" → "Bench"): the first word of 4
+       letters or more that isn't the equipment, else the first word. */
+    public var shortName: String {
+        let words = exerciseName.split(separator: " ").map(String.init)
+        let equipment: Set<String> = ["barbell", "dumbbell", "dumbbells", "cable", "machine", "smith", "single-arm", "seated", "standing", "incline", "decline"]
+        return words.first(where: { $0.count >= 4 && !equipment.contains($0.lowercased()) })
+            ?? words.first ?? exerciseName
+    }
+
     // Under the name: "Set 2 of 3 next" resting, "Set 2 of 3" ready,
     // "All 3 sets logged" once none is left.
     public func setLine(at now: Date) -> String {

@@ -28,43 +28,52 @@ struct LiveWorkoutWidget: Widget {
         } dynamicIsland: { context in
             let s = context.state
             return DynamicIsland {
+                // Beside the camera: the workout, and where in it.
                 DynamicIslandExpandedRegion(.leading) {
-                    Text(s.workoutName).font(Look.pixel(15)).foregroundColor(Look.sage).lineLimit(1)
+                    Text(s.workoutName).font(Look.pixel(16)).foregroundColor(Look.sage)
+                        .lineLimit(1).padding(.leading, 6)
                 }
                 DynamicIslandExpandedRegion(.trailing) {
-                    Text(s.head(at: Date())).font(Look.pixel(15)).foregroundColor(Look.islandMuted).lineLimit(1)
+                    Text(s.islandHead(at: Date())).font(Look.pixel(16)).foregroundColor(Look.islandMuted)
+                        .lineLimit(1).padding(.trailing, 6)
                 }
+                // Under it, the Lock Screen card in white on black.
                 DynamicIslandExpandedRegion(.bottom) {
                     VStack(alignment: .leading, spacing: 6) {
+                        Strip(marks: s.segments, dark: true)
                         ExerciseRow(state: s, size: 22, dark: true)
                         SetLine(state: s, dark: true)
                         Footer(state: s, dark: true)
                     }
+                    .padding(.horizontal, 4)
+                    .padding(.bottom, 4)
                 }
             } compactLeading: {
                 SetChip(text: s.setChip, ready: !s.resting(at: Date()))
             } compactTrailing: {
+                // Resting, the time left; ready, the exercise in a word.
                 if let start = s.restStartedAt, let end = s.restEndsAt, end > Date() {
                     Text(timerInterval: start...end, countsDown: true)
                         .font(Look.pixel(17)).foregroundColor(Look.sage)
-                        .monospacedDigit().frame(width: 44)
+                        .monospacedDigit().multilineTextAlignment(.trailing).frame(width: 44)
                 } else {
-                    Text(shortName(s.exerciseName)).font(Look.pixel(17)).foregroundColor(.white).lineLimit(1)
+                    Text(s.shortName).font(Look.pixel(17)).foregroundColor(.white).lineLimit(1)
                         .frame(maxWidth: 64)
                 }
             } minimal: {
-                SetChip(text: s.setChip, ready: !s.resting(at: Date()))
+                // Sharing the island: a ring draining with the rest, else the set.
+                if let start = s.restStartedAt, let end = s.restEndsAt, end > Date() {
+                    ProgressView(timerInterval: start...end, countsDown: true, label: { EmptyView() },
+                                 currentValueLabel: { EmptyView() })
+                        .progressViewStyle(.circular)
+                        .tint(Look.sage)
+                } else {
+                    SetChip(text: s.setChip, ready: true)
+                }
             }
             .widgetURL(s.link)
             .keylineTint(Look.sage)
         }
-    }
-
-    // "Barbell Bench Press" → "Bench": the last long word, as the pill fits.
-    private func shortName(_ name: String) -> String {
-        let words = name.split(separator: " ").map(String.init)
-        return words.first(where: { $0.count >= 4 && !["Barbell", "Dumbbell", "Cable", "Machine"].contains($0) })
-            ?? words.first ?? name
     }
 }
 
@@ -75,7 +84,7 @@ private struct LockScreenCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Strip(marks: state.segments)
+            Strip(marks: state.segments, dark: false)
             HStack {
                 Text(state.workoutName).foregroundColor(Look.sageText).lineLimit(1)
                 Spacer(minLength: 8)
@@ -142,12 +151,13 @@ private struct BrowseButton: View {
 // A segment per exercise: done sage, this one pink, the rest tan.
 private struct Strip: View {
     let marks: [LiveWorkoutState.Mark]
+    let dark: Bool
 
     var body: some View {
         HStack(spacing: 3) {
             ForEach(Array(marks.enumerated()), id: \.offset) { _, mark in
                 RoundedRectangle(cornerRadius: 3)
-                    .fill(mark == .now ? Look.pink : mark == .done ? Look.sage : Look.sunk)
+                    .fill(mark == .now ? Look.pink : mark == .done ? Look.sage : dark ? Color.white.opacity(0.16) : Look.sunk)
                     .frame(height: 6)
             }
         }

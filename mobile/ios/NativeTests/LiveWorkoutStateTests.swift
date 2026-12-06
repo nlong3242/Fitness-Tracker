@@ -286,6 +286,26 @@ final class LiveWorkoutStateTests: XCTestCase {
                        "more than that: no list")
     }
 
+    // MARK: - The Dynamic Island
+
+    func testTheIslandsHeadFitsBesideTheCamera() throws {
+        let s = try resting()
+        XCTAssertEqual(s.islandHead(at: now), "Resting · 1/4")
+        XCTAssertEqual(s.islandHead(at: now.addingTimeInterval(500)), "Exercise 1/4", "the rest is over")
+        XCTAssertEqual(try state().islandHead(at: now), "Exercise 1/4")
+    }
+
+    func testTheCompactIslandNamesTheExerciseInAWord() throws {
+        func short(_ name: String) throws -> String {
+            return try state(["exerciseName": name]).shortName
+        }
+        XCTAssertEqual(try short("Barbell Bench Press"), "Bench")
+        XCTAssertEqual(try short("Incline Dumbbell Press"), "Press")
+        XCTAssertEqual(try short("Single-Arm Cable Rear Delt Fly"), "Rear")
+        XCTAssertEqual(try short("Squat"), "Squat")
+        XCTAssertEqual(try short("Leg Day"), "Leg", "no long word: the first")
+    }
+
     // MARK: - The server (Log set at the rest's end)
 
     private let key = String(repeating: "a", count: 40) + "_-Z"

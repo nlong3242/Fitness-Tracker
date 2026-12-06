@@ -10,6 +10,8 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         // No "Undo Typing" panel when the phone shakes: in the gym it
         // shakes all the time (racking a bar, the phone in a pocket).
         application.applicationSupportsShakeToEdit = false
+        // Sound that mixes with other apps', set once (SetVideoCamera.swift).
+        MixingAudio.prepare()
         return true
     }
 

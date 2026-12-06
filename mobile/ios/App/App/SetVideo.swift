@@ -227,6 +227,8 @@ public class SetVideoPlugin: CAPPlugin, CAPBridgedPlugin,
                 call.resolve(["played": false])
                 return
             }
+            // Plays over the music, not instead of it (MixingAudio).
+            MixingAudio.activate()
             let player = AVPlayer(url: url)
             let screen = AVPlayerViewController()
             screen.player = player

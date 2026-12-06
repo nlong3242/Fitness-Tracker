@@ -14,7 +14,8 @@
    4. Info.plist and Info-Debug.plist ask for the same permissions, and
       each API that needs a permission text has it (iOS ends the app
       without one);
-   5. app-wide settings stay set (shake-to-undo off).
+   5. app-wide settings stay set (shake-to-undo off; sound that mixes
+      with other apps', never switched off).
 
    node mobile/scripts/check-native.cjs  (also run by
    .github/workflows/ios-tests.yml and before a TestFlight build). */
@@ -129,9 +130,32 @@ for (const [api, key] of needs) {
 
 // ---- 5. App-wide settings ----
 
+// A Swift file's code without its comments (a commented-out line doesn't count).
+const codeOf = name => (swiftText[path.join(appDir, name)] || "").replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, "");
+
 // Shaking the phone (all the time in a gym) must not pop "Undo Typing".
-if (!/applicationSupportsShakeToEdit = false/.test(swiftText[path.join(appDir, "AppDelegate.swift")] || "")) {
+if (!/applicationSupportsShakeToEdit = false/.test(codeOf("AppDelegate.swift"))) {
     problems.push("AppDelegate.swift no longer sets applicationSupportsShakeToEdit = false (shake pops the Undo panel)");
+}
+// The music never stops for the camera or a video (MixingAudio,
+// SetVideoCamera.swift): set up at launch, never switched off or to
+// another setup, and in place before the camera or a video plays.
+if (!/MixingAudio\.prepare\(\)/.test(codeOf("AppDelegate.swift"))) {
+    problems.push("AppDelegate.swift no longer calls MixingAudio.prepare() (other apps' music stops for the camera or a video)");
+}
+for (const file of Object.keys(swiftText)) {
+    const text = codeOf(path.relative(appDir, file));
+    const where = path.basename(file);
+    if (/setActive\(false/.test(text)) problems.push(`${where}: turns the sound setup off (setActive(false)), which stalls the music; leave it on`);
+    const setCategory = [...text.matchAll(/setCategory\(([^,)]*)/g)].map(m => m[1].trim());
+    for (const category of setCategory) {
+        if (category !== ".playAndRecord") problems.push(`${where}: sets the sound setup to ${category}; only MixingAudio's .playAndRecord keeps music playing`);
+    }
+}
+for (const [name, call] of [["SetVideoCamera.swift", "camera"], ["SetVideo.swift", "video player"]]) {
+    if (!/MixingAudio\.activate\(\)/.test(codeOf(name))) {
+        problems.push(`${name}: the ${call} no longer calls MixingAudio.activate() first`);
+    }
 }
 
 if (problems.length) {

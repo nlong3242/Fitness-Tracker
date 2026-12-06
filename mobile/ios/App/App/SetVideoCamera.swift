@@ -7,14 +7,44 @@ import AVFoundation
    Apple's takes over the phone's sound and stops whatever is playing:
    the gym playlist went quiet each time a set was filmed. Here the
    capture session leaves the app's audio session alone
-   (automaticallyConfiguresApplicationAudioSession = false) and the app
-   records with .mixWithOthers, so music keeps playing (and, from the
-   speaker, is heard in the video; with headphones it isn't).
+   (automaticallyConfiguresApplicationAudioSession = false), which is
+   MixingAudio's: music keeps playing (and, from the speaker, is heard in
+   the video; with headphones it isn't).
 
    Like Apple's: record/stop with the clock running, flip camera, pinch to
    zoom, then the take plays in a loop with Retake and Use Video. 1080p,
    at most an hour. The screen stays upright; the video is saved the way
    the phone was held when recording started (CameraTurn). */
+/* The app's sound setup, one for its whole life: plays and records
+   alongside other apps (.mixWithOthers), so the gym music never stops for
+   the camera or for watching a set's video. Set once at launch
+   (AppDelegate) and never switched back or deactivated: each switch of
+   the setup, or turning it off, stalled other apps' sound for a moment.
+   Speaker by default (not the earpiece); Bluetooth headphones keep their
+   music quality (A2DP, not the call profile) and the phone's own
+   microphone records; AirPlay allowed. The web app plays no sounds of
+   its own. */
+enum MixingAudio {
+    static let options: AVAudioSession.CategoryOptions =
+        [.mixWithOthers, .defaultToSpeaker, .allowBluetoothA2DP, .allowAirPlay]
+
+    // At launch: only the category. Not active yet, so no other app's
+    // sound is touched.
+    static func prepare() {
+        try? AVAudioSession.sharedInstance().setCategory(.playAndRecord, mode: .default, options: options)
+    }
+
+    // Before the camera or a video plays: active (a no-op once it is).
+    // Set again only if something changed it.
+    static func activate() {
+        let audio = AVAudioSession.sharedInstance()
+        if audio.category != .playAndRecord || !audio.categoryOptions.contains(.mixWithOthers) {
+            prepare()
+        }
+        try? audio.setActive(true)
+    }
+}
+
 final class SetVideoCameraController: UIViewController, AVCaptureFileOutputRecordingDelegate {
     enum Outcome {
         case recorded(URL)
@@ -30,7 +60,6 @@ final class SetVideoCameraController: UIViewController, AVCaptureFileOutputRecor
     private let sessionQueue = DispatchQueue(label: "set-video-camera")
     private let movieOutput = AVCaptureMovieFileOutput()
     private var videoInput: AVCaptureDeviceInput?
-    private var previousAudio: (category: AVAudioSession.Category, mode: AVAudioSession.Mode, options: AVAudioSession.CategoryOptions)?
 
     // Main thread.
     private var recording = false
@@ -83,7 +112,7 @@ final class SetVideoCameraController: UIViewController, AVCaptureFileOutputRecor
         previewView.previewLayer.session = session
         previewView.previewLayer.videoGravity = .resizeAspectFill
         sessionQueue.async {
-            self.useMixingAudio()
+            MixingAudio.activate()
             let ok = self.configureSession()
             if ok { self.session.startRunning() }
             DispatchQueue.main.async {
@@ -172,31 +201,7 @@ final class SetVideoCameraController: UIViewController, AVCaptureFileOutputRecor
         button.addTarget(self, action: action, for: .touchUpInside)
     }
 
-    // MARK: - Capture session and sound
-
-    /* Record with the microphone without stopping other apps' sound.
-       Speaker by default (not the earpiece); Bluetooth headphones keep
-       their music quality (A2DP, not the call profile), the phone's own
-       microphone records. */
-    private func useMixingAudio() {
-        let audio = AVAudioSession.sharedInstance()
-        previousAudio = (audio.category, audio.mode, audio.categoryOptions)
-        do {
-            try audio.setCategory(.playAndRecord, mode: .videoRecording,
-                                  options: [.mixWithOthers, .defaultToSpeaker, .allowBluetoothA2DP])
-            try audio.setActive(true)
-        } catch {
-            // Still records; the sound may be lower quality or the music may pause.
-        }
-    }
-
-    private func restoreAudio() {
-        let audio = AVAudioSession.sharedInstance()
-        try? audio.setActive(false, options: .notifyOthersOnDeactivation)
-        if let previous = previousAudio {
-            try? audio.setCategory(previous.category, mode: previous.mode, options: previous.options)
-        }
-    }
+    // MARK: - Capture session
 
     private func configureSession() -> Bool {
         session.beginConfiguration()
@@ -404,8 +409,9 @@ final class SetVideoCameraController: UIViewController, AVCaptureFileOutputRecor
         UIApplication.shared.isIdleTimerDisabled = idleTimerWasDisabled
         UIDevice.current.endGeneratingDeviceOrientationNotifications()
         sessionQueue.async {
+            // The sound setup stays as it is (MixingAudio): switching it
+            // back is what stalled the music for a moment.
             if self.session.isRunning { self.session.stopRunning() }
-            self.restoreAudio()
         }
         dismiss(animated: true)
         finish(outcome)

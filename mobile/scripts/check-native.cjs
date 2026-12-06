@@ -137,16 +137,22 @@ const codeOf = name => (swiftText[path.join(appDir, name)] || "").replace(/\/\*[
 if (!/applicationSupportsShakeToEdit = false/.test(codeOf("AppDelegate.swift"))) {
     problems.push("AppDelegate.swift no longer sets applicationSupportsShakeToEdit = false (shake pops the Undo panel)");
 }
-// The music never stops for the camera or a video (MixingAudio,
-// SetVideoCamera.swift): set up at launch, never switched off or to
-// another setup, and in place before the camera or a video plays.
+// The music never stops for the camera or a muted video (MixingAudio,
+// SetVideoCamera.swift): set up at launch, in place before the camera or
+// a video plays, and switched off only by MixingAudio itself (endSolo,
+// after a video's sound paused the music on purpose).
 if (!/MixingAudio\.prepare\(\)/.test(codeOf("AppDelegate.swift"))) {
     problems.push("AppDelegate.swift no longer calls MixingAudio.prepare() (other apps' music stops for the camera or a video)");
 }
+// MixingAudio's own body, from "enum MixingAudio {" to its closing "}".
+const mixingAudio = /\nenum MixingAudio \{[\s\S]*?\n\}/;
+if (!mixingAudio.test(codeOf("SetVideoCamera.swift"))) problems.push("SetVideoCamera.swift: no enum MixingAudio");
 for (const file of Object.keys(swiftText)) {
     const text = codeOf(path.relative(appDir, file));
     const where = path.basename(file);
-    if (/setActive\(false/.test(text)) problems.push(`${where}: turns the sound setup off (setActive(false)), which stalls the music; leave it on`);
+    if (/setActive\(false/.test(text.replace(mixingAudio, ""))) {
+        problems.push(`${where}: turns the sound setup off (setActive(false)) outside MixingAudio, which stalls the music; use MixingAudio.endSolo()`);
+    }
     const setCategory = [...text.matchAll(/setCategory\(([^,)]*)/g)].map(m => m[1].trim());
     for (const category of setCategory) {
         if (category !== ".playAndRecord") problems.push(`${where}: sets the sound setup to ${category}; only MixingAudio's .playAndRecord keeps music playing`);

@@ -30,7 +30,8 @@ import Capacitor
      permission. reason "cancelled" or "failed". Once one is chosen,
      "pickProgress" events { key, fraction } (0 at once, then as Photos
      hands it over, an iCloud download included) until it resolves.
-   - play { key } → { played }: full screen, starts at once; false if the
+   - play { key } → { played }: full screen, starts at once, muted (its
+     sound on pauses the music: SetVideoPlayerController); false if the
      key has no video.
    - share { key, name? } → { completed, activity? }: the share sheet with
      the file, called name ("Bench Press - Set 2 - 7 Dec 2026") rather
@@ -227,14 +228,12 @@ public class SetVideoPlugin: CAPPlugin, CAPBridgedPlugin,
                 call.resolve(["played": false])
                 return
             }
-            // Plays over the music, not instead of it (MixingAudio).
+            // Muted over the music; its sound on pauses the music until
+            // it's off again or the player closes (SetVideoPlayerController).
             MixingAudio.activate()
-            let player = AVPlayer(url: url)
-            let screen = AVPlayerViewController()
-            screen.player = player
-            screen.modalPresentationStyle = .fullScreen
+            let screen = SetVideoPlayerController(url: url)
             presenter.present(screen, animated: true) {
-                player.play()
+                screen.player?.play()
                 call.resolve(["played": true])
             }
         }

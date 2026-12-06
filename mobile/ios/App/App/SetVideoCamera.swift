@@ -1,5 +1,6 @@
 import UIKit
 import AVFoundation
+import AVKit
 
 /* The camera screen for recording a set (SetVideo.swift's record).
 
@@ -43,6 +44,72 @@ enum MixingAudio {
         }
         try? audio.setActive(true)
     }
+
+    /* A set's video with its sound turned on (it starts muted): the music
+       pauses for it. The same setup without .mixWithOthers, so iOS
+       interrupts other apps' sound as it would for any video. */
+    static func soloForVideoSound() {
+        let audio = AVAudioSession.sharedInstance()
+        try? audio.setCategory(.playAndRecord, mode: .default, options: options.subtracting(.mixWithOthers))
+        try? audio.setActive(true)
+    }
+
+    /* Its sound off again, or the video closed: off, telling other apps
+       they can play again (the music resumes), then back to mixing for
+       next time. The only place the setup is turned off: it stops this
+       app's own sound too (a capture session or player then needs
+       activate() and starting again), and here pausing is the point. */
+    static func endSolo() {
+        let audio = AVAudioSession.sharedInstance()
+        try? audio.setActive(false, options: .notifyOthersOnDeactivation)
+        prepare()
+    }
+}
+
+/* The full-screen player for a set's video (SetVideo.swift's play): Apple's
+   player, starting muted so the music keeps playing. Its own speaker
+   button turns the sound on, and the music pauses for it
+   (MixingAudio.soloForVideoSound); sound off again, or the player closed,
+   and the music comes back (endSolo). */
+final class SetVideoPlayerController: AVPlayerViewController {
+    private var mutedWatch: NSKeyValueObservation?
+    private var solo = false
+
+    convenience init(url: URL) {
+        self.init()
+        let player = AVPlayer(url: url)
+        player.isMuted = true
+        self.player = player
+        modalPresentationStyle = .fullScreen
+        mutedWatch = player.observe(\.isMuted, options: [.new]) { [weak self] player, _ in
+            let on = !player.isMuted
+            DispatchQueue.main.async { self?.sound(on: on) }
+        }
+    }
+
+    private func sound(on: Bool) {
+        guard on != solo, !isBeingDismissed else { return }
+        solo = on
+        if on {
+            MixingAudio.soloForVideoSound()
+        } else {
+            MixingAudio.endSolo()
+            // Turning the setup off stopped the picture too: on, muted.
+            MixingAudio.activate()
+            player?.play()
+        }
+    }
+
+    override func viewDidDisappear(_ animated: Bool) {
+        super.viewDidDisappear(animated)
+        guard isBeingDismissed || presentingViewController == nil else { return }
+        mutedWatch = nil
+        player?.pause()
+        if solo {
+            solo = false
+            MixingAudio.endSolo()
+        }
+    }
 }
 
 final class SetVideoCameraController: UIViewController, AVCaptureFileOutputRecordingDelegate {
@@ -68,6 +135,10 @@ final class SetVideoCameraController: UIViewController, AVCaptureFileOutputRecor
     private var clockTimer: Timer?
     private var lastAngle: Double = 90
     private var zoomAtPinchStart: CGFloat = 1   // sessionQueue
+    // The take's sound is on (the music paused for it).
+    private var takeSound = false
+    // The capture session stopped for the take's sound (sessionQueue).
+    private var captureStopped = false
     private var idleTimerWasDisabled = false
     private var take: URL?
     private var reviewPlayer: AVQueuePlayer?
@@ -80,6 +151,7 @@ final class SetVideoCameraController: UIViewController, AVCaptureFileOutputRecor
     private let flipButton = UIButton(type: .system)
     private let retakeButton = UIButton(type: .system)
     private let useButton = UIButton(type: .system)
+    private let soundButton = UIButton(type: .system)
     private let clockLabel = PaddedLabel()
 
     init(finish: @escaping (Outcome) -> Void) {
@@ -163,8 +235,14 @@ final class SetVideoCameraController: UIViewController, AVCaptureFileOutputRecor
         recordButton.addTarget(self, action: #selector(recordTapped), for: .touchUpInside)
         retakeButton.isHidden = true
         useButton.isHidden = true
+        soundButton.tintColor = .white
+        soundButton.backgroundColor = UIColor(white: 0.2, alpha: 0.6)
+        soundButton.layer.cornerRadius = 22
+        soundButton.addTarget(self, action: #selector(soundTapped), for: .touchUpInside)
+        soundButton.isHidden = true
+        showSound(on: false)
 
-        for v in [clockLabel, cancelButton, flipButton, recordButton, retakeButton, useButton] as [UIView] {
+        for v in [clockLabel, cancelButton, flipButton, recordButton, retakeButton, useButton, soundButton] as [UIView] {
             v.translatesAutoresizingMaskIntoConstraints = false
             view.addSubview(v)
         }
@@ -190,8 +268,19 @@ final class SetVideoCameraController: UIViewController, AVCaptureFileOutputRecor
             retakeButton.leadingAnchor.constraint(equalTo: safe.leadingAnchor, constant: 24),
 
             useButton.centerYAnchor.constraint(equalTo: recordButton.centerYAnchor),
-            useButton.trailingAnchor.constraint(equalTo: safe.trailingAnchor, constant: -24)
+            useButton.trailingAnchor.constraint(equalTo: safe.trailingAnchor, constant: -24),
+
+            soundButton.topAnchor.constraint(equalTo: safe.topAnchor, constant: 12),
+            soundButton.trailingAnchor.constraint(equalTo: safe.trailingAnchor, constant: -16),
+            soundButton.widthAnchor.constraint(equalToConstant: 44),
+            soundButton.heightAnchor.constraint(equalToConstant: 44)
         ])
+    }
+
+    private func showSound(on: Bool) {
+        soundButton.setImage(UIImage(systemName: on ? "speaker.wave.2.fill" : "speaker.slash.fill",
+                                     withConfiguration: UIImage.SymbolConfiguration(pointSize: 18, weight: .regular)), for: .normal)
+        soundButton.accessibilityLabel = on ? "Turn sound off" : "Turn sound on"
     }
 
     private func style(_ button: UIButton, title: String, action: Selector) {
@@ -299,11 +388,54 @@ final class SetVideoCameraController: UIViewController, AVCaptureFileOutputRecor
         }
     }
 
+    /* The take starts muted, the music playing. Sound on: the camera stops
+       first (its microphone can't run through endSolo turning the sound
+       setup off later), then the music pauses and the take is heard.
+       Sound off: the music comes back, the take plays on muted. */
+    @objc private func soundTapped() {
+        guard reviewPlayer != nil else { return }
+        takeSound.toggle()
+        let on = takeSound
+        showSound(on: on)
+        soundButton.isEnabled = false
+        if !on { reviewPlayer?.isMuted = true }
+        sessionQueue.async {
+            if on {
+                if self.session.isRunning { self.session.stopRunning() }
+                self.captureStopped = true
+                MixingAudio.soloForVideoSound()
+            } else {
+                MixingAudio.endSolo()
+                MixingAudio.activate()
+            }
+            DispatchQueue.main.async {
+                self.soundButton.isEnabled = true
+                guard let player = self.reviewPlayer else { return }
+                // Turning the setup off stopped the take too.
+                if on { player.isMuted = false }
+                player.play()
+            }
+        }
+    }
+
     @objc private func retakeTapped() {
         stopReview()
         if let take = take { try? FileManager.default.removeItem(at: take) }
         take = nil
+        let wasSound = takeSound
+        takeSound = false
         showCapture()
+        // The music back, and the camera on again if the sound stopped it.
+        recordButton.isEnabled = false
+        sessionQueue.async {
+            if wasSound { MixingAudio.endSolo() }
+            if self.captureStopped {
+                MixingAudio.activate()
+                self.session.startRunning()
+                self.captureStopped = false
+            }
+            DispatchQueue.main.async { self.recordButton.isEnabled = true }
+        }
     }
 
     @objc private func useTapped() {
@@ -383,10 +515,16 @@ final class SetVideoCameraController: UIViewController, AVCaptureFileOutputRecor
         clockLabel.isHidden = true
         retakeButton.isHidden = false
         useButton.isHidden = false
+        // Muted at first: the music keeps playing (soundTapped).
+        player.isMuted = true
+        takeSound = false
+        showSound(on: false)
+        soundButton.isHidden = false
         player.play()
     }
 
     private func stopReview() {
+        soundButton.isHidden = true
         reviewPlayer?.pause()
         reviewLooper?.disableLooping()
         reviewLooper = nil
@@ -408,10 +546,14 @@ final class SetVideoCameraController: UIViewController, AVCaptureFileOutputRecor
         take = nil
         UIApplication.shared.isIdleTimerDisabled = idleTimerWasDisabled
         UIDevice.current.endGeneratingDeviceOrientationNotifications()
+        let wasSound = takeSound
+        takeSound = false
         sessionQueue.async {
             // The sound setup stays as it is (MixingAudio): switching it
-            // back is what stalled the music for a moment.
+            // back is what stalled the music for a moment. Only if the
+            // take's sound paused the music does it come back now.
             if self.session.isRunning { self.session.stopRunning() }
+            if wasSound { MixingAudio.endSolo() }
         }
         dismiss(animated: true)
         finish(outcome)

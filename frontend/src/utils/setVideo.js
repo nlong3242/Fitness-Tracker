@@ -218,13 +218,25 @@ export async function playSetVideo(setOrKey) {
     }
 }
 
-// The share sheet ("Save Video" puts it in Photos). → true if shared.
-export async function shareSetVideo(setOrKey) {
+/* The name a shared video goes by, "Barbell Bench Press - Set 2 - 7 Dec
+   2026", instead of its key ("a7-123" names the account). day: the
+   workout's YYYY-MM-DD, today if left out. */
+export function videoShareName(exerciseName, setLabel, day) {
+    const [y, m, d] = (day || todayIso()).split("-").map(Number);
+    const date = new Date(y, m - 1, d).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+    return [exerciseName, setLabel ? `Set ${setLabel}` : "", date]
+        .map(part => String(part || "").trim()).filter(Boolean).join(" - ");
+}
+
+/* The share sheet ("Save Video" puts it in Photos). name: what the file is
+   called there (videoShareName); the phone keeps it under its key. → true
+   if shared. */
+export async function shareSetVideo(setOrKey, name) {
     if (!setVideosAvailable()) return false;
     const key = videoKey(setOrKey);
     if (!mine(key)) return false;
     try {
-        const { completed } = await call("share", { key });
+        const { completed } = await call("share", name ? { key, name } : { key });
         return !!completed;
     } catch (e) {
         return false;

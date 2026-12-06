@@ -48,7 +48,8 @@
      to last until window.__videoStub.release is true) }. Like the
      plugin, a key that isn't letters, digits, "-" and "_" is refused
      ("bad-key"). Kept over a reload in window.__videoStub; play and
-     share add the key to its played / sharedKeys lists. Left out,
+     share add the key to its played / sharedKeys lists (share also its
+     name to sharedNames). Left out,
      SetVideo calls fail, as in a build without it.
    permissionsIntro: true leaves the first-launch Permissions page to
      show; left out, it's marked seen, so it doesn't cover other tests.
@@ -124,6 +125,7 @@ function stubInPage(key, now) {
                     v.videos = v.videos || {};
                     v.played = v.played || [];
                     v.sharedKeys = v.sharedKeys || [];
+                    v.sharedNames = v.sharedNames || [];
                     window.__videoStub = v;
                     if (method === "status") return { camera: v.camera || "granted", microphone: v.microphone || "granted" };
                     // Apple's questions: one not asked yet gets v.answer (default granted).
@@ -172,6 +174,7 @@ function stubInPage(key, now) {
                     if (method === "share") {
                         if (!(options.key in v.videos)) return { completed: false };
                         v.sharedKeys.push(options.key);
+                        v.sharedNames.push(options.name ?? null);
                         keep();
                         const completed = v.shared !== false;
                         return completed ? { completed, activity: "com.apple.UIKit.activity.SaveToCameraRoll" } : { completed };

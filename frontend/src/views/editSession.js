@@ -54,6 +54,7 @@ export async function editPastSession(workoutId, sessionId, sessionDate, options
         id: workoutId,
         name: shared ? shared.name : "Workout",
         pastSessionId: sessionId,
+        pastSessionDate: sessionDate,
         exercises: snapshot.map(s => ({ ...s, id: s.exerciseId }))
     };
     if (workout.exercises.length === 0) return false;

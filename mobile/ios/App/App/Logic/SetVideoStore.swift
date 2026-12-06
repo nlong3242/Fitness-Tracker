@@ -71,6 +71,41 @@ struct SetVideoStore {
         }
     }
 
+    /* The name a shared video goes by ("Bench Press - Set 2 - 7 Dec 2026",
+       from the page) made safe as a file name: no / \ : and the like, no
+       line breaks, no leading dot, spaces squeezed, at most 120
+       characters. nil if nothing is left (the share falls back to the
+       key). */
+    static func shareName(_ name: String?) -> String? {
+        guard let name = name else { return nil }
+        let banned = CharacterSet(charactersIn: "/\\:?%*|\"<>").union(.controlCharacters).union(.newlines)
+        var view = String.UnicodeScalarView()
+        for scalar in name.unicodeScalars { view.append(banned.contains(scalar) ? " " : scalar) }
+        var cleaned = String(view).split(separator: " ").joined(separator: " ")
+        while cleaned.hasPrefix(".") || cleaned.hasPrefix(" ") { cleaned.removeFirst() }
+        if cleaned.count > 120 { cleaned = String(cleaned.prefix(120)) }
+        cleaned = cleaned.trimmingCharacters(in: .whitespaces)
+        return cleaned.isEmpty ? nil : cleaned
+    }
+
+    /* The key's video under a share name, in a new folder of its own inside
+       `temp` (the caller deletes that folder once the share sheet is done):
+       a hard link where it can (no second copy of a big file), else a copy.
+       nil if the key has no video. The kept file is untouched. */
+    func shareCopy(of key: String, named name: String, in temp: URL) throws -> URL? {
+        guard let source = file(for: key) else { return nil }
+        let holder = temp.appendingPathComponent("share-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: holder, withIntermediateDirectories: true)
+        let ext = source.pathExtension.isEmpty ? "mov" : source.pathExtension.lowercased()
+        let target = holder.appendingPathComponent("\(name).\(ext)")
+        do {
+            try FileManager.default.linkItem(at: source, to: target)
+        } catch {
+            try FileManager.default.copyItem(at: source, to: target)
+        }
+        return target
+    }
+
     // A draft's video moved to its set. False if "from" has none.
     func rename(from: String, to: String) throws -> Bool {
         guard from != to else { return file(for: from) != nil }

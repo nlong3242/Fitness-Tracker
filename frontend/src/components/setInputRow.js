@@ -5,7 +5,7 @@ import { ensureCurrentSession, maybeCleanupOrphanSession, touchActivity, markWor
 import { saveExerciseDrafts } from "../drafts.js";
 import { logColumns, optionalColumns, MAX_SET_WEIGHT_KG, MAX_SET_DISTANCE_KM, MAX_RIR } from "../config.js";
 import { formatDecimal } from "../utils/format.js";
-import { setVideosAvailable } from "../utils/setVideo.js";
+import { setVideosAvailable, videoShareName } from "../utils/setVideo.js";
 import { createRowVideo } from "./setRowVideo.js";
 import {
     boxValues, formatSeconds, fitKmText, kmBoxResizes, cellHtml, setRows, partnerOf,
@@ -169,7 +169,11 @@ export function createInputRow(workout, exercise, exerciseIndex, side, savedSet)
     /* In the iPhone app the × becomes a ⋮ with the set's video items
        (components/setRowVideo.js); Delete set is in it. */
     const video = setVideosAvailable()
-        ? createRowVideo(row, { numEl, deleteRow: () => track(removeRow()), onChange: () => saveDraft() })
+        ? createRowVideo(row, {
+            numEl, deleteRow: () => track(removeRow()), onChange: () => saveDraft(),
+            // A finished workout being edited: its day; live: today.
+            shareName: () => videoShareName(exercise.name, numEl.textContent.trim(), workout.pastSessionDate)
+        })
         : null;
     row._video = video;
     if (video) cancelBtn.replaceWith(video.button);

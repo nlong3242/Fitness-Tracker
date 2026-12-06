@@ -60,6 +60,43 @@ final class SetVideoStoreTests: XCTestCase {
         }
     }
 
+    // MARK: - Sharing under a readable name
+
+    func testShareNameKeepsAReadableName() {
+        XCTAssertEqual(SetVideoStore.shareName("Barbell Bench Press - Set 2 - 7 Dec 2026"),
+                       "Barbell Bench Press - Set 2 - 7 Dec 2026")
+        XCTAssertEqual(SetVideoStore.shareName("Café Curl – Set L1"), "Café Curl – Set L1", "accents and dashes stay")
+    }
+
+    func testShareNameCantNameAPath() {
+        XCTAssertEqual(SetVideoStore.shareName("../../a/b:c"), "a b c")
+        XCTAssertEqual(SetVideoStore.shareName(".hidden"), "hidden")
+        XCTAssertEqual(SetVideoStore.shareName("a\nb\u{0}c"), "a b c")
+        XCTAssertEqual(SetVideoStore.shareName("  lots   of   space  "), "lots of space")
+        XCTAssertEqual(SetVideoStore.shareName(String(repeating: "x", count: 300))?.count, 120)
+    }
+
+    func testShareNameWithNothingLeftFallsBack() {
+        for empty in [nil, "", "   ", "///", "..."] {
+            XCTAssertNil(SetVideoStore.shareName(empty), "kept \(String(describing: empty))")
+        }
+    }
+
+    func testShareCopyIsNamedAndLeavesTheKeptFileAlone() throws {
+        try store.take(try source("rec.MOV", bytes: 33), as: "a7-5")
+        let temp = root.appendingPathComponent("tmp", isDirectory: true)
+        let copy = try XCTUnwrap(store.shareCopy(of: "a7-5", named: "Bench - Set 1 - 7 Dec 2026", in: temp))
+        XCTAssertEqual(copy.lastPathComponent, "Bench - Set 1 - 7 Dec 2026.mov")
+        XCTAssertEqual(try Data(contentsOf: copy).count, 33)
+        try FileManager.default.removeItem(at: copy.deletingLastPathComponent())
+        XCTAssertEqual(try names(), ["a7-5.mov"], "the kept video is still there")
+        XCTAssertEqual(store.list().totalBytes, 33)
+    }
+
+    func testShareCopyOfAKeyWithNoVideoIsNil() throws {
+        XCTAssertNil(try store.shareCopy(of: "a7-9", named: "x", in: root))
+    }
+
     // MARK: - Folder
 
     func testTheFolderIsMadeWhenMissing() {

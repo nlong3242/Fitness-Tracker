@@ -18,7 +18,8 @@
    deleteAsks: deleteRow asks its own question, so a set with a video isn't
    asked about twice (a summary's rows, views/summary.js, where row is
    just { _savedSet }); onChange() after the video changes (the row
-   re-saves its draft). Returns the ⋮ button's owner: { button,
+   re-saves its draft); shareName() the shared file's name
+   (videoShareName). Returns the ⋮ button's owner: { button,
    saved(set), unsaved(), deleted(), draftKey(), restoreDraft(key) }. */
 import { createMoreButton, showActionMenu } from "./actionMenu.js";
 import { showConfirmModal, showNoticeModal, showChoiceModal } from "./modals.js";
@@ -29,7 +30,7 @@ import {
     moveSetVideo, deleteSetVideos, draftVideoKey, isDraftVideoKey, setVideosListed, videoKey, ensureVideoAccount
 } from "../utils/setVideo.js";
 
-export function createRowVideo(row, { numEl, deleteRow, deleteAsks = false, onChange }) {
+export function createRowVideo(row, { numEl, deleteRow, deleteAsks = false, onChange, shareName }) {
     // Where this row's video is kept: its set's key, a draft key, or null.
     let key = null;
     let busy = false;
@@ -71,7 +72,7 @@ export function createRowVideo(row, { numEl, deleteRow, deleteAsks = false, onCh
     function withVideoItems() {
         return [
             { label: "Play video", onSelect: () => run(play) },
-            { label: "Share video", onSelect: () => run(() => shareSetVideo(key)) },
+            { label: "Share video", onSelect: () => run(() => shareSetVideo(key, shareName ? shareName() : null)) },
             { label: "Replace video", onSelect: () => run(replace) },
             { label: "Delete video", danger: true, onSelect: () => run(deleteVideo) },
             ...deleteSetItem

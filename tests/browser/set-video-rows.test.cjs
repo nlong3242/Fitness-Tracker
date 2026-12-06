@@ -103,6 +103,14 @@ run({ prefix: "setvideorows", workoutName: "Video Day", exercises: 1 }, "#/worko
     await menu(0);
     await pick("Share video");
     check("Share: the share sheet with it", JSON.stringify((await stub()).sharedKeys) === JSON.stringify([K(set1.id)]));
+    {
+        const shareDay = iso => { const [y, m, d] = iso.split("-").map(Number); return new Date(y, m - 1, d).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }); };
+        const n = new Date();
+        const today = `${n.getFullYear()}-${n.getMonth() + 1}-${n.getDate()}`;
+        const names = (await stub()).sharedNames;
+        check("…under a readable name (exercise, set, today), not the key",
+            JSON.stringify(names) === JSON.stringify([`${bench.name} - Set 1 - ${shareDay(today)}`]), JSON.stringify(names));
+    }
 
     // Photos handing it over: held at 45% so the bar can be seen.
     await setStub({ bytes: 2222, pickProgress: [0, 0.45, 1], pickHold: true });

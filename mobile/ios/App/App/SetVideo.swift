@@ -32,7 +32,9 @@ import Capacitor
      hands it over, an iCloud download included) until it resolves.
    - play { key } → { played }: full screen, starts at once; false if the
      key has no video.
-   - share { key } → { completed, activity? }: the share sheet with the file.
+   - share { key, name? } → { completed, activity? }: the share sheet with
+     the file, called name ("Bench Press - Set 2 - 7 Dec 2026") rather
+     than its key, which names the account.
    - rename { from, to } → { renamed }: a draft's video moved to its set.
      An existing video under "to" is replaced.
    - remove { keys }: their files deleted (missing ones are skipped).
@@ -239,9 +241,18 @@ public class SetVideoPlugin: CAPPlugin, CAPBridgedPlugin,
     @objc func share(_ call: CAPPluginCall) {
         guard let key = SetVideoPlugin.validKey(call.getString("key")) else { call.reject("bad-key"); return }
         DispatchQueue.main.async {
-            guard let url = SetVideoPlugin.file(for: key), let presenter = self.bridge?.viewController else {
+            guard let kept = SetVideoPlugin.file(for: key), let presenter = self.bridge?.viewController else {
                 call.resolve(["completed": false])
                 return
+            }
+            // Shared under the page's name, not the key ("a7-123" names the
+            // account): a linked copy in its own folder, deleted afterwards.
+            var url = kept
+            var holder: URL?
+            if let name = SetVideoStore.shareName(call.getString("name")),
+               let copy = try? SetVideoStore.app().shareCopy(of: key, named: name, in: FileManager.default.temporaryDirectory) {
+                url = copy
+                holder = copy.deletingLastPathComponent()
             }
             let sheet = UIActivityViewController(activityItems: [url], applicationActivities: nil)
             // An iPad shows it as a popover, which needs an anchor.
@@ -251,6 +262,7 @@ public class SetVideoPlugin: CAPPlugin, CAPBridgedPlugin,
                 popover.permittedArrowDirections = []
             }
             sheet.completionWithItemsHandler = { activity, completed, _, _ in
+                if let holder = holder { try? FileManager.default.removeItem(at: holder) }
                 var result: [String: Any] = ["completed": completed]
                 if let activity = activity { result["activity"] = activity.rawValue }
                 call.resolve(result)

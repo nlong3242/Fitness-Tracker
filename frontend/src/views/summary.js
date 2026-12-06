@@ -27,7 +27,7 @@ import { renderMultiSelectExercisePicker } from "./exercisePicker.js";
 import { backLinkHtml } from "../components/backLink.js";
 import { sessionSummaryRoute } from "../utils/routes.js";
 import { createRowVideo } from "../components/setRowVideo.js";
-import { setVideosAvailable, hasSetVideo } from "../utils/setVideo.js";
+import { setVideosAvailable, hasSetVideo, videoShareName } from "../utils/setVideo.js";
 
 /* route: where the summary was opened from, as a hash route (router.js);
    defaults to the workout's past sessions. One with done=1 is the summary
@@ -358,7 +358,7 @@ export async function renderWorkoutSummary(workout, sessionId, sessionDate, opti
             addSetButtons(exerciseCard, exercise.sets, sessionId === null ? null : function(set, label, hasVideo, deleteVideo) {
                 const others = exercises.reduce((n, ex) => n + ex.sets.length, 0) - 1;
                 return deleteOneSet(set, `set ${label} of ${exercise.name}`, hasVideo, others === 0, deleteVideo);
-            });
+            }, label => videoShareName(exercise.name, label, sessionDate));
         }
         cards.appendChild(exerciseCard);
     });
@@ -399,7 +399,7 @@ export async function renderWorkoutSummary(workout, sessionId, sessionDate, opti
    marks the number of a set with one. The rest of the row taps as before
    (opening the workout to edit). A row with no set (one side of a
    unilateral pair) and the header get an empty cell, to keep the columns. */
-function addSetButtons(card, sets, onDeleteSet) {
+function addSetButtons(card, sets, onDeleteSet, shareName) {
     card.classList.add("with-videos");
     const byId = new Map(sets.map(s => [String(s.id), s]));
     for (const row of card.querySelectorAll(".summary-set-header, .summary-set-row")) {
@@ -414,7 +414,8 @@ function addSetButtons(card, sets, onDeleteSet) {
             numEl,
             deleteRow: onDeleteSet && (() => onDeleteSet(set, label, hasSetVideo(set), () => video.deleted())),
             deleteAsks: true,
-            onChange: function() {}
+            onChange: function() {},
+            shareName: () => shareName(label)
         });
         video.button.classList.add("summary-set-more");
         row.appendChild(video.button);

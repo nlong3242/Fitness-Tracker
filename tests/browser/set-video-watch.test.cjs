@@ -89,6 +89,12 @@ run({ prefix: "setvideowatch", workoutName: "Watch Day", exercises: 2 }, "#/work
     await choose("Play video");
     check("…Play: full screen; the summary stays",
         eq(await played(), [K(s1)]) && page.url().endsWith(summaryHash) && !(await page.$("#edit-session-back-btn")), JSON.stringify(await played()));
+    const shareDay = iso => { const [y, m, d] = iso.split("-").map(Number); return new Date(y, m - 1, d).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }); };
+    await menu(s1);
+    await choose("Share video");
+    const sharedName = await page.evaluate(() => window.__videoStub.sharedNames);
+    check("…Share: named for the exercise, set and the workout's day, not the key",
+        eq(sharedName, [`${bench.name} - Set 1 - ${shareDay(s.date)}`]), JSON.stringify(sharedName));
 
     await page.evaluate(() => { window.__videoStub.bytes = 4321; });
     await menu(s1);

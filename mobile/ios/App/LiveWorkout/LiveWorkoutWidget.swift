@@ -138,7 +138,8 @@ private struct SetLine: View {
     }
 }
 
-/* Resting: the time and a bar draining with it. Ready: Log set, which
+/* Resting: the time and a bar draining with it, between −15 and +15
+   (iOS 17: LiveRestIntent.swift, run in the app). Ready: Log set, which
    opens the app on this exercise. */
 private struct Footer: View {
     let state: LiveWorkoutState
@@ -146,19 +147,23 @@ private struct Footer: View {
 
     var body: some View {
         if let start = state.restStartedAt, let end = state.restEndsAt, end > Date() {
-            HStack(spacing: 10) {
-                Text(timerInterval: start...end, countsDown: true)
-                    .font(Look.pixel(24)).foregroundColor(dark ? Look.sage : Look.sageText)
-                    .monospacedDigit()
-                    .frame(width: 64, alignment: .leading)
-                ProgressView(timerInterval: start...end, countsDown: true, label: { EmptyView() },
-                             currentValueLabel: { EmptyView() })
-                    .progressViewStyle(.linear)
-                    .tint(Look.sage)
+            HStack(spacing: 6) {
+                RestButton(seconds: -15, dark: dark)
+                HStack(spacing: 10) {
+                    Text(timerInterval: start...end, countsDown: true)
+                        .font(Look.pixel(24)).foregroundColor(dark ? Look.sage : Look.sageText)
+                        .monospacedDigit()
+                        .frame(width: 64, alignment: .leading)
+                    ProgressView(timerInterval: start...end, countsDown: true, label: { EmptyView() },
+                                 currentValueLabel: { EmptyView() })
+                        .progressViewStyle(.linear)
+                        .tint(Look.sage)
+                }
+                .padding(.horizontal, 12)
+                .frame(height: 38)
+                .background(RoundedRectangle(cornerRadius: 10).fill(dark ? Color.white.opacity(0.1) : Look.sunk))
+                RestButton(seconds: 15, dark: dark)
             }
-            .padding(.horizontal, 12)
-            .frame(height: 38)
-            .background(RoundedRectangle(cornerRadius: 10).fill(dark ? Color.white.opacity(0.1) : Look.sunk))
         } else {
             Link(destination: state.link) {
                 Text(state.logButton)
@@ -168,6 +173,26 @@ private struct Footer: View {
                     .frame(height: 38)
                     .background(RoundedRectangle(cornerRadius: 10).fill(dark ? Look.sageDeep : Look.sage))
             }
+        }
+    }
+}
+
+// −15 / +15: moves the rest without opening the app. None before iOS 17.
+private struct RestButton: View {
+    let seconds: Int
+    let dark: Bool
+
+    var body: some View {
+        if #available(iOS 17.0, *) {
+            Button(intent: LiveRestIntent(seconds: seconds)) {
+                Text(seconds < 0 ? "−\(-seconds)" : "+\(seconds)")
+                    .font(Look.pixel(18))
+                    .foregroundColor(dark ? .white : Look.text)
+                    .frame(width: 48, height: 38)
+                    .background(RoundedRectangle(cornerRadius: 10).fill(dark ? Color.white.opacity(0.16) : Look.sunk))
+                    .overlay(RoundedRectangle(cornerRadius: 10).stroke(dark ? Color.clear : Look.frameSoft, lineWidth: 2))
+            }
+            .buttonStyle(.plain)
         }
     }
 }

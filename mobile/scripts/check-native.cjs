@@ -166,7 +166,8 @@ for (const [name, call] of [["SetVideoCamera.swift", "camera"], ["SetVideo.swift
 
 // ---- 6. The Lock Screen card (Live Activity) ----
 // The LiveWorkout extension draws it (ios/App/LiveWorkout), the app starts
-// it (LiveWorkout.swift); both compile the state and attributes it shares.
+// it (LiveWorkout.swift); both compile the state and attributes it shares,
+// and the −15 / +15 intent (its buttons name it, iOS runs it in the app).
 
 const extDir = path.join(mobile, "ios", "App", "LiveWorkout");
 // A target's phase of one kind ("Sources", "Resources"), as its text.
@@ -188,7 +189,7 @@ if (!extSources || !appSources) {
         if (!ref.test(pbxproj)) problems.push(`LiveWorkout/${name}: not in App.xcodeproj`);
         if (!extSources.includes(`/* ${name} in Sources */`)) problems.push(`LiveWorkout/${name}: not compiled into the LiveWorkout extension`);
     }
-    for (const name of ["LiveWorkoutState.swift", "LiveWorkoutAttributes.swift"]) {
+    for (const name of ["LiveWorkoutState.swift", "LiveWorkoutAttributes.swift", "LiveRestIntent.swift"]) {
         if (!extSources.includes(`/* ${name} in Sources */`)) problems.push(`${name}: not compiled into the LiveWorkout extension (it draws the card from it)`);
         if (!appSources.includes(`/* ${name} in Sources */`)) problems.push(`${name}: not compiled into the app`);
     }

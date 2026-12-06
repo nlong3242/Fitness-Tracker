@@ -18,6 +18,7 @@ import { setText } from "./format.js";
 
 const PLUGIN = "LiveWorkout";
 const SEND_DELAY_MS = 150;
+const TAKE_WAIT_MS = 1500;
 
 let page = null;     // from the live page: everything but the rest
 let rest = null;     // { endsAt, totalMs } while resting
@@ -115,6 +116,21 @@ function send() {
         shown = true;
         nativeCall(PLUGIN, "show", card).catch(function() { lastSent = null; });
     }, SEND_DELAY_MS);
+}
+
+/* The rest as the card's −15 / +15 left it while the app was away
+   (LiveRestIntent.swift), once: a promise of { endsAt, totalMs, from }
+   (from: the end of the rest it moved, as sent) or null.
+   null straight away (no promise) where there's no card to ask. */
+export function takeLiveRestMove() {
+    if (!isNative()) return null;
+    const asked = nativeCall(PLUGIN, "takeRestMove").then(function(move) {
+        return move && move.endsAt > 0 && move.totalMs > 0 && move.from > 0
+            ? { endsAt: move.endsAt, totalMs: move.totalMs, from: move.from } : null;
+    }, function() { return null; /* a build without it */ });
+    // A bridge that doesn't answer mustn't hold the rest timer up.
+    const late = new Promise(function(resolve) { setTimeout(resolve, TAKE_WAIT_MS, null); });
+    return Promise.race([asked, late]);
 }
 
 /* fn(exerciseId) when the card (or its Log set) is tapped, the app opening

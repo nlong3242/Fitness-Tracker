@@ -33,7 +33,7 @@ import { liveWorkout } from "./liveWorkout.js";
 import { inLiveWorkout, returnToWorkout } from "./resumeWorkout.js";
 import { doneHaptic } from "../utils/haptics.js";
 import { KEYS, readText, writeText } from "../utils/storage.js";
-import { setLiveRest } from "../utils/liveActivity.js";
+import { setLiveRest, takeLiveRestMove } from "../utils/liveActivity.js";
 
 const ENDS_AT_KEY = KEYS.restEndsAt;
 const TOTAL_KEY = KEYS.restTotal;
@@ -208,8 +208,36 @@ function startTicking() {
     if (ticker === null) ticker = setInterval(tick, 250);
 }
 
+/* The Lock Screen card's −15 / +15 move the rest while the app is away
+   (utils/liveActivity.js): back on screen, or started again, the move is
+   taken before the rest can end on the old time. Only the rest it moved
+   (from); a newer rest, started meanwhile, stays as it is. */
+let askCard = false;
+let askingCard = false;
+
+function takeCardMove() {
+    askCard = false;
+    const taking = takeLiveRestMove();
+    if (!taking) { tick(); return; }
+    askingCard = true;
+    taking.then(function(move) {
+        askingCard = false;
+        if (move && endsAt !== null && Math.abs(move.from - endsAt) < 2) {
+            endsAt = move.endsAt;
+            totalMs = Math.max(1, move.totalMs);
+            write(ENDS_AT_KEY, endsAt);
+            write(TOTAL_KEY, totalMs);
+            setLiveRest(endsAt, totalMs);
+            if (endsAt > Date.now()) remindRestOver();
+        }
+        tick();
+    });
+}
+
 function tick() {
     if (endsAt === null) return;
+    if (askCard) { takeCardMove(); return; }
+    if (askingCard) return;
     // Off (here or on another device): it ends quietly.
     if (!restTimerOn()) {
         clear();
@@ -238,10 +266,12 @@ export function initRestTimer() {
         endsAt = saved;
         totalMs = readNumber(TOTAL_KEY) || Math.max(1, saved - Date.now());
         setLiveRest(endsAt, totalMs);
+        askCard = true;
         startTicking();
         tick();
     }
     document.addEventListener("visibilitychange", function() {
+        if (document.visibilityState === "hidden") askCard = true;
         if (document.visibilityState === "visible") tick();
     });
     // A tap on the dimmed tab bar hits its cover (the nav itself, not a tab).

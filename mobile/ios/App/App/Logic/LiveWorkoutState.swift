@@ -70,6 +70,29 @@ public struct LiveWorkoutState: Codable, Hashable {
             restStartedAt: rest.0 ?? rest.1.map { $0.addingTimeInterval(-60) }, restEndsAt: rest.1)
     }
 
+    // MARK: - −15 / +15
+
+    /* The card's −15 / +15 (LiveRestIntent.swift), as the app's own −/+
+       move the rest (frontend/src/components/restTimer.js adjustRest):
+       the end moves, and so does the length, so the bar keeps its start.
+       Taken to now or before, the rest is over and the card is ready.
+       nil when not resting. */
+    public func movingRest(by seconds: Int, at now: Date) -> RestMove? {
+        guard let end = restEndsAt, end > now else { return nil }
+        let start = restStartedAt ?? end.addingTimeInterval(-60)
+        let newEnd = end.addingTimeInterval(TimeInterval(seconds))
+        let length = max(0.001, end.timeIntervalSince(start) + TimeInterval(seconds))
+        var moved = self
+        if newEnd > now {
+            moved.restEndsAt = newEnd
+            moved.restStartedAt = newEnd.addingTimeInterval(-length)
+        } else {
+            moved.restEndsAt = nil
+            moved.restStartedAt = nil
+        }
+        return RestMove(endsAt: newEnd, length: length, state: moved)
+    }
+
     // MARK: - What the card says
 
     // Resting while the rest's end is still ahead.
@@ -134,6 +157,28 @@ public struct LiveWorkoutState: Codable, Hashable {
     // Where Log set (and a tap on the card) goes: the app, on this exercise.
     public var link: URL {
         return URL(string: "\(LiveWorkoutLink.scheme)://live?exercise=\(exerciseId)")!
+    }
+}
+
+/* A rest moved on the card: for the web app (its rest timer keeps the end
+   and the length, even once over: it then ends the rest itself) and the
+   card's new state. */
+public struct RestMove: Equatable {
+    public let endsAt: Date
+    public let length: TimeInterval
+    public let state: LiveWorkoutState
+
+    /* As the web app takes it (ms since 1970, and ms): { endsAt, totalMs,
+       from }. from is the rest's end as the web app has it, so it only
+       moves that rest: the card's end before the move (`end`), or, when
+       taps are waiting already, theirs before the first (`earlier`, if it
+       led to `end`; one left from another rest doesn't). */
+    public func forWebApp(from end: Date, after earlier: [String: Double]?) -> [String: Double] {
+        let endMs = (end.timeIntervalSince1970 * 1000).rounded()
+        let chained = earlier.flatMap { abs(($0["endsAt"] ?? 0) - endMs) < 2 ? $0["from"] : nil }
+        return ["endsAt": (endsAt.timeIntervalSince1970 * 1000).rounded(),
+                "totalMs": (length * 1000).rounded(),
+                "from": chained ?? endMs]
     }
 }
 

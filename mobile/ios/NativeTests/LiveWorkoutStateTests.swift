@@ -146,6 +146,64 @@ final class LiveWorkoutStateTests: XCTestCase {
                        "the one showing is 'now' even when done")
     }
 
+    // MARK: - −15 / +15
+
+    func testPlus15MovesTheEndAndKeepsTheStart() throws {
+        let move = try XCTUnwrap(try resting().movingRest(by: 15, at: now))
+        XCTAssertEqual(move.endsAt, now.addingTimeInterval(178))
+        XCTAssertEqual(move.length, 195, accuracy: 0.001, "3:00 rest, now 3:15")
+        XCTAssertEqual(move.state.restEndsAt, now.addingTimeInterval(178))
+        XCTAssertEqual(move.state.restStartedAt, now.addingTimeInterval(-17), "the bar keeps its start")
+        XCTAssertTrue(move.state.resting(at: now))
+    }
+
+    func testMinus15() throws {
+        let move = try XCTUnwrap(try resting().movingRest(by: -15, at: now))
+        XCTAssertEqual(move.state.restEndsAt, now.addingTimeInterval(148))
+        XCTAssertEqual(move.length, 165, accuracy: 0.001)
+        XCTAssertEqual(move.state.restStartedAt, now.addingTimeInterval(-17))
+    }
+
+    func testMinus15PastTheEndEndsTheRest() throws {
+        let nearlyOver = try state(["restStartedAt": ms - 170_000, "restEndsAt": ms + 10_000])
+        let move = try XCTUnwrap(nearlyOver.movingRest(by: -15, at: now))
+        XCTAssertNil(move.state.restEndsAt, "the card is ready")
+        XCTAssertNil(move.state.restStartedAt)
+        XCTAssertEqual(move.state.logButton, "Log set 2 ›")
+        XCTAssertEqual(move.endsAt, now.addingTimeInterval(-5), "the app still gets the end, and ends the rest itself")
+    }
+
+    func testNotRestingNothingMoves() throws {
+        XCTAssertNil(try state().movingRest(by: 15, at: now))
+        XCTAssertNil(try resting().movingRest(by: 15, at: now.addingTimeInterval(500)), "already over")
+    }
+
+    func testTheWebAppGetsMilliseconds() throws {
+        let s = try resting()
+        let move = try XCTUnwrap(s.movingRest(by: 15, at: now))
+        let sent = move.forWebApp(from: s.restEndsAt!, after: nil)
+        XCTAssertEqual(sent["endsAt"], ms + 178_000)
+        XCTAssertEqual(sent["totalMs"], 195_000)
+        XCTAssertEqual(sent["from"], ms + 163_000, "the rest it moved")
+    }
+
+    func testSeveralTapsMoveTheRestTheWebAppHas() throws {
+        let s = try resting()
+        let first = try XCTUnwrap(s.movingRest(by: 15, at: now))
+        let waiting = first.forWebApp(from: s.restEndsAt!, after: nil)
+        let second = try XCTUnwrap(first.state.movingRest(by: 15, at: now))
+        let sent = second.forWebApp(from: first.state.restEndsAt!, after: waiting)
+        XCTAssertEqual(sent["endsAt"], ms + 193_000, "+30 in all")
+        XCTAssertEqual(sent["from"], ms + 163_000, "from the end before the first tap")
+    }
+
+    func testAMoveLeftFromAnotherRestDoesntCount() throws {
+        let s = try resting()
+        let old: [String: Double] = ["endsAt": ms - 400_000, "totalMs": 90_000, "from": ms - 415_000]
+        let move = try XCTUnwrap(s.movingRest(by: -15, at: now))
+        XCTAssertEqual(move.forWebApp(from: s.restEndsAt!, after: old)["from"], ms + 163_000)
+    }
+
     // MARK: - The link back into the app
 
     func testTheLinkOpensThisExercise() throws {

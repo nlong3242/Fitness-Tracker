@@ -45,7 +45,10 @@
      true default), bytes (a new video's size, 1000 default),
      pickProgress (fractions a saved pick sends as "pickProgress" events
      first, e.g. [0, 0.45, 1]; with pickHold it stops after the second
-     to last until window.__videoStub.release is true) }. Like the
+     to last until window.__videoStub.release is true; with trimHold it
+     sends them all, then waits for release before answering, as the
+     trim screen stays open after the video has come over; trimOpen is
+     true meanwhile) }. Like the
      plugin, a key that isn't letters, digits, "-" and "_" is refused
      ("bad-key"). Kept over a reload in window.__videoStub; play and
      share add the key to its played / sharedKeys lists (share also its
@@ -160,6 +163,11 @@ function stubInPage(key, now) {
                                 send(steps[i]);
                                 await new Promise(r => setTimeout(r, 20));
                             }
+                        }
+                        if (v.trimHold) {
+                            window.__videoStub.trimOpen = true;
+                            while (!window.__videoStub.release) await new Promise(r => setTimeout(r, 50));
+                            window.__videoStub.trimOpen = false;
                         }
                         v.videos[options.key] = v.bytes || 1000;
                         keep();

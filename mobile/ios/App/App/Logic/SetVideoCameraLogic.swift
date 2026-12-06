@@ -35,3 +35,10 @@ public enum CameraTurn: Equatable {
         }
     }
 }
+
+/* The longest recording: the trim screen keeps at most 2:00 of it
+   (SetVideoExportPlan.maxSeconds), so this only leaves room for a long
+   get-ready and a slow walk back to the phone. */
+public enum SetVideoCameraLimits {
+    public static let maxRecordingSeconds: Double = 10 * 60
+}

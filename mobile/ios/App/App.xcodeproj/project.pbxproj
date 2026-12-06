@@ -26,6 +26,9 @@
 		7E5A1C012F00000000000038 /* SetVideoCameraLogic.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E5A1C012F00000000000037 /* SetVideoCameraLogic.swift */; };
 		7E5A1C012F00000000000058 /* SetVideoExport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E5A1C012F00000000000057 /* SetVideoExport.swift */; };
 		7E5A1C012F0000000000005A /* SetVideoExportLogic.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E5A1C012F00000000000059 /* SetVideoExportLogic.swift */; };
+		7E5A1C012F0000000000005C /* SetVideoTrim.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E5A1C012F0000000000005B /* SetVideoTrim.swift */; };
+		7E5A1C012F0000000000005E /* SetFinder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E5A1C012F0000000000005D /* SetFinder.swift */; };
+		7E5A1C012F00000000000060 /* SetVideoTrimLogic.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E5A1C012F0000000000005F /* SetVideoTrimLogic.swift */; };
 		7E5A1C012F00000000000021 /* FocusMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E5A1C012F00000000000020 /* FocusMonitor.swift */; };
 		7E5A1C012F00000000000025 /* FocusMonitor.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 7E5A1C012F00000000000024 /* FocusMonitor.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		7E5A1C012F0000000000003A /* LiveWorkout.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E5A1C012F00000000000039 /* LiveWorkout.swift */; };
@@ -97,6 +100,9 @@
 		7E5A1C012F00000000000037 /* SetVideoCameraLogic.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Logic/SetVideoCameraLogic.swift; sourceTree = "<group>"; };
 		7E5A1C012F00000000000057 /* SetVideoExport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SetVideoExport.swift; sourceTree = "<group>"; };
 		7E5A1C012F00000000000059 /* SetVideoExportLogic.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Logic/SetVideoExportLogic.swift; sourceTree = "<group>"; };
+		7E5A1C012F0000000000005B /* SetVideoTrim.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SetVideoTrim.swift; sourceTree = "<group>"; };
+		7E5A1C012F0000000000005D /* SetFinder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Logic/SetFinder.swift; sourceTree = "<group>"; };
+		7E5A1C012F0000000000005F /* SetVideoTrimLogic.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Logic/SetVideoTrimLogic.swift; sourceTree = "<group>"; };
 		7E5A1C012F00000000000020 /* FocusMonitor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FocusMonitor.swift; sourceTree = "<group>"; };
 		7E5A1C012F00000000000022 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		7E5A1C012F00000000000023 /* FocusMonitor.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = FocusMonitor.entitlements; sourceTree = "<group>"; };
@@ -170,6 +176,9 @@
 				7E5A1C012F00000000000037 /* SetVideoCameraLogic.swift */,
 				7E5A1C012F00000000000057 /* SetVideoExport.swift */,
 				7E5A1C012F00000000000059 /* SetVideoExportLogic.swift */,
+				7E5A1C012F0000000000005B /* SetVideoTrim.swift */,
+				7E5A1C012F0000000000005D /* SetFinder.swift */,
+				7E5A1C012F0000000000005F /* SetVideoTrimLogic.swift */,
 				7E5A1C012F00000000000039 /* LiveWorkout.swift */,
 				7E5A1C012F0000000000003B /* LiveWorkoutState.swift */,
 				7E5A1C012F0000000000003E /* LiveWorkoutAttributes.swift */,
@@ -362,6 +371,9 @@
 				7E5A1C012F00000000000038 /* SetVideoCameraLogic.swift in Sources */,
 				7E5A1C012F00000000000058 /* SetVideoExport.swift in Sources */,
 				7E5A1C012F0000000000005A /* SetVideoExportLogic.swift in Sources */,
+				7E5A1C012F0000000000005C /* SetVideoTrim.swift in Sources */,
+				7E5A1C012F0000000000005E /* SetFinder.swift in Sources */,
+				7E5A1C012F00000000000060 /* SetVideoTrimLogic.swift in Sources */,
 				7E5A1C012F0000000000003A /* LiveWorkout.swift in Sources */,
 				7E5A1C012F0000000000003C /* LiveWorkoutState.swift in Sources */,
 				7E5A1C012F0000000000003F /* LiveWorkoutAttributes.swift in Sources */,

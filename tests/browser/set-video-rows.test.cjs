@@ -127,6 +127,18 @@ run({ prefix: "setvideorows", workoutName: "Video Day", exercises: 1 }, "#/worko
     await page.evaluate(() => { window.__videoStub.release = true; });
     check("…gone once it's kept", await t.waitFor(() => !document.getElementById("video-progress")));
     await setStub({ pickProgress: null, pickHold: false, release: false });
+    // All of it over: the trim screen opens on top, so the bar goes then,
+    // not when the trimmed video is kept (it would flash as the screen closes).
+    await setStub({ bytes: 2222, pickProgress: [0, 1], trimHold: true });
+    await menu(0);
+    await pick("Replace video");
+    await modal("Choose one");
+    const trimOpen = await t.waitFor(() => window.__videoStub.trimOpen === true);
+    const barThen = await page.evaluate(() => !!document.getElementById("video-progress"));
+    check("…and gone once it has all come over (the trim screen opens)", trimOpen && !barThen);
+    await page.evaluate(() => { window.__videoStub.release = true; });
+    await t.settle();
+    await setStub({ trimHold: false, release: false });
     check("Replace asks how; a chosen one takes the old one's place",
         /Replace/.test(text) && (await stub()).videos[K(set1.id)] === 2222 && (await videoKeys()).length === 1, `${text} ${JSON.stringify((await stub()).videos)}`);
 

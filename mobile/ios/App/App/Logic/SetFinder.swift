@@ -1,0 +1,246 @@
+import Foundation
+
+/* Where the trim screen's handles start: around the set in a video of it.
+
+   The phone stands still while it films, so what moves in the picture is
+   almost always the person. The video is sampled twice a second as tiny
+   grey frames (about 64 px wide); each pair of frames next to each other
+   gives a sample: which 8 × 8 px squares of the picture changed.
+
+   - Nearly every square changing means the phone itself is moving: the
+     opening stretch of that ends at Set down, the closing one starts at
+     Picked up.
+   - In between, the set is the stretch of steady movement with the most
+     of it (gaps under 4 s joined, at least 5 s long), measured against the
+     clip's own quiet level.
+   - The squares busy during it are the set area (the bench). The start is
+     moved back to when movement in those squares began; a tail with as
+     much movement elsewhere (walking back to the phone) is cut.
+
+   SetVideoTrim.swift takes the frames; everything here is plain numbers so
+   `swift test` checks it (NativeTests/SetFinderTests.swift, with made-up
+   clips and two real ones). */
+public enum SetFinder {
+    public static let samplesPerSecond = 2.0
+    /// The squares, in pixels of the tiny frame.
+    public static let square = 8
+    /// A square has changed when its pixels differ by this much on average (0–255 grey).
+    public static let changeLevel = 6.0
+
+    static let phoneMovingShare = 0.85   // of all squares
+    static let edgeSeconds = 3.0         // phone movement must start or end this near the clip's edge
+    static let movingGapSamples = 2      // short pauses inside a stretch of phone movement
+    static let smoothing = 2             // samples either side
+    static let quietPercentile = 0.2
+    static let quietTimes = 2.0
+    static let minLevel = 0.08           // share of all squares
+    static let maxLevel = 0.12           // so a set filling most of the clip still counts
+    static let joinGapSeconds = 4.0
+    static let minSetSeconds = 5.0
+    static let areaShare = 0.25          // of the set's samples, for a square to be in the set area
+    static let areaMinLevel = 0.15       // share of the set area's squares
+    static let backGapSamples = 2
+    static let backMaxSeconds = 60.0
+    static let areaCoversFrameShare = 0.5
+
+    // MARK: - Frames to samples
+
+    /* Which squares changed between two grey frames of the same size
+       (row by row, width × height bytes). Squares that don't fit whole at
+       the right or bottom edge are left out. */
+    public static func changedSquares(_ a: [UInt8], _ b: [UInt8], width: Int, height: Int) -> [Bool] {
+        let cols = width / square, rows = height / square
+        guard cols > 0, rows > 0, a.count >= width * height, b.count >= width * height else { return [] }
+        var out = [Bool]()
+        out.reserveCapacity(cols * rows)
+        for r in 0..<rows {
+            for c in 0..<cols {
+                var sum = 0
+                for y in 0..<square {
+                    let row = (r * square + y) * width + c * square
+                    for x in 0..<square {
+                        sum += abs(Int(a[row + x]) - Int(b[row + x]))
+                    }
+                }
+                out.append(Double(sum) / Double(square * square) > changeLevel)
+            }
+        }
+        return out
+    }
+
+    // MARK: - Finding
+
+    /* What was found, in seconds from the video's start. Sample i compares
+       frames i and i + 1, so it covers i / 2 s to (i + 1) / 2 s. */
+    public struct Found: Equatable {
+        public var setDown: Double?
+        public var pickedUp: Double?
+        public var setStart: Double?
+        public var setEnd: Double?
+        /// The set's squares cover most of the picture (very close to the camera).
+        public var areaCoversFrame = false
+
+        public init(setDown: Double? = nil, pickedUp: Double? = nil, setStart: Double? = nil,
+                    setEnd: Double? = nil, areaCoversFrame: Bool = false) {
+            self.setDown = setDown
+            self.pickedUp = pickedUp
+            self.setStart = setStart
+            self.setEnd = setEnd
+            self.areaCoversFrame = areaCoversFrame
+        }
+    }
+
+    public static func find(_ samples: [[Bool]]) -> Found {
+        let n = samples.count
+        guard n > 0, let squares = samples.first?.count, squares > 0 else { return Found() }
+        let r = samplesPerSecond
+        let share = samples.map { Double($0.filter { $0 }.count) / Double(squares) }
+        let moving = share.map { $0 >= phoneMovingShare }
+        let edge = Int(edgeSeconds * r)
+
+        var found = Found()
+        var lo = 0, hi = n - 1
+
+        // Set down: the end of the opening stretch of phone movement.
+        if let first = moving.prefix(edge).firstIndex(of: true) {
+            var last = first, i = first
+            while i < n && i - last <= movingGapSamples {
+                if moving[i] { last = i }
+                i += 1
+            }
+            if last >= n - 1 { return Found() }   // moving all along: held by hand
+            found.setDown = Double(last + 1) / r
+            lo = last + 1
+        }
+        // Picked up: the start of the closing stretch.
+        if let lastMoving = moving.suffix(edge).lastIndex(of: true) {
+            var first = lastMoving, i = lastMoving
+            while i >= lo && first - i <= movingGapSamples {
+                if moving[i] { first = i }
+                i -= 1
+            }
+            if first > lo {
+                found.pickedUp = Double(first) / r
+                hi = first - 1
+            }
+        }
+        guard lo <= hi else { return found }
+
+        // The set: the busiest stretch of steady movement.
+        // Smoothed only within lo...hi: the phone moving mustn't spill in.
+        let inner = { (v: [Double]) -> [Double] in v.indices.map { lo...hi ~= $0 ? v[$0] : 0 } }
+        let smooth = smoothed(inner(share))
+        let level = max(minLevel, min(maxLevel, percentile(Array(share[lo...hi]), quietPercentile) * quietTimes))
+        let runs = stretches(smooth, lo: lo, hi: hi, level: level, gap: Int(joinGapSeconds * r))
+            .filter { Double($0.upperBound - $0.lowerBound + 1) / r >= minSetSeconds }
+        guard let core = runs.max(by: { total(smooth, $0) < total(smooth, $1) }) else { return found }
+
+        // The set area: squares busy in at least a quarter of the set.
+        var counts = [Int](repeating: 0, count: squares)
+        for i in core { for (k, on) in samples[i].enumerated() where on && k < squares { counts[k] += 1 } }
+        let length = Double(core.count)
+        let area = counts.map { Double($0) / length >= areaShare }
+        let areaSize = area.filter { $0 }.count
+        found.areaCoversFrame = Double(areaSize) / Double(squares) > areaCoversFrameShare
+
+        var start = core.lowerBound, end = core.upperBound
+        if areaSize > 0 {
+            let inArea = samples.map { s -> Double in
+                var on = 0
+                for (k, v) in s.enumerated() where v && k < squares && area[k] { on += 1 }
+                return Double(on) / Double(areaSize)
+            }
+            let areaSmooth = smoothed(inner(inArea))
+            let areaLevel = max(areaMinLevel, percentile(Array(inArea[lo...hi]), quietPercentile) * quietTimes)
+            // Back to when movement in the set area began.
+            var i = start
+            let limit = Int(backMaxSeconds * r)
+            while i > lo && core.lowerBound - i < limit {
+                i -= 1
+                if areaSmooth[i] >= areaLevel { start = i } else if start - i > backGapSamples { break }
+            }
+            // A tail with as much movement outside it as in it is walking
+            // to the phone (or nothing at all).
+            while end > start {
+                var inside = 0, outside = 0
+                for (k, v) in samples[end].enumerated() where v && k < squares {
+                    if area[k] { inside += 1 } else { outside += 1 }
+                }
+                if outside >= inside { end -= 1 } else { break }
+            }
+        }
+        found.setStart = Double(start) / r
+        found.setEnd = Double(end + 1) / r
+        return found
+    }
+
+    // MARK: - Handles
+
+    /* Where the handles start, from what was found:
+       - a set: 2 s before it (never before Set down) to 3 s after it
+         (never past Picked up); if its squares cover most of the picture,
+         not before Set down + 5 s, as walking away and the set look alike;
+       - Set down but no set: Set down + 5 s to Picked up (or the end);
+       - nothing: the last 60 s.
+       Over 2:00 keeps the end and pulls the start in. */
+    public static func handles(_ f: Found, duration: Double) -> SetVideoExportPlan.Range? {
+        guard duration.isFinite, duration > 0 else { return nil }
+        let down = f.setDown ?? 0
+        let up = min(duration, f.pickedUp ?? duration)
+        var start: Double, end: Double
+        if let s = f.setStart, let e = f.setEnd {
+            start = max(down, s - 2)
+            if f.areaCoversFrame { start = max(start, down + 5) }
+            end = min(up, e + 3)
+        } else if f.setDown != nil {
+            start = down + 5
+            end = up
+        } else {
+            start = duration - 60
+            end = duration
+        }
+        if end - start < SetVideoExportPlan.minSeconds {
+            // Rules that leave nothing (Set down + 5 s past Picked up): all between.
+            start = down
+            end = up
+        }
+        return SetVideoExportPlan.range(start: start, end: end, duration: duration)
+            ?? SetVideoExportPlan.range(start: 0, end: duration, duration: duration)
+    }
+
+    // MARK: - Helpers
+
+    static func smoothed(_ v: [Double]) -> [Double] {
+        return v.indices.map { i in
+            let a = max(0, i - smoothing), b = min(v.count - 1, i + smoothing)
+            return v[a...b].reduce(0, +) / Double(b - a + 1)
+        }
+    }
+
+    static func percentile(_ v: [Double], _ p: Double) -> Double {
+        guard !v.isEmpty else { return 0 }
+        let sorted = v.sorted()
+        return sorted[min(sorted.count - 1, Int(Double(sorted.count) * p))]
+    }
+
+    /// Stretches of samples at or above the level, gaps of at most `gap` samples joined.
+    static func stretches(_ v: [Double], lo: Int, hi: Int, level: Double, gap: Int) -> [ClosedRange<Int>] {
+        var out = [ClosedRange<Int>]()
+        var s = -1, e = -1
+        for i in lo...hi where v[i] >= level {
+            if s >= 0 && i - e <= gap {
+                e = i
+            } else {
+                if s >= 0 { out.append(s...e) }
+                s = i
+                e = i
+            }
+        }
+        if s >= 0 { out.append(s...e) }
+        return out
+    }
+
+    static func total(_ v: [Double], _ r: ClosedRange<Int>) -> Double {
+        return r.reduce(0) { $0 + v[$1] }
+    }
+}

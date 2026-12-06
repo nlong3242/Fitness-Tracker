@@ -14,8 +14,9 @@ import AVKit
 
    Like Apple's: record/stop with the clock running, flip camera, pinch to
    zoom, then the take plays in a loop with Retake and Use Video. 1080p,
-   at most an hour. The screen stays upright; the video is saved the way
-   the phone was held when recording started (CameraTurn). As in Apple's,
+   at most 10 minutes (the trim screen then keeps at most 2:00 of it).
+   The screen stays upright; the video is saved the way the phone was
+   held when recording started (CameraTurn). As in Apple's,
    the microphone is on only while recording (micOn / micOff): opening
    the camera doesn't touch the sound, so the music doesn't stutter. */
 /* The app's sound setup, one for its whole life: plays and records
@@ -342,7 +343,7 @@ final class SetVideoCameraController: UIViewController, AVCaptureFileOutputRecor
 
         guard session.canAddOutput(movieOutput) else { return false }
         session.addOutput(movieOutput)
-        movieOutput.maxRecordedDuration = CMTime(seconds: 60 * 60, preferredTimescale: 600)
+        movieOutput.maxRecordedDuration = CMTime(seconds: SetVideoCameraLimits.maxRecordingSeconds, preferredTimescale: 600)
         return true
     }
 
@@ -583,8 +584,8 @@ final class SetVideoCameraController: UIViewController, AVCaptureFileOutputRecor
             if self.session.isRunning { self.session.stopRunning() }
             if wasSound { MixingAudio.endSolo() }
         }
-        dismiss(animated: true)
-        finish(outcome)
+        // Told once it has gone, so the trim screen can open straight after.
+        dismiss(animated: true) { self.finish(outcome) }
     }
 
     // MARK: - Which way up

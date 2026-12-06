@@ -38,4 +38,11 @@ final class SetVideoCameraLogicTests: XCTestCase {
         XCTAssertEqual(CameraTurn.angle(for: .flatOrUnknown), 90, "upright when nothing is known yet")
         XCTAssertEqual(CameraTurn.angle(for: .flatOrUnknown, last: 180), 180)
     }
+
+    // MARK: - Longest recording
+
+    func testRecordingLeavesRoomAroundA2MinuteSet() {
+        XCTAssertEqual(SetVideoCameraLimits.maxRecordingSeconds, 600)
+        XCTAssertGreaterThan(SetVideoCameraLimits.maxRecordingSeconds, SetVideoExportPlan.maxSeconds)
+    }
 }

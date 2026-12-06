@@ -150,17 +150,19 @@ export function hasSetVideo(setOrKey) {
 
 // ---- Recording and choosing ----
 
-/* The camera screen (music keeps playing), then the video kept under the key.
+/* The camera screen (music keeps playing), then the trim screen, then the
+   chosen stretch (at most 2:00, processed to 1080p30) kept under the key.
    → { saved, reason }: reason "cancelled", "denied" (camera refused: offer
    openAppSettings, reminders.js), "no-camera", "failed" or "unavailable" (a browser). */
 export async function recordSetVideo(setOrKey) {
     return keep(setOrKey, "record");
 }
 
-/* The photo picker (videos only), the chosen one kept under the key.
-   onProgress(fraction 0–1): once one is chosen, as Photos hands it over
-   (the slow part for a long one, or one in iCloud); not called if the
-   picker is cancelled. */
+/* The photo picker (videos only), then the trim screen, the chosen stretch
+   kept under the key as recordSetVideo's is. onProgress(fraction 0–1):
+   once one is chosen, as Photos hands it over (the slow part for a long
+   one, or one in iCloud), 1 when the trim screen opens; not called if
+   the picker is cancelled. */
 export async function chooseSetVideo(setOrKey, { onProgress } = {}) {
     return keep(setOrKey, "pick", onProgress);
 }

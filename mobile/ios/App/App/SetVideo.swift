@@ -20,16 +20,23 @@ import Capacitor
 
    - status → { camera, microphone }: each "granted", "denied" or "prompt".
    - record { key } → { saved, reason? }: our camera screen
-     (SetVideoCamera.swift, so music keeps playing), 1080p, up to an
-     hour, Retake / Use Video after. Asks for the camera
-     (and microphone) first if not asked yet. saved false with reason
-     "cancelled", "denied" (camera refused: Settings is the way back) or
-     "no-camera".
-   - pick { key } → { saved, reason? }: Apple's photo picker, videos only,
-     the file kept exactly as it is (no conversion). Needs no Photos
-     permission. reason "cancelled" or "failed". Once one is chosen,
-     "pickProgress" events { key, fraction } (0 at once, then as Photos
-     hands it over, an iCloud download included) until it resolves.
+     (SetVideoCamera.swift, so music keeps playing), 1080p, up to 10
+     minutes, Retake / Use Video after, then the trim screen. Asks for the
+     camera (and microphone) first if not asked yet. saved false with
+     reason "cancelled", "denied" (camera refused: Settings is the way
+     back), "no-camera" or "failed".
+   - pick { key } → { saved, reason? }: Apple's photo picker, videos only.
+     Needs no Photos permission. reason "cancelled" or "failed". Once one
+     is chosen, "pickProgress" events { key, fraction } (0 at once, then
+     as Photos hands it over, an iCloud download included) until the trim
+     screen opens.
+
+   Recorded or picked, every video then goes through the trim screen
+   (SetVideoTrim.swift: the handles start around the set, at most 2:00),
+   and Save keeps only that stretch, processed to at most 1080p30 HEVC
+   (SetVideoExport.swift). The original is never kept: a recording is
+   deleted, a picked one stays in Photos. Cancel on the trim screen saves
+   nothing ("cancelled").
    - play { key } → { played }: full screen, starts at once, muted (its
      sound on pauses the music: SetVideoPlayerController); false if the
      key has no video.
@@ -63,6 +70,8 @@ public class SetVideoPlugin: CAPPlugin, CAPBridgedPlugin,
     private var pendingKey: String?
     // Watches a picked video being handed over, for pickProgress.
     private var pickProgress: NSKeyValueObservation?
+    // From the trim screen opening until its video is kept or dropped.
+    private var trimming = false
 
     // MARK: - Files (SetVideoStore.swift does the work; tested there)
 
@@ -133,7 +142,7 @@ public class SetVideoPlugin: CAPPlugin, CAPBridgedPlugin,
     }
 
     private func presentCamera(_ call: CAPPluginCall, key: String) {
-        guard pendingCall == nil else { call.reject("busy"); return }
+        guard pendingCall == nil, !trimming else { call.reject("busy"); return }
         guard let presenter = bridge?.viewController else { call.resolve(["saved": false, "reason": "failed"]); return }
         pendingCall = call
         pendingKey = key
@@ -147,12 +156,7 @@ public class SetVideoPlugin: CAPPlugin, CAPBridgedPlugin,
             case .failed:
                 call.resolve(["saved": false, "reason": "failed"])
             case .recorded(let url):
-                do {
-                    try SetVideoPlugin.store(url, as: key, copy: false)
-                    call.resolve(["saved": true])
-                } catch {
-                    call.resolve(["saved": false, "reason": "failed"])
-                }
+                self.trim(url, call: call, key: key)
             }
         }
         presenter.present(camera, animated: true)
@@ -163,7 +167,7 @@ public class SetVideoPlugin: CAPPlugin, CAPBridgedPlugin,
     @objc func pick(_ call: CAPPluginCall) {
         guard let key = SetVideoPlugin.validKey(call.getString("key")) else { call.reject("bad-key"); return }
         DispatchQueue.main.async {
-            guard self.pendingCall == nil else { call.reject("busy"); return }
+            guard self.pendingCall == nil, !self.trimming else { call.reject("busy"); return }
             guard let presenter = self.bridge?.viewController else { call.resolve(["saved": false, "reason": "failed"]); return }
             var config = PHPickerConfiguration()
             config.filter = .videos
@@ -192,21 +196,28 @@ public class SetVideoPlugin: CAPPlugin, CAPBridgedPlugin,
         // first if need be): the slow part. The page shows how far it is.
         notifyListeners("pickProgress", data: ["key": key, "fraction": 0.0])
         // The file handed over is deleted when this callback returns: moved
-        // into the store inside it (SetVideoStore.take).
+        // out to a file of our own inside it, which the trim screen reads
+        // and which is deleted once the kept stretch is saved.
+        trimming = true
         let progress = provider.loadFileRepresentation(forTypeIdentifier: UTType.movie.identifier) { url, _ in
+            var own: URL?
+            if let url = url {
+                let ext = url.pathExtension.isEmpty ? "mov" : url.pathExtension.lowercased()
+                let target = FileManager.default.temporaryDirectory.appendingPathComponent("picked-\(UUID().uuidString).\(ext)")
+                if (try? FileManager.default.moveItem(at: url, to: target)) != nil
+                    || (try? FileManager.default.copyItem(at: url, to: target)) != nil {
+                    own = target
+                }
+            }
             DispatchQueue.main.async {
                 self.pickProgress?.invalidate()
                 self.pickProgress = nil
-            }
-            guard let url = url else {
-                call.resolve(["saved": false, "reason": "failed"])
-                return
-            }
-            do {
-                try SetVideoStore.app().take(url, as: key)
-                call.resolve(["saved": true])
-            } catch {
-                call.resolve(["saved": false, "reason": "failed"])
+                guard let own = own else {
+                    self.trimming = false
+                    call.resolve(["saved": false, "reason": "failed"])
+                    return
+                }
+                self.trim(own, call: call, key: key)
             }
         }
         // At most every 2 %, so the page isn't flooded.
@@ -216,6 +227,66 @@ public class SetVideoPlugin: CAPPlugin, CAPBridgedPlugin,
             guard fraction - sent >= 0.02 else { return }
             sent = fraction
             self?.notifyListeners("pickProgress", data: ["key": key, "fraction": fraction])
+        }
+    }
+
+    // MARK: - Trim and keep
+
+    /* The trim screen for a video of our own (a recording, or a picked
+       one copied out of Photos), then the chosen stretch processed and
+       kept under key. The source file is deleted either way. Main thread. */
+    private func trim(_ source: URL, call: CAPPluginCall, key: String) {
+        trimming = true
+        let done = { (result: [String: Any]) in
+            try? FileManager.default.removeItem(at: source)
+            self.trimming = false
+            call.resolve(result)
+        }
+        guard bridge?.viewController != nil else { done(["saved": false, "reason": "failed"]); return }
+        var screen: SetVideoTrimController?
+        screen = SetVideoTrimController(asset: AVURLAsset(url: source)) { outcome in
+            guard let trimScreen = screen else { return }
+            switch outcome {
+            case .cancelled:
+                screen = nil
+                done(["saved": false, "reason": "cancelled"])
+            case .save(let range):
+                let out = FileManager.default.temporaryDirectory.appendingPathComponent("kept-\(UUID().uuidString).mov")
+                SetVideoExport.run(asset: AVURLAsset(url: source), start: range.start, end: range.end, to: out, progress: { fraction in
+                    DispatchQueue.main.async { trimScreen.showSaving(fraction) }
+                }) { result in
+                    DispatchQueue.main.async {
+                        var saved = false
+                        if case .success(let file) = result {
+                            saved = (try? SetVideoPlugin.store(file, as: key, copy: false)) != nil
+                            if !saved { try? FileManager.default.removeItem(at: file) }
+                        }
+                        screen = nil
+                        trimScreen.close {
+                            done(saved ? ["saved": true] : ["saved": false, "reason": "failed"])
+                        }
+                    }
+                }
+            }
+        }
+        if let trimScreen = screen { presentWhenFree(trimScreen) }
+    }
+
+    /* Presents once nothing else is on screen over the app (the camera or
+       the picker may still be closing). */
+    private func presentWhenFree(_ screen: UIViewController, tries: Int = 0) {
+        guard let presenter = bridge?.viewController else { return }
+        if presenter.presentedViewController == nil {
+            presenter.present(screen, animated: true)
+        } else if tries >= 30 {
+            // Still something up after 3 s: over whatever is on top.
+            var top = presenter
+            while let next = top.presentedViewController, !next.isBeingDismissed { top = next }
+            top.present(screen, animated: true)
+        } else {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
+                self.presentWhenFree(screen, tries: tries + 1)
+            }
         }
     }
 

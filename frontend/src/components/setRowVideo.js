@@ -101,10 +101,16 @@ export function createRowVideo(row, { numEl, deleteRow, deleteAsks = false, onCh
             return;
         }
         // A chosen one takes a moment to come over from Photos: a bar shows
-        // how far, from when the picker closes (recording is instant).
+        // how far, from when the picker closes (recording is instant). All
+        // of it over, the trim screen opens on top, and the bar goes.
         let bar = null;
         const result = method === "record" ? await recordSetVideo(target) : await chooseSetVideo(target, {
             onProgress: function(fraction) {
+                if (fraction >= 1) {
+                    if (bar) bar.close();
+                    bar = null;
+                    return;
+                }
                 if (!bar) bar = showVideoProgress();
                 bar.set(fraction);
             }

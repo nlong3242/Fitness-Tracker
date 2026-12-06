@@ -249,6 +249,26 @@ if (!exporter) {
     if (!/\.hevc/.test(exporter)) problems.push("SetVideoExport.swift: doesn't encode HEVC");
     if (!/AVVideoColorPrimaries_ITU_R_709_2/.test(exporter)) problems.push("SetVideoExport.swift: not in SDR colours (an HDR recording would look different on each phone)");
 }
+// Every video takes the same path: recorded or picked, the trim screen
+// (handles from SetFinder, Save only while TrimSelection allows it), then
+// the exporter; never the original kept as it is.
+const plugin = codeOf("SetVideo.swift");
+const recordBody = (plugin.match(/case \.recorded\(let url\):([\s\S]*?)\n\s*\}\n/) || [])[1] || "";
+if (!/self\.trim\(url,/.test(recordBody)) problems.push("SetVideo.swift: a recording no longer goes through the trim screen (case .recorded → trim)");
+const pickBody = (plugin.match(/loadFileRepresentation\(([\s\S]*?)\n        \}\n/) || [])[1] || "";
+if (!/self\.trim\(own,/.test(pickBody)) problems.push("SetVideo.swift: a picked video no longer goes through the trim screen (loadFileRepresentation → trim)");
+if (/SetVideoStore\.app\(\)\.take\(|\.store\(url, as: key/.test(plugin)) problems.push("SetVideo.swift: keeps an original as it is; it must be trimmed and processed (SetVideoExport)");
+const trimBody = (plugin.match(/private func trim\(([\s\S]*?)\n    \}\n/) || [])[1] || "";
+if (!/SetVideoTrimController\(/.test(trimBody) || !/SetVideoExport\.run\(/.test(trimBody)) {
+    problems.push("SetVideo.swift: trim() must show SetVideoTrimController and keep only SetVideoExport's file");
+}
+const trimScreen = codeOf("SetVideoTrim.swift");
+if (!/SetFinder\.handles\(/.test(trimScreen) || !/SetFinderSampler\.run\(/.test(trimScreen)) problems.push("SetVideoTrim.swift: the handles don't start from SetFinder");
+if (!/guard !finished, selection\.canSave/.test(trimScreen)) problems.push("SetVideoTrim.swift: Save doesn't check TrimSelection.canSave (over 2:00 could be saved)");
+if (!/maxRecordedDuration = CMTime\(seconds: SetVideoCameraLimits\.maxRecordingSeconds/.test(codeOf("SetVideoCamera.swift"))) {
+    problems.push("SetVideoCamera.swift: the longest recording isn't SetVideoCameraLimits.maxRecordingSeconds");
+}
+
 if (!codeOf("Logic/SetVideoExportLogic.swift").includes("enum SetVideoExportPlan")) {
     problems.push("Logic/SetVideoExportLogic.swift: no SetVideoExportPlan (it must stay in Logic/ for swift test)");
 }

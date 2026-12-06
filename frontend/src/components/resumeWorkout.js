@@ -37,6 +37,13 @@ export function inLiveWorkout() {
     return location.hash.startsWith("#/live");
 }
 
+/* The Lock Screen card (or its Log set) tapped: the workout in progress
+   on that exercise, unless it's showing already. Resolves whether it opened. */
+export function openLiveExercise(exerciseId) {
+    if (liveWorkout() === null || location.hash === `#/live?exercise=${exerciseId}`) return Promise.resolve(false);
+    return resumeLiveWorkout({ exerciseId });
+}
+
 /* From outside the workout (the rest-over pop-up, the phone's notification):
    back into it by the rule. Already in it, or none in progress: nothing
    (you stay on the exercise you moved to). Resolves whether it opened. */

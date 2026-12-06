@@ -91,6 +91,21 @@
 	<string>Tsu2Track saves a set's video to your Photos only when you choose Save Video.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Tsu2Track opens your photos only when you choose a profile photo.</string>
+	<!-- The Lock Screen card for the workout in progress (LiveWorkout.swift),
+	     and its link back in: tsu2track://live?exercise=55 (SceneDelegate). -->
+	<key>NSSupportsLiveActivities</key>
+	<true/>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>com.tsu2track.app</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>tsu2track</string>
+			</array>
+		</dict>
+	</array>
 	<key>NSHealthShareUsageDescription</key>
 	<string>Tsu2Track reads your step count to show your steps, goal and streaks. Steps stay on your phone.</string>
 	<key>NSHealthUpdateUsageDescription</key>

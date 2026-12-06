@@ -1,5 +1,6 @@
 import { state, findWorkout } from "../state.js";
 import { getStartedWorkoutId } from "../session.js";
+import { syncLiveCard } from "../utils/liveActivity.js";
 
 /* "A workout is open" signals (they replaced the old Resume bar):
    - a glowing dot on the Home tab, on every page while a workout is open,
@@ -26,9 +27,11 @@ export function liveWorkout() {
 }
 
 export function updateLiveIndicator() {
+    const live = liveWorkout();
+    // The Lock Screen card goes once no workout is in progress.
+    syncLiveCard(live);
     const homeTab = document.querySelector('#bottom-nav [data-tab="home"]');
     if (!homeTab) return;
-    const live = liveWorkout();
     homeTab.classList.toggle("live", live !== null);
     homeTab.setAttribute("aria-label", live ? `Home, ${live.name} in progress` : "Home");
 }

@@ -452,5 +452,6 @@ class AppViewController: CAPBridgeViewController {
         bridge?.registerPluginInstance(WorkoutFocusPlugin())
         bridge?.registerPluginInstance(RemindersPlugin())
         bridge?.registerPluginInstance(SetVideoPlugin())
+        bridge?.registerPluginInstance(LiveWorkoutPlugin())
     }
 }

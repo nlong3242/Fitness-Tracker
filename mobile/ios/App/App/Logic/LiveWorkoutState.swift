@@ -1,0 +1,152 @@
+import Foundation
+
+/* What the Lock Screen card for the workout in progress shows (Live
+   Activity: LiveWorkout.swift starts and updates it, the LiveWorkout
+   extension draws it, design B2 in "Live Activity Plan.md"). The web app
+   sends it whole each time something changes (frontend/src/utils/
+   liveActivity.js); from(_:) reads that.
+
+   Foundation only, so `swift test` checks it on a Mac; the app and the
+   extension both compile it. */
+public struct LiveWorkoutState: Codable, Hashable {
+    public var workoutName: String
+    public var exerciseId: Int
+    public var exerciseName: String
+    public var exerciseNumber: Int          // 1-based, of exerciseCount
+    public var exerciseCount: Int
+    public var exercisesDone: [Bool]        // per exercise: every set logged
+    public var setLabel: String?            // the set up next, "2" or "L2"; nil: all logged
+    public var setsDone: Int                // logged (on that side, one-sided)
+    public var setCount: Int
+    public var target: String?              // last time's numbers, "82.5 kg × 5"
+    public var restStartedAt: Date?
+    public var restEndsAt: Date?
+
+    public init(workoutName: String, exerciseId: Int, exerciseName: String, exerciseNumber: Int,
+                exerciseCount: Int, exercisesDone: [Bool], setLabel: String?, setsDone: Int,
+                setCount: Int, target: String?, restStartedAt: Date?, restEndsAt: Date?) {
+        self.workoutName = workoutName
+        self.exerciseId = exerciseId
+        self.exerciseName = exerciseName
+        self.exerciseNumber = exerciseNumber
+        self.exerciseCount = exerciseCount
+        self.exercisesDone = exercisesDone
+        self.setLabel = setLabel
+        self.setsDone = setsDone
+        self.setCount = setCount
+        self.target = target
+        self.restStartedAt = restStartedAt
+        self.restEndsAt = restEndsAt
+    }
+
+    /* From the web app's call (numbers arrive as any number type, times as
+       ms since 1970). nil without a name, an exercise or a sensible count. */
+    public static func from(_ d: [String: Any]) -> LiveWorkoutState? {
+        func int(_ k: String) -> Int? { (d[k] as? NSNumber)?.intValue }
+        func text(_ k: String) -> String? {
+            guard let s = d[k] as? String else { return nil }
+            let t = s.trimmingCharacters(in: .whitespacesAndNewlines)
+            return t.isEmpty ? nil : t
+        }
+        func date(_ k: String) -> Date? {
+            guard let ms = (d[k] as? NSNumber)?.doubleValue, ms > 0 else { return nil }
+            return Date(timeIntervalSince1970: ms / 1000)
+        }
+        guard let name = text("workoutName"), let exerciseId = int("exerciseId"),
+              let exerciseName = text("exerciseName"),
+              let count = int("exerciseCount"), count > 0,
+              let number = int("exerciseNumber"), number >= 1, number <= count else { return nil }
+        let done = (d["exercisesDone"] as? [Any] ?? []).map { ($0 as? NSNumber)?.boolValue ?? false }
+        var rest: (Date?, Date?) = (date("restStartedAt"), date("restEndsAt"))
+        if let s = rest.0, let e = rest.1, e <= s { rest = (nil, nil) }
+        if rest.1 == nil { rest.0 = nil }
+        let setCount = max(0, int("setCount") ?? 0)
+        return LiveWorkoutState(
+            workoutName: name, exerciseId: exerciseId, exerciseName: exerciseName,
+            exerciseNumber: number, exerciseCount: count,
+            exercisesDone: Array((done + Array(repeating: false, count: max(0, count - done.count))).prefix(count)),
+            setLabel: text("setLabel"), setsDone: min(max(0, int("setsDone") ?? 0), setCount),
+            setCount: setCount, target: text("target"),
+            restStartedAt: rest.0 ?? rest.1.map { $0.addingTimeInterval(-60) }, restEndsAt: rest.1)
+    }
+
+    // MARK: - What the card says
+
+    // Resting while the rest's end is still ahead.
+    public func resting(at now: Date) -> Bool {
+        guard let end = restEndsAt else { return false }
+        return end > now
+    }
+
+    // Top right: "Resting · Exercise 1 of 4" or "Exercise 1 of 4".
+    public func head(at now: Date) -> String {
+        let place = "Exercise \(exerciseNumber) of \(exerciseCount)"
+        return resting(at: now) ? "Resting · \(place)" : place
+    }
+
+    // Under the name: "Set 2 of 3 next" resting, "Set 2 of 3" ready,
+    // "All 3 sets logged" once none is left.
+    public func setLine(at now: Date) -> String {
+        guard let label = setLabel else {
+            return setCount == 1 ? "The set is logged" : "All \(setCount) sets logged"
+        }
+        let line = "Set \(label) of \(setCount)"
+        return resting(at: now) ? "\(line) next" : line
+    }
+
+    // After it: the target, "target 82.5 kg × 5" when ready, bare resting.
+    public func targetLine(at now: Date) -> String? {
+        guard let target = target, setLabel != nil else { return nil }
+        return resting(at: now) ? target : "target \(target)"
+    }
+
+    // The button: "Log set 2 ›", or "Open workout ›" once all are logged.
+    public var logButton: String {
+        guard let label = setLabel else { return "Open workout ›" }
+        return "Log set \(label) ›"
+    }
+
+    // The Dynamic Island's chip: "2/3", "L2/3"; "3/3" once all are logged.
+    public var setChip: String {
+        return "\(setLabel ?? String(setCount))/\(setCount)"
+    }
+
+    public enum Mark: Equatable { case done, now, todo }
+
+    // A square per set (at most 8): logged, the one up next, still to go.
+    public var pips: [Mark] {
+        let shown = min(setCount, 8)
+        return (0..<shown).map { i in
+            if i < setsDone { return .done }
+            return i == setsDone && setLabel != nil ? .now : .todo
+        }
+    }
+
+    // The strip on top, a segment per exercise (at most 12): this one "now".
+    public var segments: [Mark] {
+        let shown = min(exerciseCount, 12)
+        return (0..<shown).map { i in
+            if i == exerciseNumber - 1 { return .now }
+            return i < exercisesDone.count && exercisesDone[i] ? .done : .todo
+        }
+    }
+
+    // Where Log set (and a tap on the card) goes: the app, on this exercise.
+    public var link: URL {
+        return URL(string: "\(LiveWorkoutLink.scheme)://live?exercise=\(exerciseId)")!
+    }
+}
+
+// The card's link back into the app: tsu2track://live?exercise=55.
+public enum LiveWorkoutLink {
+    public static let scheme = "tsu2track"
+
+    // The exercise in one of these links, or nil for any other URL.
+    public static func exerciseId(from url: URL) -> Int? {
+        guard url.scheme?.lowercased() == scheme, url.host == "live",
+              let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems,
+              let value = items.first(where: { $0.name == "exercise" })?.value,
+              let id = Int(value), id > 0 else { return nil }
+        return id
+    }
+}

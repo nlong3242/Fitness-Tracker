@@ -1,0 +1,163 @@
+import XCTest
+@testable import NativeLogic
+
+/* The Lock Screen card's data and wording (App/App/Logic/
+   LiveWorkoutState.swift): what the web app sends, read; and what the
+   card says resting, ready and with every set logged. */
+final class LiveWorkoutStateTests: XCTestCase {
+    private let now = Date(timeIntervalSince1970: 1_800_000_000)
+    private var ms: Double { now.timeIntervalSince1970 * 1000 }
+
+    // As the web app sends it: Push Day, Bench (1 of 4), set 2 of 3 next.
+    private func sent(_ changes: [String: Any] = [:]) -> [String: Any] {
+        var d: [String: Any] = [
+            "workoutName": "Push Day", "exerciseId": 55, "exerciseName": "Barbell Bench Press",
+            "exerciseNumber": 1, "exerciseCount": 4, "exercisesDone": [false, false, true, false],
+            "setLabel": "2", "setsDone": 1, "setCount": 3, "target": "82.5 kg × 5"
+        ]
+        for (k, v) in changes { d[k] = v }
+        return d
+    }
+
+    private func state(_ changes: [String: Any] = [:]) throws -> LiveWorkoutState {
+        return try XCTUnwrap(LiveWorkoutState.from(sent(changes)))
+    }
+
+    private func resting() throws -> LiveWorkoutState {
+        return try state(["restStartedAt": ms - 17_000, "restEndsAt": ms + 163_000])
+    }
+
+    // MARK: - Reading what's sent
+
+    func testReadsWhatTheWebAppSends() throws {
+        let s = try resting()
+        XCTAssertEqual(s.workoutName, "Push Day")
+        XCTAssertEqual(s.exerciseId, 55)
+        XCTAssertEqual(s.exerciseNumber, 1)
+        XCTAssertEqual(s.exerciseCount, 4)
+        XCTAssertEqual(s.setLabel, "2")
+        XCTAssertEqual(s.setsDone, 1)
+        XCTAssertEqual(s.restEndsAt, now.addingTimeInterval(163))
+        XCTAssertEqual(s.restStartedAt, now.addingTimeInterval(-17))
+    }
+
+    func testNumbersOfAnyKindAreRead() throws {
+        let s = try state(["exerciseId": NSNumber(value: 55.0), "setCount": NSNumber(value: Int64(3))])
+        XCTAssertEqual(s.exerciseId, 55)
+        XCTAssertEqual(s.setCount, 3)
+    }
+
+    func testNothingUsableIsRefused() {
+        XCTAssertNil(LiveWorkoutState.from([:]))
+        for key in ["workoutName", "exerciseId", "exerciseName", "exerciseCount", "exerciseNumber"] {
+            var d = sent()
+            d.removeValue(forKey: key)
+            XCTAssertNil(LiveWorkoutState.from(d), "without \(key)")
+        }
+        XCTAssertNil(LiveWorkoutState.from(sent(["workoutName": "   "])), "a blank name")
+        XCTAssertNil(LiveWorkoutState.from(sent(["exerciseNumber": 5])), "exercise 5 of 4")
+        XCTAssertNil(LiveWorkoutState.from(sent(["exerciseNumber": 0])), "exercise 0")
+    }
+
+    func testOddValuesAreKeptSensible() throws {
+        let s = try state(["setsDone": 9, "target": "  ", "setLabel": "", "exercisesDone": [true]])
+        XCTAssertEqual(s.setsDone, 3, "no more done than there are sets")
+        XCTAssertNil(s.target, "a blank target is none")
+        XCTAssertNil(s.setLabel, "a blank label: all logged")
+        XCTAssertEqual(s.exercisesDone, [true, false, false, false], "one per exercise")
+    }
+
+    func testARestThatEndsBeforeItStartsIsNone() throws {
+        let s = try state(["restStartedAt": ms, "restEndsAt": ms - 1000])
+        XCTAssertNil(s.restEndsAt)
+        XCTAssertNil(s.restStartedAt)
+    }
+
+    func testCodableForTheCard() throws {
+        // iOS sends the state to the card as JSON: it must come back the same.
+        let s = try resting()
+        let back = try JSONDecoder().decode(LiveWorkoutState.self, from: JSONEncoder().encode(s))
+        XCTAssertEqual(back, s)
+    }
+
+    // MARK: - Resting
+
+    func testRestingSays() throws {
+        let s = try resting()
+        XCTAssertTrue(s.resting(at: now))
+        XCTAssertEqual(s.head(at: now), "Resting · Exercise 1 of 4")
+        XCTAssertEqual(s.setLine(at: now), "Set 2 of 3 next")
+        XCTAssertEqual(s.targetLine(at: now), "82.5 kg × 5")
+    }
+
+    func testOnceTheRestIsOverItsReady() throws {
+        let s = try resting()
+        let later = now.addingTimeInterval(200)
+        XCTAssertFalse(s.resting(at: later))
+        XCTAssertEqual(s.head(at: later), "Exercise 1 of 4")
+    }
+
+    // MARK: - Ready
+
+    func testReadySays() throws {
+        let s = try state()
+        XCTAssertFalse(s.resting(at: now))
+        XCTAssertEqual(s.head(at: now), "Exercise 1 of 4")
+        XCTAssertEqual(s.setLine(at: now), "Set 2 of 3")
+        XCTAssertEqual(s.targetLine(at: now), "target 82.5 kg × 5")
+        XCTAssertEqual(s.logButton, "Log set 2 ›")
+        XCTAssertEqual(s.setChip, "2/3")
+    }
+
+    func testOneSidedSetsAreNamedAsOnTheRows() throws {
+        let s = try state(["setLabel": "L2"])
+        XCTAssertEqual(s.setLine(at: now), "Set L2 of 3")
+        XCTAssertEqual(s.logButton, "Log set L2 ›")
+        XCTAssertEqual(s.setChip, "L2/3")
+    }
+
+    func testNoTargetWithoutLastTime() throws {
+        let s = try state(["target": NSNull()])
+        XCTAssertNil(s.targetLine(at: now))
+    }
+
+    func testEverySetLogged() throws {
+        let s = try state(["setLabel": NSNull(), "setsDone": 3])
+        XCTAssertEqual(s.setLine(at: now), "All 3 sets logged")
+        XCTAssertNil(s.targetLine(at: now), "nothing left to aim at")
+        XCTAssertEqual(s.logButton, "Open workout ›")
+        XCTAssertEqual(s.setChip, "3/3")
+        XCTAssertEqual(s.pips, [.done, .done, .done])
+        let one = try state(["setLabel": NSNull(), "setsDone": 1, "setCount": 1])
+        XCTAssertEqual(one.setLine(at: now), "The set is logged")
+    }
+
+    // MARK: - Squares and strip
+
+    func testASquarePerSet() throws {
+        XCTAssertEqual(try state().pips, [.done, .now, .todo])
+        XCTAssertEqual(try state(["setCount": 20, "setsDone": 0, "setLabel": "1"]).pips.count, 8, "at most 8")
+        XCTAssertEqual(try state(["setCount": 0, "setsDone": 0]).pips, [])
+    }
+
+    func testASegmentPerExercise() throws {
+        XCTAssertEqual(try state().segments, [.now, .todo, .done, .todo])
+        XCTAssertEqual(try state(["exerciseNumber": 3]).segments, [.todo, .todo, .now, .todo],
+                       "the one showing is 'now' even when done")
+    }
+
+    // MARK: - The link back into the app
+
+    func testTheLinkOpensThisExercise() throws {
+        let s = try state()
+        XCTAssertEqual(s.link.absoluteString, "tsu2track://live?exercise=55")
+        XCTAssertEqual(LiveWorkoutLink.exerciseId(from: s.link), 55)
+    }
+
+    func testOtherLinksAreNotOurs() {
+        for text in ["https://example.com/live?exercise=5", "tsu2track://home?exercise=5",
+                     "tsu2track://live", "tsu2track://live?exercise=abc", "tsu2track://live?exercise=-3"] {
+            XCTAssertNil(LiveWorkoutLink.exerciseId(from: URL(string: text)!), text)
+        }
+    }
+}

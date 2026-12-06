@@ -11,6 +11,7 @@ import { warmHome } from "./home/warm.js";
 import { setRoute } from "../router.js";
 import { stopRest } from "../components/restTimer.js";
 import { clearSetTimer } from "../components/setTimer.js";
+import { endLiveCard } from "../utils/liveActivity.js";
 
 /* Finishing the live workout (Finish on its review): waits for the sets
    still saving, asks about today's exercise changes, then finishes the
@@ -107,5 +108,6 @@ export function endLocalWorkout() {
     clearDrafts();
     stopRest();
     clearSetTimer();
+    endLiveCard();
     setNavVisible(true);
 }

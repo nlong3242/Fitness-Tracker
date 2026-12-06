@@ -16,6 +16,8 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
 
         // Opened from a Home Screen quick action.
         if let item = connectionOptions.shortcutItem { _ = handleShortcut(item) }
+        // Opened from the workout's Lock Screen card (LiveWorkout.swift).
+        for context in connectionOptions.urlContexts { LiveWorkoutPlugin.opened(context.url) }
     }
 
     func windowScene(_ windowScene: UIWindowScene, performActionFor shortcutItem: UIApplicationShortcutItem,
@@ -34,6 +36,8 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     }
 
     func scene(_ scene: UIScene, openURLContexts URLContexts: Set<UIOpenURLContext>) {
+        // The workout's Lock Screen card, tapped while the app was running.
+        for context in URLContexts { LiveWorkoutPlugin.opened(context.url) }
         SceneDelegateProxy.shared.scene(scene, openURLContexts: URLContexts)
     }
 

@@ -1,0 +1,117 @@
+import Foundation
+import ActivityKit
+import Capacitor
+
+/* The Lock Screen card (Live Activity) for the workout in progress.
+   frontend/src/utils/liveActivity.js calls it as the "LiveWorkout" plugin;
+   the LiveWorkout extension draws the card ("Live Activity Plan.md").
+
+   - show { workoutId, ...LiveWorkoutState } → { shown }: the card for that
+     workout, started if there's none (another workout's goes), updated if
+     there is. false: before iOS 16.2, Live Activities turned off in
+     Settings, or what was sent can't be shown.
+   - end: every card of the app goes, at once.
+   - "open" event { exerciseId }: the card (or its Log set) was tapped and
+     opened the app (tsu2track://live?exercise=55, from SceneDelegate),
+     kept until the page listens, as after a cold start. */
+@objc(LiveWorkoutPlugin)
+public class LiveWorkoutPlugin: CAPPlugin, CAPBridgedPlugin {
+    public let identifier = "LiveWorkoutPlugin"
+    public let jsName = "LiveWorkout"
+    public let pluginMethods: [CAPPluginMethod] = [
+        CAPPluginMethod(name: "show", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "end", returnType: CAPPluginReturnPromise)
+    ]
+
+    // The instance the bridge made, for links arriving from SceneDelegate.
+    private static weak var shared: LiveWorkoutPlugin?
+    // A link that arrived before the plugin was made.
+    private static var pendingExerciseId: Int?
+
+    override public func load() {
+        LiveWorkoutPlugin.shared = self
+        if let id = LiveWorkoutPlugin.pendingExerciseId {
+            LiveWorkoutPlugin.pendingExerciseId = nil
+            tellOpened(id)
+        }
+    }
+
+    /* SceneDelegate: a URL opened the app. True if it was the card's. */
+    @discardableResult
+    static func opened(_ url: URL) -> Bool {
+        guard let id = LiveWorkoutLink.exerciseId(from: url) else { return false }
+        if let plugin = shared {
+            plugin.tellOpened(id)
+        } else {
+            pendingExerciseId = id
+        }
+        return true
+    }
+
+    private func tellOpened(_ id: Int) {
+        notifyListeners("open", data: ["exerciseId": id], retainUntilConsumed: true)
+    }
+
+    @objc func show(_ call: CAPPluginCall) {
+        guard let workoutId = (call.options["workoutId"] as? NSNumber)?.intValue,
+              let state = LiveWorkoutState.from(call.options as? [String: Any] ?? [:]) else {
+            call.resolve(["shown": false])
+            return
+        }
+        guard #available(iOS 16.2, *) else {
+            call.resolve(["shown": false])
+            return
+        }
+        Task {
+            let shown = await LiveWorkoutCard.show(workoutId: workoutId, state: state)
+            call.resolve(["shown": shown])
+        }
+    }
+
+    @objc func end(_ call: CAPPluginCall) {
+        guard #available(iOS 16.2, *) else {
+            call.resolve()
+            return
+        }
+        Task {
+            await LiveWorkoutCard.endAll()
+            call.resolve()
+        }
+    }
+}
+
+@available(iOS 16.2, *)
+private enum LiveWorkoutCard {
+    static func show(workoutId: Int, state: LiveWorkoutState) async -> Bool {
+        guard ActivityAuthorizationInfo().areActivitiesEnabled else { return false }
+        // Stale when the rest ends: iOS draws the card again then, as Log set.
+        let content = ActivityContent(state: state, staleDate: state.restEndsAt)
+        var current: Activity<LiveWorkoutAttributes>?
+        for activity in Activity<LiveWorkoutAttributes>.activities {
+            let alive = activity.activityState == .active || activity.activityState == .stale
+            if alive && activity.attributes.workoutId == workoutId && current == nil {
+                current = activity
+            } else {
+                // Another workout's, an extra one, or one already over.
+                await activity.end(nil, dismissalPolicy: .immediate)
+            }
+        }
+        if let activity = current {
+            await activity.update(content)
+            return true
+        }
+        do {
+            _ = try Activity.request(attributes: LiveWorkoutAttributes(workoutId: workoutId),
+                                     content: content, pushType: nil)
+            return true
+        } catch {
+            return false
+        }
+    }
+
+    static func endAll() async {
+        for activity in Activity<LiveWorkoutAttributes>.activities {
+            await activity.end(nil, dismissalPolicy: .immediate)
+        }
+    }
+}

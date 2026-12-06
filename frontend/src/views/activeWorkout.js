@@ -26,6 +26,7 @@ import { mountRestTimer, closeRestPanel } from "../components/restTimer.js";
 import { resumeSetTimer } from "../components/setTimer.js";
 import { mountWorkoutStopwatch } from "../components/workoutStopwatch.js";
 import { BACK_GLYPH, backLinkHtml } from "../components/backLink.js";
+import { showLiveCard, liveCardFromPage } from "../utils/liveActivity.js";
 
 /* One exercise visible at a time. The full set of .exercise-card divs is
    built upfront and inserted into #exercise-cards; only the one with the
@@ -417,6 +418,8 @@ export async function startWorkout(workoutId, options) {
             if (count.textContent !== text) count.textContent = text;
             pill.classList.toggle("done", i !== currentIndex && rows > 0 && logged === rows);
         }
+        // The Lock Screen card follows the exercise showing and its sets.
+        showLiveCard(liveCardFromPage(workout, currentIndex, cards));
     }
     new MutationObserver(updatePills).observe(cards, {
         subtree: true, childList: true, attributes: true, attributeFilter: ["class"]

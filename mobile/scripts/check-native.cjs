@@ -164,6 +164,55 @@ for (const [name, call] of [["SetVideoCamera.swift", "camera"], ["SetVideo.swift
     }
 }
 
+// ---- 6. The Lock Screen card (Live Activity) ----
+// The LiveWorkout extension draws it (ios/App/LiveWorkout), the app starts
+// it (LiveWorkout.swift); both compile the state and attributes it shares.
+
+const extDir = path.join(mobile, "ios", "App", "LiveWorkout");
+// A target's phase of one kind ("Sources", "Resources"), as its text.
+function targetPhase(target, kind) {
+    const block = (pbxproj.match(new RegExp(`/\\* ${target} \\*/ = \\{\\s*isa = PBXNativeTarget;([\\s\\S]*?)\\n\\t\\t\\};`)) || [])[1];
+    if (!block) return null;
+    const id = (block.match(new RegExp(`(\\w{24}) /\\* ${kind} \\*/`)) || [])[1];
+    if (!id) return null;
+    return (pbxproj.match(new RegExp(`${id} /\\* ${kind} \\*/ = \\{([\\s\\S]*?)\\n\\t\\t\\};`)) || [])[1] || null;
+}
+const extSources = targetPhase("LiveWorkout", "Sources");
+const appSources = targetPhase("App", "Sources");
+if (!extSources || !appSources) {
+    problems.push("App.xcodeproj: no LiveWorkout (or App) target with a Sources phase");
+} else {
+    for (const file of walk(extDir, n => n.endsWith(".swift"), [])) {
+        const name = path.basename(file);
+        const ref = new RegExp(`/\\* ${escape(name)} \\*/ = \\{isa = PBXFileReference;[^}]*path = "?${escape(name)}"?;`);
+        if (!ref.test(pbxproj)) problems.push(`LiveWorkout/${name}: not in App.xcodeproj`);
+        if (!extSources.includes(`/* ${name} in Sources */`)) problems.push(`LiveWorkout/${name}: not compiled into the LiveWorkout extension`);
+    }
+    for (const name of ["LiveWorkoutState.swift", "LiveWorkoutAttributes.swift"]) {
+        if (!extSources.includes(`/* ${name} in Sources */`)) problems.push(`${name}: not compiled into the LiveWorkout extension (it draws the card from it)`);
+        if (!appSources.includes(`/* ${name} in Sources */`)) problems.push(`${name}: not compiled into the app`);
+    }
+}
+if (!pbxproj.includes("/* LiveWorkout.appex in Embed Foundation Extensions */,")) problems.push("App.xcodeproj: the LiveWorkout extension isn't embedded in the app");
+if (!(targetPhase("LiveWorkout", "Resources") || "").includes("/* Jersey10-Regular.ttf in Resources */")) {
+    problems.push("App.xcodeproj: the LiveWorkout extension has no Jersey10-Regular.ttf (the card would be in the system font)");
+}
+if (!/com\.apple\.widgetkit-extension/.test(fs.readFileSync(path.join(extDir, "Info.plist"), "utf8"))) {
+    problems.push("LiveWorkout/Info.plist: not a WidgetKit extension");
+}
+const scheme = (codeOf("Logic/LiveWorkoutState.swift").match(/static let scheme = "(\w+)"/) || [])[1];
+for (const file of ["Info.plist", "Info-Debug.plist"]) {
+    const text = fs.readFileSync(path.join(appDir, file), "utf8");
+    if (!/<key>NSSupportsLiveActivities<\/key>\s*<true\/>/.test(text)) problems.push(`${file}: NSSupportsLiveActivities isn't on (iOS refuses the card)`);
+    if (!scheme || !new RegExp(`<key>CFBundleURLSchemes</key>\\s*<array>[\\s\\S]*?<string>${scheme}</string>`).test(text)) {
+        problems.push(`${file}: no URL scheme "${scheme}" (the card's Log set wouldn't open the app)`);
+    }
+}
+const scene = codeOf("SceneDelegate.swift");
+if ((scene.match(/LiveWorkoutPlugin\.opened\(/g) || []).length < 2) {
+    problems.push("SceneDelegate.swift: the card's link must go to LiveWorkoutPlugin.opened both at launch (connectionOptions.urlContexts) and while running (openURLContexts)");
+}
+
 if (problems.length) {
     console.error(`Native wiring: ${problems.length} problem(s)`);
     for (const p of problems) console.error(" - " + p);

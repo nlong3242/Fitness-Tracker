@@ -1,0 +1,232 @@
+import WidgetKit
+import SwiftUI
+import ActivityKit
+import CoreText
+
+/* The Lock Screen card and Dynamic Island for the workout in progress
+   (design B2 in "Live Activity Plan.md"; the app starts and updates it:
+   App/LiveWorkout.swift). What it says comes from LiveWorkoutState
+   (App/Logic/LiveWorkoutState.swift, compiled in here too).
+
+   Resting, the bar and the time count down by themselves (iOS runs them
+   from the rest's end time). Tapping the card or Log set opens the app on
+   the exercise (tsu2track://live?exercise=55). */
+@main
+struct LiveWorkoutBundle: WidgetBundle {
+    var body: some Widget {
+        LiveWorkoutWidget()
+    }
+}
+
+struct LiveWorkoutWidget: Widget {
+    var body: some WidgetConfiguration {
+        ActivityConfiguration(for: LiveWorkoutAttributes.self) { context in
+            LockScreenCard(state: context.state)
+                .activityBackgroundTint(Look.surface)
+                .activitySystemActionForegroundColor(Look.text)
+                .widgetURL(context.state.link)
+        } dynamicIsland: { context in
+            let s = context.state
+            return DynamicIsland {
+                DynamicIslandExpandedRegion(.leading) {
+                    Text(s.workoutName).font(Look.pixel(15)).foregroundColor(Look.sage).lineLimit(1)
+                }
+                DynamicIslandExpandedRegion(.trailing) {
+                    Text(s.head(at: Date())).font(Look.pixel(15)).foregroundColor(Look.islandMuted).lineLimit(1)
+                }
+                DynamicIslandExpandedRegion(.bottom) {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(s.exerciseName).font(Look.pixel(22)).foregroundColor(.white)
+                            .lineLimit(1).minimumScaleFactor(0.7)
+                        SetLine(state: s, dark: true)
+                        Footer(state: s, dark: true)
+                    }
+                }
+            } compactLeading: {
+                SetChip(text: s.setChip, ready: !s.resting(at: Date()))
+            } compactTrailing: {
+                if let start = s.restStartedAt, let end = s.restEndsAt, end > Date() {
+                    Text(timerInterval: start...end, countsDown: true)
+                        .font(Look.pixel(17)).foregroundColor(Look.sage)
+                        .monospacedDigit().frame(width: 44)
+                } else {
+                    Text(shortName(s.exerciseName)).font(Look.pixel(17)).foregroundColor(.white).lineLimit(1)
+                        .frame(maxWidth: 64)
+                }
+            } minimal: {
+                SetChip(text: s.setChip, ready: !s.resting(at: Date()))
+            }
+            .widgetURL(s.link)
+            .keylineTint(Look.sage)
+        }
+    }
+
+    // "Barbell Bench Press" → "Bench": the last long word, as the pill fits.
+    private func shortName(_ name: String) -> String {
+        let words = name.split(separator: " ").map(String.init)
+        return words.first(where: { $0.count >= 4 && !["Barbell", "Dumbbell", "Cable", "Machine"].contains($0) })
+            ?? words.first ?? name
+    }
+}
+
+// MARK: - The Lock Screen card
+
+private struct LockScreenCard: View {
+    let state: LiveWorkoutState
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Strip(marks: state.segments)
+            HStack {
+                Text(state.workoutName).foregroundColor(Look.sageText).lineLimit(1)
+                Spacer(minLength: 8)
+                Text(state.head(at: Date())).foregroundColor(Look.muted).lineLimit(1)
+            }
+            .font(Look.pixel(15))
+            Text(state.exerciseName)
+                .font(Look.pixel(28)).foregroundColor(Look.text)
+                .lineLimit(1).minimumScaleFactor(0.6)
+            SetLine(state: state, dark: false)
+            DashedLine().stroke(Look.frameSoft, style: StrokeStyle(lineWidth: 2, dash: [5, 4]))
+                .frame(height: 2).padding(.vertical, 2)
+            Footer(state: state, dark: false)
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 12)
+    }
+}
+
+// A segment per exercise: done sage, this one pink, the rest tan.
+private struct Strip: View {
+    let marks: [LiveWorkoutState.Mark]
+
+    var body: some View {
+        HStack(spacing: 3) {
+            ForEach(Array(marks.enumerated()), id: \.offset) { _, mark in
+                RoundedRectangle(cornerRadius: 3)
+                    .fill(mark == .now ? Look.pink : mark == .done ? Look.sage : Look.sunk)
+                    .frame(height: 6)
+            }
+        }
+    }
+}
+
+// Squares per set, then "Set 2 of 3" and the target.
+private struct SetLine: View {
+    let state: LiveWorkoutState
+    let dark: Bool
+
+    var body: some View {
+        HStack(spacing: 5) {
+            ForEach(Array(state.pips.enumerated()), id: \.offset) { _, mark in
+                RoundedRectangle(cornerRadius: 3)
+                    .fill(mark == .done ? Look.sage : dark ? Color.white.opacity(0.12) : Look.sunk)
+                    .overlay(RoundedRectangle(cornerRadius: 3)
+                        .stroke(mark == .now ? Look.sageText : mark == .done ? Look.sageDeep : dark ? Color.white.opacity(0.25) : Look.frameSoft,
+                                lineWidth: 2))
+                    .frame(width: 13, height: 13)
+            }
+            Text(state.setLine(at: Date())).foregroundColor(dark ? Look.sage : Look.sageText)
+            if let target = state.targetLine(at: Date()) {
+                Text("·").foregroundColor(dark ? Look.islandMuted : Look.frameSoft)
+                Text(target).foregroundColor(dark ? Look.islandMuted : Look.muted)
+            }
+        }
+        .font(Look.pixel(17))
+        .lineLimit(1)
+        .minimumScaleFactor(0.7)
+    }
+}
+
+/* Resting: the time and a bar draining with it. Ready: Log set, which
+   opens the app on this exercise. */
+private struct Footer: View {
+    let state: LiveWorkoutState
+    let dark: Bool
+
+    var body: some View {
+        if let start = state.restStartedAt, let end = state.restEndsAt, end > Date() {
+            HStack(spacing: 10) {
+                Text(timerInterval: start...end, countsDown: true)
+                    .font(Look.pixel(24)).foregroundColor(dark ? Look.sage : Look.sageText)
+                    .monospacedDigit()
+                    .frame(width: 64, alignment: .leading)
+                ProgressView(timerInterval: start...end, countsDown: true, label: { EmptyView() },
+                             currentValueLabel: { EmptyView() })
+                    .progressViewStyle(.linear)
+                    .tint(Look.sage)
+            }
+            .padding(.horizontal, 12)
+            .frame(height: 38)
+            .background(RoundedRectangle(cornerRadius: 10).fill(dark ? Color.white.opacity(0.1) : Look.sunk))
+        } else {
+            Link(destination: state.link) {
+                Text(state.logButton)
+                    .font(Look.pixel(20))
+                    .foregroundColor(.white)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 38)
+                    .background(RoundedRectangle(cornerRadius: 10).fill(dark ? Look.sageDeep : Look.sage))
+            }
+        }
+    }
+}
+
+private struct SetChip: View {
+    let text: String
+    let ready: Bool
+
+    var body: some View {
+        Text(text)
+            .font(Look.pixel(15))
+            .foregroundColor(.white)
+            .padding(.horizontal, 6)
+            .frame(height: 22)
+            .background(RoundedRectangle(cornerRadius: 6).fill(ready ? Look.sageDeep : Color.white.opacity(0.18)))
+    }
+}
+
+private struct DashedLine: Shape {
+    func path(in rect: CGRect) -> Path {
+        var p = Path()
+        p.move(to: CGPoint(x: 0, y: rect.midY))
+        p.addLine(to: CGPoint(x: rect.width, y: rect.midY))
+        return p
+    }
+}
+
+// MARK: - The app's colours and pixel font (frontend/styles/base/variables.css)
+
+private enum Look {
+    /* Jersey 10, the font of the app's pages: Jersey10-Regular.ttf,
+       bundled in this extension too and registered once. If it couldn't
+       be, Font.custom falls back to the system font. */
+    private static let registered: Bool = {
+        guard let url = Bundle.main.url(forResource: "Jersey10-Regular", withExtension: "ttf") else { return false }
+        return CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
+    }()
+
+    static func pixel(_ size: CGFloat) -> Font {
+        _ = registered
+        return Font.custom("Jersey10-Regular", size: size)
+    }
+
+    static let surface = Color(hex: 0xFBF5EA)
+    static let sunk = Color(hex: 0xF1E4D2)
+    static let text = Color(hex: 0x3B2723)
+    static let muted = Color(hex: 0x8C6F64)
+    static let frameSoft = Color(hex: 0xCDAE9E)
+    static let sage = Color(hex: 0x8DB27A)
+    static let sageDeep = Color(hex: 0x79A065)
+    static let sageText = Color(hex: 0x3F6E38)
+    static let pink = Color(hex: 0xB8665A)
+    static let islandMuted = Color(white: 0.66)
+}
+
+private extension Color {
+    init(hex: UInt32) {
+        self.init(red: Double((hex >> 16) & 0xFF) / 255,
+                  green: Double((hex >> 8) & 0xFF) / 255,
+                  blue: Double(hex & 0xFF) / 255)
+    }
+}

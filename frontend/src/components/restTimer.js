@@ -33,6 +33,7 @@ import { liveWorkout } from "./liveWorkout.js";
 import { inLiveWorkout, returnToWorkout } from "./resumeWorkout.js";
 import { doneHaptic } from "../utils/haptics.js";
 import { KEYS, readText, writeText } from "../utils/storage.js";
+import { setLiveRest } from "../utils/liveActivity.js";
 
 const ENDS_AT_KEY = KEYS.restEndsAt;
 const TOTAL_KEY = KEYS.restTotal;
@@ -153,6 +154,7 @@ function startRest(seconds) {
     endsAt = Date.now() + totalMs;
     write(ENDS_AT_KEY, endsAt);
     write(TOTAL_KEY, totalMs);
+    setLiveRest(endsAt, totalMs);
     remindRestOver();
     hidePopup();
     startTicking();
@@ -166,6 +168,7 @@ function adjustRest(deltaSeconds) {
     totalMs = Math.max(1, totalMs + deltaSeconds * 1000);
     write(ENDS_AT_KEY, endsAt);
     write(TOTAL_KEY, totalMs);
+    setLiveRest(endsAt, totalMs);
     remindRestOver();
     tick();
 }
@@ -194,6 +197,7 @@ function clear() {
     totalMs = null;
     write(ENDS_AT_KEY, null);
     write(TOTAL_KEY, null);
+    setLiveRest(null);
     if (ticker !== null) {
         clearInterval(ticker);
         ticker = null;
@@ -233,6 +237,7 @@ export function initRestTimer() {
     if (saved !== null) {
         endsAt = saved;
         totalMs = readNumber(TOTAL_KEY) || Math.max(1, saved - Date.now());
+        setLiveRest(endsAt, totalMs);
         startTicking();
         tick();
     }

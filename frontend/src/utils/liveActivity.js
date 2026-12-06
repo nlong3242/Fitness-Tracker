@@ -1,0 +1,131 @@
+import { isNative, nativeCall } from "./native.js";
+import { setText } from "./format.js";
+
+/* The Lock Screen card for the workout in progress (iPhone app, iOS 16.2+:
+   mobile/ios/App/App/LiveWorkout.swift, design B2 in "Live Activity
+   Plan.md"). It shows the workout, the exercise showing on the live page,
+   the set up next with last time's numbers, and the rest counting down
+   (or Log set, which opens the app on that exercise).
+
+   The card is sent whole whenever any of that changes:
+   - the live page, as its exercise or sets change (showLiveCard);
+   - the rest timer, as a rest starts, moves or ends (setLiveRest), on any
+     page: the rest of the card stays as the live page last left it;
+   - the workout finished or discarded here: the card goes (endLiveCard);
+     and on every page change, with no workout in progress any more (it
+     ended itself, or on another device; syncLiveCard).
+   Nothing in a browser or a build without the plugin. */
+
+const PLUGIN = "LiveWorkout";
+const SEND_DELAY_MS = 150;
+
+let page = null;     // from the live page: everything but the rest
+let rest = null;     // { endsAt, totalMs } while resting
+let lastSent = null; // JSON of the last card sent, to skip repeats
+let timer = null;
+let shown = false;   // a card may be up (sent, or left from before a restart)
+
+/* The card's text from the live page: the exercise at `index` (none on
+   the review, where the card stays as it was) and its rows in `cards`. */
+export function liveCardFromPage(workout, index, cards) {
+    const exercise = workout.exercises[index];
+    const card = cards.children[index];
+    if (!exercise || !card) return null;
+    const rows = Array.from(card.querySelectorAll(".set-input-row"));
+    const next = rows.find(r => !r.classList.contains("saved")) || null;
+    // One-sided: counted on the side up next (L2 of 3), else on the left.
+    const side = next ? next.dataset.side : rows.length && rows[0].dataset.side ? "LEFT" : undefined;
+    const counted = side ? rows.filter(r => r.dataset.side === side) : rows;
+    const prev = next && next._prev ? next._prev() : null;
+    return {
+        workoutId: workout.id,
+        workoutName: workout.name,
+        exerciseId: exercise.id,
+        exerciseName: exercise.name,
+        exerciseNumber: index + 1,
+        exerciseCount: workout.exercises.length,
+        exercisesDone: Array.from(cards.children).map(c => {
+            const all = c.querySelectorAll(".set-input-row").length;
+            return all > 0 && c.querySelectorAll(".set-input-row.saved").length === all;
+        }),
+        setLabel: next ? next.querySelector(".set-input-num").textContent.trim() : null,
+        setsDone: counted.filter(r => r.classList.contains("saved")).length,
+        setCount: counted.length,
+        target: prev ? setText(prev, exercise.logType) : null
+    };
+}
+
+// The live page's part (null: leave it as it was).
+export function showLiveCard(fromPage) {
+    if (!fromPage) return;
+    page = fromPage;
+    send();
+}
+
+// The rest timer: endsAt (ms since 1970) and its length, or null.
+export function setLiveRest(endsAt, totalMs) {
+    rest = endsAt ? { endsAt, totalMs: totalMs || 60000 } : null;
+    if (page) send();
+}
+
+/* Every page change: `live` is the workout in progress or null. None: the
+   card goes. Another workout than the card's: its page starts it anew. */
+export function syncLiveCard(live) {
+    if (live && page && page.workoutId === live.id) return;
+    forgetPage();
+    if (live) return;
+    // At start too: a card left by an app that was closed mid-workout.
+    if (!isNative()) return;
+    if (!shown && sessionStorage.getItem("liveCardChecked")) return;
+    shown = false;
+    try { sessionStorage.setItem("liveCardChecked", "1"); } catch (e) { /* asks again */ }
+    nativeCall(PLUGIN, "end").catch(function() { /* a build without it */ });
+}
+
+// Finish and Discard: the card goes now.
+export function endLiveCard() {
+    forgetPage();
+    rest = null;
+    if (!isNative()) return;
+    shown = false;
+    nativeCall(PLUGIN, "end").catch(function() { /* a build without it */ });
+}
+
+function forgetPage() {
+    page = null;
+    lastSent = null;
+    if (timer !== null) { clearTimeout(timer); timer = null; }
+}
+
+// A burst of changes (a set logged starts a rest) goes as one.
+function send() {
+    if (!isNative()) return;
+    if (timer !== null) clearTimeout(timer);
+    timer = setTimeout(function() {
+        timer = null;
+        if (!page) return;
+        const card = { ...page };
+        if (rest && rest.endsAt > Date.now()) {
+            card.restEndsAt = rest.endsAt;
+            card.restStartedAt = rest.endsAt - rest.totalMs;
+        }
+        const json = JSON.stringify(card);
+        if (json === lastSent) return;
+        lastSent = json;
+        shown = true;
+        nativeCall(PLUGIN, "show", card).catch(function() { lastSent = null; });
+    }, SEND_DELAY_MS);
+}
+
+/* fn(exerciseId) when the card (or its Log set) is tapped, the app opening
+   from it, a cold start included (the plugin keeps the tap until this
+   listens). */
+export function onLiveCardOpened(fn) {
+    if (!isNative() || typeof window.Capacitor.addListener !== "function") return;
+    try {
+        window.Capacitor.addListener(PLUGIN, "open", function(data) {
+            const id = Number(data && data.exerciseId);
+            if (id > 0) fn(id);
+        });
+    } catch (e) { /* a build without it */ }
+}

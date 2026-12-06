@@ -26,6 +26,14 @@
 		7E5A1C012F00000000000038 /* SetVideoCameraLogic.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E5A1C012F00000000000037 /* SetVideoCameraLogic.swift */; };
 		7E5A1C012F00000000000021 /* FocusMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E5A1C012F00000000000020 /* FocusMonitor.swift */; };
 		7E5A1C012F00000000000025 /* FocusMonitor.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 7E5A1C012F00000000000024 /* FocusMonitor.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		7E5A1C012F0000000000003A /* LiveWorkout.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E5A1C012F00000000000039 /* LiveWorkout.swift */; };
+		7E5A1C012F0000000000003C /* LiveWorkoutState.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E5A1C012F0000000000003B /* LiveWorkoutState.swift */; };
+		7E5A1C012F0000000000003D /* LiveWorkoutState.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E5A1C012F0000000000003B /* LiveWorkoutState.swift */; };
+		7E5A1C012F0000000000003F /* LiveWorkoutAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E5A1C012F0000000000003E /* LiveWorkoutAttributes.swift */; };
+		7E5A1C012F00000000000040 /* LiveWorkoutAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E5A1C012F0000000000003E /* LiveWorkoutAttributes.swift */; };
+		7E5A1C012F00000000000042 /* LiveWorkoutWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E5A1C012F00000000000041 /* LiveWorkoutWidget.swift */; };
+		7E5A1C012F00000000000044 /* Jersey10-Regular.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 7E5A1C012F00000000000012 /* Jersey10-Regular.ttf */; };
+		7E5A1C012F00000000000046 /* LiveWorkout.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 7E5A1C012F00000000000045 /* LiveWorkout.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -35,6 +43,13 @@
 			proxyType = 1;
 			remoteGlobalIDString = 7E5A1C012F00000000000027;
 			remoteInfo = FocusMonitor;
+		};
+		7E5A1C012F0000000000004F /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 504EC2FC1FED79650016851F /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 7E5A1C012F00000000000048;
+			remoteInfo = LiveWorkout;
 		};
 /* End PBXContainerItemProxy section */
 
@@ -46,6 +61,7 @@
 			dstSubfolderSpec = 13;
 			files = (
 				7E5A1C012F00000000000025 /* FocusMonitor.appex in Embed Foundation Extensions */,
+				7E5A1C012F00000000000046 /* LiveWorkout.appex in Embed Foundation Extensions */,
 			);
 			name = "Embed Foundation Extensions";
 			runOnlyForDeploymentPostprocessing = 0;
@@ -77,6 +93,12 @@
 		7E5A1C012F00000000000022 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		7E5A1C012F00000000000023 /* FocusMonitor.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = FocusMonitor.entitlements; sourceTree = "<group>"; };
 		7E5A1C012F00000000000024 /* FocusMonitor.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = FocusMonitor.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		7E5A1C012F00000000000039 /* LiveWorkout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveWorkout.swift; sourceTree = "<group>"; };
+		7E5A1C012F0000000000003B /* LiveWorkoutState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Logic/LiveWorkoutState.swift; sourceTree = "<group>"; };
+		7E5A1C012F0000000000003E /* LiveWorkoutAttributes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveWorkoutAttributes.swift; sourceTree = "<group>"; };
+		7E5A1C012F00000000000041 /* LiveWorkoutWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveWorkoutWidget.swift; sourceTree = "<group>"; };
+		7E5A1C012F00000000000043 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		7E5A1C012F00000000000045 /* LiveWorkout.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = LiveWorkout.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -95,6 +117,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		7E5A1C012F0000000000004A /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -104,6 +133,7 @@
 				958DCC722DB07C7200EA8C5F /* debug.xcconfig */,
 				504EC3061FED79650016851F /* App */,
 				7E5A1C012F00000000000026 /* FocusMonitor */,
+				7E5A1C012F00000000000047 /* LiveWorkout */,
 				504EC3051FED79650016851F /* Products */,
 			);
 			sourceTree = "<group>";
@@ -113,6 +143,7 @@
 			children = (
 				504EC3041FED79650016851F /* App.app */,
 				7E5A1C012F00000000000024 /* FocusMonitor.appex */,
+				7E5A1C012F00000000000045 /* LiveWorkout.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -127,6 +158,9 @@
 				7E5A1C012F00000000000033 /* SetVideoStore.swift */,
 				7E5A1C012F00000000000035 /* SetVideoCamera.swift */,
 				7E5A1C012F00000000000037 /* SetVideoCameraLogic.swift */,
+				7E5A1C012F00000000000039 /* LiveWorkout.swift */,
+				7E5A1C012F0000000000003B /* LiveWorkoutState.swift */,
+				7E5A1C012F0000000000003E /* LiveWorkoutAttributes.swift */,
 				50379B222058CBB4000EE86E /* capacitor.config.json */,
 				504EC3071FED79650016851F /* AppDelegate.swift */,
 				504EC30B1FED79650016851F /* Main.storyboard */,
@@ -152,6 +186,15 @@
 			path = FocusMonitor;
 			sourceTree = "<group>";
 		};
+		7E5A1C012F00000000000047 /* LiveWorkout */ = {
+			isa = PBXGroup;
+			children = (
+				7E5A1C012F00000000000041 /* LiveWorkoutWidget.swift */,
+				7E5A1C012F00000000000043 /* Info.plist */,
+			);
+			path = LiveWorkout;
+			sourceTree = "<group>";
+		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
@@ -168,6 +211,7 @@
 			);
 			dependencies = (
 				7E5A1C012F0000000000002F /* PBXTargetDependency */,
+				7E5A1C012F00000000000050 /* PBXTargetDependency */,
 			);
 			name = App;
 			packageProductDependencies = (
@@ -194,6 +238,23 @@
 			productReference = 7E5A1C012F00000000000024 /* FocusMonitor.appex */;
 			productType = "com.apple.product-type.app-extension";
 		};
+		7E5A1C012F00000000000048 /* LiveWorkout */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 7E5A1C012F0000000000004C /* Build configuration list for PBXNativeTarget "LiveWorkout" */;
+			buildPhases = (
+				7E5A1C012F00000000000049 /* Sources */,
+				7E5A1C012F0000000000004A /* Frameworks */,
+				7E5A1C012F0000000000004B /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = LiveWorkout;
+			productName = LiveWorkout;
+			productReference = 7E5A1C012F00000000000045 /* LiveWorkout.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -204,6 +265,9 @@
 				LastUpgradeCheck = 0920;
 				TargetAttributes = {
 					7E5A1C012F00000000000027 = {
+						CreatedOnToolsVersion = 15.0;
+					};
+					7E5A1C012F00000000000048 = {
 						CreatedOnToolsVersion = 15.0;
 					};
 					504EC3031FED79650016851F = {
@@ -231,6 +295,7 @@
 			targets = (
 				504EC3031FED79650016851F /* App */,
 				7E5A1C012F00000000000027 /* FocusMonitor */,
+				7E5A1C012F00000000000048 /* LiveWorkout */,
 			);
 		};
 /* End PBXProject section */
@@ -258,6 +323,14 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		7E5A1C012F0000000000004B /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				7E5A1C012F00000000000044 /* Jersey10-Regular.ttf in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
@@ -273,6 +346,9 @@
 				7E5A1C012F00000000000034 /* SetVideoStore.swift in Sources */,
 				7E5A1C012F00000000000036 /* SetVideoCamera.swift in Sources */,
 				7E5A1C012F00000000000038 /* SetVideoCameraLogic.swift in Sources */,
+				7E5A1C012F0000000000003A /* LiveWorkout.swift in Sources */,
+				7E5A1C012F0000000000003C /* LiveWorkoutState.swift in Sources */,
+				7E5A1C012F0000000000003F /* LiveWorkoutAttributes.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -281,6 +357,16 @@
 			buildActionMask = 2147483647;
 			files = (
 				7E5A1C012F00000000000021 /* FocusMonitor.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		7E5A1C012F00000000000049 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				7E5A1C012F00000000000042 /* LiveWorkoutWidget.swift in Sources */,
+				7E5A1C012F0000000000003D /* LiveWorkoutState.swift in Sources */,
+				7E5A1C012F00000000000040 /* LiveWorkoutAttributes.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -310,6 +396,11 @@
 			isa = PBXTargetDependency;
 			target = 7E5A1C012F00000000000027 /* FocusMonitor */;
 			targetProxy = 7E5A1C012F0000000000002E /* PBXContainerItemProxy */;
+		};
+		7E5A1C012F00000000000050 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 7E5A1C012F00000000000048 /* LiveWorkout */;
+			targetProxy = 7E5A1C012F0000000000004F /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -519,6 +610,52 @@
 			};
 			name = Release;
 		};
+		7E5A1C012F0000000000004D /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				INFOPLIST_FILE = LiveWorkout/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.2;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.tsu2track.app.LiveWorkout;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		7E5A1C012F0000000000004E /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				INFOPLIST_FILE = LiveWorkout/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.2;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.tsu2track.app.LiveWorkout;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -545,6 +682,15 @@
 			buildConfigurations = (
 				7E5A1C012F0000000000002C /* Debug */,
 				7E5A1C012F0000000000002D /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		7E5A1C012F0000000000004C /* Build configuration list for PBXNativeTarget "LiveWorkout" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				7E5A1C012F0000000000004D /* Debug */,
+				7E5A1C012F0000000000004E /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

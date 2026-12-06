@@ -204,6 +204,88 @@ final class LiveWorkoutStateTests: XCTestCase {
         XCTAssertEqual(move.forWebApp(from: s.restEndsAt!, after: old)["from"], ms + 163_000)
     }
 
+    // MARK: - « / »
+
+    // The four exercises, as the web app sends them with the card.
+    private let list: [[String: Any]] = [
+        ["id": 55, "name": "Barbell Bench Press", "setLabel": "2", "setsDone": 1, "setCount": 3, "target": "82.5 kg × 5"],
+        ["id": 60, "name": "Arnold Press", "setLabel": "L1", "setsDone": 0, "setCount": 2, "target": "14 kg × 10"],
+        ["id": 61, "name": "Assisted Dip", "setLabel": NSNull(), "setsDone": 3, "setCount": 3],
+        ["id": 62, "name": "Barbell Curl", "setLabel": "1", "setsDone": 0, "setCount": 0]
+    ]
+
+    func testTheListIsRead() throws {
+        let s = try state(["exercises": list])
+        XCTAssertEqual(s.exercises.map(.id), [55, 60, 61, 62])
+        XCTAssertEqual(s.exercises[1], LiveExercise(id: 60, name: "Arnold Press", setLabel: "L1", setsDone: 0, setCount: 2, target: "14 kg × 10"))
+        XCTAssertNil(s.exercises[2].setLabel)
+        XCTAssertNil(s.exercises[2].target)
+    }
+
+    func testAListThatDoesntFitIsDropped() throws {
+        XCTAssertEqual(try state(["exercises": Array(list.prefix(3))]).exercises, [], "one missing")
+        XCTAssertEqual(try state(["exercises": list, "exerciseNumber": 2]).exercises, [], "the one showing isn't there")
+        let broken: [[String: Any]] = [["name": "No id"]] + Array(list.dropFirst())
+        XCTAssertEqual(try state(["exercises": broken]).exercises, [], "one unreadable")
+        XCTAssertEqual(try state().exercises, [], "none sent")
+    }
+
+    func testOnShowsTheNextExercise() throws {
+        let s = try resting().with(list: list)
+        let on = try XCTUnwrap(s.browsing(by: 1))
+        XCTAssertEqual(on.exerciseId, 60)
+        XCTAssertEqual(on.exerciseName, "Arnold Press")
+        XCTAssertEqual(on.exerciseNumber, 2)
+        XCTAssertEqual(on.setLine(at: now), "Set L1 of 2 next")
+        XCTAssertEqual(on.targetLine(at: now), "14 kg × 10")
+        XCTAssertEqual(on.head(at: now), "Resting · Exercise 2 of 4")
+        XCTAssertEqual(on.restEndsAt, s.restEndsAt, "the rest stays")
+        XCTAssertEqual(on.workoutName, "Push Day")
+        XCTAssertEqual(on.link.absoluteString, "tsu2track://live?exercise=60", "tapping opens the one shown")
+        XCTAssertEqual(on.segments, [.todo, .now, .done, .todo])
+        XCTAssertEqual(try XCTUnwrap(on.browsing(by: -1)), s, "and back")
+    }
+
+    func testOnAnExerciseWithEverySetLogged() throws {
+        let done = try XCTUnwrap(try state().with(list: list).browsing(by: 2))
+        XCTAssertEqual(done.setLine(at: now), "All 3 sets logged")
+        XCTAssertEqual(done.logButton, "Open workout ›")
+    }
+
+    func testNotPastEitherEnd() throws {
+        let first = try state().with(list: list)
+        XCTAssertFalse(first.canGoBack)
+        XCTAssertTrue(first.canGoOn)
+        XCTAssertNil(first.browsing(by: -1))
+        let last = try XCTUnwrap(first.browsing(by: 3))
+        XCTAssertTrue(last.canGoBack)
+        XCTAssertFalse(last.canGoOn)
+        XCTAssertNil(last.browsing(by: 1))
+    }
+
+    func testWithoutTheListNoBrowsing() throws {
+        let s = try state()
+        XCTAssertFalse(s.canGoBack)
+        XCTAssertFalse(s.canGoOn)
+        XCTAssertNil(s.browsing(by: 1))
+    }
+
+    func testTheListFitsTheCard() throws {
+        // iOS refuses a card's data over 4 KB: the most exercises, long names.
+        let long = (1...LiveWorkoutState.maxExercises).map { i -> [String: Any] in
+            ["id": 1000 + i, "name": "Single-Arm Cable Rear Delt Fly (i)", "setLabel": "L10", "setsDone": 9, "setCount": 10,
+             "target": "1250.5 kg × 999 m · 1:02:03"]
+        }
+        var d = sent(["exerciseId": 1001, "exerciseCount": LiveWorkoutState.maxExercises, "exercises": long,
+                      "restStartedAt": ms, "restEndsAt": ms + 60_000])
+        d["exercisesDone"] = Array(repeating: true, count: LiveWorkoutState.maxExercises)
+        let s = try XCTUnwrap(LiveWorkoutState.from(d))
+        XCTAssertEqual(s.exercises.count, LiveWorkoutState.maxExercises)
+        XCTAssertLessThan(try JSONEncoder().encode(s).count, 4096)
+        XCTAssertEqual(try state(["exerciseCount": 21, "exercises": Array(repeating: list[0], count: 21)]).exercises, [],
+                       "more than that: no list")
+    }
+
     // MARK: - The link back into the app
 
     func testTheLinkOpensThisExercise() throws {
@@ -217,5 +299,14 @@ final class LiveWorkoutStateTests: XCTestCase {
                      "tsu2track://live", "tsu2track://live?exercise=abc", "tsu2track://live?exercise=-3"] {
             XCTAssertNil(LiveWorkoutLink.exerciseId(from: URL(string: text)!), text)
         }
+    }
+}
+
+private extension LiveWorkoutState {
+    // The same card, with the four exercises' list (tests above).
+    func with(list: [[String: Any]]) -> LiveWorkoutState {
+        var copy = self
+        copy.exercises = list.compactMap(LiveExercise.from)
+        return copy
     }
 }

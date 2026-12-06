@@ -12,8 +12,10 @@ import Capacitor
      Settings, or what was sent can't be shown.
    - end: every card of the app goes, at once.
    - takeRestMove → { endsAt, totalMs, from } or {}: the rest as the
-     card's −15 / +15 left it (LiveRestIntent.swift), once; from is the
+     card's −15 / +15 left it (LiveCardIntents.swift), once; from is the
      end of the rest it moved (as sent). {} if not moved.
+   - takeBrowsed → { exerciseId } or {}: the exercise the card's « / »
+     left it on (LiveCardIntents.swift), once; {} if not browsed.
    - "open" event { exerciseId }: the card (or its Log set) was tapped and
      opened the app (tsu2track://live?exercise=55, from SceneDelegate),
      kept until the page listens, as after a cold start. */
@@ -24,7 +26,8 @@ public class LiveWorkoutPlugin: CAPPlugin, CAPBridgedPlugin {
     public let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "show", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "end", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "takeRestMove", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "takeRestMove", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "takeBrowsed", returnType: CAPPluginReturnPromise)
     ]
 
     // The instance the bridge made, for links arriving from SceneDelegate.
@@ -80,6 +83,14 @@ public class LiveWorkoutPlugin: CAPPlugin, CAPBridgedPlugin {
         call.resolve(move)
     }
 
+    @objc func takeBrowsed(_ call: CAPPluginCall) {
+        guard #available(iOS 16.2, *), let id = LiveBrowse.take() else {
+            call.resolve([:])
+            return
+        }
+        call.resolve(["exerciseId": id])
+    }
+
     @objc func end(_ call: CAPPluginCall) {
         guard #available(iOS 16.2, *) else {
             call.resolve()
@@ -87,6 +98,7 @@ public class LiveWorkoutPlugin: CAPPlugin, CAPBridgedPlugin {
         }
         // The workout's over: a move of its rest no longer counts.
         LiveRest.forget()
+        LiveBrowse.forget()
         Task {
             await LiveWorkoutCard.endAll()
             call.resolve()

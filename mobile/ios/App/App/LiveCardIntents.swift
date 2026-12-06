@@ -3,13 +3,17 @@ import ActivityKit
 import AppIntents
 import UserNotifications
 
-/* The card's −15 / +15 (iOS 17: buttons on a Live Activity run App
-   Intents). Compiled into the extension too, whose buttons name it, but
+/* The card's buttons (iOS 17: buttons on a Live Activity run App
+   Intents). Compiled into the extension too, whose buttons name them, but
    iOS runs a LiveActivityIntent in the app (in the background, the web
-   page asleep): it moves the card's rest, moves the "Rest's over"
-   notification with it, and leaves the move for the web app's rest timer
-   to take when it's next on screen (LiveWorkout.swift takeRestMove;
-   frontend/src/components/restTimer.js). */
+   page asleep), so each leaves what it did for the web app to take when
+   it's next on screen (LiveWorkout.swift takeRestMove / takeBrowsed).
+
+   - −15 / +15 (LiveRestIntent): moves the card's rest and the "Rest's
+     over" notification with it; the web app's rest timer takes the move
+     (frontend/src/components/restTimer.js).
+   - « / » (LiveBrowseIntent): the card shows the exercise before or
+     after; the live page, if it's showing, goes to it too. */
 @available(iOS 17.0, *)
 struct LiveRestIntent: LiveActivityIntent {
     static var title: LocalizedStringResource = "Change the rest"
@@ -27,6 +31,54 @@ struct LiveRestIntent: LiveActivityIntent {
     func perform() async throws -> some IntentResult {
         await LiveRest.move(by: seconds)
         return .result()
+    }
+}
+
+@available(iOS 17.0, *)
+struct LiveBrowseIntent: LiveActivityIntent {
+    static var title: LocalizedStringResource = "Show another exercise"
+    static var description = IntentDescription("Shows the exercise before or after on the workout's card.")
+
+    @Parameter(title: "Step")
+    var step: Int
+
+    init() {}
+
+    init(step: Int) {
+        self.step = step
+    }
+
+    func perform() async throws -> some IntentResult {
+        await LiveBrowse.move(by: step)
+        return .result()
+    }
+}
+
+@available(iOS 16.2, *)
+enum LiveBrowse {
+    // The exercise the card was left on, for the web app.
+    static let waitingKey = "liveWorkout.browsed"
+
+    static func move(by step: Int) async {
+        for activity in Activity<LiveWorkoutAttributes>.activities {
+            guard activity.activityState == .active || activity.activityState == .stale,
+                  let moved = activity.content.state.browsing(by: step) else { continue }
+            await activity.update(ActivityContent(state: moved, staleDate: moved.restEndsAt))
+            UserDefaults.standard.set(moved.exerciseId, forKey: waitingKey)
+            return
+        }
+    }
+
+    // The exercise the card was left on, once, or nil.
+    static func take() -> Int? {
+        let defaults = UserDefaults.standard
+        let id = defaults.integer(forKey: waitingKey)
+        defaults.removeObject(forKey: waitingKey)
+        return id > 0 ? id : nil
+    }
+
+    static func forget() {
+        UserDefaults.standard.removeObject(forKey: waitingKey)
     }
 }
 

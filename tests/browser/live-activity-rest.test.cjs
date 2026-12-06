@@ -1,4 +1,4 @@
-/* The Lock Screen card's −15 / +15 (mobile/ios/App/App/LiveRestIntent.swift)
+/* The Lock Screen card's −15 / +15 (mobile/ios/App/App/LiveCardIntents.swift)
    move the rest while the app is away; back on screen, the rest timer
    takes the move (LiveWorkout.takeRestMove, utils/liveActivity.js) before
    the rest can end on its old time: the ring, the saved rest and the card

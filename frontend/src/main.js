@@ -10,8 +10,8 @@ import { restoreRoute } from "./router.js";
 import { tidyLeftSessions } from "./views/editSession.js";
 import { initLiveWorkout } from "./components/liveWorkout.js";
 import { initRestTimer } from "./components/restTimer.js";
-import { returnToWorkout, openLiveExercise } from "./components/resumeWorkout.js";
-import { onLiveCardOpened } from "./utils/liveActivity.js";
+import { returnToWorkout, openLiveExercise, inLiveWorkout } from "./components/resumeWorkout.js";
+import { onLiveCardOpened, onLiveCardBrowsed } from "./utils/liveActivity.js";
 import { startIdleWatch } from "./autoEnd.js";
 import { keepCaretAtEnd } from "./utils/caretAtEnd.js";
 import { initPageTransitions } from "./utils/pageTransition.js";
@@ -124,6 +124,8 @@ async function bootstrap() {
     });
     // The workout's Lock Screen card, or its Log set: on that exercise.
     onLiveCardOpened(openLiveExercise);
+    // Its « / » used while away: the live page, if showing, follows it.
+    onLiveCardBrowsed(function(id) { if (inLiveWorkout()) openLiveExercise(id); });
     // The iPhone app's first start: its permissions, all at once. A new
     // account gets them after the sign-up steps (views/setup.js).
     if (!needsProfile) showPermissionsIntro();

@@ -5,7 +5,10 @@ import { setText } from "./format.js";
    mobile/ios/App/App/LiveWorkout.swift, design B2 in "Live Activity
    Plan.md"). It shows the workout, the exercise showing on the live page,
    the set up next with last time's numbers, and the rest counting down
-   (or Log set, which opens the app on that exercise).
+   (or Log set, which opens the app on that exercise). It carries every
+   exercise's set and target too, so its « / » can show them while the
+   app is away (LiveCardIntents.swift); back on screen, the live page goes
+   to the one the card was left on (onLiveCardBrowsed).
 
    The card is sent whole whenever any of that changes:
    - the live page, as its exercise or sets change (showLiveCard);
@@ -19,6 +22,9 @@ import { setText } from "./format.js";
 const PLUGIN = "LiveWorkout";
 const SEND_DELAY_MS = 150;
 const TAKE_WAIT_MS = 1500;
+// More exercises than this: no list, and no « / » (iOS caps a card's data
+// at 4 KB; LiveWorkoutState.maxExercises).
+const MAX_LISTED = 20;
 
 let page = null;     // from the live page: everything but the rest
 let rest = null;     // { endsAt, totalMs } while resting
@@ -32,12 +38,9 @@ export function liveCardFromPage(workout, index, cards) {
     const exercise = workout.exercises[index];
     const card = cards.children[index];
     if (!exercise || !card) return null;
-    const rows = Array.from(card.querySelectorAll(".set-input-row"));
-    const next = rows.find(r => !r.classList.contains("saved")) || null;
-    // One-sided: counted on the side up next (L2 of 3), else on the left.
-    const side = next ? next.dataset.side : rows.length && rows[0].dataset.side ? "LEFT" : undefined;
-    const counted = side ? rows.filter(r => r.dataset.side === side) : rows;
-    const prev = next && next._prev ? next._prev() : null;
+    const all = workout.exercises.length <= MAX_LISTED && cards.children.length === workout.exercises.length
+        ? workout.exercises.map((e, i) => exerciseSummary(e, cards.children[i])) : [];
+    const shown = exerciseSummary(exercise, card);
     return {
         workoutId: workout.id,
         workoutName: workout.name,
@@ -49,6 +52,27 @@ export function liveCardFromPage(workout, index, cards) {
             const all = c.querySelectorAll(".set-input-row").length;
             return all > 0 && c.querySelectorAll(".set-input-row.saved").length === all;
         }),
+        setLabel: shown.setLabel,
+        setsDone: shown.setsDone,
+        setCount: shown.setCount,
+        target: shown.target,
+        exercises: all
+    };
+}
+
+/* An exercise's part of the card, from its rows: the set up next ("2",
+   "L2"; null once all are logged), how many are logged of how many, and
+   last time's numbers for it. */
+function exerciseSummary(exercise, card) {
+    const rows = Array.from(card.querySelectorAll(".set-input-row"));
+    const next = rows.find(r => !r.classList.contains("saved")) || null;
+    // One-sided: counted on the side up next (L2 of 3), else on the left.
+    const side = next ? next.dataset.side : rows.length && rows[0].dataset.side ? "LEFT" : undefined;
+    const counted = side ? rows.filter(r => r.dataset.side === side) : rows;
+    const prev = next && next._prev ? next._prev() : null;
+    return {
+        id: exercise.id,
+        name: exercise.name,
         setLabel: next ? next.querySelector(".set-input-num").textContent.trim() : null,
         setsDone: counted.filter(r => r.classList.contains("saved")).length,
         setCount: counted.length,
@@ -119,7 +143,7 @@ function send() {
 }
 
 /* The rest as the card's −15 / +15 left it while the app was away
-   (LiveRestIntent.swift), once: a promise of { endsAt, totalMs, from }
+   (LiveCardIntents.swift), once: a promise of { endsAt, totalMs, from }
    (from: the end of the rest it moved, as sent) or null.
    null straight away (no promise) where there's no card to ask. */
 export function takeLiveRestMove() {
@@ -131,6 +155,22 @@ export function takeLiveRestMove() {
     // A bridge that doesn't answer mustn't hold the rest timer up.
     const late = new Promise(function(resolve) { setTimeout(resolve, TAKE_WAIT_MS, null); });
     return Promise.race([asked, late]);
+}
+
+/* fn(exerciseId) when the app is back on screen (or starts) after the
+   card's « / » were used, with the exercise the card was left on. */
+export function onLiveCardBrowsed(fn) {
+    if (!isNative()) return;
+    function take() {
+        nativeCall(PLUGIN, "takeBrowsed").then(function(found) {
+            const id = Number(found && found.exerciseId);
+            if (id > 0) fn(id);
+        }, function() { /* a build without it */ });
+    }
+    document.addEventListener("visibilitychange", function() {
+        if (document.visibilityState === "visible") take();
+    });
+    take();
 }
 
 /* fn(exerciseId) when the card (or its Log set) is tapped, the app opening

@@ -189,7 +189,7 @@ if (!extSources || !appSources) {
         if (!ref.test(pbxproj)) problems.push(`LiveWorkout/${name}: not in App.xcodeproj`);
         if (!extSources.includes(`/* ${name} in Sources */`)) problems.push(`LiveWorkout/${name}: not compiled into the LiveWorkout extension`);
     }
-    for (const name of ["LiveWorkoutState.swift", "LiveWorkoutAttributes.swift", "LiveRestIntent.swift"]) {
+    for (const name of ["LiveWorkoutState.swift", "LiveWorkoutAttributes.swift", "LiveCardIntents.swift"]) {
         if (!extSources.includes(`/* ${name} in Sources */`)) problems.push(`${name}: not compiled into the LiveWorkout extension (it draws the card from it)`);
         if (!appSources.includes(`/* ${name} in Sources */`)) problems.push(`${name}: not compiled into the app`);
     }

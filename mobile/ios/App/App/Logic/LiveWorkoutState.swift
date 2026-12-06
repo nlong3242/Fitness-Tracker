@@ -21,10 +21,17 @@ public struct LiveWorkoutState: Codable, Hashable {
     public var target: String?              // last time's numbers, "82.5 kg × 5"
     public var restStartedAt: Date?
     public var restEndsAt: Date?
+    /* Every exercise, in order, for « / » (LiveCardIntents.swift); empty
+       if the web app didn't send them all (« / » then do nothing). */
+    public var exercises: [LiveExercise]
+
+    // At most this many exercises are sent: iOS caps a card's data at 4 KB.
+    public static let maxExercises = 20
 
     public init(workoutName: String, exerciseId: Int, exerciseName: String, exerciseNumber: Int,
                 exerciseCount: Int, exercisesDone: [Bool], setLabel: String?, setsDone: Int,
-                setCount: Int, target: String?, restStartedAt: Date?, restEndsAt: Date?) {
+                setCount: Int, target: String?, restStartedAt: Date?, restEndsAt: Date?,
+                exercises: [LiveExercise] = []) {
         self.workoutName = workoutName
         self.exerciseId = exerciseId
         self.exerciseName = exerciseName
@@ -37,17 +44,14 @@ public struct LiveWorkoutState: Codable, Hashable {
         self.target = target
         self.restStartedAt = restStartedAt
         self.restEndsAt = restEndsAt
+        self.exercises = exercises
     }
 
     /* From the web app's call (numbers arrive as any number type, times as
        ms since 1970). nil without a name, an exercise or a sensible count. */
     public static func from(_ d: [String: Any]) -> LiveWorkoutState? {
-        func int(_ k: String) -> Int? { (d[k] as? NSNumber)?.intValue }
-        func text(_ k: String) -> String? {
-            guard let s = d[k] as? String else { return nil }
-            let t = s.trimmingCharacters(in: .whitespacesAndNewlines)
-            return t.isEmpty ? nil : t
-        }
+        func int(_ k: String) -> Int? { LiveExercise.int(d, k) }
+        func text(_ k: String) -> String? { LiveExercise.text(d, k) }
         func date(_ k: String) -> Date? {
             guard let ms = (d[k] as? NSNumber)?.doubleValue, ms > 0 else { return nil }
             return Date(timeIntervalSince1970: ms / 1000)
@@ -61,18 +65,48 @@ public struct LiveWorkoutState: Codable, Hashable {
         if let s = rest.0, let e = rest.1, e <= s { rest = (nil, nil) }
         if rest.1 == nil { rest.0 = nil }
         let setCount = max(0, int("setCount") ?? 0)
+        // All of them or none: « / » need to know where each one is.
+        let sent = (d["exercises"] as? [Any] ?? []).compactMap { ($0 as? [String: Any]).flatMap(LiveExercise.from) }
+        let exercises = sent.count == count && count <= maxExercises
+            && sent[number - 1].id == exerciseId ? sent : []
         return LiveWorkoutState(
             workoutName: name, exerciseId: exerciseId, exerciseName: exerciseName,
             exerciseNumber: number, exerciseCount: count,
             exercisesDone: Array((done + Array(repeating: false, count: max(0, count - done.count))).prefix(count)),
             setLabel: text("setLabel"), setsDone: min(max(0, int("setsDone") ?? 0), setCount),
             setCount: setCount, target: text("target"),
-            restStartedAt: rest.0 ?? rest.1.map { $0.addingTimeInterval(-60) }, restEndsAt: rest.1)
+            restStartedAt: rest.0 ?? rest.1.map { $0.addingTimeInterval(-60) }, restEndsAt: rest.1,
+            exercises: exercises)
+    }
+
+    // MARK: - « / »
+
+    // Whether « (back) and » (on) lead anywhere.
+    public var canGoBack: Bool { exercises.count == exerciseCount && exerciseNumber > 1 }
+    public var canGoOn: Bool { exercises.count == exerciseCount && exerciseNumber < exerciseCount }
+
+    /* The card on the exercise `step` away (-1 «, +1 »): its name, set and
+       target; the workout, the strip and the rest stay. nil past either
+       end, or without the list. */
+    public func browsing(by step: Int) -> LiveWorkoutState? {
+        guard exercises.count == exerciseCount else { return nil }
+        let index = exerciseNumber - 1 + step
+        guard exercises.indices.contains(index) else { return nil }
+        let e = exercises[index]
+        var moved = self
+        moved.exerciseNumber = index + 1
+        moved.exerciseId = e.id
+        moved.exerciseName = e.name
+        moved.setLabel = e.setLabel
+        moved.setsDone = e.setsDone
+        moved.setCount = e.setCount
+        moved.target = e.target
+        return moved
     }
 
     // MARK: - −15 / +15
 
-    /* The card's −15 / +15 (LiveRestIntent.swift), as the app's own −/+
+    /* The card's −15 / +15 (LiveCardIntents.swift), as the app's own −/+
        move the rest (frontend/src/components/restTimer.js adjustRest):
        the end moves, and so does the length, so the bar keeps its start.
        Taken to now or before, the rest is over and the card is ready.
@@ -157,6 +191,41 @@ public struct LiveWorkoutState: Codable, Hashable {
     // Where Log set (and a tap on the card) goes: the app, on this exercise.
     public var link: URL {
         return URL(string: "\(LiveWorkoutLink.scheme)://live?exercise=\(exerciseId)")!
+    }
+}
+
+/* One exercise of the workout, as the card shows it (« / »). */
+public struct LiveExercise: Codable, Hashable {
+    public var id: Int
+    public var name: String
+    public var setLabel: String?            // up next, "2" or "L2"; nil: all logged
+    public var setsDone: Int
+    public var setCount: Int
+    public var target: String?
+
+    public init(id: Int, name: String, setLabel: String?, setsDone: Int, setCount: Int, target: String?) {
+        self.id = id
+        self.name = name
+        self.setLabel = setLabel
+        self.setsDone = setsDone
+        self.setCount = setCount
+        self.target = target
+    }
+
+    // From the web app: { id, name, setLabel, setsDone, setCount, target }.
+    public static func from(_ d: [String: Any]) -> LiveExercise? {
+        guard let id = int(d, "id"), let name = text(d, "name") else { return nil }
+        let setCount = max(0, int(d, "setCount") ?? 0)
+        return LiveExercise(id: id, name: name, setLabel: text(d, "setLabel"),
+                            setsDone: min(max(0, int(d, "setsDone") ?? 0), setCount),
+                            setCount: setCount, target: text(d, "target"))
+    }
+
+    static func int(_ d: [String: Any], _ k: String) -> Int? { (d[k] as? NSNumber)?.intValue }
+    static func text(_ d: [String: Any], _ k: String) -> String? {
+        guard let s = d[k] as? String else { return nil }
+        let t = s.trimmingCharacters(in: .whitespacesAndNewlines)
+        return t.isEmpty ? nil : t
     }
 }
 

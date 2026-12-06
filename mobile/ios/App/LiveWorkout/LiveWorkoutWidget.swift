@@ -36,8 +36,7 @@ struct LiveWorkoutWidget: Widget {
                 }
                 DynamicIslandExpandedRegion(.bottom) {
                     VStack(alignment: .leading, spacing: 6) {
-                        Text(s.exerciseName).font(Look.pixel(22)).foregroundColor(.white)
-                            .lineLimit(1).minimumScaleFactor(0.7)
+                        ExerciseRow(state: s, size: 22, dark: true)
                         SetLine(state: s, dark: true)
                         Footer(state: s, dark: true)
                     }
@@ -83,9 +82,7 @@ private struct LockScreenCard: View {
                 Text(state.head(at: Date())).foregroundColor(Look.muted).lineLimit(1)
             }
             .font(Look.pixel(15))
-            Text(state.exerciseName)
-                .font(Look.pixel(28)).foregroundColor(Look.text)
-                .lineLimit(1).minimumScaleFactor(0.6)
+            ExerciseRow(state: state, size: 28, dark: false)
             SetLine(state: state, dark: false)
             DashedLine().stroke(Look.frameSoft, style: StrokeStyle(lineWidth: 2, dash: [5, 4]))
                 .frame(height: 2).padding(.vertical, 2)
@@ -93,6 +90,52 @@ private struct LockScreenCard: View {
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 12)
+    }
+}
+
+/* The exercise's name, between « and » (iOS 17: LiveBrowseIntent, run in
+   the app), which show the exercise before or after; dimmed at either end.
+   No buttons before iOS 17, or without the list of exercises. */
+private struct ExerciseRow: View {
+    let state: LiveWorkoutState
+    let size: CGFloat
+    let dark: Bool
+
+    var body: some View {
+        HStack(spacing: 6) {
+            if browsable { BrowseButton(step: -1, on: state.canGoBack, dark: dark) }
+            Text(state.exerciseName)
+                .font(Look.pixel(size)).foregroundColor(dark ? .white : Look.text)
+                .lineLimit(1).minimumScaleFactor(0.6)
+                .frame(maxWidth: .infinity, alignment: browsable ? .center : .leading)
+            if browsable { BrowseButton(step: 1, on: state.canGoOn, dark: dark) }
+        }
+    }
+
+    private var browsable: Bool {
+        guard #available(iOS 17.0, *) else { return false }
+        return state.canGoBack || state.canGoOn
+    }
+}
+
+private struct BrowseButton: View {
+    let step: Int
+    let on: Bool
+    let dark: Bool
+
+    var body: some View {
+        if #available(iOS 17.0, *) {
+            Button(intent: LiveBrowseIntent(step: step)) {
+                Text(step < 0 ? "«" : "»")
+                    .font(Look.pixel(22))
+                    .foregroundColor(dark ? .white : Look.text)
+                    .frame(width: 34, height: 34)
+                    .background(RoundedRectangle(cornerRadius: 8).fill(dark ? Color.white.opacity(0.16) : Look.sunk))
+                    .opacity(on ? 1 : 0.3)
+            }
+            .buttonStyle(.plain)
+            .disabled(!on)
+        }
     }
 }
 
@@ -139,7 +182,7 @@ private struct SetLine: View {
 }
 
 /* Resting: the time and a bar draining with it, between −15 and +15
-   (iOS 17: LiveRestIntent.swift, run in the app). Ready: Log set, which
+   (iOS 17: LiveCardIntents.swift, run in the app). Ready: Log set, which
    opens the app on this exercise. */
 private struct Footer: View {
     let state: LiveWorkoutState

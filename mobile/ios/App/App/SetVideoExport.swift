@@ -127,7 +127,13 @@ final class SetVideoExport {
         guard reader.canAdd(videoOut) else { throw Failure.cannotRead }
         reader.add(videoOut)
 
-        let codec: AVVideoCodecType = writer.availableVideoCodecTypes.contains(.hevc) ? .hevc : .h264
+        // HEVC where the phone can encode it (every one since the iPhone 7).
+        let hevcOK = writer.canApply(outputSettings: [
+            AVVideoCodecKey: AVVideoCodecType.hevc,
+            AVVideoWidthKey: size.width,
+            AVVideoHeightKey: size.height
+        ], forMediaType: .video)
+        let codec: AVVideoCodecType = hevcOK ? AVVideoCodecType.hevc : AVVideoCodecType.h264
         let keyFrames = max(1, Int(fps.rounded())) * 2
         let videoIn = AVAssetWriterInput(mediaType: .video, outputSettings: [
             AVVideoCodecKey: codec,

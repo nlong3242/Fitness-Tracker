@@ -24,10 +24,16 @@ const path = require("path");
 
 const mobile = path.join(__dirname, "..");
 const appDir = path.join(mobile, "ios", "App", "App");
-const pbxproj = fs.readFileSync(path.join(mobile, "ios", "App", "App.xcodeproj", "project.pbxproj"), "utf8");
+const pbxproj = readText(path.join(mobile, "ios", "App", "App.xcodeproj", "project.pbxproj"), "utf8");
 const frontendSrc = path.join(mobile, "..", "frontend", "src");
 
 const problems = [];
+
+// A file as text, Windows line endings (a Windows checkout) made "\n", so
+// the checks below read the same on every machine.
+function readText(file) {
+    return fs.readFileSync(file, "utf8").replace(/\r\n/g, "\n");
+}
 
 function walk(dir, keep, skip) {
     const out = [];
@@ -62,7 +68,7 @@ function escape(s) {
 
 // ---- 2. Plugins: registered, methods listed ----
 
-const swiftText = Object.fromEntries(swiftFiles.map(f => [f, fs.readFileSync(f, "utf8")]));
+const swiftText = Object.fromEntries(swiftFiles.map(f => [f, readText(f, "utf8")]));
 const allSwift = Object.values(swiftText).join("\n");
 const plugins = {};   // jsName -> { className, methods }
 for (const [file, text] of Object.entries(swiftText)) {
@@ -92,7 +98,7 @@ for (const [file, text] of Object.entries(swiftText)) {
 // ---- 3. What the frontend calls ----
 
 for (const file of walk(frontendSrc, n => n.endsWith(".js"), [])) {
-    const text = fs.readFileSync(file, "utf8");
+    const text = readText(file, "utf8");
     const rel = path.relative(path.join(mobile, ".."), file).split(path.sep).join("/");
     const calls = [];
     for (const m of text.matchAll(/nativeCall\("(\w+)",\s*"(\w+)"/g)) calls.push([m[1], m[2]]);
@@ -107,7 +113,7 @@ for (const file of walk(frontendSrc, n => n.endsWith(".js"), [])) {
 // ---- 4. Permission texts ----
 
 function usageKeys(file) {
-    const text = fs.readFileSync(path.join(appDir, file), "utf8");
+    const text = readText(path.join(appDir, file), "utf8");
     return new Set([...text.matchAll(/<key>(NS\w+UsageDescription)<\/key>\s*<string>([^<]+)<\/string>/g)].map(m => m[1]));
 }
 const release = usageKeys("Info.plist");
@@ -199,12 +205,12 @@ if (!pbxproj.includes("/* LiveWorkout.appex in Embed Foundation Extensions */,")
 if (!(targetPhase("LiveWorkout", "Resources") || "").includes("/* Jersey10-Regular.ttf in Resources */")) {
     problems.push("App.xcodeproj: the LiveWorkout extension has no Jersey10-Regular.ttf (the card would be in the system font)");
 }
-if (!/com\.apple\.widgetkit-extension/.test(fs.readFileSync(path.join(extDir, "Info.plist"), "utf8"))) {
+if (!/com\.apple\.widgetkit-extension/.test(readText(path.join(extDir, "Info.plist"), "utf8"))) {
     problems.push("LiveWorkout/Info.plist: not a WidgetKit extension");
 }
 const scheme = (codeOf("Logic/LiveWorkoutState.swift").match(/static let scheme = "(\w+)"/) || [])[1];
 for (const file of ["Info.plist", "Info-Debug.plist"]) {
-    const text = fs.readFileSync(path.join(appDir, file), "utf8");
+    const text = readText(path.join(appDir, file), "utf8");
     if (!/<key>NSSupportsLiveActivities<\/key>\s*<true\/>/.test(text)) problems.push(`${file}: NSSupportsLiveActivities isn't on (iOS refuses the card)`);
     if (!scheme || !new RegExp(`<key>CFBundleURLSchemes</key>\\s*<array>[\\s\\S]*?<string>${scheme}</string>`).test(text)) {
         problems.push(`${file}: no URL scheme "${scheme}" (the card's Log set wouldn't open the app)`);
@@ -212,7 +218,7 @@ for (const file of ["Info.plist", "Info-Debug.plist"]) {
 }
 // The server's update at a rest's end needs the card's push address,
 // which iOS only gives an app with the push entitlement.
-if (!/<key>aps-environment<\/key>\s*<string>production<\/string>/.test(fs.readFileSync(path.join(appDir, "App.entitlements"), "utf8"))) {
+if (!/<key>aps-environment<\/key>\s*<string>production<\/string>/.test(readText(path.join(appDir, "App.entitlements"), "utf8"))) {
     problems.push("App.entitlements: no aps-environment production (the card's Log set at a rest's end needs push)");
 }
 const scene = codeOf("SceneDelegate.swift");

@@ -2,7 +2,9 @@
    move the rest while the app is away; back on screen, the rest timer
    takes the move (LiveWorkout.takeRestMove, utils/liveActivity.js) before
    the rest can end on its old time: the ring, the saved rest and the card
-   follow. Only the rest it moved (its "from"), and a cold start too. No
+   follow. Also as soon as the app says the card changed ("changed"),
+   and always before a rest ends. Only the rest it moved (its "from"),
+   and a cold start too. No
    iPhone here: a stand-in native bridge answers takeRestMove with what the
    test leaves in window.__restMove (or sessionStorage, over a reload). */
 const { run } = require("./harness.cjs");
@@ -22,15 +24,19 @@ run({ prefix: "liverest", workoutName: "Rest Card", restSeconds: 60 }, "#/home",
                 window.__card.push({ method, options });
                 if (method === "takeRestMove") {
                     window.__taken++;
-                    const saved = sessionStorage.getItem("restMove");
-                    sessionStorage.removeItem("restMove");
+                    // Over a reload: once per page load (reloadAt loads twice).
+                    const saved = window.__keptTaken ? null : sessionStorage.getItem("restMove");
+                    window.__keptTaken = true;
                     const move = window.__restMove || (saved ? JSON.parse(saved) : null);
                     window.__restMove = null;
                     return Promise.resolve(move || {});
                 }
                 return Promise.resolve(method === "show" ? { shown: true } : {});
             },
-            addListener: () => ({ remove() {} })
+            addListener: (plugin, event, fn) => {
+                if (plugin === "LiveWorkout" && event === "changed") (window.__changedListeners = window.__changedListeners || []).push(fn);
+                return { remove() {} };
+            }
         };
         // The phone locking and unlocking (visibilitychange).
         let visibility = "visible";
@@ -97,7 +103,18 @@ run({ prefix: "liverest", workoutName: "Rest Card", restSeconds: 60 }, "#/home",
     }));
     await page.click("#rest-timer-popup");
 
-    // 5. A cold start after the old end, with the rest moved past it: still resting, no Rest's over
+    // 5. The app says the card changed (a button, or the app coming back),
+    // with no visibilitychange (locking the phone doesn't always send one)
+    await t.logSet(80, 5);
+    const third = await endsAt();
+    await page.evaluate(e => {
+        window.__restMove = { endsAt: e + 15000, totalMs: 75000, from: e };
+        for (const fn of window.__changedListeners || []) fn({});
+    }, third);
+    check("the card changed: the move is taken straight away, no visibilitychange needed",
+        await t.waitFor(e => Number(localStorage.getItem("restTimerEndsAt")) === e + 15000, third), (await endsAt()) - third);
+
+    // 6. A cold start after the old end, with the rest moved past it: still resting, no Rest's over
     await t.logSet(80, 5);
     await page.evaluate(() => {
         const oldEnd = Date.now() - 2000;
@@ -109,4 +126,16 @@ run({ prefix: "liverest", workoutName: "Rest Card", restSeconds: 60 }, "#/home",
     check("a cold start takes the move before the old end can end the rest",
         await page.evaluate(() => Number(localStorage.getItem("restTimerEndsAt")) > Date.now() + 30000));
     check("no Rest's over", !(await page.$("#rest-timer-popup")));
+
+    // 7. A rest about to end asks the card first, even with no sign it changed
+    await t.clock.install();
+    const now7 = await endsAt();
+    await page.evaluate(e => { window.__restMove = { endsAt: e + 30000, totalMs: 130000, from: e }; }, now7);
+    const before = await page.evaluate(() => window.__taken);
+    await t.clock.tick(now7 - (await t.clock.now()) + 500);
+    check("at its end, the card is asked before the rest ends", await t.waitFor(n => window.__taken > n, before));
+    check("and its move keeps it going", await t.waitFor(e => Number(localStorage.getItem("restTimerEndsAt")) === e + 30000, now7),
+        (await endsAt()) - now7);
+    await new Promise(r => setTimeout(r, 600));
+    check("no Rest's over on the old time", !(await page.$("#rest-timer-popup")));
 });

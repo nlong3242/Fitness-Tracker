@@ -14,6 +14,11 @@ import UserNotifications
      (frontend/src/components/restTimer.js).
    - « / » (LiveBrowseIntent): the card shows the exercise before or
      after; the live page, if it's showing, goes to it too. */
+extension Notification.Name {
+    // A card button did something (LiveWorkout.swift tells the page).
+    static let liveCardChanged = Notification.Name("LiveCardChanged")
+}
+
 @available(iOS 17.0, *)
 struct LiveRestIntent: LiveActivityIntent {
     static var title: LocalizedStringResource = "Change the rest"
@@ -65,6 +70,7 @@ enum LiveBrowse {
                   let moved = activity.content.state.browsing(by: step) else { continue }
             await activity.update(ActivityContent(state: moved, staleDate: moved.restEndsAt))
             UserDefaults.standard.set(moved.exerciseId, forKey: waitingKey)
+            NotificationCenter.default.post(name: .liveCardChanged, object: nil)
             return
         }
     }
@@ -99,6 +105,7 @@ enum LiveRest {
             let earlier = UserDefaults.standard.dictionary(forKey: waitingKey) as? [String: Double]
             UserDefaults.standard.set(move.forWebApp(from: end, after: earlier), forKey: waitingKey)
             await moveNotification(to: move.state.restEndsAt)
+            NotificationCenter.default.post(name: .liveCardChanged, object: nil)
             return
         }
     }

@@ -1,4 +1,5 @@
 import Foundation
+import UIKit
 import ActivityKit
 import Capacitor
 
@@ -16,6 +17,9 @@ import Capacitor
      end of the rest it moved (as sent). {} if not moved.
    - takeBrowsed → { exerciseId } or {}: the exercise the card's « / »
      left it on (LiveCardIntents.swift), once; {} if not browsed.
+   - "changed" event: a card button was used, or the app is coming back
+     on screen; the page then takes what's waiting straight away (it can't
+     count on its own visibilitychange after the phone was locked).
    - "open" event { exerciseId }: the card (or its Log set) was tapped and
      opened the app (tsu2track://live?exercise=55, from SceneDelegate),
      kept until the page listens, as after a cold start. */
@@ -37,10 +41,18 @@ public class LiveWorkoutPlugin: CAPPlugin, CAPBridgedPlugin {
 
     override public func load() {
         LiveWorkoutPlugin.shared = self
+        let center = NotificationCenter.default
+        for name in [Notification.Name.liveCardChanged, UIApplication.willEnterForegroundNotification] {
+            center.addObserver(self, selector: #selector(cardChanged), name: name, object: nil)
+        }
         if let id = LiveWorkoutPlugin.pendingExerciseId {
             LiveWorkoutPlugin.pendingExerciseId = nil
             tellOpened(id)
         }
+    }
+
+    @objc private func cardChanged() {
+        notifyListeners("changed", data: [:])
     }
 
     /* SceneDelegate: a URL opened the app. True if it was the card's. */

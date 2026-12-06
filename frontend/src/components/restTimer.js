@@ -33,7 +33,7 @@ import { liveWorkout } from "./liveWorkout.js";
 import { inLiveWorkout, returnToWorkout } from "./resumeWorkout.js";
 import { doneHaptic } from "../utils/haptics.js";
 import { KEYS, readText, writeText } from "../utils/storage.js";
-import { setLiveRest, takeLiveRestMove } from "../utils/liveActivity.js";
+import { setLiveRest, takeLiveRestMove, onLiveCardChanged } from "../utils/liveActivity.js";
 
 const ENDS_AT_KEY = KEYS.restEndsAt;
 const TOTAL_KEY = KEYS.restTotal;
@@ -209,19 +209,25 @@ function startTicking() {
 }
 
 /* The Lock Screen card's −15 / +15 move the rest while the app is away
-   (utils/liveActivity.js): back on screen, or started again, the move is
-   taken before the rest can end on the old time. Only the rest it moved
+   (utils/liveActivity.js). The move is taken as soon as the app says the
+   card changed or it's back (onLiveCardChanged; locking the phone doesn't
+   always make the page hidden), on the page coming back, at a start, and
+   always before a rest ends: never on the old time. Only the rest it moved
    (from); a newer rest, started meanwhile, stays as it is. */
+const CARD_FRESH_MS = 2000;
 let askCard = false;
 let askingCard = false;
+let askedCardAt = 0;
 
 function takeCardMove() {
     askCard = false;
+    askedCardAt = Date.now();
     const taking = takeLiveRestMove();
     if (!taking) { tick(); return; }
     askingCard = true;
     taking.then(function(move) {
         askingCard = false;
+        askedCardAt = Date.now();
         if (move && endsAt !== null && Math.abs(move.from - endsAt) < 2) {
             endsAt = move.endsAt;
             totalMs = Math.max(1, move.totalMs);
@@ -245,6 +251,11 @@ function tick() {
         return;
     }
     const overFor = Date.now() - endsAt;
+    // Ending: the card may have moved it since it was last asked.
+    if (overFor >= 0 && Date.now() - askedCardAt > CARD_FRESH_MS) {
+        takeCardMove();
+        return;
+    }
     if (overFor >= 0) {
         clear();
         // Panel back to quick times first: the pop-up is placed above it.
@@ -271,8 +282,14 @@ export function initRestTimer() {
         tick();
     }
     document.addEventListener("visibilitychange", function() {
-        if (document.visibilityState === "hidden") askCard = true;
-        if (document.visibilityState === "visible") tick();
+        if (document.visibilityState === "visible") {
+            askCard = true;
+            tick();
+        }
+    });
+    onLiveCardChanged(function() {
+        askCard = true;
+        tick();
     });
     // A tap on the dimmed tab bar hits its cover (the nav itself, not a tab).
     document.addEventListener("click", function(event) {

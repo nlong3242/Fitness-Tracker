@@ -161,16 +161,32 @@ export function takeLiveRestMove() {
    card's « / » were used, with the exercise the card was left on. */
 export function onLiveCardBrowsed(fn) {
     if (!isNative()) return;
+    let taking = false;
     function take() {
+        if (taking) return;
+        taking = true;
         nativeCall(PLUGIN, "takeBrowsed").then(function(found) {
+            taking = false;
             const id = Number(found && found.exerciseId);
             if (id > 0) fn(id);
-        }, function() { /* a build without it */ });
+        }, function() { taking = false; /* a build without it */ });
     }
     document.addEventListener("visibilitychange", function() {
         if (document.visibilityState === "visible") take();
     });
+    onLiveCardChanged(take);
     take();
+}
+
+/* fn() when the app says the card was changed from its buttons, or the app
+   is coming back on screen: what they did is then waiting to be taken. The
+   page's own visibilitychange can come late, or not at all, after the
+   phone was locked. Nothing in a browser or a build without it. */
+export function onLiveCardChanged(fn) {
+    if (!isNative() || typeof window.Capacitor.addListener !== "function") return;
+    try {
+        window.Capacitor.addListener(PLUGIN, "changed", function() { fn(); });
+    } catch (e) { /* a build without it */ }
 }
 
 /* fn(exerciseId) when the card (or its Log set) is tapped, the app opening

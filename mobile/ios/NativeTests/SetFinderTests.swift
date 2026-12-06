@@ -222,6 +222,19 @@ final class SetFinderTests: XCTestCase {
         XCTAssertEqual(handles(85, parts), SetVideoExportPlan.Range(start: 37.5, end: 58))
     }
 
+    // On a tripod: no Set down or Picked up; walking off after starting the
+    // recording and back to stop it is left out the same way.
+    func testOnATripodTheWalksAtEitherEndAreLeftOut() {
+        XCTAssertEqual(handles(60, [(.bigSet, 0, 8), (.set, 20, 45), (.bigSet, 52, 60)]),
+                       SetVideoExportPlan.Range(start: 17.5, end: 48))
+        XCTAssertEqual(handles(60, [(.bigSet, 0, 12), (.set, 25, 40), (.bigSet, 48, 60)]),
+                       SetVideoExportPlan.Range(start: 22.5, end: 43))
+        XCTAssertEqual(handles(60, [(.phone, 0, 0.5), (.bigSet, 1, 12), (.set, 25, 40), (.bigSet, 48, 60)]),
+                       SetVideoExportPlan.Range(start: 22.5, end: 43), "tapping record")
+        XCTAssertEqual(handles(60, [(.walk, 0, 5), (.set, 20, 50), (.walk, 55, 60)]),
+                       SetVideoExportPlan.Range(start: 17.5, end: 53))
+    }
+
     // A video already trimmed to the set: no phone movement, the handles
     // open on (nearly) all of it.
     func testAnAlreadyTrimmedVideoKeepsItAll() {

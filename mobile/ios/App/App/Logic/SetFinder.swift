@@ -13,8 +13,9 @@ import Foundation
      wobble as it settles still count as setting it down.
    - In between, the set is the stretch of steady movement with the most
      of it (gaps under 4 s joined, at least 5 s long), measured against the
-     clip's own quiet level. The 10 s after Set down and before Picked up
-     (walking to the bench and back, close to the phone) don't count
+     clip's own quiet level. The 10 s after Set down and before Picked up (or the
+     clip's start and end, on a tripod: walking to the bench and back,
+     close to the phone) don't count
      towards the most.
      If nothing passes (filmed from far away, the person a few squares
      wide), the same is looked for in just the busiest squares.
@@ -41,7 +42,7 @@ public enum SetFinder {
     static let settlingShare = 0.4       // the wobble right after set down, of all squares
     static let hotShare = 0.5            // far away: squares at least half as busy as the busiest; half of them moving
     static let hotMinSeconds = 5.0       // ...and the busiest moved at least this long
-    static let walkSeconds = 10.0        // after Set down and before Picked up: not scored
+    static let walkSeconds = 10.0        // after Set down (or the start) and before Picked up (or the end): not scored
     static let smoothing = 2             // samples either side
     static let quietPercentile = 0.2
     static let quietTimes = 2.0
@@ -185,10 +186,11 @@ public enum SetFinder {
             runs = stretches(signal, lo: lo, hi: hi, level: hotShare, gap: Int(joinGapSeconds * r)).filter(longEnough)
         }
         // Walking away after setting the phone down and back to pick it up
-        // can be bigger than a set further off: their 10 s don't score.
+        // can be bigger than a set further off: their 10 s don't score. On a
+        // tripod (no Set down or Picked up) the clip's start and end stand in.
         let walk = Int(walkSeconds * r)
-        let from = found.setDown != nil ? lo + walk : lo
-        let to = found.pickedUp != nil ? hi - walk : hi
+        let from = lo + walk
+        let to = hi - walk
         let score = { (run: ClosedRange<Int>) -> Double in total(signal, from: max(run.lowerBound, from), to: min(run.upperBound, to)) }
         guard let core = runs.max(by: { score($0) < score($1) }) else { return found }
 

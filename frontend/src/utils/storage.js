@@ -28,6 +28,7 @@ export const KEYS = {
     restMySeconds: "restTimerMySeconds",           // restTimer.js: my rest time, offline
     restSideSeconds: "restTimerSideSeconds",       // restTimer.js: between sides, offline
     setTimer: "setTimer",                          // setTimer.js: a set being timed
+    liveCardKey: "fitness.liveCardKey",            // liveActivity.js: { workoutId, key }
     // Where things were
     lastRoute: "fitness.lastRoute",                // router.js: { route, at }, for a cold start
     tabCopyPrefix: "fitness.tabCopy.",             // pageCopies.js: + tab, a drawn page

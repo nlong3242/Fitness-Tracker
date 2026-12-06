@@ -36,6 +36,8 @@
 		7E5A1C012F00000000000046 /* LiveWorkout.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 7E5A1C012F00000000000045 /* LiveWorkout.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		7E5A1C012F00000000000052 /* LiveCardIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E5A1C012F00000000000051 /* LiveCardIntents.swift */; };
 		7E5A1C012F00000000000053 /* LiveCardIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E5A1C012F00000000000051 /* LiveCardIntents.swift */; };
+		7E5A1C012F00000000000055 /* LiveCardSync.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E5A1C012F00000000000054 /* LiveCardSync.swift */; };
+		7E5A1C012F00000000000056 /* LiveCardSync.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E5A1C012F00000000000054 /* LiveCardSync.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -102,6 +104,7 @@
 		7E5A1C012F00000000000043 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		7E5A1C012F00000000000045 /* LiveWorkout.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = LiveWorkout.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		7E5A1C012F00000000000051 /* LiveCardIntents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveCardIntents.swift; sourceTree = "<group>"; };
+		7E5A1C012F00000000000054 /* LiveCardSync.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveCardSync.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -165,6 +168,7 @@
 				7E5A1C012F0000000000003B /* LiveWorkoutState.swift */,
 				7E5A1C012F0000000000003E /* LiveWorkoutAttributes.swift */,
 				7E5A1C012F00000000000051 /* LiveCardIntents.swift */,
+				7E5A1C012F00000000000054 /* LiveCardSync.swift */,
 				50379B222058CBB4000EE86E /* capacitor.config.json */,
 				504EC3071FED79650016851F /* AppDelegate.swift */,
 				504EC30B1FED79650016851F /* Main.storyboard */,
@@ -354,6 +358,7 @@
 				7E5A1C012F0000000000003C /* LiveWorkoutState.swift in Sources */,
 				7E5A1C012F0000000000003F /* LiveWorkoutAttributes.swift in Sources */,
 				7E5A1C012F00000000000052 /* LiveCardIntents.swift in Sources */,
+				7E5A1C012F00000000000055 /* LiveCardSync.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -373,6 +378,7 @@
 				7E5A1C012F0000000000003D /* LiveWorkoutState.swift in Sources */,
 				7E5A1C012F00000000000040 /* LiveWorkoutAttributes.swift in Sources */,
 				7E5A1C012F00000000000053 /* LiveCardIntents.swift in Sources */,
+				7E5A1C012F00000000000056 /* LiveCardSync.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

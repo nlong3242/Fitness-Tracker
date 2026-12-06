@@ -14,5 +14,11 @@
 	     Family Controls ticked and the App Store profile made again after, or signing fails. -->
 	<key>com.apple.developer.family-controls</key>
 	<true/>
+	<!-- Push: the Lock Screen card's update from the server at a rest's end (LiveCardSync.swift,
+	     backend ApnsSender). The App ID com.tsu2track.app needs Push Notifications ticked on
+	     developer.apple.com, and the App Store profile made again after, or signing fails.
+	     production: TestFlight and the App Store (an app run from Xcode would need development). -->
+	<key>aps-environment</key>
+	<string>production</string>
 </dict>
 </plist>

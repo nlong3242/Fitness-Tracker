@@ -189,7 +189,7 @@ if (!extSources || !appSources) {
         if (!ref.test(pbxproj)) problems.push(`LiveWorkout/${name}: not in App.xcodeproj`);
         if (!extSources.includes(`/* ${name} in Sources */`)) problems.push(`LiveWorkout/${name}: not compiled into the LiveWorkout extension`);
     }
-    for (const name of ["LiveWorkoutState.swift", "LiveWorkoutAttributes.swift", "LiveCardIntents.swift"]) {
+    for (const name of ["LiveWorkoutState.swift", "LiveWorkoutAttributes.swift", "LiveCardIntents.swift", "LiveCardSync.swift"]) {
         if (!extSources.includes(`/* ${name} in Sources */`)) problems.push(`${name}: not compiled into the LiveWorkout extension (it draws the card from it)`);
         if (!appSources.includes(`/* ${name} in Sources */`)) problems.push(`${name}: not compiled into the app`);
     }
@@ -208,6 +208,11 @@ for (const file of ["Info.plist", "Info-Debug.plist"]) {
     if (!scheme || !new RegExp(`<key>CFBundleURLSchemes</key>\\s*<array>[\\s\\S]*?<string>${scheme}</string>`).test(text)) {
         problems.push(`${file}: no URL scheme "${scheme}" (the card's Log set wouldn't open the app)`);
     }
+}
+// The server's update at a rest's end needs the card's push address,
+// which iOS only gives an app with the push entitlement.
+if (!/<key>aps-environment<\/key>\s*<string>production<\/string>/.test(fs.readFileSync(path.join(appDir, "App.entitlements"), "utf8"))) {
+    problems.push("App.entitlements: no aps-environment production (the card's Log set at a rest's end needs push)");
 }
 const scene = codeOf("SceneDelegate.swift");
 if ((scene.match(/LiveWorkoutPlugin\.opened\(/g) || []).length < 2) {

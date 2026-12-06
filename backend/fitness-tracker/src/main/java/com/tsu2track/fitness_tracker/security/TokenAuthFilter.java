@@ -47,6 +47,13 @@ public class TokenAuthFilter extends OncePerRequestFilter {
         .map(path -> (RequestMatcher) PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.GET, path))
         .toList());
 
+    /* The phone's Lock Screen card, updated by its native side with the
+       card's own key in the path (LiveCardController), not a login: the
+       card's buttons run while the web page and its login sleep. */
+    public static final RequestMatcher CARD_KEY_PATHS = new OrRequestMatcher(
+        PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.PUT, "/live-card/*"),
+        PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.DELETE, "/live-card/*"));
+
     private static final String BEARER = "Bearer ";
 
     private final AuthService authService;
@@ -67,7 +74,8 @@ public class TokenAuthFilter extends OncePerRequestFilter {
     protected boolean shouldNotFilter(HttpServletRequest request) {
         return HttpMethod.OPTIONS.matches(request.getMethod())
             || OPEN_PATHS.contains(request.getRequestURI())
-            || PUBLIC_GETS.matches(request);
+            || PUBLIC_GETS.matches(request)
+            || CARD_KEY_PATHS.matches(request);
     }
 
     @Override

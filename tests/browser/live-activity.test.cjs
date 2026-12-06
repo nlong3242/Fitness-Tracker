@@ -73,7 +73,15 @@ run({ prefix: "liveact", workoutName: "Card Day", exercises: 2, restSeconds: 60 
     check("set 1 of 3 up next, none logged", card.setLabel === "1" && card.setsDone === 0 && card.setCount === 3, JSON.stringify(card));
     check("its target is last time's first set", card.target === "80 kg × 5", card.target);
     check("not resting", card.restEndsAt == null && card.restStartedAt == null, JSON.stringify(card));
-    check("one card for the start, not one per change", (await shows()).length === 1, (await shows()).length);
+    // The server's address and a key for this card (POST /live-card), so it
+    // can show Log set at the rest's end with the phone locked.
+    check("the card gets the server's address and a key for it", await cardWhere(`c => !!c.server && /^[A-Za-z0-9_-]{43}$/.test(c.server.key)`),
+        JSON.stringify((await lastShow() || {}).server));
+    const server = (await lastShow()).server;
+    // The page's own API address (here :8080, which the tests redirect).
+    check("the address is the app's server, as the page calls it", ["http://", "https://"].some(p => server.base.startsWith(p)), server.base);
+    check("the key is kept for the workout", await page.evaluate(k => JSON.parse(localStorage.getItem("fitness.liveCardKey")).key === k, server.key));
+    check("one card before the key and one with it at most, not one per change", (await shows()).length <= 2, (await shows()).length);
 
     // 2. A set logged: rest starts, set 2 next
     await forget();
@@ -131,6 +139,9 @@ run({ prefix: "liveact", workoutName: "Card Day", exercises: 2, restSeconds: 60 
     check("a tap that started the app: the workout, on the card's exercise",
         (await t.activePill()) === arnold.name, await t.activePill());
 
+    check("after a restart, the same key: not asked for again",
+        await cardWhere(`c => c.server && c.server.key === ${JSON.stringify(server.key)}`), JSON.stringify((await lastShow() || {}).server));
+
     // 8. Discarded: the card goes
     await forget();
     await page.click('[aria-label="Workout options"]');
@@ -139,6 +150,7 @@ run({ prefix: "liveact", workoutName: "Card Day", exercises: 2, restSeconds: 60 
     await page.waitForSelector(".modal-confirm");
     await page.click(".modal-confirm");
     check("discarded: the card goes", await t.waitFor(() => window.__card.some(c => c.method === "end")));
+    check("and its key", await t.waitFor(() => localStorage.getItem("fitness.liveCardKey") === null));
     await page.evaluate(id => window.__open(id), bench.id);
     await t.settle();
     check("a tap on an old card with no workout in progress: no workout opens",

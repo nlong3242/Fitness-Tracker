@@ -26,6 +26,8 @@ import jakarta.servlet.http.HttpServletResponse;
        of which writes            per account  (default 60 a minute)
      /sessions/overview and
      /exercises/{id}/history      per account  (default 30 a minute)
+     the Lock Screen card's       per IP       (the writes limit, 60 a minute)
+       PUT / DELETE /live-card/{key} (no login: TokenAuthFilter.CARD_KEY_PATHS)
    The IP is request.getRemoteAddr(). Behind Railway's proxy that's the
    real client only with server.forward-headers-strategy=native; the
    X-Forwarded-For header is never read here, or anyone could fake it. */
@@ -44,6 +46,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
     private final RateLimiter requests;
     private final RateLimiter writes;
     private final RateLimiter heavyReads;
+    private final RateLimiter cards;
 
     public RateLimitFilter(RateLimits limits, ObjectMapper objectMapper) {
         this.objectMapper = objectMapper;
@@ -52,6 +55,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
         this.requests = new RateLimiter(limits.requestsPerMinute(), Duration.ofMinutes(1));
         this.writes = new RateLimiter(limits.writesPerMinute(), Duration.ofMinutes(1));
         this.heavyReads = new RateLimiter(limits.heavyReadsPerMinute(), Duration.ofMinutes(1));
+        this.cards = new RateLimiter(limits.writesPerMinute(), Duration.ofMinutes(1));
     }
 
     @Override
@@ -74,6 +78,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
         boolean post = HttpMethod.POST.matches(request.getMethod());
         if (post && path.equals("/auth/signup")) return signups.tryTake(request.getRemoteAddr());
         if (post && path.equals("/auth/login")) return logins.tryTake(request.getRemoteAddr());
+        if (TokenAuthFilter.CARD_KEY_PATHS.matches(request)) return cards.tryTake(request.getRemoteAddr());
 
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
         if (auth == null || !(auth.getPrincipal() instanceof AuthUser user)) return Duration.ZERO;

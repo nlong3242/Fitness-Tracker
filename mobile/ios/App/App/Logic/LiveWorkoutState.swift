@@ -264,3 +264,64 @@ public enum LiveWorkoutLink {
         return id
     }
 }
+
+// MARK: - The server (Log set at the rest's end, with the phone locked)
+
+/* Where the card's rest goes (LiveCardSync.swift): the app's server and
+   the card's key, which the web app asks for (POST /live-card) and sends
+   with the card. The server sends Apple the card's ready look at the
+   rest's end (LiveCardService). */
+public struct LiveCardAddress: Codable, Equatable {
+    public let base: String
+    public let key: String
+
+    public init(base: String, key: String) {
+        self.base = base
+        self.key = key
+    }
+
+    // From the web app's { base, key }: an http(s) address and a 43-character key.
+    public static func from(_ value: Any?) -> LiveCardAddress? {
+        guard let d = value as? [String: Any], let base = d["base"] as? String, let key = d["key"] as? String,
+              key.count == 43, key.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-" || $0 == "_") }),
+              let url = URL(string: base), url.scheme == "https" || url.scheme == "http", url.host != nil else { return nil }
+        return LiveCardAddress(base: base, key: key)
+    }
+
+    // PUT / DELETE here: {base}/live-card/{key}.
+    public var cardURL: URL? {
+        var trimmed = base
+        while trimmed.hasSuffix("/") { trimmed.removeLast() }
+        return URL(string: "\(trimmed)/live-card/\(key)")
+    }
+}
+
+extension LiveWorkoutState {
+    // The card once the rest is over: the same, ready (Log set).
+    public var ready: LiveWorkoutState {
+        var copy = self
+        copy.restStartedAt = nil
+        copy.restEndsAt = nil
+        return copy
+    }
+
+    /* What the server is sent: Apple's address for the card (hex; null
+       until iOS gives one), and while resting the rest's end (ms) and the
+       ready look as iOS reads a card (JSON); not resting, both null, so
+       nothing is sent at the old end. */
+    public func serverBody(pushToken: Data?, at now: Date) throws -> [String: Any] {
+        var body: [String: Any] = ["pushToken": pushToken.map(LiveWorkoutState.hex) ?? NSNull()]
+        if resting(at: now), let end = restEndsAt {
+            body["restEndsAt"] = (end.timeIntervalSince1970 * 1000).rounded()
+            body["readyState"] = String(decoding: try JSONEncoder().encode(ready), as: UTF8.self)
+        } else {
+            body["restEndsAt"] = NSNull()
+            body["readyState"] = NSNull()
+        }
+        return body
+    }
+
+    public static func hex(_ data: Data) -> String {
+        return data.map { String(format: "%02x", $0) }.joined()
+    }
+}

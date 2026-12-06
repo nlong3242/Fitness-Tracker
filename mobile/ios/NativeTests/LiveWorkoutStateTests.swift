@@ -286,6 +286,60 @@ final class LiveWorkoutStateTests: XCTestCase {
                        "more than that: no list")
     }
 
+    // MARK: - The server (Log set at the rest's end)
+
+    private let key = String(repeating: "a", count: 40) + "_-Z"
+
+    func testTheAddressIsReadFromTheWebApp() throws {
+        let address = try XCTUnwrap(LiveCardAddress.from(["base": "https://app.example.com/", "key": key]))
+        XCTAssertEqual(address.cardURL?.absoluteString, "https://app.example.com/live-card/" + key)
+        XCTAssertNotNil(LiveCardAddress.from(["base": "http://100.110.203.64:8080", "key": key]), "a dev build's server")
+        XCTAssertNil(LiveCardAddress.from(nil))
+        XCTAssertNil(LiveCardAddress.from(["base": "https://app.example.com", "key": "short"]))
+        XCTAssertNil(LiveCardAddress.from(["base": "https://app.example.com", "key": String(repeating: "a", count: 42) + "/"]), "not in a path")
+        XCTAssertNil(LiveCardAddress.from(["base": "ftp://app.example.com", "key": key]))
+        XCTAssertNil(LiveCardAddress.from(["base": "not a url", "key": key]))
+    }
+
+    func testRestingTheServerGetsTheEndAndTheReadyLook() throws {
+        let s = try resting()
+        let body = try s.serverBody(pushToken: Data([0xab, 0x01, 0xff]), at: now)
+        XCTAssertEqual(body["pushToken"] as? String, "ab01ff")
+        XCTAssertEqual(body["restEndsAt"] as? Double, ms + 163_000)
+        let json = try XCTUnwrap(body["readyState"] as? String)
+        let ready = try JSONDecoder().decode(LiveWorkoutState.self, from: Data(json.utf8))
+        XCTAssertNil(ready.restEndsAt, "ready: no rest")
+        XCTAssertNil(ready.restStartedAt)
+        XCTAssertEqual(ready.logButton, "Log set 2 ›")
+        XCTAssertEqual(ready, s.ready)
+        XCTAssertTrue(JSONSerialization.isValidJSONObject(body), "sent as JSON")
+    }
+
+    func testNotRestingNothingIsToBeSent() throws {
+        for s in [try state(), try resting()] {
+            let at = s.restEndsAt == nil ? now : now.addingTimeInterval(500)
+            let body = try s.serverBody(pushToken: nil, at: at)
+            XCTAssertTrue(body["restEndsAt"] is NSNull)
+            XCTAssertTrue(body["readyState"] is NSNull)
+            XCTAssertTrue(body["pushToken"] is NSNull, "no address from iOS yet")
+            XCTAssertTrue(JSONSerialization.isValidJSONObject(body))
+        }
+    }
+
+    func testTheReadyLookFitsTheServersLimit() throws {
+        // The server takes at most 4000 characters (LiveCardRequest).
+        let long = (1...LiveWorkoutState.maxExercises).map { i -> [String: Any] in
+            ["id": 1000 + i, "name": "Single-Arm Cable Rear Delt Fly " + String(i), "setLabel": "L10", "setsDone": 9,
+             "setCount": 10, "target": "1250.5 kg × 999 m · 1:02:03"]
+        }
+        var d = sent(["exerciseId": 1001, "exerciseCount": LiveWorkoutState.maxExercises, "exercises": long,
+                      "restStartedAt": ms, "restEndsAt": ms + 60_000])
+        d["exercisesDone"] = Array(repeating: true, count: LiveWorkoutState.maxExercises)
+        let s = try XCTUnwrap(LiveWorkoutState.from(d))
+        let json = try XCTUnwrap(try s.serverBody(pushToken: nil, at: now)["readyState"] as? String)
+        XCTAssertLessThanOrEqual(json.count, 4000)
+    }
+
     // MARK: - The link back into the app
 
     func testTheLinkOpensThisExercise() throws {

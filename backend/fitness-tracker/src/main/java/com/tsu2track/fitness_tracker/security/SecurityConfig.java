@@ -93,6 +93,7 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                 .requestMatchers(HttpMethod.POST, TokenAuthFilter.OPEN_PATHS.toArray(String[]::new)).permitAll()
                 .requestMatchers(TokenAuthFilter.PUBLIC_GETS).permitAll()
+                .requestMatchers(TokenAuthFilter.CARD_KEY_PATHS).permitAll()
                 .anyRequest().authenticated()
             )
             // Not beans: Spring Boot would also run a Filter bean on its own,

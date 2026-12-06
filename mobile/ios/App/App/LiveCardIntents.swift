@@ -69,6 +69,7 @@ enum LiveBrowse {
             guard activity.activityState == .active || activity.activityState == .stale,
                   let moved = activity.content.state.browsing(by: step) else { continue }
             await activity.update(ActivityContent(state: moved, staleDate: moved.restEndsAt))
+            await LiveCardSync.send(activity)
             UserDefaults.standard.set(moved.exerciseId, forKey: waitingKey)
             NotificationCenter.default.post(name: .liveCardChanged, object: nil)
             return
@@ -102,6 +103,8 @@ enum LiveRest {
                   let end = activity.content.state.restEndsAt,
                   let move = activity.content.state.movingRest(by: seconds, at: now) else { continue }
             await activity.update(ActivityContent(state: move.state, staleDate: move.state.restEndsAt))
+            // The server sends Log set at the new end (or none, if it's over).
+            await LiveCardSync.send(activity)
             let earlier = UserDefaults.standard.dictionary(forKey: waitingKey) as? [String: Double]
             UserDefaults.standard.set(move.forWebApp(from: end, after: earlier), forKey: waitingKey)
             await moveNotification(to: move.state.restEndsAt)

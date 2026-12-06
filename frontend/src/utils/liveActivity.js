@@ -1,5 +1,8 @@
 import { isNative, nativeCall } from "./native.js";
 import { setText } from "./format.js";
+import { API_BASE } from "../config.js";
+import { newLiveCardKey } from "../api.js";
+import { KEYS, readJson, writeJson } from "./storage.js";
 
 /* The Lock Screen card for the workout in progress (iPhone app, iOS 16.2+:
    mobile/ios/App/App/LiveWorkout.swift, design B2 in "Live Activity
@@ -9,6 +12,11 @@ import { setText } from "./format.js";
    exercise's set and target too, so its « / » can show them while the
    app is away (LiveCardIntents.swift); back on screen, the live page goes
    to the one the card was left on (onLiveCardBrowsed).
+
+   With the phone locked the app sleeps and can't show Log set when a rest
+   ends, so the server does (backend LiveCardService): the card goes with
+   the server's address and a key for it (asked for once per workout,
+   cardKey), and the phone sends the rest from there.
 
    The card is sent whole whenever any of that changes:
    - the live page, as its exercise or sets change (showLiveCard);
@@ -84,7 +92,27 @@ function exerciseSummary(exercise, card) {
 export function showLiveCard(fromPage) {
     if (!fromPage) return;
     page = fromPage;
+    askForKey(page.workoutId);
     send();
+}
+
+/* The key for this workout's card, kept on the phone; asked for once
+   (the card goes without until it comes, then again with it). */
+let asking = null;
+
+function cardKey(workoutId) {
+    const kept = readJson(KEYS.liveCardKey);
+    return kept && kept.workoutId === workoutId ? kept.key : null;
+}
+
+function askForKey(workoutId) {
+    if (!isNative() || cardKey(workoutId) || asking === workoutId) return;
+    asking = workoutId;
+    newLiveCardKey().then(function(answer) {
+        if (answer && answer.key) writeJson(KEYS.liveCardKey, { workoutId, key: answer.key });
+        if (page && page.workoutId === workoutId) send();
+    }, function() { /* offline: asked again with the next change */ })
+        .finally(function() { asking = null; });
 }
 
 // The rest timer: endsAt (ms since 1970) and its length, or null.
@@ -99,6 +127,7 @@ export function syncLiveCard(live) {
     if (live && page && page.workoutId === live.id) return;
     forgetPage();
     if (live) return;
+    writeJson(KEYS.liveCardKey, null);
     // At start too: a card left by an app that was closed mid-workout.
     if (!isNative()) return;
     if (!shown && sessionStorage.getItem("liveCardChecked")) return;
@@ -111,6 +140,7 @@ export function syncLiveCard(live) {
 export function endLiveCard() {
     forgetPage();
     rest = null;
+    writeJson(KEYS.liveCardKey, null);
     if (!isNative()) return;
     shown = false;
     nativeCall(PLUGIN, "end").catch(function() { /* a build without it */ });
@@ -130,6 +160,8 @@ function send() {
         timer = null;
         if (!page) return;
         const card = { ...page };
+        const key = cardKey(page.workoutId);
+        if (key) card.server = { base: API_BASE, key };
         if (rest && rest.endsAt > Date.now()) {
             card.restEndsAt = rest.endsAt;
             card.restStartedAt = rest.endsAt - rest.totalMs;

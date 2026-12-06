@@ -7,10 +7,12 @@ import Capacitor
    frontend/src/utils/liveActivity.js calls it as the "LiveWorkout" plugin;
    the LiveWorkout extension draws the card ("Live Activity Plan.md").
 
-   - show { workoutId, ...LiveWorkoutState } → { shown }: the card for that
-     workout, started if there's none (another workout's goes), updated if
-     there is. false: before iOS 16.2, Live Activities turned off in
-     Settings, or what was sent can't be shown.
+   - show { workoutId, ...LiveWorkoutState, server? } → { shown }: the
+     card for that workout, started if there's none (another workout's
+     goes), updated if there is. false: before iOS 16.2, Live Activities
+     turned off in Settings, or what was sent can't be shown. server
+     { base, key }: where its rest goes, so the server can show Log set at
+     the rest's end with the phone locked (LiveCardSync.swift).
    - end: every card of the app goes, at once.
    - takeRestMove → { endsAt, totalMs, from } or {}: the rest as the
      card's −15 / +15 left it (LiveCardIntents.swift), once; from is the
@@ -81,6 +83,7 @@ public class LiveWorkoutPlugin: CAPPlugin, CAPBridgedPlugin {
             call.resolve(["shown": false])
             return
         }
+        if let address = LiveCardAddress.from(call.options["server"]) { LiveCardSync.remember(address) }
         Task {
             let shown = await LiveWorkoutCard.show(workoutId: workoutId, state: state)
             call.resolve(["shown": shown])
@@ -122,7 +125,8 @@ public class LiveWorkoutPlugin: CAPPlugin, CAPBridgedPlugin {
 private enum LiveWorkoutCard {
     static func show(workoutId: Int, state: LiveWorkoutState) async -> Bool {
         guard ActivityAuthorizationInfo().areActivitiesEnabled else { return false }
-        // Stale when the rest ends: iOS draws the card again then, as Log set.
+        // Stale at the rest's end; the server then sends the ready look
+        // (LiveCardSync), as iOS doesn't redraw it by itself.
         let content = ActivityContent(state: state, staleDate: state.restEndsAt)
         var current: Activity<LiveWorkoutAttributes>?
         for activity in Activity<LiveWorkoutAttributes>.activities {
@@ -136,18 +140,37 @@ private enum LiveWorkoutCard {
         }
         if let activity = current {
             await activity.update(content)
+            watch(activity)
+            await LiveCardSync.send(activity)
             return true
         }
-        do {
-            _ = try Activity.request(attributes: LiveWorkoutAttributes(workoutId: workoutId),
-                                     content: content, pushType: nil)
-            return true
-        } catch {
-            return false
+        let attributes = LiveWorkoutAttributes(workoutId: workoutId)
+        // With a push address for the server's update; without, if iOS
+        // won't give one (no push entitlement): the card still shows.
+        let activity = (try? Activity.request(attributes: attributes, content: content, pushType: .token))
+            ?? (try? Activity.request(attributes: attributes, content: content, pushType: nil))
+        guard let started = activity else { return false }
+        watch(started)
+        await LiveCardSync.send(started)
+        return true
+    }
+
+    // Cards whose push address is watched (once each, while the app runs).
+    private static var watched = Set<String>()
+
+    // iOS gives a card its push address after it starts, and may change it.
+    private static func watch(_ activity: Activity<LiveWorkoutAttributes>) {
+        guard !watched.contains(activity.id) else { return }
+        watched.insert(activity.id)
+        Task {
+            for await _ in activity.pushTokenUpdates {
+                await LiveCardSync.send(activity)
+            }
         }
     }
 
     static func endAll() async {
+        await LiveCardSync.end()
         for activity in Activity<LiveWorkoutAttributes>.activities {
             await activity.end(nil, dismissalPolicy: .immediate)
         }

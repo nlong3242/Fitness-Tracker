@@ -129,6 +129,13 @@ export async function deleteAccount(password) {
     return requestResult("POST", "/auth/delete-account", { password });
 }
 
+/* A key for the iPhone's Lock Screen card (utils/liveActivity.js): the
+   phone sends the card's rest with it, so the server can show Log set at
+   the rest's end with the phone locked. Answers { key }. */
+export function newLiveCardKey() {
+    return requestJson("POST", "/live-card");
+}
+
 // Ends every login of this account, this device's included.
 export function logoutEverywhere() {
     return requestOk("POST", "/auth/logout-all");

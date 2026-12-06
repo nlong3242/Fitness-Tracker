@@ -189,6 +189,22 @@ class RateLimitWebTest {
         return "Bearer " + JsonPath.read(body, "$.token");
     }
 
+    // The Lock Screen card's paths need no login (its key is in the path),
+    // so they're limited by IP: 60 a minute, as writes, whatever the key.
+    @Test
+    void theSixtyFirstCardUpdateInAMinuteFromOneIpIsA429() throws Exception {
+        String ip = newIp();
+        for (int i = 0; i < 60; i++) {
+            String key = String.format("%043d", i);
+            mvc.perform(from(ip, put("/live-card/" + key).contentType(MediaType.APPLICATION_JSON).content("{}")))
+                .andExpect(status().isNotFound());
+        }
+        mvc.perform(from(ip, put("/live-card/" + "z".repeat(43)).contentType(MediaType.APPLICATION_JSON).content("{}")))
+            .andExpect(status().isTooManyRequests());
+        mvc.perform(from(ip, delete("/live-card/" + "z".repeat(43)))).andExpect(status().isTooManyRequests());
+        mvc.perform(from(newIp(), delete("/live-card/" + "z".repeat(43)))).andExpect(status().isNotFound());
+    }
+
     private static String newIp() {
         int n = IPS.incrementAndGet();
         return "10.9." + (n / 250) + "." + (n % 250 + 1);

@@ -1,7 +1,8 @@
 /* A set row's video (utils/setVideo.js), in the iPhone app only: the ⋮ that
    takes the place of the row's × (Record video, Choose video, Delete set;
    with a video: Play, Share, Replace, Delete video, Delete set), and the
-   camera badge on the set number while the row has one.
+   camera badge on the set number while the row has one, pulsing while
+   it's still being made (Play and Share then say it'll be ready soon).
 
    The video follows the row, not just its set:
    - filmed before the set is saved (or while it's saving), it waits under
@@ -27,7 +28,8 @@ import { openAppSettings } from "../utils/reminders.js";
 import { showVideoProgress } from "./videoProgress.js";
 import {
     hasSetVideo, loadSetVideos, recordSetVideo, chooseSetVideo, playSetVideo, shareSetVideo,
-    moveSetVideo, deleteSetVideos, draftVideoKey, isDraftVideoKey, setVideosListed, videoKey, ensureVideoAccount
+    moveSetVideo, deleteSetVideos, draftVideoKey, isDraftVideoKey, setVideosListed, videoKey, ensureVideoAccount,
+    setVideoProcessing, onSetVideoChange
 } from "../utils/setVideo.js";
 
 export function createRowVideo(row, { numEl, deleteRow, deleteAsks = false, onChange, shareName }) {
@@ -49,8 +51,26 @@ export function createRowVideo(row, { numEl, deleteRow, deleteAsks = false, onCh
         }
         // Gone from the phone (only known once its list has been read).
         if (key && setVideosListed() && !hasSetVideo(key)) key = null;
+        const making = key !== null && setVideoProcessing(key);
         numEl.classList.toggle("has-video", key !== null);
-        button.setAttribute("aria-label", `Options for this set${key ? " (has a video)" : ""}`);
+        numEl.classList.toggle("video-processing", making);
+        button.setAttribute("aria-label",
+            `Options for this set${making ? " (its video is being made)" : key ? " (has a video)" : ""}`);
+    }
+
+    // A video being made is done: the badge follows (the row gone: stop).
+    const stopWatching = onSetVideoChange(function(change) {
+        if (!numEl.isConnected) {
+            stopWatching();
+            return;
+        }
+        if (change.key === key || change.key === setKey()) refresh();
+    });
+
+    async function stillMaking() {
+        if (!setVideoProcessing(key)) return false;
+        await showNoticeModal("This set's video is still being made. It'll be ready in a moment.");
+        return true;
     }
 
     const button = createMoreButton("Options for this set", function() {
@@ -72,7 +92,7 @@ export function createRowVideo(row, { numEl, deleteRow, deleteAsks = false, onCh
     function withVideoItems() {
         return [
             { label: "Play video", onSelect: () => run(play) },
-            { label: "Share video", onSelect: () => run(() => shareSetVideo(key, shareName ? shareName() : null)) },
+            { label: "Share video", onSelect: () => run(share) },
             { label: "Replace video", onSelect: () => run(replace) },
             { label: "Delete video", danger: true, onSelect: () => run(deleteVideo) },
             ...deleteSetItem
@@ -145,7 +165,13 @@ export function createRowVideo(row, { numEl, deleteRow, deleteAsks = false, onCh
         await showNoticeModal("The video couldn't be saved. Try again.");
     }
 
+    async function share() {
+        if (await stillMaking()) return;
+        await shareSetVideo(key, shareName ? shareName() : null);
+    }
+
     async function play() {
+        if (await stillMaking()) return;
         if (await playSetVideo(key)) return;
         // Gone from the phone meanwhile: the badge goes too.
         await loadSetVideos(true);

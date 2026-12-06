@@ -263,9 +263,22 @@ if (!/self\.trim\(\.photos\(/.test(inPlaceBody)) problems.push("SetVideo.swift: 
 if (!/PHPickerConfiguration\(photoLibrary: \.shared\(\)\)/.test(plugin)) problems.push("SetVideo.swift: the picker isn't on the photo library (no asset ids: every pick would be copied out)");
 if (/SetVideoStore\.app\(\)\.take\(|\.store\(url, as: key/.test(plugin)) problems.push("SetVideo.swift: keeps an original as it is; it must be trimmed and processed (SetVideoExport)");
 const trimBody = (plugin.match(/private func trim\(([\s\S]*?)\n    \}\n/) || [])[1] || "";
-if (!/SetVideoTrimController\(/.test(trimBody) || !/SetVideoExport\.run\(/.test(trimBody)) {
-    problems.push("SetVideo.swift: trim() must show SetVideoTrimController and keep only SetVideoExport's file");
+if (!/SetVideoTrimController\(/.test(trimBody) || !/jobs\.add\(/.test(trimBody) || !/SetVideoProcessor\.shared\.added\(\)/.test(trimBody)) {
+    problems.push("SetVideo.swift: trim() must show SetVideoTrimController, then queue the stretch (SetVideoJobs.add, SetVideoProcessor.added)");
 }
+// The background processing: the exporter's file is what's kept; jobs
+// left from last time carry on at launch; a finished one tells the page.
+const processor = codeOf("SetVideoProcessing.swift");
+if (!/SetVideoExport\.run\(/.test(processor) || !/SetVideoStore\.app\(\)\.store\(file, as: now\.key/.test(processor)) {
+    problems.push("SetVideoProcessing.swift: must keep SetVideoExport's file, under the job's key as it is when done");
+}
+if (!/beginBackgroundTask/.test(processor)) problems.push("SetVideoProcessing.swift: no background time asked for (closing the app would stop every video being made)");
+const loadBody = (plugin.match(/override public func load\(\) \{([\s\S]*?)\n    \}\n/) || [])[1] || "";
+if (!/SetVideoProcessor\.shared\.resumeAtLaunch\(\)/.test(loadBody) || !/notifyListeners\("processed"[^\n]*retainUntilConsumed: true/.test(loadBody)) {
+    problems.push("SetVideo.swift: load() must resume the videos left processing and send \"processed\" (kept until the page listens)");
+}
+if (!/SetVideoProcessor\.shared\.cancel\(keys:/.test(plugin)) problems.push("SetVideo.swift: remove doesn't stop videos still processing");
+if (!/SetVideoProcessor\.shared\.rename\(/.test(plugin)) problems.push("SetVideo.swift: rename doesn't move a video still processing");
 const trimScreen = codeOf("SetVideoTrim.swift");
 if (!/SetFinder\.handles\(/.test(trimScreen) || !/SetFinderSampler\.run\(/.test(trimScreen)) problems.push("SetVideoTrim.swift: the handles don't start from SetFinder");
 if (!/guard !finished, selection\.canSave/.test(trimScreen)) problems.push("SetVideoTrim.swift: Save doesn't check TrimSelection.canSave (over 2:00 could be saved)");

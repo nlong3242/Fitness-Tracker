@@ -38,21 +38,29 @@ import Capacitor
      over, an iCloud download included, 1 when the trim screen opens).
 
    Recorded or picked, every video then goes through the trim screen
-   (SetVideoTrim.swift: the handles start around the set, at most 2:00),
-   and Save keeps only that stretch, processed to at most 1080p30 HEVC
-   (SetVideoExport.swift). The original is never kept: a recording is
-   deleted, a picked one stays in Photos. Cancel on the trim screen saves
-   nothing ("cancelled").
+   (SetVideoTrim.swift: the handles start around the set, at most 2:00).
+   Save closes it at once and answers { saved: true, processing: true }:
+   only that stretch is then processed to at most 1080p30 HEVC in the
+   background (SetVideoProcessing.swift; kept over the app closing), and
+   "processed" { key, saved, hasVideo } says when it's done (hasVideo:
+   the key still has a video, an older one if the new one failed). Sent
+   even if the page wasn't listening yet (a launch finishing or dropping
+   one left from last time). The original is never kept: a recording is
+   deleted once processed, a picked one stays in Photos. Cancel on the
+   trim screen saves nothing ("cancelled").
    - play { key } → { played }: full screen, starts at once, muted (its
      sound on pauses the music: SetVideoPlayerController); false if the
      key has no video.
    - share { key, name? } → { completed, activity? }: the share sheet with
      the file, called name ("Bench Press - Set 2 - 7 Dec 2026") rather
      than its key, which names the account.
-   - rename { from, to } → { renamed }: a draft's video moved to its set.
-     An existing video under "to" is replaced.
-   - remove { keys }: their files deleted (missing ones are skipped).
-   - list → { videos: [{ key, bytes }], totalBytes }. */
+   - rename { from, to } → { renamed }: a draft's video moved to its set
+     (one still processing too). An existing video under "to" is replaced.
+   - remove { keys }: their files deleted, and any still processing
+     stopped (missing ones are skipped).
+   - list → { videos: [{ key, bytes, processing? }], totalBytes }: those
+     still processing are listed too (bytes 0 unless an older video is
+     there meanwhile). */
 @objc(SetVideoPlugin)
 public class SetVideoPlugin: CAPPlugin, CAPBridgedPlugin,
     PHPickerViewControllerDelegate {
@@ -79,6 +87,16 @@ public class SetVideoPlugin: CAPPlugin, CAPBridgedPlugin,
     private var pickProgress: NSKeyValueObservation?
     // From the trim screen opening until its video is kept or dropped.
     private var trimming = false
+
+    // Videos left processing from last time carry on (or are said dropped).
+    override public func load() {
+        DispatchQueue.main.async {
+            SetVideoProcessor.shared.done = { [weak self] key, saved, hasVideo in
+                self?.notifyListeners("processed", data: ["key": key, "saved": saved, "hasVideo": hasVideo], retainUntilConsumed: true)
+            }
+            SetVideoProcessor.shared.resumeAtLaunch()
+        }
+    }
 
     // MARK: - Files (SetVideoStore.swift does the work; tested there)
 
@@ -346,21 +364,21 @@ public class SetVideoPlugin: CAPPlugin, CAPBridgedPlugin,
                 screen = nil
                 done(["saved": false, "reason": "cancelled"])
             case .save(let range):
-                let out = FileManager.default.temporaryDirectory.appendingPathComponent("kept-\(UUID().uuidString).mov")
-                SetVideoExport.run(asset: asset, start: range.start, end: range.end, to: out, progress: { fraction in
-                    DispatchQueue.main.async { trimScreen.showSaving(fraction) }
-                }) { result in
-                    DispatchQueue.main.async {
-                        var saved = false
-                        if case .success(let file) = result {
-                            saved = (try? SetVideoPlugin.store(file, as: key, copy: false)) != nil
-                            if !saved { try? FileManager.default.removeItem(at: file) }
-                        }
-                        screen = nil
-                        trimScreen.close {
-                            done(saved ? ["saved": true] : ["saved": false, "reason": "failed"])
-                        }
+                // Kept as a job (its file moved in, or Photos' id), processed
+                // in the background; the screen closes at once.
+                var queued = false
+                if let jobs = try? SetVideoJobs.app() {
+                    switch source {
+                    case .file(let url):
+                        queued = (try? jobs.add(key: key, file: url, start: range.start, end: range.end)) != nil
+                    case .photos(let id, _):
+                        queued = (try? jobs.add(key: key, assetId: id, start: range.start, end: range.end)) != nil
                     }
+                }
+                screen = nil
+                trimScreen.close {
+                    done(queued ? ["saved": true, "processing": true] : ["saved": false, "reason": "failed"])
+                    if queued { SetVideoProcessor.shared.added() }
                 }
             }
         }
@@ -440,31 +458,40 @@ public class SetVideoPlugin: CAPPlugin, CAPBridgedPlugin,
 
     // MARK: - Keep, delete, list
 
+    // The processor's jobs are only touched on the main thread.
     @objc func rename(_ call: CAPPluginCall) {
         guard let from = SetVideoPlugin.validKey(call.getString("from")),
               let to = SetVideoPlugin.validKey(call.getString("to")) else { call.reject("bad-key"); return }
-        do {
-            let renamed = try SetVideoStore.app().rename(from: from, to: to)
-            call.resolve(["renamed": renamed])
-        } catch {
-            call.resolve(["renamed": false])
+        DispatchQueue.main.async {
+            let file = (try? SetVideoStore.app().rename(from: from, to: to)) ?? false
+            let job = SetVideoProcessor.shared.rename(from: from, to: to)
+            call.resolve(["renamed": file || job])
         }
     }
 
     @objc func remove(_ call: CAPPluginCall) {
         let keys = (call.getArray("keys", String.self) ?? []).compactMap { SetVideoPlugin.validKey($0) }
-        (try? SetVideoStore.app())?.remove(keys)
-        call.resolve()
+        DispatchQueue.main.async {
+            SetVideoProcessor.shared.cancel(keys: keys)
+            (try? SetVideoStore.app())?.remove(keys)
+            call.resolve()
+        }
     }
 
     @objc func list(_ call: CAPPluginCall) {
-        guard let listed = (try? SetVideoStore.app())?.list() else {
-            call.resolve(["videos": [] as [Any], "totalBytes": 0])
-            return
+        DispatchQueue.main.async {
+            let listed = (try? SetVideoStore.app())?.list() ?? (videos: [], totalBytes: 0)
+            let processing = Set(SetVideoProcessor.shared.processingKeys())
+            var videos = listed.videos.map { v -> [String: Any] in
+                var item: [String: Any] = ["key": v.key, "bytes": v.bytes]
+                if processing.contains(v.key) { item["processing"] = true }
+                return item
+            }
+            let stored = Set(listed.videos.map { $0.key })
+            for key in processing.sorted() where !stored.contains(key) {
+                videos.append(["key": key, "bytes": 0, "processing": true])
+            }
+            call.resolve(["videos": videos, "totalBytes": listed.totalBytes])
         }
-        call.resolve([
-            "videos": listed.videos.map { ["key": $0.key, "bytes": $0.bytes] as [String: Any] },
-            "totalBytes": listed.totalBytes
-        ])
     }
 }

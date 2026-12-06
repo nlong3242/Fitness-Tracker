@@ -126,6 +126,10 @@ run({ prefix: "setvideorows", workoutName: "Video Day", exercises: 1 }, "#/worko
     await t.shot("set-video-04-adding");
     await page.evaluate(() => { window.__videoStub.release = true; });
     check("…gone once it's kept", await t.waitFor(() => !document.getElementById("video-progress")));
+    // The bar goes with the last step, a moment before the pick answers:
+    // the row is busy until then.
+    await t.waitFor(() => Object.values(window.__videoStub.videos).includes(2222));
+    await t.settle();
     await setStub({ pickProgress: null, pickHold: false, release: false });
     // All of it over: the trim screen opens on top, so the bar goes then,
     // not when the trimmed video is kept (it would flash as the screen closes).

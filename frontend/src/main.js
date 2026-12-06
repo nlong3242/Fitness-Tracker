@@ -1,6 +1,7 @@
 import { state, findWorkout } from "./state.js";
 import { fetchWorkouts, fetchUnfinishedSession, fetchMe, fetchProfile, setUnauthorizedHandler, setSetsDeletedHandler, ApiError } from "./api.js";
-import { tidySetVideos, tidySetVideosDaily } from "./utils/setVideo.js";
+import { tidySetVideos, tidySetVideosDaily, onSetVideoChange } from "./utils/setVideo.js";
+import { showNoticeModal } from "./components/modals.js";
 import { getToken, rememberLoggedInHere } from "./auth.js";
 import { renderBottomNav } from "./components/bottomNav.js";
 import { renderLoginPage } from "./views/login.js";
@@ -135,6 +136,14 @@ async function bootstrap() {
     // (utils/setVideo.js; iPhone app only).
     setSetsDeletedHandler(tidySetVideos);
     tidySetVideosDaily();
+    // One being made in the background that couldn't be finished (also one
+    // left from the app closing): said once.
+    onSetVideoChange(function(change) {
+        if (change.saved || !change.mine) return;
+        showNoticeModal(change.hasVideo
+            ? "A set's new video couldn't be finished, so the set keeps its earlier one."
+            : "A set's video couldn't be finished. Record or choose it again from the set's ⋮.");
+    });
     startIdleWatch();
     checkLoginWhenShown();
 }

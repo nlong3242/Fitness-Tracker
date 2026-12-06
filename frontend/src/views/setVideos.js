@@ -12,10 +12,15 @@ import { formatBytes } from "../utils/format.js";
    says where they live: on this phone only, gone with the app unless
    saved to Photos (a set's ⋮ › Share video › Save Video). */
 
-// "12 videos · 1.2 GB", or "None yet"; Settings' row says the same.
-export function setVideosSummary({ count, totalBytes }) {
+// "12 videos · 1.2 GB", "· 1 being made" while any are, or "None yet";
+// Settings' row says the same.
+export function setVideosSummary({ count, totalBytes, processing = 0 }) {
     if (!count) return "None yet";
-    return `${count} ${count === 1 ? "video" : "videos"} · ${formatBytes(totalBytes)}`;
+    const parts = [`${count} ${count === 1 ? "video" : "videos"}`];
+    // Only those being made: no size yet to show.
+    if (totalBytes > 0 || processing < count) parts.push(formatBytes(totalBytes));
+    if (processing) parts.push(`${processing} being made`);
+    return parts.join(" · ");
 }
 
 export async function renderSetVideosPage() {

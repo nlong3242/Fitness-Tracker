@@ -14,10 +14,10 @@ import AVFoundation
    Dragging a handle shows its frame in the big picture; a slow drag takes
    finer steps (TrimSelection.dragSeconds). Save is disabled over 2:00.
 
-   Save hands the range to the caller (finish(.save)) and the screen stays
-   up showing "Saving…" with progress (showSaving) until the caller
-   closes it (close), when the processed file is kept. Muted throughout,
-   so the music keeps playing. */
+   Save hands the range to the caller (finish(.save)), which closes the
+   screen at once (close): the video is processed in the background
+   (SetVideoProcessing.swift). Muted throughout, so the music keeps
+   playing. */
 final class SetVideoTrimController: UIViewController {
     enum Outcome {
         case save(SetVideoExportPlan.Range)
@@ -51,8 +51,6 @@ final class SetVideoTrimController: UIViewController {
     private let endHereButton = UIButton(type: .system)
     private let playButton = UIButton(type: .system)
     private let speedButton = UIButton(type: .system)
-    private let savingView = UIView()
-    private let savingLabel = UILabel()
 
     // Dragging.
     private enum Grab { case start, end, playhead }
@@ -124,27 +122,14 @@ final class SetVideoTrimController: UIViewController {
         strip.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(stripTapped(_:))))
         strip.accessibilityLabel = "Film strip"
 
-        savingView.backgroundColor = UIColor(white: 0, alpha: 0.7)
-        savingView.isHidden = true
-        savingLabel.font = .monospacedDigitSystemFont(ofSize: 18, weight: .semibold)
-        savingLabel.textColor = .white
-        savingLabel.textAlignment = .center
-        let spinner = UIActivityIndicatorView(style: .large)
-        spinner.color = .white
-        spinner.startAnimating()
-
         let controls = UIStackView(arrangedSubviews: [startHereButton, playButton, endHereButton, speedButton])
         controls.axis = .horizontal
         controls.distribution = .equalSpacing
         controls.alignment = .center
 
-        for v in [videoView, cancelButton, saveButton, lengthLabel, statusLabel, strip, controls, savingView] as [UIView] {
+        for v in [videoView, cancelButton, saveButton, lengthLabel, statusLabel, strip, controls] as [UIView] {
             v.translatesAutoresizingMaskIntoConstraints = false
             view.addSubview(v)
-        }
-        for v in [spinner, savingLabel] as [UIView] {
-            v.translatesAutoresizingMaskIntoConstraints = false
-            savingView.addSubview(v)
         }
         let safe = view.safeAreaLayoutGuide
         NSLayoutConstraint.activate([
@@ -175,16 +160,7 @@ final class SetVideoTrimController: UIViewController {
             controls.bottomAnchor.constraint(equalTo: safe.bottomAnchor, constant: -16),
             controls.heightAnchor.constraint(equalToConstant: 48),
             playButton.widthAnchor.constraint(equalToConstant: 48),
-            playButton.heightAnchor.constraint(equalToConstant: 48),
-
-            savingView.topAnchor.constraint(equalTo: view.topAnchor),
-            savingView.bottomAnchor.constraint(equalTo: view.bottomAnchor),
-            savingView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-            savingView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-            spinner.centerXAnchor.constraint(equalTo: savingView.centerXAnchor),
-            spinner.centerYAnchor.constraint(equalTo: savingView.centerYAnchor, constant: -20),
-            savingLabel.topAnchor.constraint(equalTo: spinner.bottomAnchor, constant: 16),
-            savingLabel.centerXAnchor.constraint(equalTo: savingView.centerXAnchor)
+            playButton.heightAnchor.constraint(equalToConstant: 48)
         ])
     }
 
@@ -363,7 +339,7 @@ final class SetVideoTrimController: UIViewController {
         thumbnails = generator
     }
 
-    // MARK: - Save, cancel, saving
+    // MARK: - Save and cancel
 
     @objc private func cancelTapped() {
         guard !finished else { return }
@@ -376,19 +352,12 @@ final class SetVideoTrimController: UIViewController {
         guard !finished, selection.canSave else { return }
         finished = true
         stopWork()
-        showSaving(0)
+        saveButton.isEnabled = false
+        cancelButton.isEnabled = false
         finish(.save(selection.range))
     }
 
-    /// While the caller processes the video: "Saving… 40%".
-    func showSaving(_ fraction: Double) {
-        savingView.isHidden = false
-        saveButton.isEnabled = false
-        cancelButton.isEnabled = false
-        savingLabel.text = "Saving… \(Int((min(1, max(0, fraction)) * 100).rounded()))%"
-    }
-
-    /// The caller is done with it (saved or not).
+    /// The caller has taken the range: the screen goes.
     func close(completion: (() -> Void)? = nil) {
         stopWork()
         dismiss(animated: true, completion: completion)

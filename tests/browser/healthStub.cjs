@@ -52,7 +52,11 @@
      plugin, a key that isn't letters, digits, "-" and "_" is refused
      ("bad-key"). Kept over a reload in window.__videoStub; play and
      share add the key to its played / sharedKeys lists (share also its
-     name to sharedNames). Left out,
+     name to sharedNames). With processing: true, a saved record / pick
+     answers { saved, processing } and the video waits in its making list
+     (listed with processing: true) until the test calls
+     window.__videoStubFinish(key, saved), which sends "processed"
+     { key, saved, hasVideo } as the plugin does. Left out,
      SetVideo calls fail, as in a build without it.
    permissionsIntro: true leaves the first-launch Permissions page to
      show; left out, it's marked seen, so it doesn't cover other tests.
@@ -79,6 +83,7 @@ function stubInPage(key, now) {
     window.__stubFailQuery = !!saved.failQuery;
     window.__focusStub = saved.focus || null;
     window.__videoStub = saved.video || null;
+    window.__videoStubFinish = (key, ok) => window.Capacitor.nativePromise("SetVideo", "__finish", { key, saved: ok });
     if (!window.__healthCalls) window.__healthCalls = [];
     const install = () => {
         window.Capacitor = {
@@ -143,13 +148,30 @@ function stubInPage(key, now) {
                         keep();
                         return access();
                     }
+                    v.making = v.making || {};
                     if (method === "list") {
-                        const videos = Object.keys(v.videos).sort().map(k => ({ key: k, bytes: v.videos[k] }));
+                        const keys = [...new Set([...Object.keys(v.videos), ...Object.keys(v.making)])].sort();
+                        const videos = keys.map(k => {
+                            const item = { key: k, bytes: v.videos[k] || 0 };
+                            if (k in v.making) item.processing = true;
+                            return item;
+                        });
                         return { videos, totalBytes: videos.reduce((n, x) => n + x.bytes, 0) };
                     }
                     if (method === "remove") {
-                        for (const k of options.keys || []) if (ok(k)) delete v.videos[k];
+                        for (const k of options.keys || []) if (ok(k)) { delete v.videos[k]; delete v.making[k]; }
                         keep();
+                        return {};
+                    }
+                    // The test's window.__videoStubFinish: a video being made is done.
+                    if (method === "__finish") {
+                        const k = options.key;
+                        if (!(k in v.making)) return {};
+                        if (options.saved) v.videos[k] = v.making[k];
+                        delete v.making[k];
+                        keep();
+                        (window.__capListeners || []).filter(l => l.plugin === "SetVideo" && l.event === "processed")
+                            .forEach(l => l.fn({ key: k, saved: !!options.saved, hasVideo: k in v.videos }));
                         return {};
                     }
                     if (!ok(options.key) && method !== "rename") throw new Error("bad-key");
@@ -177,6 +199,11 @@ function stubInPage(key, now) {
                             while (!window.__videoStub.release) await new Promise(r => setTimeout(r, 50));
                             window.__videoStub.trimOpen = false;
                         }
+                        if (v.processing) {
+                            v.making[options.key] = v.bytes || 1000;
+                            keep();
+                            return { saved: true, processing: true };
+                        }
                         v.videos[options.key] = v.bytes || 1000;
                         keep();
                         return { saved: true };
@@ -197,9 +224,12 @@ function stubInPage(key, now) {
                     }
                     if (method === "rename") {
                         if (!ok(options.from) || !ok(options.to)) throw new Error("bad-key");
-                        if (!(options.from in v.videos)) return { renamed: false };
-                        v.videos[options.to] = v.videos[options.from];
-                        if (options.from !== options.to) delete v.videos[options.from];
+                        const file = options.from in v.videos, job = options.from in v.making;
+                        if (!file && !job) return { renamed: false };
+                        if (options.from !== options.to) {
+                            if (file) { v.videos[options.to] = v.videos[options.from]; delete v.videos[options.from]; }
+                            if (job) { v.making[options.to] = v.making[options.from]; delete v.making[options.from]; }
+                        }
                         keep();
                         return { renamed: true };
                     }

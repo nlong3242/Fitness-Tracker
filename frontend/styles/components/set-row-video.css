@@ -42,6 +42,31 @@
     pointer-events: none;
 }
 
+/* Still being made (processed in the background): the badge pulses. */
+.set-input-num.has-video.video-processing::after,
+.summary-set-num.has-video.video-processing span::after,
+.exh-set.has-video.video-processing::after {
+    animation: video-processing 1.1s ease-in-out infinite alternate;
+}
+
+.exh-set.has-video.video-processing {
+    cursor: default;
+}
+
+@keyframes video-processing {
+    from { opacity: 1; }
+    to { opacity: 0.3; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .set-input-num.has-video.video-processing::after,
+    .summary-set-num.has-video.video-processing span::after,
+    .exh-set.has-video.video-processing::after {
+        animation: none;
+        opacity: 0.45;
+    }
+}
+
 /* A summary's set rows with the ⋮ (.with-videos): a 20 px column at the
    end, the header's too; the ⋮ as narrow as the set rows', a full-height
    tap area that doesn't make the row taller. */

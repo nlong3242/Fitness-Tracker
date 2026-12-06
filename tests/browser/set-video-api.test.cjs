@@ -38,7 +38,7 @@ run({ prefix: "setvideoapi", workoutName: "Set Video API", exercises: 1 }, "#/ho
     }));
     check("browser: not available, every call answers 'no video' without a plugin",
         eq(r, { available: false, record: { saved: false, reason: "unavailable" }, pick: { saved: false, reason: "unavailable" },
-            play: false, share: false, has: false, storage: { count: 0, totalBytes: 0 }, keys: [], perms: null, capacitor: false }),
+            play: false, share: false, has: false, storage: { count: 0, totalBytes: 0, processing: 0 }, keys: [], perms: null, capacitor: false }),
         JSON.stringify(r));
 
     // --- An app build without the plugin ---
@@ -52,7 +52,7 @@ run({ prefix: "setvideoapi", workoutName: "Set Video API", exercises: 1 }, "#/ho
         perms: await V.videoPermissions()
     }));
     check("build without the plugin: soft failures, nothing thrown",
-        eq(r, { available: true, record: { saved: false, reason: "failed" }, play: false, loaded: [], storage: { count: 0, totalBytes: 0 }, perms: null }),
+        eq(r, { available: true, record: { saved: false, reason: "failed" }, play: false, loaded: [], storage: { count: 0, totalBytes: 0, processing: 0 }, perms: null }),
         JSON.stringify(r));
 
     // --- With the plugin ---
@@ -146,7 +146,7 @@ run({ prefix: "setvideoapi", workoutName: "Set Video API", exercises: 1 }, "#/ho
     // --- Storage, permissions ---
     r = await V(V => V.setVideoStorage());
     check("storage: this account's count and bytes only (not the other's 7000)",
-        eq(r, { count: 4, totalBytes: 5000 + 1000 + 2500 + 2500 }), JSON.stringify(r));
+        eq(r, { count: 4, totalBytes: 5000 + 1000 + 2500 + 2500, processing: 0 }), JSON.stringify(r));
     r = await V(V => V.videoPermissions());
     check("permissions: camera, microphone and Photos", eq(r, { camera: "granted", microphone: "prompt", photos: "granted" }), JSON.stringify(r));
 

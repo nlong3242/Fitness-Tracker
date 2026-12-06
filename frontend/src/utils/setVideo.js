@@ -11,6 +11,14 @@
    counted, tidied or deleted here. The account id comes from /auth/me,
    kept on the phone (KEYS.videoAccount; Log out forgets it).
 
+   A video saved from the trim screen is processed in the background
+   (mobile/ios/App/App/SetVideoProcessing.swift): until it's done its key
+   counts as having a video and setVideoProcessing() says so (the badge
+   shows it, Play and Share wait). onSetVideoChange(fn) is told when one
+   is done, made ({ key, saved: true }) or not ({ key, saved: false,
+   hasVideo }, an older video kept if there was one), also for one left
+   from the app closing.
+
    In a browser setVideosAvailable() is false: the callers hide the video
    items, and every function here answers as if there were no videos
    (nothing is called). hasSetVideo() answers from a list kept in memory,
@@ -113,8 +121,10 @@ export function setIdOfKey(key) {
 // ---- What's on the phone ----
 
 // Keys that have a video, as far as this page knows (every account's;
-// only this account's keys are ever asked about).
+// only this account's keys are ever asked about), and those of them still
+// being processed.
 const known = new Set();
+const processing = new Set();
 let loaded = null;
 // Whether the phone's list has been read at least once (until then, a key
 // not in `known` may still have a video).
@@ -129,11 +139,16 @@ export function setVideosListed() {
 export function loadSetVideos(force) {
     if (!setVideosAvailable()) return Promise.resolve(known);
     if (loaded && !force) return loaded;
+    listenForProcessed();
     loaded = ensureVideoAccount().then(function() {
         return call("list");
     }).then(function(result) {
         known.clear();
-        for (const v of (result && result.videos) || []) known.add(String(v.key));
+        processing.clear();
+        for (const v of (result && result.videos) || []) {
+            known.add(String(v.key));
+            if (v.processing) processing.add(String(v.key));
+        }
         listed = true;
         return known;
     }).catch(function() {
@@ -146,6 +161,44 @@ export function loadSetVideos(force) {
 export function hasSetVideo(setOrKey) {
     const key = videoKey(setOrKey);
     return key !== null && known.has(key);
+}
+
+// Saved from the trim screen and still being made (not playable yet).
+export function setVideoProcessing(setOrKey) {
+    const key = videoKey(setOrKey);
+    return key !== null && processing.has(key);
+}
+
+// ---- Processing done ----
+
+const changeListeners = new Set();
+let listeningProcessed = false;
+
+/* fn({ key, saved, hasVideo }) when a video being processed is done.
+   → a function that stops telling fn. */
+export function onSetVideoChange(fn) {
+    changeListeners.add(fn);
+    listenForProcessed();
+    return function() { changeListeners.delete(fn); };
+}
+
+function listenForProcessed() {
+    if (listeningProcessed || !setVideosAvailable() || typeof window.Capacitor.addListener !== "function") return;
+    listeningProcessed = true;
+    try {
+        window.Capacitor.addListener(PLUGIN, "processed", function(data) {
+            if (!data || typeof data.key !== "string") return;
+            const key = data.key;
+            processing.delete(key);
+            const saved = !!data.saved;
+            const hasVideo = saved || !!data.hasVideo;
+            if (hasVideo) known.add(key);
+            else known.delete(key);
+            for (const fn of [...changeListeners]) {
+                try { fn({ key, saved, hasVideo, mine: mine(key) }); } catch (e) { /* one listener's trouble */ }
+            }
+        });
+    } catch (e) { /* the badge catches up when the list is next read */ }
 }
 
 // ---- Recording and choosing ----
@@ -195,7 +248,8 @@ async function keep(setOrKey, method, onProgress) {
         const result = await call(method, { key });
         if (result && result.saved) {
             known.add(key);
-            return { saved: true };
+            if (result.processing) processing.add(key);
+            return result.processing ? { saved: true, processing: true } : { saved: true };
         }
         return { saved: false, reason: (result && result.reason) || "failed" };
     } catch (e) {
@@ -256,8 +310,13 @@ export async function moveSetVideo(fromKey, toKey) {
     if (from === to) return true;
     try {
         const { renamed } = await call("rename", { from, to });
+        const wasProcessing = processing.delete(from);
         known.delete(from);
-        if (renamed) known.add(to);
+        if (renamed) {
+            known.add(to);
+            if (wasProcessing) processing.add(to);
+            else processing.delete(to);
+        }
         return !!renamed;
     } catch (e) {
         return false;
@@ -276,7 +335,10 @@ export function attachDraftVideo(draftKey, set) {
 export async function deleteSetVideos(setsOrKeys) {
     if (!setVideosAvailable()) return;
     const keys = setsOrKeys.map(videoKey).filter(mine);
-    for (const key of keys) known.delete(key);
+    for (const key of keys) {
+        known.delete(key);
+        processing.delete(key);
+    }
     if (!keys.length) return;
     try {
         await call("remove", { keys });
@@ -355,16 +417,20 @@ export function tidySetVideosDaily() {
     return tidySetVideos();
 }
 
-// For Settings: this account's { count, totalBytes }.
+// For Settings: this account's { count, totalBytes, processing }.
 export async function setVideoStorage() {
-    if (!setVideosAvailable()) return { count: 0, totalBytes: 0 };
+    if (!setVideosAvailable()) return { count: 0, totalBytes: 0, processing: 0 };
     try {
         await ensureVideoAccount();
         const { videos } = await call("list");
         const own = (videos || []).filter(v => mine(String(v.key)));
-        return { count: own.length, totalBytes: own.reduce((n, v) => n + (v.bytes || 0), 0) };
+        return {
+            count: own.length,
+            totalBytes: own.reduce((n, v) => n + (v.bytes || 0), 0),
+            processing: own.filter(v => v.processing).length
+        };
     } catch (e) {
-        return { count: 0, totalBytes: 0 };
+        return { count: 0, totalBytes: 0, processing: 0 };
     }
 }
 

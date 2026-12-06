@@ -13,8 +13,10 @@ final class SetFinderTests: XCTestCase {
        set: the bench, rows 4–9 × columns 2–5, about 2 squares in 3;
        bigSet: very close to the camera, rows 1–12, every column;
        walk: close to the camera along the bottom, rows 9–13;
+       far: two or three squares (filmed from far away); farLight: one, half the time;
+       slowSet: the same squares, fewer of them moving (slow last reps);
        blips: a few squares of the top row every 3 s (the rest of the gym). */
-    enum Part { case phone, set, bigSet, walk, blips }
+    enum Part { case phone, set, slowSet, bigSet, walk, blips, far, farLight }
     static let cols = 8, rows = 14
 
     static func clip(_ seconds: Double, _ parts: [(Part, Double, Double)]) -> [[Bool]] {
@@ -34,9 +36,12 @@ final class SetFinderTests: XCTestCase {
         switch part {
         case .phone: return true
         case .set: return (4...9).contains(r) && (2...5).contains(c) && some
+        case .slowSet: return (4...9).contains(r) && (2...5).contains(c) && (k + i) % 5 == 0
         case .bigSet: return (1...12).contains(r) && some
         case .walk: return (9...13).contains(r) && some
         case .blips: return i % 6 == 0 && r == 0 && c <= 4
+        case .far: return (r == 8 && c == 3) || (r == 7 && c == 3) || (r == 8 && c == 2 && i % 4 != 0)
+        case .farLight: return r == 8 && c == 3 && i % 2 == 0
         }
     }
 
@@ -76,6 +81,46 @@ final class SetFinderTests: XCTestCase {
         let parts: [(Part, Double, Double)] = [(.phone, 0, 4), (.set, 30, 60), (.walk, 60, 63), (.phone, 64, 70)]
         XCTAssertEqual(SetFinder.find(Self.clip(70, parts)).setEnd, 60)
         XCTAssertEqual(handles(70, parts), SetVideoExportPlan.Range(start: 27.5, end: 63))
+    }
+
+    // Set down, then moved again for a better frame (reported on the phone:
+    // the second move was taken for the set).
+    func testMovingThePhoneAgainIsStillSettingItDown() {
+        let parts: [(Part, Double, Double)] = [(.phone, 0, 3), (.phone, 8, 10), (.bigSet, 10, 11.5), (.set, 30, 60), (.phone, 67, 70)]
+        let found = SetFinder.find(Self.clip(70, parts))
+        XCTAssertEqual(found.setDown, 11.5, "after the second move and its wobble")
+        XCTAssertEqual(found.setStart, 29.5)
+        XCTAssertEqual(handles(70, parts), SetVideoExportPlan.Range(start: 27.5, end: 63))
+        XCTAssertEqual(SetFinder.find(Self.clip(70, [(.phone, 0, 3), (.phone, 8, 10), (.phone, 67, 70)])).setDown, 10)
+    }
+
+    func testCheckingThePhoneBeforePickingItUpIsPickingUp() {
+        let found = SetFinder.find(Self.clip(70, [(.phone, 0, 4), (.set, 20, 45), (.phone, 55, 56), (.phone, 67, 70)]))
+        XCTAssertEqual(found.pickedUp, 55)
+        XCTAssertEqual(found.setEnd, 45)
+    }
+
+    // The end isn't cut off at a pause inside the set (reported on the phone).
+    func testABreatherBeforeTheLastRepsKeepsThem() {
+        XCTAssertEqual(handles(90, [(.phone, 0, 4), (.set, 30, 55), (.set, 61, 70), (.phone, 85, 90)]),
+                       SetVideoExportPlan.Range(start: 27.5, end: 73))
+    }
+
+    func testTwoBreathersKeepTheWholeSet() {
+        XCTAssertEqual(handles(100, [(.phone, 0, 4), (.set, 30, 45), (.set, 51, 60), (.set, 66, 75), (.phone, 92, 100)]),
+                       SetVideoExportPlan.Range(start: 27.5, end: 78))
+    }
+
+    func testSlowLastRepsAreKept() {
+        let parts: [(Part, Double, Double)] = [(.phone, 0, 4), (.set, 30, 58), (.slowSet, 58, 70), (.phone, 85, 90)]
+        XCTAssertEqual(SetFinder.find(Self.clip(90, parts)).setEnd, 69.5)
+        XCTAssertEqual(handles(90, parts), SetVideoExportPlan.Range(start: 27.5, end: 72.5))
+    }
+
+    func testMovementLongAfterTheSetIsNotJoined() {
+        // Over 10 s later (putting the weight away): not part of the set.
+        XCTAssertEqual(handles(100, [(.phone, 0, 4), (.set, 30, 60), (.set, 72, 75), (.phone, 92, 100)]),
+                       SetVideoExportPlan.Range(start: 27.5, end: 63))
     }
 
     func testSetCoveringTheFrameStartsAtSetDownPlus5() {
@@ -150,7 +195,7 @@ final class SetFinderTests: XCTestCase {
     func testRealLatPulldown() {
         // Phone down ~2 s, set 0:56–1:22, picked up ~1:27; 88.4 s long.
         let found = SetFinder.find(Self.real(Self.latPulldown))
-        XCTAssertEqual(found.setDown, 4)
+        XCTAssertEqual(found.setDown, 4.5, "after the wobble as it settles")
         XCTAssertEqual(found.pickedUp, 86.5)
         XCTAssertEqual(found.setStart, 56.5)
         let range = SetFinder.handles(found, duration: 88.37)
@@ -160,11 +205,33 @@ final class SetFinderTests: XCTestCase {
     func testRealSquat() {
         // Phone down ~5 s, set 0:47–1:09, picked up ~1:13; 73.5 s long.
         let found = SetFinder.find(Self.real(Self.squat))
-        XCTAssertEqual(found.setDown, 6)
+        XCTAssertEqual(found.setDown, 9, "after the wobble as it settles")
         XCTAssertEqual(found.pickedUp, 72)
         XCTAssertEqual(found.setStart, 46.5)
         let range = SetFinder.handles(found, duration: 73.49)
         XCTAssertEqual(range, SetVideoExportPlan.Range(start: 44.5, end: 72))
+    }
+
+    // Filmed from far away: too few squares for the whole picture to count
+    // (reported on the phone: the handles opened at set down + 5 s).
+    func testFarAwayTheSetIsFoundInItsFewSquares() {
+        let found = SetFinder.find(Self.clip(90, [(.phone, 0, 4), (.farLight, 30, 40), (.far, 55, 80), (.phone, 87, 90)]))
+        XCTAssertEqual(found.setStart, 54, "the lighter warm-up before is left out")
+        XCTAssertEqual(found.setEnd, 80)
+    }
+
+    func testFarAwayAFewSecondsIsNoSet() {
+        XCTAssertNil(SetFinder.find(Self.clip(90, [(.phone, 0, 4), (.far, 55, 58), (.phone, 87, 90)])).setStart)
+    }
+
+    func testRealFarAway() {
+        // Flexing ~33–47 s, then the set (reps ~55–81 s), picked up ~86 s.
+        let found = SetFinder.find(Self.real(Self.farAway))
+        XCTAssertEqual(found.setDown, 6)
+        XCTAssertEqual(found.pickedUp, 86.5)
+        XCTAssertEqual(found.setStart, 51)
+        XCTAssertEqual(found.setEnd, 84)
+        XCTAssertEqual(SetFinder.handles(found, duration: 88.83), SetVideoExportPlan.Range(start: 49, end: 86.5))
     }
 
     static let latPulldown = """
@@ -493,5 +560,187 @@ fffffffffeffffffffffffffffff
 32303e3c3c3c3c3c3c7c7e7efffe
 ffbfbfffffffffffffffffffffff
 ffffffffffffffbfffffffffffff
+"""
+
+    // IMG_6843: phone on the floor, the person far down the gym (a few
+    // squares wide), flexing ~33–47 s before the set; 88.8 s long.
+    static let farAway = """
+ffffffffffffffffffffffffffff
+ffffffffffffffffffffffffffff
+ffffffffffffffffffffffffffff
+ffffffffffffffffffffffffffff
+ffffffffffffffffffffffffffff
+fbf7ffffffffffffffffffffffff
+ffffff9fdfdfefcfffffffffffff
+3f1f1f1f1f1f3f1f1f1f1fdfffff
+ffffffffffffffffffffdfffffff
+ffffffffffffffffffffffffffff
+40707e3f3ebe9ede9c9cbfcfffff
+101f1f0e041c1c1d8c0c0f3f3f3f
+0000000000008c8c0c0c0e040000
+0000000000001c0c0c0400040406
+0000000000000c0c0c0c0c000000
+000000000000080c0c0c08181808
+0000000000000008080800080800
+0000000000000008080800000000
+0000000000000008080000000000
+0000000000000008000000000000
+0000000000000008000000000000
+0000000000000008080000000000
+0000000000000008080800000000
+0000000000000008080800000000
+0000000000000008080800000000
+0000000000000008080800000000
+0000000000000008080800000000
+0000000000000008080800000000
+0000000000000008180808080000
+0000000000000018180800000000
+0000000000000000000000000000
+0000000000000010180800000000
+0000000000000000000000000000
+0000000000000018080000000000
+0000000000000018080000000000
+0000000000000000080000000000
+0000000000000000000000000000
+0000000000000000000000000000
+0000000000000018080000000000
+0000000000000010000000000000
+0000000000000000080000000000
+0000000000000018180800000000
+0000000000000000100000000000
+0000000000000000000000000000
+0000000000000000000000000000
+0000000000000000000000000000
+0000000000000000100000000000
+0000000000000000100000000000
+0000000000000000000000000000
+0000000000000000100000000000
+0000000000000000000000000000
+0000000000000000000000000000
+0000000000000018000000000000
+0000000000000000100000000000
+0000000000000008000000000000
+0000000000000000180800000000
+0000000000000010080800000000
+0000000000000010000000000000
+0000000000000010000000000000
+0000000000000010080000000000
+0000000000004010000000000000
+0000000000000010000000000000
+0000000000000010080000000000
+0000000000000010000000000000
+0000000000000010000000000000
+0000000000000000080000000000
+0000000000000010180000000000
+0000000000000010180000000000
+0000000000000010100000000000
+0000000000000010180000000000
+0000000000000010100000000000
+0000000000000010100000000000
+0000000000000010180000000000
+0000000000000000100000000000
+0000000000000010101000000000
+0000000000000010100000000000
+0000000000000000100000000000
+0000000000004010100000000000
+0000000000000000100000000000
+0000000000000000100000000000
+0000000000000010100000000000
+0000000000000000100000000000
+0000000000000000100000000000
+0000000000000000100000000000
+0000000000000000100000000000
+0000000000000000100000000000
+0000000000000000100000000000
+0000000000000000100000000000
+0000000000000010181000000000
+0000000000000010100000000000
+0000000000000000100000000000
+0000000000000010100000000000
+0000000000000010100000000000
+0000000000000000000000000000
+0000000000000000000000000000
+0000000000000000100000000000
+0000000000000000000000000000
+0000000000000000000000000000
+0000000000000000100000000000
+0000000000000000000000000000
+0000000000000000000000000000
+0000000000000000000000000000
+0000000000000000000000000000
+0000000000000010100000000000
+0000000000000010100000000000
+0000000000000000000000000000
+0000000000000000000000000000
+0000000000000000100000000000
+0000000000000000100000000000
+0000000000000010100000000000
+0000000000000010100000000000
+0000000000000010300000000000
+0000000000000010300000000000
+0000000000000010300000000000
+0000000000000010100000000000
+0000000000001010300000000000
+0000000000001010300000000000
+0000000000000010300000000000
+0000000000000010300000000000
+0000000000000018300000000000
+0000000000001010300000000000
+0000000000000010000000000000
+0000000000001010300000000000
+0000000000000018300000000000
+0000000000000010300000000000
+0000000000000000100000000000
+0000000000000010300000000000
+0000000000001010300000000000
+0000000000000010300000000000
+0000000000000018300000000000
+0000000000000010300000000000
+0000000000000010300000000000
+0000000000000010300000000000
+0000000000001018300000000000
+0000000000000000100000000000
+0000000000001010300000000000
+0000000000000010300000000000
+0000000000000010300000000000
+0000000000000000300000000000
+0000000000000010380000000000
+0000000000000018300000000000
+0000000000001010300000000000
+0000000000001018300000000000
+0000000000000018380000000000
+0000000000000010300000000000
+0000000000000010300000000000
+0000000000000010300000000000
+0000000000001010300000000000
+0000000000004020300000000000
+0000000000000000000000000000
+0000000000000018300000000000
+0000000000000010300000000000
+0000000000000010300000000000
+0000000000000000100000000000
+0000000000000010300000000000
+0000000000000010300000000000
+0000000000000010300000000000
+0000000000001010200000000000
+0000000000001018300000000000
+0000000000000010302000000000
+0000000000000010100000000000
+0000000000000010100000000000
+0000000000000000100000000000
+0000000000000010100000000000
+0000000000000000101000000000
+0000000000000000100000000000
+0000000000000010100000000000
+0000000000000018100000000000
+0000000000000018181800080000
+0000000000101c1c1c1c1c3c3e3e
+00000000000c0c8c0c0c1e181818
+000030383e3e9c1c0c0e0f3f3c7e
+60707f3f3ebe9e0c8c1e3efe1f07
+f8ff7f3fffbfbfffffdfffffffff
+ffffffffff7f7fffffffffffffff
+ffffffffffffffffffffdfffffff
+ffffffffffffffffffffffffffff
 """
 }

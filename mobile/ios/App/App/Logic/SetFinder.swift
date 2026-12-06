@@ -9,13 +9,18 @@ import Foundation
 
    - Nearly every square changing means the phone itself is moving: the
      opening stretch of that ends at Set down, the closing one starts at
-     Picked up.
+     Picked up. Moving it again within 15 s (a better frame) and the
+     wobble as it settles still count as setting it down.
    - In between, the set is the stretch of steady movement with the most
      of it (gaps under 4 s joined, at least 5 s long), measured against the
      clip's own quiet level.
+     If nothing passes (filmed from far away, the person a few squares
+     wide), the same is looked for in just the busiest squares.
    - The squares busy during it are the set area (the bench). The start is
-     moved back to when movement in those squares began; a tail with as
-     much movement elsewhere (walking back to the phone) is cut.
+     moved back to when movement in those squares began, and the end on to
+     when it stopped (over pauses up to 10 s: a breather before the last
+     reps doesn't cut them off); a tail with as much movement elsewhere
+     (walking back to the phone) is cut.
 
    SetVideoTrim.swift takes the frames; everything here is plain numbers so
    `swift test` checks it (NativeTests/SetFinderTests.swift, with made-up
@@ -30,6 +35,10 @@ public enum SetFinder {
     static let phoneMovingShare = 0.85   // of all squares
     static let edgeSeconds = 3.0         // phone movement must start or end this near the clip's edge
     static let movingGapSamples = 2      // short pauses inside a stretch of phone movement
+    static let nudgeSeconds = 15.0       // phone moved again this soon after set down (or before pick-up)
+    static let settlingShare = 0.4       // the wobble right after set down, of all squares
+    static let hotShare = 0.5            // far away: squares at least half as busy as the busiest; half of them moving
+    static let hotMinSeconds = 5.0       // ...and the busiest moved at least this long
     static let smoothing = 2             // samples either side
     static let quietPercentile = 0.2
     static let quietTimes = 2.0
@@ -41,6 +50,7 @@ public enum SetFinder {
     static let areaMinLevel = 0.15       // share of the set area's squares
     static let backGapSamples = 2
     static let backMaxSeconds = 60.0
+    static let forwardGapSeconds = 10.0  // pauses inside the set, after its busiest stretch
     static let areaCoversFrameShare = 0.5
 
     // MARK: - Frames to samples
@@ -101,6 +111,7 @@ public enum SetFinder {
         var found = Found()
         var lo = 0, hi = n - 1
 
+        let nudge = Int(nudgeSeconds * r)
         // Set down: the end of the opening stretch of phone movement.
         if let first = moving.prefix(edge).firstIndex(of: true) {
             var last = first, i = first
@@ -108,6 +119,17 @@ public enum SetFinder {
                 if moving[i] { last = i }
                 i += 1
             }
+            // Moved again soon after (a better frame): still being set down.
+            while let k = (last + 1..<min(n, last + nudge + 1)).first(where: { moving[$0] }) {
+                last = k
+                i = k
+                while i < n && i - last <= movingGapSamples {
+                    if moving[i] { last = i }
+                    i += 1
+                }
+            }
+            // Then the wobble as it settles.
+            while last + 1 < n && share[last + 1] >= settlingShare { last += 1 }
             if last >= n - 1 { return Found() }   // moving all along: held by hand
             found.setDown = Double(last + 1) / r
             lo = last + 1
@@ -118,6 +140,15 @@ public enum SetFinder {
             while i >= lo && first - i <= movingGapSamples {
                 if moving[i] { first = i }
                 i -= 1
+            }
+            // Moved shortly before too (checking it): already being picked up.
+            while let k = stride(from: first - 1, through: max(lo, first - nudge), by: -1).first(where: { moving[$0] }) {
+                first = k
+                i = k
+                while i >= lo && first - i <= movingGapSamples {
+                    if moving[i] { first = i }
+                    i -= 1
+                }
             }
             if first > lo {
                 found.pickedUp = Double(first) / r
@@ -131,9 +162,26 @@ public enum SetFinder {
         let inner = { (v: [Double]) -> [Double] in v.indices.map { lo...hi ~= $0 ? v[$0] : 0 } }
         let smooth = smoothed(inner(share))
         let level = max(minLevel, min(maxLevel, percentile(Array(share[lo...hi]), quietPercentile) * quietTimes))
-        let runs = stretches(smooth, lo: lo, hi: hi, level: level, gap: Int(joinGapSeconds * r))
-            .filter { Double($0.upperBound - $0.lowerBound + 1) / r >= minSetSeconds }
-        guard let core = runs.max(by: { total(smooth, $0) < total(smooth, $1) }) else { return found }
+        let longEnough = { (run: ClosedRange<Int>) -> Bool in Double(run.upperBound - run.lowerBound + 1) / r >= minSetSeconds }
+        var signal = smooth
+        var runs = stretches(smooth, lo: lo, hi: hi, level: level, gap: Int(joinGapSeconds * r)).filter(longEnough)
+        if runs.isEmpty {
+            // Nothing in the whole picture: maybe far from the phone, a few
+            // squares wide. Look again at just the busiest squares.
+            var counts = [Int](repeating: 0, count: squares)
+            for i in lo...hi { for (k, on) in samples[i].enumerated() where on && k < squares { counts[k] += 1 } }
+            let top = counts.max() ?? 0
+            guard Double(top) >= hotMinSeconds * r else { return found }
+            let hot = counts.map { Double($0) >= Double(top) * hotShare }
+            let hotSize = Double(hot.filter { $0 }.count)
+            signal = smoothed(inner(samples.map { s -> Double in
+                var on = 0
+                for (k, v) in s.enumerated() where v && k < squares && hot[k] { on += 1 }
+                return Double(on) / hotSize
+            }))
+            runs = stretches(signal, lo: lo, hi: hi, level: hotShare, gap: Int(joinGapSeconds * r)).filter(longEnough)
+        }
+        guard let core = runs.max(by: { total(signal, $0) < total(signal, $1) }) else { return found }
 
         // The set area: squares busy in at least a quarter of the set.
         var counts = [Int](repeating: 0, count: squares)
@@ -158,6 +206,15 @@ public enum SetFinder {
             while i > lo && core.lowerBound - i < limit {
                 i -= 1
                 if areaSmooth[i] >= areaLevel { start = i } else if start - i > backGapSamples { break }
+            }
+            // On to when it stopped: the busiest stretch breaks at a pause
+            // (a breather before the last reps, slow last reps), so the
+            // set area's movement carries the end over pauses up to 10 s,
+            // never past Picked up. A bit late beats cutting the set off.
+            var j = end
+            while j < hi {
+                j += 1
+                if areaSmooth[j] >= areaLevel { end = j } else if j - end > Int(forwardGapSeconds * r) { break }
             }
             // A tail with as much movement outside it as in it is walking
             // to the phone (or nothing at all).

@@ -219,6 +219,40 @@ if ((scene.match(/LiveWorkoutPlugin\.opened\(/g) || []).length < 2) {
     problems.push("SceneDelegate.swift: the card's link must go to LiveWorkoutPlugin.opened both at launch (connectionOptions.urlContexts) and while running (openURLContexts)");
 }
 
+// ---- 7. Set video processing ----
+// SetVideoExport.swift only drives AVFoundation; every number (size,
+// frame rate, bitrate, sound, the stretch kept) comes from
+// SetVideoExportPlan in Logic/, which `swift test` checks. A number typed
+// into the exporter instead would go untested.
+
+const exporter = codeOf("SetVideoExport.swift");
+if (!exporter) {
+    problems.push("SetVideoExport.swift: missing (set videos are processed there)");
+} else {
+    for (const [use, what] of [
+        [/SetVideoExportPlan\.range\(/, "the stretch kept (range)"],
+        [/SetVideoExportPlan\.outputSize\(/, "the picture size (outputSize)"],
+        [/SetVideoExportPlan\.frameRate\(/, "the frame rate (frameRate)"],
+        [/SetVideoExportPlan\.videoBitrate\(/, "the bitrate (videoBitrate)"],
+        [/SetVideoExportPlan\.audioChannels\(/, "the sound channels (audioChannels)"],
+        [/SetVideoExportPlan\.audioBitrate/, "the sound bitrate (audioBitrate)"]
+    ]) {
+        if (!use.test(exporter)) problems.push(`SetVideoExport.swift: doesn't take ${what} from SetVideoExportPlan`);
+    }
+    if (/AVVideoAverageBitRateKey:\s*\d/.test(exporter) || /AVEncoderBitRateKey:\s*\d/.test(exporter)) {
+        problems.push("SetVideoExport.swift: a bitrate typed in; use SetVideoExportPlan's");
+    }
+    if (/AVVideoWidthKey:\s*\d|AVVideoHeightKey:\s*\d/.test(exporter)) {
+        problems.push("SetVideoExport.swift: a picture size typed in; use SetVideoExportPlan.outputSize");
+    }
+    if (!/\.frameDuration\s*=/.test(exporter)) problems.push("SetVideoExport.swift: the video composition sets no frameDuration (60 fps would be kept)");
+    if (!/\.hevc/.test(exporter)) problems.push("SetVideoExport.swift: doesn't encode HEVC");
+    if (!/AVVideoColorPrimaries_ITU_R_709_2/.test(exporter)) problems.push("SetVideoExport.swift: not in SDR colours (an HDR recording would look different on each phone)");
+}
+if (!codeOf("Logic/SetVideoExportLogic.swift").includes("enum SetVideoExportPlan")) {
+    problems.push("Logic/SetVideoExportLogic.swift: no SetVideoExportPlan (it must stay in Logic/ for swift test)");
+}
+
 if (problems.length) {
     console.error(`Native wiring: ${problems.length} problem(s)`);
     for (const p of problems) console.error(" - " + p);

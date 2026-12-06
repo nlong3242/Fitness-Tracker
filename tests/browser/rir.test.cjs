@@ -59,6 +59,13 @@ run({ prefix: "rir", workoutName: "RIR Day", exercises: 1 }, "#/workouts", async
     await page.evaluate(() => document.activeElement.blur());
     let body = await (await posted).json();
     check("logged with RIR 2", body.rir === 2, JSON.stringify(body));
+    await t.settle();
+    const rirDelta = await row1.$eval(".set-input-cell[data-col=rir] .set-input-delta", d => ({
+        text: d.textContent, classes: d.className
+    }));
+    check("RIR against last time's 3: red -1, like the other boxes",
+        rirDelta.text === "-1" && /\bneg\b/.test(rirDelta.classes), JSON.stringify(rirDelta));
+    await t.shot("rir-delta");
 
     // Set 2 without RIR: saved as none, the box shows –
     await (await row2.$(".weight-input")).type("85");

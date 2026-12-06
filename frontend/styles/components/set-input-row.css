@@ -6,7 +6,8 @@
 
    Saved-state class: a row gains `.saved` once its values persist to the API.
    Here a 4px sage border (as wide as the pink focus state); the exercise
-   card's rows (components/exercise-card-sets.css) glow green instead. */
+   card's rows (components/exercise-card-sets.css) glow green instead.
+   See docs/SESSION_NOTES.md, "Input treatment". */
 
 .set-input-row {
     display: flex;
@@ -83,9 +84,9 @@
 
 .set-input-delta {
     position: absolute;
-    top: 2px;
-    right: 6px;
-    font-size: 0.75em;
+    top: 3px;
+    right: 7px;
+    font-size: 1em;
     font-weight: bold;
     pointer-events: none;
 }

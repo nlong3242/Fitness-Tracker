@@ -202,8 +202,7 @@ export function createInputRow(workout, exercise, exerciseIndex, side, savedSet)
 
     function renderDeltaSpan(el, delta, format) {
         if (delta === 0) {
-            el.textContent = "";
-            el.classList.remove("pos", "neg");
+            clearDelta(el);
             return;
         }
         const sign = delta > 0 ? "+" : "-";
@@ -237,13 +236,13 @@ export function createInputRow(workout, exercise, exerciseIndex, side, savedSet)
         km: [n => n.distanceKm, p => p.distanceKm, formatDecimal],
         metres: [n => n.distanceKm * 1000, p => p.distanceKm != null ? p.distanceKm * 1000 : null,
                  formatDecimal],
-        time: [n => n.durationSeconds, p => p.durationSeconds, formatSeconds]
+        time: [n => n.durationSeconds, p => p.durationSeconds, formatSeconds],
+        rir: [n => n.rir, p => p.rir, String]
     };
     function updateDeltas() {
         const prev = lookupPrev();
         const n = numbers();
         for (const col of columns) {
-            // RIR isn't compared: more or less in reserve isn't better or worse.
             if (!COMPARE[col]) continue;
             const el = deltaFor(col);
             const [now, then, format] = COMPARE[col];

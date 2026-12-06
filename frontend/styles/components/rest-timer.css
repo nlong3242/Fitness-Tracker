@@ -236,9 +236,9 @@ body.rest-timer-open #bottom-nav::after {
 .rest-timer-adjust .rest-timer-step:active {
     width: auto;
     min-width: 64px;
-    height: 42px;
+    height: 46px;
     padding: 0 6px;
-    font-size: 1.05em;
+    font-size: 1.2em;
     line-height: 1;
     color: var(--accent-pink-deep);
     background: transparent;
@@ -284,9 +284,9 @@ body.rest-timer-open #bottom-nav::after {
 
 .rest-timer-panel .rest-timer-chip,
 .rest-timer-panel .rest-timer-chip:active {
-    min-height: 36px;
+    min-height: 48px;
     padding: 0;
-    font-size: 1em;
+    font-size: 1.25em;
     color: var(--text-primary);
     background: transparent;
     border: none;

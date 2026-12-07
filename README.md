@@ -2,7 +2,7 @@
 
 [![Backend tests](https://github.com/nlong3242/Fitness-Tracker/actions/workflows/backend-tests.yml/badge.svg?branch=master)](https://github.com/nlong3242/Fitness-Tracker/actions/workflows/backend-tests.yml) [![Browser tests](https://github.com/nlong3242/Fitness-Tracker/actions/workflows/browser-tests.yml/badge.svg?branch=master)](https://github.com/nlong3242/Fitness-Tracker/actions/workflows/browser-tests.yml) [![iOS tests](https://github.com/nlong3242/Fitness-Tracker/actions/workflows/ios-tests.yml/badge.svg?branch=master)](https://github.com/nlong3242/Fitness-Tracker/actions/workflows/ios-tests.yml)
 
-A mobile-first workout tracker: plan workouts, log every set at the gym, and see how you're doing against last time. It's an iPhone app (Capacitor, on TestFlight) over a Spring Boot backend on Railway with Postgres. In the iPhone app it can also **block distracting apps** while you train (Screen Time), **film your sets** (videos kept on the phone), show the workout on the **Lock Screen and Dynamic Island**, and read your **steps** from Apple Health. An Android version is planned.
+A mobile-first workout tracker: plan workouts, log every set at the gym, and see how you're doing against last time. It's an iPhone app (Capacitor, on TestFlight) over a Spring Boot backend on Railway with Postgres. In the iPhone app it can also **block distracting apps** while you train (Screen Time), **film your sets** (trimmed to the set automatically, optionally backed up for your other phones), show the workout on the **Lock Screen and Dynamic Island**, and read your **steps** from Apple Health. An Android version is planned.
 
 <p>
   <img src="docs/screenshots/home.png" alt="Home: week strip, today's workout, bodyweight and steps tiles" width="260">
@@ -60,12 +60,15 @@ How to run them is under [Running the tests](#running-the-tests).
 - **Dynamic Island**: compact, the set ("2/3") and the time left or the exercise in a word; expanded, the whole card in white on black; minimal, a ring draining with the rest.
 
 ### Set videos (iPhone app)
-- **A ⋮ on each set row**: Record video (the app's own camera, 1080p, up to an hour, music keeps playing) or Choose video from Photos (no Photos permission needed; an "Adding video… 45%" banner while it comes over). A filmed set shows a small camera on its number.
+- **A ⋮ on each set row**: Record video (the app's own camera, 1080p, up to 10 minutes, music keeps playing) or Choose video from Photos. With Photos access a chosen video opens at once, read where it is; without it, an "Adding video… 45%" banner shows while Photos copies it over. A filmed set shows a small camera on its number.
+- **Trim screen with the set found for you**: recorded or chosen, every video opens on a trim screen whose handles already sit around the set (at most 2:00 kept). It works out when the phone was put down and picked up, then picks the stretch with the most steady movement in between: walking past the camera, getting ready, filming from far away, a tripod and already-trimmed clips are all handled. It only places the handles; drag them to change it. How it works: [`Algorithms Explained.md`](Algorithms%20Explained.md).
+- **Made smaller in the background**: Save closes the trim screen at once; the kept stretch is turned into 1080p30 HEVC (about 35 MB a minute) while you carry on, with the set's camera pulsing until it's ready. It finishes after the app is closed too.
 - **Watch, share, replace, delete** from the same ⋮ in a live workout, while editing a finished one, and on the summary. Tapping a camera chip on an exercise's History tab plays it. Share opens the share sheet (Save Video puts it in Photos; AirDrop, Messages, Files too), named like "Bench Press - Set 2 - 7 Dec 2026".
 - **Sound**: videos play muted; turning the sound on pauses your music, and turning it off or closing the video brings the music back. The microphone is only on while recording, as in Apple's Camera.
-- **Kept on the phone only**, in the app (nothing goes to the server). Filming before the set is saved works: the video waits on the row and goes with the set when it saves.
-- **Goes with its set**: deleting a set, an exercise's history, a session, a workout or the account deletes its videos, and the warnings say which sets were filmed. A daily tidy-up removes videos whose sets no longer exist. Each account on a shared phone only sees its own.
-- **Settings › Set videos**: how many and how much space, and Delete all.
+- **Kept on the phone**, in the app. Filming before the set is saved works: the video waits on the row and goes with the set when it saves.
+- **Backup (optional)**: asked once after your first video, and in Settings › Set videos (Wi-Fi only by default). Each set's video is copied to Cloudflare R2 in the background, even with the app closed, so your other phones can see it: there a set shows a hollow camera, and Play or Share downloads it first. Up to 3 GB per account, the oldest going first past that; videos over 2:00 stay on the phone. Two phones never overwrite each other's newer copy. How the sync decides: [`Algorithms Explained.md`](Algorithms%20Explained.md).
+- **Goes with its set**: deleting a set, an exercise's history, a session, a workout or the account deletes its videos, and the warnings say which sets were filmed; Delete video removes the backed-up copy too. A daily tidy-up on the phone, and a sweep every 10 minutes on the server, remove videos whose sets no longer exist. Each account on a shared phone only sees its own.
+- **Settings › Set videos**: how many and how much space on this phone, Delete all (this phone's), and the backup switches with what's backed up.
 
 ### After a workout
 - **Summary**: totals (exercises, sets, reps, volume, time) and each exercise compared with the previous session.
@@ -104,10 +107,11 @@ How to run them is under [Running the tests](#running-the-tests).
 
 ## Tech stack
 
-- **Backend**: Java 25, Spring Boot 4 (Web MVC, Data JPA, Security, Validation), Postgres in production and an H2 file on the PC, Flyway migrations (`V1`–`V33`, shared plus a few per database), built-in rate limits, Maven wrapper
+- **Backend**: Java 25, Spring Boot 4 (Web MVC, Data JPA, Security, Validation), Postgres in production and an H2 file on the PC, Flyway migrations (`V1`–`V34`, shared plus a few per database), built-in rate limits, Maven wrapper
+- **Video storage**: [Cloudflare R2](https://developers.cloudflare.com/r2/) (S3-compatible) for backed-up set videos. The phone uploads and downloads directly with short-lived presigned links signed by the backend (SigV4 by hand, no AWS SDK), so videos never pass through the server
 - **Hosting**: [Railway](https://railway.com/) builds the root `Dockerfile` and serves the API over HTTPS, plus the public privacy policy page. The app's own pages aren't served there: the iPhone app carries them and only calls the API. Pushing `master` deploys. Steps in [`deploy/README.md`](deploy/README.md)
 - **Frontend**: plain HTML, CSS and JavaScript modules, no framework or build step, with a hash router
-- **iOS**: [Capacitor](https://capacitorjs.com/) wrapping `frontend/` (`mobile/`), with native plugins for Screen Time (FamilyControls, ManagedSettings, a DeviceActivity extension), Apple Health steps, local notifications and set videos (camera, photo picker, player, share sheet), and a Live Activity widget extension (ActivityKit, SwiftUI, App Intents for its buttons) updated by the server through APNs; signed TestFlight builds on GitHub Actions' Macs, started by hand (`.github/workflows/ios-testflight.yml`; `codemagic.yaml` is the older Codemagic version)
+- **iOS**: [Capacitor](https://capacitorjs.com/) wrapping `frontend/` (`mobile/`), with native plugins for Screen Time (FamilyControls, ManagedSettings, a DeviceActivity extension), Apple Health steps, local notifications and set videos (camera, photo picker, trim screen, background HEVC processing with AVFoundation, background uploads with `URLSession`, player, share sheet), and a Live Activity widget extension (ActivityKit, SwiftUI, App Intents for its buttons) updated by the server through APNs; signed TestFlight builds on GitHub Actions' Macs, started by hand (`.github/workflows/ios-testflight.yml`; `codemagic.yaml` is the older Codemagic version)
 - **Tests**: JUnit 5, MockMvc and `@DataJpaTest` for the backend, Puppeteer browser tests (`tests/browser`), XCTest for the native Swift logic (`mobile/ios/NativeTests`), and GitHub Actions CI
 
 ## Project layout
@@ -160,16 +164,18 @@ Open the printed `http://<tailscale-ip>:5500` in Safari on the phone and add it 
 | `APNS_KEY` | *(blank: no pushes)* | The APNs key's `.p8` contents, for the Lock Screen card's update at a rest's end |
 | `APNS_KEY_ID` / `APNS_TEAM_ID` | *(blank)* | That key's ID and the developer team's ID |
 | `APNS_TOPIC` / `APNS_HOST` | `com.tsu2track.app` / `api.push.apple.com` | The app's bundle id; `api.sandbox.push.apple.com` for an app run from Xcode |
+| `R2_ACCOUNT_ID` / `R2_BUCKET` | *(blank: no video backup)* | The Cloudflare account and the private bucket for backed-up set videos |
+| `R2_ACCESS_KEY_ID` / `R2_SECRET_ACCESS_KEY` | *(blank)* | An R2 API token with Object Read & Write on that bucket only |
 
 ## Running the tests
 
-- **Backend** (548 tests, in-memory database, safe to run while the app is up):
+- **Backend** (573 tests, in-memory database, safe to run while the app is up):
   ```
   cd backend/fitness-tracker
   ./mvnw test
   ```
   They also run on GitHub Actions for every push and pull request, once on H2 and once on Postgres.
-- **Browser** (109 scripts covering Home, the tab bar and Back links, page transitions, onboarding and sign-up, the calendar, set logging, the live workout's layout and tabs, the timers, changing exercises mid-workout, Reset, editing a finished workout, the library, Workouts and the picker, Steps, Block apps, set videos and the Lock Screen card (with a stand-in for the iPhone's Health, Screen Time, camera and Live Activity), Settings, the profile photo and account deletion). They start their own backend on port 8091 with a throwaway database and the front end on 5591, so real data is never touched. They need Java and Chrome or Edge, and also run on GitHub Actions in headless Chrome.
+- **Browser** (111 scripts covering Home, the tab bar and Back links, page transitions, onboarding and sign-up, the calendar, set logging, the live workout's layout and tabs, the timers, changing exercises mid-workout, Reset, editing a finished workout, the library, Workouts and the picker, Steps, Block apps, set videos (with their backup, against a stand-in backup server) and the Lock Screen card (with a stand-in for the iPhone's Health, Screen Time, camera and Live Activity), Settings, the profile photo and account deletion). They start their own backend on port 8091 with a throwaway database and the front end on 5591, so real data is never touched. They need Java and Chrome or Edge, and also run on GitHub Actions in headless Chrome.
   ```
   cd tests/browser
   npm install
@@ -177,7 +183,7 @@ Open the printed `http://<tailscale-ip>:5500` in Safari on the phone and add it 
   npm test -- set-logging  # only files whose name contains this
   ```
   Screenshots go to `test screenshots/` at the repo root.
-- **iOS** (the native code): the wiring check runs anywhere with Node; the Swift tests need a Mac with Xcode, and run on GitHub's Mac runners for every push that touches `mobile/` or `frontend/src/`.
+- **iOS** (the native code): the wiring check runs anywhere with Node; the Swift tests (the set finder, video processing settings, background jobs, backup rules, and more) need a Mac with Xcode, and run on GitHub's Mac runners for every push that touches `mobile/` or `frontend/src/`.
   ```
   node mobile/scripts/check-native.cjs   # every plugin method the pages call exists in Swift
   cd mobile/ios && swift test            # the Swift logic tests (Mac only)
@@ -200,6 +206,7 @@ Every call except sign-up, login, `GET /health` and the Lock Screen card's `PUT`
 | Sets | `GET/POST /sessions/{id}/sets`; `PUT/DELETE /sets/{id}` (also on a finished session); `GET /workouts/{id}/exercises/{exerciseId}/last-sets` |
 | Calendar | `GET/POST /scheduled-workouts`; `GET /scheduled-workouts/by-date/{date}`; `PATCH/DELETE /scheduled-workouts/{id}` |
 | Bodyweight | `GET /bodyweight`, `/bodyweight/summary`; `PUT/DELETE /bodyweight/{date}` |
+| Set videos | `POST /sets/{id}/video/upload-url` (a presigned upload link), `POST /sets/{id}/video/complete`; `GET /sets/{id}/video/download-url`; `DELETE /sets/{id}/video`; `GET /set-videos` (what's backed up, and whether backup is available); `POST /sets/existing` (which of these sets still exist, for the phone's tidy-up) |
 | Lock Screen card | `POST /live-card` (a key for this workout's card); `PUT /live-card/{key}` (its push address, the rest's end and its ready look); `DELETE /live-card/{key}` |
 
 ## Roadmap

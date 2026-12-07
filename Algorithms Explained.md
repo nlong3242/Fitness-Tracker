@@ -1,0 +1,200 @@
+# Algorithms Explained
+
+Two algorithms from Set Video Sync, told simply, the way I'd talk about them in an interview. For the exact numbers and code, see `Set Video Sync Plan.md`, `SetFinder.swift` and `setVideoBackup.js`.
+
+---
+
+## 1. Finding the set in a gym video
+
+### The problem
+People film their sets by propping the phone up, walking to the bench, doing the set, walking back and picking the phone up. The clip might be 3 minutes, but the set is 30 seconds. I wanted the trim screen to **open with the handles already around the set**, on the phone, in about a second, with no AI model and no server.
+
+### The key insight
+**The phone stands still while it films.** So anything that changes in the picture is the person. If *the whole picture* changes, the phone itself is moving (being set down or picked up). **The set is the biggest sustained movement in between.**
+
+### Step 1: turn the video into numbers
+- Take **2 frames a second**, shrink each to a tiny 64 px-wide greyscale picture, and cut it into 8×8 squares (112 squares for portrait).
+- Compare each frame with the one before. A square **"changed"** if its pixels differ by more than a small threshold, which ignores camera noise.
+- The result is a timeline: twice a second, which squares moved. Everything after this is plain number crunching on that list, so it's **unit-tested on made-up and real timelines** without a phone.
+
+### Step 2: find when the phone was set down and picked up
+- **85%+ of the picture changing** means the phone is moving.
+- **Set down** is the end of the movement at the start of the clip; **picked up** is the start of the movement at the end.
+- Real-life cases:
+  - **Moved it again for a better angle** (within 15 s): still setting it down.
+  - **The wobble as it settles:** still setting it down.
+  - **Touched it just before picking it up:** counts as picking it up.
+  - **Tripod or an already trimmed clip** (no phone movement): the clip's own start and end stand in.
+  - **Held in the hand the whole time:** nothing found, so fall back to the last 60 s.
+
+#### How the 15 s rule tells "moved the phone" from "walked away" or "did the set"
+It doesn't judge by timing. Within those 15 s, only one kind of movement counts: **the whole picture changing at once**.
+- **Moving the phone:** the camera itself moves, so nearly every square changes: **85% or more** of the picture.
+- **Walking away or doing the set:** the camera is still, so only the squares where your body is change: usually **10–60%**.
+- So: after set down, look ahead 15 s; any sample at 85%+ means the phone was moved again, and set down moves to after it. The 15 s only limits how far it looks; the 85% is what tells them apart. The same works before pick-up.
+- **The settling wobble** uses a lower bar (40%), but only for samples *straight after* set down, stopping at the first calm one, so walking away afterwards isn't swallowed.
+- **Edge case:** walking right past the lens, filling 85%+ of the picture within 15 s, looks like the phone moving. Set down moves a little later. That's harmless, since the set is found separately, and nobody starts a set seconds after putting the phone down.
+
+> "It doesn't judge by time, it judges by how much of the picture changes. Moving the camera changes nearly every pixel; a person moving in front of a still camera only changes the part where they are. The 15-second window just limits how far ahead it looks for that whole-picture signature."
+
+### Step 3: find the set between those two moments
+1. **Learn this clip's "quiet" level:** roughly twice the clip's typical calm movement, clamped to a sensible range. Every gym and angle is different, so the threshold adapts per clip.
+2. **Find stretches of activity** above that level, joining gaps under 4 s, at least 5 s long.
+3. **Pick the stretch with the most total movement**, not the longest one. A short burst, like someone walking past the camera, loses to a sustained set.
+4. **Ignore the walk to the bench and back.** Movement in the first 10 s after set down and the last 10 s before pick-up doesn't count when choosing. Otherwise walking right past the camera (big and close) beats the actual set (smaller, further back).
+5. **Filmed from far away:** the person is only a few squares wide, so nothing passes the threshold. Look again at just the busiest squares; the set is where most of them move together. That also makes flexing beforehand lose to the set.
+
+#### What the "quiet level" is
+The bar a moment has to clear to count as "something happening", worked out **separately for each clip**, because background movement differs a lot: a still phone in a quiet garage might see 1–2% of the picture change at rest, while a busy gym with people behind you and flickering lights sees 5–6% all the time. One fixed number would either flag the whole busy clip or miss a distant set in the quiet one.
+
+Worked out only between set down and pick-up:
+1. **The typical calm moment:** sort the samples by movement and take the one 20% of the way up (the 20th percentile). Most of a gym clip is resting or setting up, so this is background, and it isn't thrown by one frozen frame the way the very lowest would be.
+2. **Doubled:** something must move at least twice the background to count.
+3. **Kept between 8% and 12%** of the picture:
+   - **8% floor:** in a very still clip, doubled noise might be 2%, and scratching your face would count.
+   - **12% cap:** when the set fills most of the clip (a trimmed video), the 20th percentile lands inside the set; without the cap the bar would rise above the set and miss it.
+
+Then, after light smoothing (±1 s), every stretch above the bar for at least 5 s (gaps under 4 s joined) is a candidate.
+
+**Example:**
+- **Busy gym:** 20th percentile 5%, doubled to 10%. The set (~30%) clears it; people walking behind (~6%) don't.
+- **Quiet garage:** 1%, doubled to 2%, raised to the 8% floor. The set clears it; breathing between sets doesn't.
+
+> "Instead of a hard-coded threshold, each clip sets its own: the 20th-percentile motion, which is almost always background, doubled for a noise margin, then clamped to a sane range, so very still clips and clips that are mostly the set both work."
+
+#### Why the join gap stays at 4 s
+The 4 s join only decides **which stretch is the set**; step 4 finds its real edges. Keeping the two jobs apart is deliberate. A bigger join gap (say 10 s) would cause false merges:
+- **Walking up, then the set:** merged; the merged stretch wins as a whole and its start lands on the walk.
+- **Getting ready or flexing, then the set:** merged (the far-away clip we fixed).
+- **The set, then walking back to the phone:** merged at the end.
+- **Someone walking behind you** just before or after: merged.
+- **Two short bursts**, each too short alone (adjusting the seat, then a passer-by): merged into one fake "set" long enough to count.
+
+A short join gap keeps the candidates clean; the edges are fixed separately.
+
+#### A rest mid-set (the known asymmetry)
+A rest longer than about 4–5 s splits the set into two candidates, and the one with more total movement becomes the core. Then step 4:
+- **Forwards (the end):** crosses pauses up to **10 s**, so a breather before the last reps is kept.
+- **Backwards (the start):** stops at about **1 s** of real stillness, on purpose, so getting ready isn't pulled in.
+
+| Which half moved more | Result |
+|---|---|
+| The first half (usual: fresh reps move more) | The end walks forward over the rest: ✅ whole set |
+| The second half (a couple of reps, rack or re-grip for 5+ s, then the real set) | The start stops at the rest: ❌ the first reps are cut (handles still start 2 s early; drag them) |
+
+Where it would matter:
+
+| Scenario | Likely? | Result |
+|---|---|---|
+| Breather before the last reps | Common | ✅ |
+| Re-grip or re-rack after 1–2 reps, then the full set | Occasional | ❌ first reps can be cut |
+| Rest-pause / cluster sets | Niche | ✅ usually (first chunk biggest); rests over 10 s end the set |
+| Slow or paused reps (tempo) | Occasional | ✅ mostly (see below) |
+| Drop set (stripping plates) | Niche | ⚠️ stripping is movement in the set area, so it often bridges |
+| Spotter on the last reps | Occasional | ✅ |
+
+**Decision (2026-12-07):** leave it; try it in real use first. If it bites, the targeted fix is to join an earlier candidate within 10 s **only if it moves in the same set area**. That keeps walking up and flexing out (they happen elsewhere in the picture), but it could pull in fiddling at the bench, so build it only against a real clip that shows the problem.
+
+#### Slow movement: two different sensitivities
+In step 3, slow movement below the bar for over ~4 s counts as a gap, the same as a rest. But the two steps measure differently:
+- **Step 3 (choosing):** the share of the **whole picture**; the bar is 8–12%. Coarse, so noise can't make fake sets.
+- **Step 4 (edges):** the share of just the **set area** (the squares where you moved during the chosen stretch). Fine-grained.
+
+Example: you cover 20 of the 112 squares. A slow rep moves 5 of them:
+- **Whole picture:** 5 / 112 ≈ **4%**, below the bar, so a gap in step 3.
+- **Set area:** 5 / 20 = **25%**, above its bar (15%, or its own quiet level doubled), so it counts as moving in step 4.
+
+| Slow part | Step 3 | Step 4 | Result |
+|---|---|---|---|
+| Brief dip (under ~4 s) | joined | n/a | ✅ |
+| Long slow part after the busier part | split | the end walks on (and crosses true stillness up to 10 s) | ✅ |
+| Long slow part before the busier part | split | the start walks back while the set area moves | ✅ usually |
+| Truly still in the set area for over ~1 s, before the busier part | split | the start stops there | ❌ |
+
+Still weak spots:
+- **Very far away:** a slow rep may move only 1–2 squares, under 15% even of the set area.
+- **Isometric holds** (paused squat, dead hang) longer than ~1 s **before** the busiest part stop the backward walk. After it, holds up to 10 s are fine.
+
+> "Choosing the set uses a coarse, whole-picture threshold so noise can't create fake sets; extending its edges uses a fine, set-area-only measure, so slow reps too faint for the first stage still count once we know where the set is happening."
+
+### Step 4: find the set's exact edges
+- **The set area** is the squares that move during the chosen stretch (where the bench or rack is).
+- **Start:** walk backwards while the set area keeps moving. Getting into position counts; walking up from elsewhere doesn't.
+- **End:** walk forwards across pauses up to 10 s, so a breather before the last reps doesn't cut the set short.
+- **Walking back to the phone** (as much movement outside the set area as inside): trimmed off.
+
+### Step 5: place the handles
+- **Set found:** 2 s before the set to 3 s after, never outside set down and pick-up.
+- **Set fills over half the picture** (filmed very close): start at least 5 s after set down, clear of the hand.
+- **No set found:** from 5 s after set down to pick-up.
+- **Nothing found at all:** the last 60 s.
+- **Over 2 minutes:** keep the end and pull the start in.
+
+### How I tested it
+- **Five real gym clips:** lat pulldown, squat, a re-placed phone, filming from far away, and walking past the phone. The real ones are fixtures in the tests.
+- **About 40 made-up cases**, one per rule: pauses mid-set, slow last reps, tripod, already trimmed, held by hand, a 4:30 recording, and more.
+- **I mirrored the Swift code in JavaScript** so I could run it on real videos on Windows and look at contact sheets of what it picked.
+
+### Honest limits
+- It sees **changed squares, not a person**, so a busy gym behind you counts as movement.
+- A rest of more than 10 s mid-set ends the set there.
+- It never decides anything final: it only **places the handles**, and the person can drag them.
+- The next step, if needed, is Apple's on-device body pose detection (Vision).
+
+### One-liner
+> "A motion-based heuristic: downsample the video into a grid of changed squares, use whole-frame motion to detect the phone being set down and picked up, then pick the stretch with the most sustained movement in between, with an adaptive threshold per clip and special handling for walking past, filming from far away, tripods and pre-trimmed clips. Fully unit-tested on real and synthetic motion timelines."
+
+---
+
+## 2. Backing videos up and syncing between phones
+
+### The problem
+Users film their gym sets on their phone. I wanted those videos backed up to the cloud, so a second phone (or a reinstall) could see them. The constraints:
+- **Videos are big** (20–70 MB), so uploads must survive the app closing, poor signal and "Wi-Fi only".
+- **Storage costs money**, so each account gets a 3 GB cap, and nothing goes through my server's bandwidth.
+- **Two phones can change the same video**, and they must never overwrite each other's newer copy.
+
+### Architecture: the server never touches the video
+1. The phone asks my server: "I want to upload set 123's video, 25 MB, 40 seconds."
+2. The server checks the set is theirs, checks the size and length limits, and makes room under the cap. It returns a **presigned URL**: a link that lets the phone upload one file straight to Cloudflare R2, valid for a few hours.
+3. The phone uploads the file directly to R2 with **iOS's background uploader**. iOS keeps going even if the app is closed, and wakes the app when it's done.
+4. The phone tells the server "complete". The server checks the file really is in R2 and isn't too big, marks it backed up, and deletes the set's previous video if it had one.
+
+My server only does small requests, while R2 handles the heavy traffic.
+
+### The sync decision: what should go up?
+Comparing "phone's video vs cloud's video" isn't enough. If they differ, you don't know which one is newer. So each phone remembers **how big each video was the last time this phone synced it** (uploaded or downloaded). With that:
+
+| Case | What happened | Action |
+|---|---|---|
+| Never synced, nothing in the cloud | New video | **Upload** |
+| Never synced, cloud has the same size | Already there | Remember it as synced |
+| Never synced, cloud has a *different* video | The other phone got there first | **Keep both**: this one stays local, nothing is overwritten |
+| Synced, local size changed | Replaced on *this* phone | **Upload** |
+| Synced, local unchanged, cloud changed | Replaced on the *other* phone | **Delete the stale local copy**; the new one downloads when played |
+| Synced, local unchanged, cloud gone | Deleted elsewhere, or removed by the cap | **Don't re-upload** (otherwise deletes never stick) |
+| Synced, nothing changed | In sync | Nothing |
+
+A video recorded on this phone is marked "changed here" straight away, so a deliberate replace always wins.
+
+**Key insight:** it's last-sync-state tracking, the same idea Dropbox-style sync uses. Without it you get ping-pong (two phones endlessly overwriting each other) or deleted videos coming back.
+
+### Before uploading: is the video ready?
+- **Over 2 minutes:** stays on the phone. The app never trims it for you.
+- **Bitrate over 6 Mbps or size over 80 MB:** it's a raw recording from before processing existed. It's compressed once (to 1080p30 HEVC), then uploaded. If it's still too big, it's left alone; there are no infinite retries.
+- **Still being processed, or already uploading:** skipped for now.
+
+### Failure cases
+- **App closed mid-upload:** iOS finishes it and relaunches the app in the background. The result is held until the page is ready to hear it.
+- **Waiting for Wi-Fi too long:** the link expires and R2 answers 403. The app asks for a fresh link.
+- **Upload finished but you're offline when the app confirms it:** the confirmation is saved and retried later.
+- **Video deleted or replaced mid-upload:** the upload sends a *hard link* of the file (not a copy), so the upload isn't broken, and it costs no extra space.
+- **Two backup runs at once:** only one runs at a time. A request during a run queues exactly one more run afterwards.
+- **Set deleted on any device:** a server sweep every 10 minutes deletes its video. A nightly sweep removes orphan files in R2.
+- **Account deleted:** all of its R2 files are deleted at once.
+
+### Downloads
+Nothing downloads by itself, so 3 GB never lands on a phone by surprise. A set with a cloud-only video shows a hollow camera badge. Tapping Play gets a short-lived download link, downloads with a progress bar, then plays.
+
+### One-liner
+> "Direct-to-storage uploads with presigned URLs, OS-managed background transfers, and per-device last-sync tracking so two phones can't overwrite each other's changes, with every failure path either retried or cleaned up by a sweep."

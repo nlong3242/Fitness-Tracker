@@ -1,9 +1,11 @@
 package com.tsu2track.fitness_tracker;
 
+import org.hibernate.annotations.Formula;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonProperty;
 
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -45,6 +47,12 @@ public class ExerciseSet {
     @ManyToOne
     @JoinColumn(name = "session_id")
     private Session session;
+
+    // Its video backed up to R2 (set_video, V34), so another phone shows 🎥
+    // and can download it (SetVideoService). Read with the set; read-only.
+    @JsonIgnore
+    @Formula("(select count(*) from set_video v where v.set_id = id and v.uploaded_at is not null)")
+    private int backedUpVideos;
 
     public ExerciseSet() {}
 
@@ -134,5 +142,10 @@ public class ExerciseSet {
 
     public Long getSessionId() {
         return session != null ? session.getId() : null;
+    }
+
+    @JsonProperty("hasVideo")
+    public boolean hasVideo() {
+        return backedUpVideos > 0;
     }
 }

@@ -6,7 +6,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 /* Deleting an account for good (App Store guideline 5.1.1(v)): everything
    the account owns, then the account itself, in one transaction, children
-   before the rows they point at. Built-in exercises are shared and stay;
+   before the rows they point at. Its backed-up set videos are deleted in
+   R2 first (SetVideoService.deleteAllOf). Built-in exercises are shared and stay;
    only this account's notes and hidden marks on them go. Needs the
    password again, so an unlocked phone isn't enough. */
 @Service
@@ -16,6 +17,7 @@ public class AccountService {
        order the foreign keys allow. Sets and session copies belong to the
        account's sessions; workout links to its workouts. */
     public static final String[] DELETES = {
+        "delete from set_video where user_id = ?",
         "delete from exercise_set where session_id in (select id from session where user_id = ?)",
         "delete from session_exercise where session_id in (select id from session where user_id = ?)",
         "delete from scheduled_workout where user_id = ?",
@@ -39,15 +41,18 @@ public class AccountService {
 
     private final AuthService authService;
     private final JdbcTemplate jdbc;
+    private final SetVideoService setVideos;
 
-    public AccountService(AuthService authService, JdbcTemplate jdbc) {
+    public AccountService(AuthService authService, JdbcTemplate jdbc, SetVideoService setVideos) {
         this.authService = authService;
         this.jdbc = jdbc;
+        this.setVideos = setVideos;
     }
 
     @Transactional
     public void deleteAccount(Long userId, String password) {
         authService.confirmPassword(userId, password, "password", "Password is incorrect.");
+        setVideos.deleteAllOf(userId);
         for (String sql : DELETES) jdbc.update(sql, userId);
     }
 }

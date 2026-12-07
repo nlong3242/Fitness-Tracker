@@ -19,7 +19,7 @@
          source: the app shows the content inside its own pages
          (login.js policyContent), so there's no link back to it here. -->
     <h1>Tsu2Track privacy policy</h1>
-    <p class="updated">Last updated: 1 December 2026</p>
+    <p class="updated">Last updated: 7 December 2026</p>
 
     <!-- Keep this page in step with mobile/ios/App/App/PrivacyInfo.xcprivacy
          and the App Store privacy label (App Store Connect links here). -->
@@ -41,6 +41,7 @@
                 <tr><td>Email address and password</td><td>To create your account and sign you in. We keep only a one-way hash of your password, never the password itself.</td></tr>
                 <tr><td>Name</td><td>To show your profile.</td></tr>
                 <tr><td>Profile photo (optional)</td><td>To show on your profile, if you add one. Your phone shrinks it to a small square first, and our server keeps only its own re-saved copy, without the original photo's hidden details (such as where and when it was taken). You can remove it at any time in Settings.</td></tr>
+                <tr><td>Set videos (optional, only with backup on)</td><td>If you turn on set video backup in the iPhone app, a copy of each video you film of a set, with its sound, so you can watch it on your other phones. Without backup, set videos never leave your phone. See "Set videos" below.</td></tr>
                 <tr><td>Date of birth and height (optional)</td><td>To show your age and height on your profile. You can leave them out.</td></tr>
                 <tr><td>Bodyweight</td><td>To track your bodyweight over time, if you log it.</td></tr>
                 <tr><td>Workouts, exercises, sets, plans and goals</td><td>The training log itself: what you did, when, and your progress and streaks.</td></tr>
@@ -50,7 +51,7 @@
         </table>
         <p>When the app talks to our server, your device's IP address is used for a short time, in memory only, to block repeated
            failed sign-ins and other abuse. We don't store it with your account, but the hosting provider's request logs may record it.</p>
-        <p>We don't collect your location, contacts, advertising identifiers or browsing activity, or any photos other than a profile photo you choose to add, and the app has no analytics or crash-reporting services.</p>
+        <p>We don't collect your location, contacts, advertising identifiers or browsing activity, or any photos or videos other than a profile photo you choose to add and set videos you choose to back up, and the app has no analytics or crash-reporting services.</p>
     </section>
 
     <section>
@@ -73,9 +74,29 @@
     </section>
 
     <section>
+        <h2>Set videos</h2>
+        <p>In the iPhone app you can film a set, or choose a video from Photos, and keep it with that set. The app uses the
+           <strong>camera</strong> and <strong>microphone</strong> only while you're recording, and reads from
+           <strong>Photos</strong> only the video you pick. Finding the set in the video and making it smaller both happen on
+           your phone. Nothing is sent anywhere to do it.</p>
+        <p><strong>On your phone:</strong> set videos are kept in the app's own storage, left out of your iCloud backup. A video is
+           deleted when you delete it or its set, and all of them are deleted with your account or the app. To keep one in Photos,
+           use Share video → Save Video.</p>
+        <p><strong>Backup (off unless you turn it on):</strong> with set video backup on, a copy of each set video goes to
+           private storage run by <strong>Cloudflare</strong> (R2) on our behalf, so your other phones can download it. Only your
+           account can get to your videos: your phone uploads and downloads them with links that work for one video and expire after a few hours at most.
+           We don't look at them, and they're never used for anything except showing them back to you. Each account can back up
+           up to 3 GB; past that, the oldest backed-up videos are deleted. Videos longer than 2 minutes stay on your phone only.</p>
+        <p>A backed-up video is deleted when you delete it (Delete video deletes the backed-up copy too), within minutes of
+           deleting its set, or straight away when you delete your account. Turning backup off stops new uploads; videos already
+           backed up stay until you delete them or their sets. You can turn backup off in <strong>Settings → Set videos</strong>,
+           and the camera, microphone and Photos permissions in the iPhone's Settings app.</p>
+    </section>
+
+    <section>
         <h2>No selling, no ads, no tracking</h2>
         <p>We don't sell your data, show ads, or track you across other companies' apps or websites. We don't share your data with
-           anyone except the hosting provider below, which stores it on our behalf, or where the law requires it.</p>
+           anyone except the providers below, which store it on our behalf, or where the law requires it.</p>
     </section>
 
     <section>
@@ -83,19 +104,23 @@
         <p>Your data is stored in a database run by our hosting provider, <strong>Railway</strong>, a
            company based in the United States, on servers in Singapore. This means your information is held outside New Zealand. Railway stores it on our behalf. The app talks to the server only over an encrypted
            connection (HTTPS).</p>
+        <p>If you turn on set video backup, your backed-up set videos are stored by <strong>Cloudflare</strong>, a company based
+           in the United States, in its R2 storage in the Oceania region. Cloudflare stores them on our behalf, and they're
+           only ever sent over an encrypted connection (HTTPS).</p>
         <p>On your phone the app keeps your sign-in token, a few settings and a copy of recent screens in the app's own storage, so it opens quickly. Logging out or deleting your account removes them from that device.</p>
     </section>
 
     <section>
         <h2>How long we keep it</h2>
         <p>We keep your data for as long as you have an account. When you delete your account, it is removed from the database
-           straight away and can't be recovered. We don't keep separate backup copies.</p>
+           straight away and can't be recovered, along with any set videos you backed up. We don't keep separate backup copies.</p>
     </section>
 
     <section>
         <h2>Deleting your account</h2>
         <p>In the app, go to <strong>Settings → Delete account</strong> and enter your password. This deletes your account and
-           everything in it: profile, profile photo, workouts, sets, plans, goals, notes and bodyweight entries.</p>
+           everything in it: profile, profile photo, workouts, sets, plans, goals, notes, bodyweight entries, backed-up set videos,
+           and the set videos on the phone you delete it from.</p>
     </section>
 
     <section>

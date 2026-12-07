@@ -6,8 +6,10 @@ import PhotosUI
 import UniformTypeIdentifiers
 import Capacitor
 
-/* Videos of sets, kept on the phone only (the server never sees them).
-   frontend/src/utils/setVideo.js calls it as the "SetVideo" plugin.
+/* Videos of sets, kept on the phone (and, with backup on, copied to the
+   server's storage: SetVideoTransfers.swift, frontend/src/utils/
+   setVideoBackup.js). frontend/src/utils/setVideo.js calls it as the
+   "SetVideo" plugin.
 
    Each video is one file in the app's own folder, Documents/set-videos/
    (SetVideoStore.swift), named after its key: the set's id ("123.mov"),
@@ -60,7 +62,10 @@ import Capacitor
      stopped (missing ones are skipped).
    - list → { videos: [{ key, bytes, processing? }], totalBytes }: those
      still processing are listed too (bytes 0 unless an older video is
-     there meanwhile). */
+     there meanwhile).
+
+   Backup (below): describe, reprocess, upload, uploading, download, and
+   the "uploaded" and "downloadProgress" events. */
 @objc(SetVideoPlugin)
 public class SetVideoPlugin: CAPPlugin, CAPBridgedPlugin,
     PHPickerViewControllerDelegate {
@@ -76,7 +81,12 @@ public class SetVideoPlugin: CAPPlugin, CAPBridgedPlugin,
         CAPPluginMethod(name: "share", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "rename", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "remove", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "list", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "list", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "describe", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "reprocess", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "upload", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "uploading", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "download", returnType: CAPPluginReturnPromise)
     ]
 
     // The record/pick in progress: its call and the key it saves under.
@@ -95,6 +105,13 @@ public class SetVideoPlugin: CAPPlugin, CAPBridgedPlugin,
                 self?.notifyListeners("processed", data: ["key": key, "saved": saved, "hasVideo": hasVideo], retainUntilConsumed: true)
             }
             SetVideoProcessor.shared.resumeAtLaunch()
+            // Uploads finished (also while the app was closed): held until
+            // the page listens.
+            SetVideoTransfers.shared.uploaded = { [weak self] tag, ok, status in
+                self?.notifyListeners("uploaded", data: ["key": tag.key, "uploadId": Int(tag.uploadId), "ok": ok, "status": status],
+                                      retainUntilConsumed: true)
+            }
+            SetVideoTransfers.shared.connect()
         }
     }
 
@@ -473,8 +490,95 @@ public class SetVideoPlugin: CAPPlugin, CAPBridgedPlugin,
         let keys = (call.getArray("keys", String.self) ?? []).compactMap { SetVideoPlugin.validKey($0) }
         DispatchQueue.main.async {
             SetVideoProcessor.shared.cancel(keys: keys)
+            SetVideoTransfers.shared.cancel(keys: keys)
             (try? SetVideoStore.app())?.remove(keys)
             call.resolve()
+        }
+    }
+
+    // MARK: - Backup (SetVideoTransfers.swift; the rules in SetVideoBackupLogic)
+
+    /* describe { keys } → { videos: [{ key, bytes, seconds, plan }] }:
+       what each needs before it's backed up (plan "upload", "process",
+       "too-long" or "unreadable"). Missing keys are left out. */
+    @objc func describe(_ call: CAPPluginCall) {
+        let keys = (call.getArray("keys", String.self) ?? []).compactMap { SetVideoPlugin.validKey($0) }
+        DispatchQueue.global(qos: .utility).async {
+            var videos: [[String: Any]] = []
+            let store = try? SetVideoStore.app()
+            for key in keys {
+                guard let url = store?.file(for: key) else { continue }
+                let bytes = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
+                let seconds = CMTimeGetSeconds(AVURLAsset(url: url).duration)
+                let plan = SetVideoBackupPlan.of(bytes: bytes, seconds: seconds)
+                videos.append(["key": key, "bytes": bytes, "seconds": seconds.isFinite ? seconds : 0, "plan": plan.rawValue])
+            }
+            call.resolve(["videos": videos])
+        }
+    }
+
+    /* reprocess { key } → { processing }: a video kept before processing
+       existed, made smaller (all of it) as a trim-screen one is. The old
+       file stays until the new one is ready; "processed" says when. */
+    @objc func reprocess(_ call: CAPPluginCall) {
+        guard let key = SetVideoPlugin.validKey(call.getString("key")) else { call.reject("bad-key"); return }
+        DispatchQueue.main.async {
+            guard let file = SetVideoPlugin.file(for: key) else { call.resolve(["processing": false]); return }
+            let seconds = CMTimeGetSeconds(AVURLAsset(url: file).duration)
+            let copy = FileManager.default.temporaryDirectory.appendingPathComponent("again-\(UUID().uuidString).\(file.pathExtension.isEmpty ? "mov" : file.pathExtension)")
+            guard seconds.isFinite, seconds > 0,
+                  (try? FileManager.default.linkItem(at: file, to: copy)) != nil || (try? FileManager.default.copyItem(at: file, to: copy)) != nil,
+                  let jobs = try? SetVideoJobs.app(),
+                  (try? jobs.add(key: key, file: copy, start: 0, end: seconds)) != nil else {
+                try? FileManager.default.removeItem(at: copy)
+                call.resolve(["processing": false])
+                return
+            }
+            SetVideoProcessor.shared.added()
+            call.resolve(["processing": true])
+        }
+    }
+
+    /* upload { key, uploadId, url, wifiOnly } → { started }: the video PUT
+       to url in the background; "uploaded" { key, uploadId, ok, status }
+       when done (status 403: the link ran out waiting, ask again). */
+    @objc func upload(_ call: CAPPluginCall) {
+        guard let key = SetVideoPlugin.validKey(call.getString("key")) else { call.reject("bad-key"); return }
+        guard let text = call.getString("url"), let url = URL(string: text), url.scheme == "https" || url.scheme == "http",
+              let uploadId = call.getDouble("uploadId").map({ Int64($0) }), uploadId > 0 else {
+            call.reject("bad-upload")
+            return
+        }
+        let wifiOnly = call.getBool("wifiOnly") ?? true
+        DispatchQueue.main.async {
+            call.resolve(["started": SetVideoTransfers.shared.upload(key: key, uploadId: uploadId, url: url, wifiOnly: wifiOnly)])
+        }
+    }
+
+    // uploading → { keys }: those with an upload under way.
+    @objc func uploading(_ call: CAPPluginCall) {
+        DispatchQueue.main.async {
+            SetVideoTransfers.shared.uploadingKeys { keys in call.resolve(["keys": keys]) }
+        }
+    }
+
+    /* download { key, url } → { saved, bytes? }: another phone's video kept
+       under key, "downloadProgress" { key, fraction } on the way. */
+    @objc func download(_ call: CAPPluginCall) {
+        guard let key = SetVideoPlugin.validKey(call.getString("key")) else { call.reject("bad-key"); return }
+        guard let text = call.getString("url"), let url = URL(string: text), url.scheme == "https" || url.scheme == "http" else {
+            call.reject("bad-url")
+            return
+        }
+        DispatchQueue.main.async {
+            var sent = 0.0
+            SetVideoTransfers.shared.download(key: key, url: url, progress: { [weak self] fraction in
+                guard fraction - sent >= 0.02 else { return }
+                sent = fraction
+                self?.notifyListeners("downloadProgress", data: ["key": key, "fraction": fraction])
+            }, done: { bytes in
+                if let bytes = bytes { call.resolve(["saved": true, "bytes": bytes]) } else { call.resolve(["saved": false]) }
+            })
         }
     }
 

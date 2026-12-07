@@ -32,7 +32,8 @@ import com.tsu2track.fitness_tracker.security.CurrentUser;
    1. upload-url: checks the set is the account's, the size (≤ 80 MB) and
       length (≤ 2:00), makes room under the 3 GB an account may keep
       (deleting its oldest backed-up videos), and hands out a link valid
-      for 10 minutes. A row is kept for it (not uploaded yet).
+      for 6 hours (a phone set to back up on Wi-Fi only may wait that
+      long for Wi-Fi before the upload starts). A row is kept for it (not uploaded yet).
    2. complete: checks the object is there and not too big, marks it
       uploaded, and deletes the set's earlier video if it had one.
    3. download-url: a link valid for 15 minutes.
@@ -51,8 +52,9 @@ public class SetVideoService {
     public static final long MAX_BYTES = 80L * 1024 * 1024;
     // 2:00 plus a second for rounding in the phone's length.
     public static final double MAX_SECONDS = 121;
-    public static final long CAP_BYTES = 3L * 1024 * 1024 * 1024;
-    static final Duration UPLOAD_VALID = Duration.ofMinutes(10);
+    // 3 GB as the app shows it (formatBytes counts in 1000s).
+    public static final long CAP_BYTES = 3_000_000_000L;
+    static final Duration UPLOAD_VALID = Duration.ofHours(6);
     static final Duration DOWNLOAD_VALID = Duration.ofMinutes(15);
     // An upload link not completed in this long is given up on.
     static final Duration PENDING_KEPT = Duration.ofDays(1);
@@ -63,7 +65,8 @@ public class SetVideoService {
     public record UploadLink(long uploadId, String url, Instant expiresAt) {}
     public record Video(long setId, long bytes, double durationSeconds, Instant uploadedAt) {}
     public record DownloadLink(String url, Instant expiresAt, long bytes) {}
-    public record Listing(List<Video> videos, long totalBytes, long capBytes) {}
+    // available: whether this server can back videos up at all (R2 set up).
+    public record Listing(List<Video> videos, long totalBytes, long capBytes, boolean available) {}
 
 
     private record Row(long id, long userId, long setId, String key, long bytes, double durationSeconds,
@@ -176,7 +179,7 @@ public class SetVideoService {
         List<Video> videos = rows("user_id = ? and uploaded_at is not null"
             + " and exists (select 1 from exercise_set s where s.id = set_video.set_id)", userId)
             .stream().map(SetVideoService::video).toList();
-        return new Listing(videos, videos.stream().mapToLong(Video::bytes).sum(), CAP_BYTES);
+        return new Listing(videos, videos.stream().mapToLong(Video::bytes).sum(), CAP_BYTES, storage.ready());
     }
 
     /* Videos of sets that are gone, and upload links not used within a

@@ -1,6 +1,7 @@
 import { state, findWorkout } from "./state.js";
 import { fetchWorkouts, fetchUnfinishedSession, fetchMe, fetchProfile, setUnauthorizedHandler, setSetsDeletedHandler, ApiError } from "./api.js";
 import { tidySetVideos, tidySetVideosDaily, onSetVideoChange } from "./utils/setVideo.js";
+import { startSetVideoBackup, backUpSetVideos } from "./utils/setVideoBackup.js";
 import { showNoticeModal } from "./components/modals.js";
 import { getToken, rememberLoggedInHere } from "./auth.js";
 import { renderBottomNav } from "./components/bottomNav.js";
@@ -64,8 +65,10 @@ function checkLoginWhenShown() {
     document.addEventListener("visibilitychange", function() {
         if (document.visibilityState !== "visible" || !getToken()) return;
         if (document.getElementById("auth-screen")) return;
-        // Back to the app on a new day: the set videos' tidy-up too.
+        // Back to the app on a new day: the set videos' tidy-up too; and
+        // their backup, whatever is waiting (utils/setVideoBackup.js).
         tidySetVideosDaily();
+        backUpSetVideos();
         if (Date.now() - lastLoginCheck < LOGIN_CHECK_EVERY_MS) return;
         lastLoginCheck = Date.now();
         fetchMe().catch(function() { /* 401 handled in api.js; offline: try next time */ });
@@ -136,6 +139,8 @@ async function bootstrap() {
     // (utils/setVideo.js; iPhone app only).
     setSetsDeletedHandler(tidySetVideos);
     tidySetVideosDaily();
+    // Their backup: uploads finished while closed, and what's waiting.
+    startSetVideoBackup();
     // One being made in the background that couldn't be finished (also one
     // left from the app closing): said once.
     onSetVideoChange(function(change) {

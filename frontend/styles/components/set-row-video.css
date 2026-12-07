@@ -42,6 +42,19 @@
     pointer-events: none;
 }
 
+/* Backed up from another phone, not on this one (utils/setVideoBackup.js):
+   the same camera, hollow (a pink ring, a pink camera): a tap downloads it. */
+.set-input-num.has-video.video-remote::after,
+.summary-set-num.has-video.video-remote span::after,
+.exh-set.has-video.video-remote::after {
+    background: var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23B8665A' stroke-width='2.6' stroke-linejoin='round'%3E%3Crect x='2' y='6' width='14' height='12' rx='3'/%3E%3Cpath d='M16 10.5l6-3.5v10l-6-3.5z'/%3E%3C/svg%3E") center / 11px 11px no-repeat;
+    box-shadow: inset 0 0 0 1.5px var(--accent-pink-deep), 0 0 0 2px var(--surface);
+}
+
+.exh-set.has-video.video-remote::after {
+    background-size: 12px 12px;
+}
+
 /* Still being made (processed in the background): the badge pulses. */
 .set-input-num.has-video.video-processing::after,
 .summary-set-num.has-video.video-processing span::after,

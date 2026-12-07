@@ -101,7 +101,8 @@ class SetVideoWebTest {
         call(a, get("/set-videos")).andExpect(status().isOk())
             .andExpect(jsonPath("$.videos[0].setId").value(set))
             .andExpect(jsonPath("$.totalBytes").value(29_500_000))
-            .andExpect(jsonPath("$.capBytes").value(SetVideoService.CAP_BYTES));
+            .andExpect(jsonPath("$.capBytes").value(SetVideoService.CAP_BYTES))
+            .andExpect(jsonPath("$.available").value(true));
     }
 
     @Test
@@ -201,7 +202,7 @@ class SetVideoWebTest {
         long older = uploadedRow(w[1], 1_700_000_000L, Instant.now().minus(Duration.ofDays(2)));
         uploadedRow(w[2], 1_500_000_000L, Instant.now().minus(Duration.ofDays(1)));
 
-        // 3.2e9 + 5e7 is over 3 GiB (3.22e9): the older one goes.
+        // 3.2e9 + 5e7 is over 3 GB: the older one goes.
         upload(a, w[3], 50_000_000);
 
         assertThat(jdbc.queryForList("select set_id from set_video order by set_id", Long.class))
@@ -215,7 +216,7 @@ class SetVideoWebTest {
         uploadedRow(w[1], 1_700_000_000L, Instant.now().minus(Duration.ofDays(2)));
         uploadedRow(w[2], 1_500_000_000L, Instant.now().minus(Duration.ofDays(1)));
 
-        // With its old 1.5e9 counted, 3.2e9 + 5e7 would be over 3 GiB and
+        // With its old 1.5e9 counted, 3.2e9 + 5e7 would be over 3 GB and
         // w[1]'s video would go; replaced, it's 1.75e9: nothing goes.
         upload(a, w[2], 50_000_000);
 

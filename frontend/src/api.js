@@ -616,6 +616,33 @@ export async function existingSetIds(ids) {
     return found;
 }
 
+/* Set video backup (utils/setVideoBackup.js). Each throws ApiError (its
+   status: 404 set gone, 400 too big or long, 409 not uploaded yet, 503
+   backup not set up) or, offline, a TypeError. */
+
+// { videos: [{ setId, bytes, durationSeconds, uploadedAt }], totalBytes, capBytes, available }
+export function fetchBackedUpVideos() {
+    return requestJson("GET", "/set-videos");
+}
+
+// → { uploadId, url, expiresAt }: where the phone PUTs the video.
+export function requestVideoUpload(setId, bytes, durationSeconds) {
+    return requestJson("POST", `/sets/${setId}/video/upload-url`, { bytes, durationSeconds });
+}
+
+export function completeVideoUpload(setId, uploadId) {
+    return requestJson("POST", `/sets/${setId}/video/complete`, { uploadId });
+}
+
+// → { url, expiresAt, bytes }
+export function videoDownloadUrl(setId) {
+    return requestJson("GET", `/sets/${setId}/video/download-url`);
+}
+
+export function deleteBackedUpVideo(setId) {
+    return requestOk("DELETE", `/sets/${setId}/video`);
+}
+
 // A set that's already gone (404: deleted on another device, or with its
 // workout) counts as deleted: that's what was wanted.
 export async function deleteSet(setId) {

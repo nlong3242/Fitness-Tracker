@@ -14,6 +14,12 @@
    - removing the row deletes it (deleted()).
    Keys name the account ("a7-123", "a7-draft-…"; utils/setVideo.js).
 
+   Backup (utils/setVideoBackup.js): a video saved here asks the one
+   question (if not asked yet) and is backed up when on. A set whose
+   video is backed up from another phone, not on this one, shows a hollow
+   badge (.video-remote); Play and Share download it first, with a bar.
+   Delete video deletes the backed-up copy too.
+
    createRowVideo(row, { numEl, deleteRow, deleteAsks, onChange }): numEl
    gets the badge; deleteRow() is what × did (left out: no Delete set);
    deleteAsks: deleteRow asks its own question, so a set with a video isn't
@@ -26,6 +32,10 @@ import { createMoreButton, showActionMenu } from "./actionMenu.js";
 import { showConfirmModal, showNoticeModal, showChoiceModal } from "./modals.js";
 import { openAppSettings } from "../utils/reminders.js";
 import { showVideoProgress } from "./videoProgress.js";
+import {
+    backedUpOnly, isBackedUp, loadBackedUp, fetchSetVideo, deleteBackup, offerSetVideoBackup, backUpSetVideos,
+    videoChangedHere
+} from "../utils/setVideoBackup.js";
 import {
     hasSetVideo, loadSetVideos, recordSetVideo, chooseSetVideo, playSetVideo, shareSetVideo,
     moveSetVideo, deleteSetVideos, draftVideoKey, isDraftVideoKey, setVideosListed, videoKey, ensureVideoAccount,
@@ -52,10 +62,41 @@ export function createRowVideo(row, { numEl, deleteRow, deleteAsks = false, onCh
         // Gone from the phone (only known once its list has been read).
         if (key && setVideosListed() && !hasSetVideo(key)) key = null;
         const making = key !== null && setVideoProcessing(key);
-        numEl.classList.toggle("has-video", key !== null);
+        const remote = remoteOnly();
+        numEl.classList.toggle("has-video", key !== null || remote);
         numEl.classList.toggle("video-processing", making);
-        button.setAttribute("aria-label",
-            `Options for this set${making ? " (its video is being made)" : key ? " (has a video)" : ""}`);
+        numEl.classList.toggle("video-remote", remote);
+        button.setAttribute("aria-label", `Options for this set${making ? " (its video is being made)"
+            : key ? " (has a video)" : remote ? " (its video is backed up, not on this phone)" : ""}`);
+    }
+
+    // Backed up from another phone, not on this one.
+    function remoteOnly() {
+        const k = setKey();
+        return key === null && k !== null && backedUpOnly(k);
+    }
+
+    /* A backed-up video brought to this phone, a bar showing how far.
+       → false (and said) if it couldn't be. */
+    async function download() {
+        if (!remoteOnly()) return key !== null;
+        const k = setKey();
+        let bar = null;
+        const ok = await fetchSetVideo(k, function(fraction) {
+            if (!bar) bar = showVideoProgress("Downloading video…");
+            bar.set(fraction);
+        });
+        if (bar) bar.close();
+        if (ok) {
+            key = k;
+            refresh();
+            return true;
+        }
+        refresh();
+        await showNoticeModal(remoteOnly()
+            ? "This set's video couldn't be downloaded. Check your connection and try again."
+            : "This set's video isn't backed up any more.");
+        return false;
     }
 
     // A video being made is done: the badge follows (the row gone: stop).
@@ -75,7 +116,7 @@ export function createRowVideo(row, { numEl, deleteRow, deleteAsks = false, onCh
 
     const button = createMoreButton("Options for this set", function() {
         refresh();
-        return key ? withVideoItems() : noVideoItems();
+        return key || remoteOnly() ? withVideoItems() : noVideoItems();
     });
     button.classList.add("plain", "set-input-more");
 
@@ -146,8 +187,11 @@ export function createRowVideo(row, { numEl, deleteRow, deleteAsks = false, onCh
         // The set got its id while the camera was open.
         const k = setKey();
         if (isDraftVideoKey(key) && k && await moveSetVideo(key, k)) key = k;
+        if (!isDraftVideoKey(key)) videoChangedHere(key);
         refresh();
         onChange();
+        await offerSetVideoBackup();
+        backUpSetVideos();
     }
 
     async function explain(reason) {
@@ -166,12 +210,12 @@ export function createRowVideo(row, { numEl, deleteRow, deleteAsks = false, onCh
     }
 
     async function share() {
-        if (await stillMaking()) return;
+        if (await stillMaking() || !(await download())) return;
         await shareSetVideo(key, shareName ? shareName() : null);
     }
 
     async function play() {
-        if (await stillMaking()) return;
+        if (await stillMaking() || !(await download())) return;
         if (await playSetVideo(key)) return;
         // Gone from the phone meanwhile: the badge goes too.
         await loadSetVideos(true);
@@ -189,17 +233,21 @@ export function createRowVideo(row, { numEl, deleteRow, deleteAsks = false, onCh
     }
 
     async function deleteVideo() {
-        const ok = await showConfirmModal(
-            "Delete this set's video? It's only kept in Tsu2Track, unless you saved it to Photos.", "Delete video");
+        const k = setKey();
+        const backedUp = k !== null && isBackedUp(k);
+        const ok = await showConfirmModal(backedUp
+            ? "Delete this set's video? It's deleted from your backup too, so your other phones lose it."
+            : "Delete this set's video? It's only kept in Tsu2Track, unless you saved it to Photos.", "Delete video");
         if (!ok) return;
-        await deleteSetVideos([key]);
+        if (key) await deleteSetVideos([key]);
+        if (backedUp) await deleteBackup(k);
         key = null;
         refresh();
         onChange();
     }
 
     async function removeRow() {
-        if (key && !deleteAsks) {
+        if ((key || remoteOnly()) && !deleteAsks) {
             const ok = await showConfirmModal("Delete this set and its video?", "Delete set");
             if (!ok) return;
         }
@@ -207,6 +255,7 @@ export function createRowVideo(row, { numEl, deleteRow, deleteAsks = false, onCh
     }
 
     loadSetVideos().then(refresh);
+    loadBackedUp().then(refresh);
     refresh();
 
     /* saved / unsaved / deleted run one after another: a set gone from the
@@ -223,7 +272,11 @@ export function createRowVideo(row, { numEl, deleteRow, deleteAsks = false, onCh
         // The row's set has its id: a waiting video moves to it.
         saved: set => inTurn(async function() {
             if (isDraftVideoKey(key) && set && set.id != null) {
-                if (await moveSetVideo(key, set)) key = videoKey(set);
+                if (await moveSetVideo(key, set)) {
+                    key = videoKey(set);
+                    videoChangedHere(key);
+                    backUpSetVideos();
+                }
                 refresh();
                 onChange();
             } else {

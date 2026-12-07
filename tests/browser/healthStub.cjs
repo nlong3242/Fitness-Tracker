@@ -58,6 +58,16 @@
      window.__videoStubFinish(key, saved), which sends "processed"
      { key, saved, hasVideo } as the plugin does. Left out,
      SetVideo calls fail, as in a build without it.
+     Backup (utils/setVideoBackup.js): seconds { key: length } (30
+     default) for describe, whose plan follows SetVideoBackupLogic.swift
+     (over 121 s "too-long", over 6 Mbps or 80 MB "process", else
+     "upload"); reprocess puts the key in making at a quarter of its
+     size; upload records { key, uploadId, url, wifiOnly } in uploads
+     and lists the key in uploading until the test calls
+     window.__videoStubUploaded(key, ok, status), which sends "uploaded"
+     { key, uploadId, ok, status }; download sends "downloadProgress"
+     0.4 then keeps the key at downloadBytes (1000 default) as the
+     plugin does, or answers { saved: false } with downloadFail.
    permissionsIntro: true leaves the first-launch Permissions page to
      show; left out, it's marked seen, so it doesn't cover other tests.
 
@@ -84,6 +94,7 @@ function stubInPage(key, now) {
     window.__focusStub = saved.focus || null;
     window.__videoStub = saved.video || null;
     window.__videoStubFinish = (key, ok) => window.Capacitor.nativePromise("SetVideo", "__finish", { key, saved: ok });
+    window.__videoStubUploaded = (key, ok, status) => window.Capacitor.nativePromise("SetVideo", "__uploaded", { key, ok, status });
     if (!window.__healthCalls) window.__healthCalls = [];
     const install = () => {
         window.Capacitor = {
@@ -159,8 +170,29 @@ function stubInPage(key, now) {
                         return { videos, totalBytes: videos.reduce((n, x) => n + x.bytes, 0) };
                     }
                     if (method === "remove") {
-                        for (const k of options.keys || []) if (ok(k)) { delete v.videos[k]; delete v.making[k]; }
+                        for (const k of options.keys || []) if (ok(k)) { delete v.videos[k]; delete v.making[k]; if (v.uploading) delete v.uploading[k]; }
                         keep();
+                        return {};
+                    }
+                    v.uploads = v.uploads || [];
+                    v.uploading = v.uploading || {};
+                    if (method === "uploading") return { keys: Object.keys(v.uploading).sort() };
+                    if (method === "describe") {
+                        const videos = (options.keys || []).filter(k => k in v.videos).map(k => {
+                            const bytes = v.videos[k], seconds = (v.seconds || {})[k] ?? 30;
+                            const plan = seconds > 121 ? "too-long" : (bytes > 80 * 1024 * 1024 || bytes * 8 / seconds > 6e6) ? "process" : "upload";
+                            return { key: k, bytes, seconds, plan };
+                        });
+                        return { videos };
+                    }
+                    // The test's window.__videoStubUploaded: an upload is done.
+                    if (method === "__uploaded") {
+                        const up = v.uploading[options.key];
+                        if (!up) return {};
+                        delete v.uploading[options.key];
+                        keep();
+                        (window.__capListeners || []).filter(l => l.plugin === "SetVideo" && l.event === "uploaded")
+                            .forEach(l => l.fn({ key: options.key, uploadId: up.uploadId, ok: !!options.ok, status: options.status ?? (options.ok ? 200 : 0) }));
                         return {};
                     }
                     // The test's window.__videoStubFinish: a video being made is done.
@@ -221,6 +253,29 @@ function stubInPage(key, now) {
                         keep();
                         const completed = v.shared !== false;
                         return completed ? { completed, activity: "com.apple.UIKit.activity.SaveToCameraRoll" } : { completed };
+                    }
+                    if (method === "reprocess") {
+                        if (!(options.key in v.videos)) return { processing: false };
+                        v.making[options.key] = Math.round(v.videos[options.key] / 4);
+                        keep();
+                        return { processing: true };
+                    }
+                    if (method === "upload") {
+                        if (!(options.key in v.videos)) return { started: false };
+                        const up = { key: options.key, uploadId: options.uploadId, url: options.url, wifiOnly: options.wifiOnly };
+                        v.uploads.push(up);
+                        v.uploading[options.key] = up;
+                        keep();
+                        return { started: true };
+                    }
+                    if (method === "download") {
+                        (window.__capListeners || []).filter(l => l.plugin === "SetVideo" && l.event === "downloadProgress")
+                            .forEach(l => l.fn({ key: options.key, fraction: 0.4 }));
+                        await new Promise(r => setTimeout(r, 50));
+                        if (v.downloadFail) return { saved: false };
+                        v.videos[options.key] = v.downloadBytes || 1000;
+                        keep();
+                        return { saved: true, bytes: v.videos[options.key] };
                     }
                     if (method === "rename") {
                         if (!ok(options.from) || !ok(options.to)) throw new Error("bad-key");

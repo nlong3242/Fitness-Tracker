@@ -69,7 +69,7 @@ run({ prefix: "setvideoset", workoutName: "Settings Day", exercises: 1 }, "#/hom
 
     await page.click("#videos-delete-btn");
     let msg = await t.confirmText();
-    check("Delete all asks first, saying Photos copies stay", msg === "Delete all 2 of your set videos? Any you saved to Photos stay there.", msg);
+    check("Delete all asks first (this phone's), saying Photos copies stay", msg === "Delete all 2 of your set videos from this phone? Any you saved to Photos stay there.", msg);
     await page.click(".modal-cancel");
     await t.settle();
     check("…Cancel keeps them", (await videos()).length === 3);

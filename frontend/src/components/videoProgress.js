@@ -1,8 +1,9 @@
 /* "Adding video… 45%" with a bar, a banner at the top of the screen
-   while a video chosen from Photos comes over to the app
-   (components/setRowVideo.js). The page stays usable under it.
-   showVideoProgress() → { set(fraction 0–1), close() }. */
-export function showVideoProgress() {
+   while a video chosen from Photos comes over to the app, or one is
+   downloaded from the backup ("Downloading video…"; components/
+   setRowVideo.js, filmedSets.js). The page stays usable under it.
+   showVideoProgress(label) → { set(fraction 0–1), close() }. */
+export function showVideoProgress(label = "Adding video…") {
     const box = document.createElement("div");
     box.className = "video-progress";
     box.id = "video-progress";
@@ -10,8 +11,9 @@ export function showVideoProgress() {
     box.setAttribute("aria-valuemin", "0");
     box.setAttribute("aria-valuemax", "100");
     box.innerHTML = `
-        <span class="video-progress-text">Adding video… <span class="video-progress-pct">0%</span></span>
+        <span class="video-progress-text"><span class="video-progress-label"></span> <span class="video-progress-pct">0%</span></span>
         <span class="video-progress-track"><span class="video-progress-fill"></span></span>`;
+    box.querySelector(".video-progress-label").textContent = label;
     document.body.appendChild(box);
     const pct = box.querySelector(".video-progress-pct");
     const fill = box.querySelector(".video-progress-fill");

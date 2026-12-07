@@ -1,6 +1,7 @@
 /* Videos of sets, in the iPhone app only: the SetVideo plugin
    (mobile/ios/App/App/SetVideo.swift) keeps each one as a file on the
-   phone. The server never knows about them.
+   phone. With backup on, a copy goes to the server too, for the account's
+   other phones (utils/setVideoBackup.js); this file is about the phone's.
 
    A video is kept under a key that names its account: "a7-123" for set
    123 of account 7, or a draft key "a7-draft-…" (draftVideoKey()) for a
@@ -194,11 +195,22 @@ function listenForProcessed() {
             const hasVideo = saved || !!data.hasVideo;
             if (hasVideo) known.add(key);
             else known.delete(key);
-            for (const fn of [...changeListeners]) {
-                try { fn({ key, saved, hasVideo, mine: mine(key) }); } catch (e) { /* one listener's trouble */ }
-            }
+            tell({ key, saved, hasVideo, mine: mine(key) });
         });
     } catch (e) { /* the badge catches up when the list is next read */ }
+}
+
+function tell(change) {
+    for (const fn of [...changeListeners]) {
+        try { fn(change); } catch (e) { /* one listener's trouble */ }
+    }
+}
+
+/* For the backup (setVideoBackup.js): a key's video changed in a way the
+   phone's list doesn't show (backed up or not any more, downloaded). Its
+   rows redraw; { backup: true } so the backup doesn't start over for it. */
+export function tellSetVideoChange(key) {
+    tell({ key, saved: true, hasVideo: known.has(key), mine: mine(key), backup: true });
 }
 
 // ---- Recording and choosing ----
@@ -343,6 +355,47 @@ export async function deleteSetVideos(setsOrKeys) {
     try {
         await call("remove", { keys });
     } catch (e) { /* left on the phone; the tidy-up finds it later */ }
+}
+
+// This account's videos as the phone has them: [{ key, bytes, processing? }].
+export async function mySetVideos() {
+    if (!setVideosAvailable() || !(await ensureVideoAccount())) return [];
+    const { videos } = await call("list");
+    return (videos || []).filter(v => mine(String(v.key)));
+}
+
+/* Another phone's video, from the backup (url: its download link), kept
+   under the key. onProgress(fraction 0–1) as it comes. → true if kept. */
+export async function downloadSetVideo(setOrKey, url, onProgress) {
+    const key = videoKey(setOrKey);
+    if (!setVideosAvailable() || !mine(key)) return false;
+    if (onProgress) {
+        listenForDownloads();
+        downloadProgressFor.set(key, onProgress);
+    }
+    try {
+        const { saved } = await call("download", { key, url });
+        if (saved) known.add(key);
+        return !!saved;
+    } catch (e) {
+        return false;
+    } finally {
+        downloadProgressFor.delete(key);
+    }
+}
+
+const downloadProgressFor = new Map();
+let listeningDownloads = false;
+
+function listenForDownloads() {
+    if (listeningDownloads || typeof window.Capacitor.addListener !== "function") return;
+    listeningDownloads = true;
+    try {
+        window.Capacitor.addListener(PLUGIN, "downloadProgress", function(data) {
+            const fn = data && downloadProgressFor.get(data.key);
+            if (fn) fn(Math.min(1, Math.max(0, Number(data.fraction) || 0)));
+        });
+    } catch (e) { /* no progress shown: it still downloads */ }
 }
 
 // This account's video keys, read from the phone again.

@@ -41,6 +41,7 @@ class SetVideoOffWebTest {
             .andExpect(status().isServiceUnavailable());
         mvc.perform(delete("/sets/1/video").header("Authorization", bearer)).andExpect(status().isOk());
         mvc.perform(get("/set-videos").header("Authorization", bearer))
-            .andExpect(status().isOk()).andExpect(jsonPath("$.videos").isEmpty());
+            .andExpect(status().isOk()).andExpect(jsonPath("$.videos").isEmpty())
+            .andExpect(jsonPath("$.available").value(false));
     }
 }

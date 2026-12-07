@@ -39,6 +39,7 @@ export const KEYS = {
     permissionsIntroSeen: "fitness.permissionsIntroSeen", // permissions.js: "1"
     videoAccount: "fitness.videoAccount",          // setVideo.js: this account's id, for video keys
     videoTidiedOn: "fitness.videoTidiedOn",        // setVideo.js: the day the video tidy-up last ran
+    videoBackup: "fitness.videoBackup",            // setVideoBackup.js: { [account id]: { on, wifiOnly, asked, reprocessed, completes, synced } }
     // sessionStorage (this visit)
     homeDay: "fitness.homeDay",                    // home.js: { day, on }
     bodyweightFrom: "fitness.bodyweightFrom",      // bodyweight.js: "home" | "settings"

@@ -169,6 +169,15 @@ a.settings-row {
     gap: 12px;
 }
 
+/* Two in one card (Settings › Set videos: backup, Wi-Fi only). */
+.settings-switch-row + .settings-switch-row {
+    margin-top: 16px;
+}
+
+.settings-switch-row[hidden] {
+    display: none;
+}
+
 .settings-switch,
 .settings-switch:active {
     position: relative;

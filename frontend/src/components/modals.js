@@ -14,7 +14,8 @@ function openOverlay(html) {
     return overlay;
 }
 
-export function showConfirmModal(message, confirmLabel) {
+// cancelLabel: the other button ("Cancel" when left out), e.g. "Not now".
+export function showConfirmModal(message, confirmLabel, cancelLabel = "Cancel") {
     return new Promise(function(resolve) {
         const overlay = openOverlay(`
             <div class="modal-box">
@@ -27,6 +28,7 @@ export function showConfirmModal(message, confirmLabel) {
         `);
         overlay.querySelector(".modal-message").textContent = message;
         overlay.querySelector(".modal-confirm").textContent = confirmLabel;
+        overlay.querySelector(".modal-cancel").textContent = cancelLabel;
 
         function close(result) {
             document.body.removeChild(overlay);

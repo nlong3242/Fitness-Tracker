@@ -98,7 +98,7 @@ jobs:
           APP_DEBUG_BUILD: "false"
         run: node scripts/set-api-base.cjs
 
-      # The pose timing test (App/PoseTiming.swift): MediaPipe's full pose
+      # Body tracking on the trim screen (App/PoseFinder.swift): MediaPipe's full pose
       # model, checked against the copy it was tried with on a computer.
       - name: Pose model
         run: |

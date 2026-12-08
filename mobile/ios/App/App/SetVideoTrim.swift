@@ -40,9 +40,9 @@ final class SetVideoTrimController: UIViewController {
     private var sampler: SetFinderSampler?
     /// What the finder saw, to send from the phone (a long press on the status line).
     private var report: String?
-    /// Set down to Picked up, for the pose timing test (also on the long press).
-    private var poseWindow: (from: Double, to: Double)?
-    private var poseTiming: PoseTiming?
+    private var poseFinder: PoseFinder?
+    /// What body tracking found, to send from the phone (the same long press).
+    private var poseResult: PoseFinder.Result?
     private var thumbnails: AVAssetImageGenerator?
 
     // Views.
@@ -92,14 +92,27 @@ final class SetVideoTrimController: UIViewController {
         }
         loadThumbnails()
         statusLabel.text = "Finding the set…"
+        // Movement and body tracking read the video side by side; the
+        // handles move once, when both are done.
         let duration = selection.duration
+        poseFinder = PoseFinder.start(asset: asset)
         sampler = SetFinderSampler.run(asset: asset) { [weak self] found, samples in
-            let report = SetFinder.report(samples, found: found, duration: duration)
-            DispatchQueue.main.async {
-                self?.report = report
-                self?.poseWindow = (found.setDown ?? 0, found.pickedUp ?? duration)
-                self?.found(found)
-            }
+            DispatchQueue.main.async { self?.movementFound(found, samples: samples, duration: duration) }
+        }
+    }
+
+    private func movementFound(_ found: SetFinder.Found, samples: [[Bool]], duration: Double) {
+        sampler = nil
+        guard !finished else { return }
+        let report = SetFinder.report(samples, found: found, duration: duration)
+        self.report = report
+        guard let poseFinder = poseFinder else { return self.found(found) }
+        poseFinder.finish(found: found) { [weak self] result in
+            guard let self = self else { return }
+            self.poseFinder = nil
+            self.poseResult = result
+            self.report = report + PoseFinder.report(result)
+            self.found(PoseCheck.combine(found, samples: samples, pose: result.pose, duration: duration))
         }
     }
 
@@ -204,7 +217,6 @@ final class SetVideoTrimController: UIViewController {
     // MARK: - The set found
 
     private func found(_ found: SetFinder.Found) {
-        sampler = nil
         guard !finished else { return }
         if movedByHand {
             statusLabel.text = nil
@@ -218,19 +230,19 @@ final class SetVideoTrimController: UIViewController {
         statusLabel.text = found.setStart != nil ? "Set found: check the handles" : "Drag the handles around the set"
     }
 
-    // Hidden, for a computer: share what the finder saw (SetFinder.report),
-    // or time the pose check on this phone (PoseTiming, a test).
+    // Hidden, for a computer: share what the finders saw (SetFinder.report
+    // with body tracking's lines after it) or the poses themselves.
     @objc private func statusPressed(_ press: UILongPressGestureRecognizer) {
         guard press.state == .began, report != nil, presentedViewController == nil else { return }
+        let stamp = Int(Date().timeIntervalSince1970)
         let menu = UIAlertController(title: nil, message: nil, preferredStyle: .actionSheet)
         menu.addAction(UIAlertAction(title: "Share the finder's report", style: .default) { [weak self] _ in
             guard let report = self?.report else { return }
-            let stamp = Int(Date().timeIntervalSince1970)
             self?.share(text: report, name: "set-finder-\(stamp).txt")
         })
-        if poseTiming == nil, let window = poseWindow {
-            menu.addAction(UIAlertAction(title: "Time body tracking (test)", style: .default) { [weak self] _ in
-                self?.timePose(window)
+        if let result = poseResult, let poses = PoseFinder.json(result, duration: selection.duration) {
+            menu.addAction(UIAlertAction(title: "Share the poses", style: .default) { [weak self] _ in
+                self?.share(data: poses, name: "poses-\(stamp).json")
             })
         }
         menu.addAction(UIAlertAction(title: "Cancel", style: .cancel))
@@ -239,25 +251,6 @@ final class SetVideoTrimController: UIViewController {
             popover.sourceRect = statusLabel.bounds
         }
         present(menu, animated: true)
-    }
-
-    private func timePose(_ window: (from: Double, to: Double)) {
-        let before = statusLabel.text
-        statusLabel.text = "Timing body tracking… (a minute or two)"
-        poseTiming = PoseTiming.run(asset: asset, from: window.from, to: window.to) { [weak self] summary, poses in
-            guard let self = self, !self.finished else { return }
-            self.poseTiming = nil
-            self.statusLabel.text = before
-            let alert = UIAlertController(title: "Body tracking", message: summary, preferredStyle: .alert)
-            if let poses = poses {
-                alert.addAction(UIAlertAction(title: "Share the poses", style: .default) { [weak self] _ in
-                    let stamp = Int(Date().timeIntervalSince1970)
-                    self?.share(data: poses, name: "pose-timing-\(stamp).json")
-                })
-            }
-            alert.addAction(UIAlertAction(title: "OK", style: .cancel))
-            if self.presentedViewController == nil { self.present(alert, animated: true) }
-        }
     }
 
     private func share(text: String, name: String) {
@@ -444,8 +437,8 @@ final class SetVideoTrimController: UIViewController {
         }
         sampler?.cancel()
         sampler = nil
-        poseTiming?.cancel()
-        poseTiming = nil
+        poseFinder?.cancel()
+        poseFinder = nil
         thumbnails?.cancelAllCGImageGeneration()
         thumbnails = nil
     }

@@ -1,1 +1,6 @@
+// The Debug build of the App target uses this file as its base, so CocoaPods
+// (pose/Podfile) cannot set its own: MediaPipe's settings come in here instead.
+// "#include?" skips it before pod install has run.
+#include? "pose/Pods/Target Support Files/Pods-App/Pods-App.debug.xcconfig"
+
 CAPACITOR_DEBUG = true

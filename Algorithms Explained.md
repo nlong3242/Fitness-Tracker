@@ -137,19 +137,35 @@ Still weak spots:
 - **Nothing found at all:** the last 60 s.
 - **Over 2 minutes:** keep the end and pull the start in.
 
+### Step 6: check it with body tracking
+Movement can't tell a person from a busy gym, or a set from getting ready that moves just as much. So a second finder looks for **you, doing reps**, and the handles move once, when both are done.
+
+- **The model:** MediaPipe's pose model (the full one), not Apple's Vision. The same model runs on iPhone, Android and in a browser, so it was tuned on a computer on the real clips, and the Android app can use it too. It gives 33 points on a body; 13 are used (head, shoulders, elbows, wrists, hips, knees, ankles).
+- **Side by side with movement:** it starts as the trim screen opens and reads the video at 2 frames a second, 384 px wide, finding the poses in each frame as it comes and keeping only the points (a 4½-minute clip's pictures would take ~500 MB). It uses the frames between set down and pick-up once movement has found them.
+- **Far away, it zooms in:** if movement's set area is only a few squares, pose reads that stretch again at full size, just the area around it (3 times its size). Filming from the floor across the gym (`IMG_6843`), a person was found in 100 of 322 frames on the whole picture and in 322 of 322 zoomed in.
+- **You:** the person seen most in one place, at one size. Each frame, the pose nearest that place is you. Following a person from frame to frame broke every time someone walked past.
+- **Rhythm:** your points, measured from your own torso in body heights, repeating every 1.5–6 s while the torso stays put, over an 8 s window. Walking, standing still or fiddling with the machine doesn't repeat.
+- **Reps:** in the longest stretch of rhythm, the point that repeats most, followed down and up. A rep is a full cycle of about the usual size. The set starts at the first rep. The last reps slow down and are often missed, so **the end stays movement's**.
+- **Together:**
+  - **They agree:** movement's set, but starting no more than 2 s before the first rep (getting ready trimmed off).
+  - **They don't overlap:** the reps are the set, and movement finds its edges (`IMG_6955`: 39–75 s for the real 38–70, where movement alone took the setup, 3–35.5).
+  - **No reps found:** movement's answer, as before.
+- **Speed:** 17 ms a frame on an iPhone (2.5 s for an 80 s clip), mostly while movement is still reading the video.
+
 ### How I tested it
 - **Eight real gym clips:** lat pulldown, squat, a re-placed phone, filming from far away, walking past the phone, a long faint cable set, a cable set that looks like its own getting ready, and a set after a busier warm-up in a busy gym. All eight are fixtures in the tests, taken from the phone's own reports (exactly what the app sees).
 - **The phone reads frames a little differently** from my JavaScript copy (Chrome on Windows, different HDR handling), and borderline clips can come out differently: making the copy slightly more sensitive moved some clips by 30 s or more. Fixtures from the phone's own numbers are the fix for that: **a long press on the line under the video** on the trim screen shares a text file of what the finder saw (its samples, in the fixtures' format, and what it made of them).
 - **About 40 made-up cases**, one per rule: pauses mid-set, slow last reps, tripod, already trimmed, held by hand, a 4:30 recording, and more.
+- **Body tracking:** the eight clips' poses are fixtures too (`PoseCheckTests`); the phone's and the computer's poses for the same clip are 0.35 % of the picture apart. Made-up cases: curls (found from the first rep), nobody, standing still, walking past, someone smaller curling further back.
 - **I mirrored the Swift code in JavaScript** so I could run it on real videos on Windows and look at contact sheets of what it picked.
 
 ### Honest limits
-- It sees **changed squares, not a person**, so a busy gym behind you counts as movement.
-- **A long set moving under 8% of the picture isn't found on the phone** (`IMG_6955`, 2–8%): the setup is taken. Lowering the floor trades it for `IMG_6957`.
-- **A set that moves like the getting ready isn't found** (`IMG_6957`: a cable set from the floor, ~20 s of getting ready at the same cable, the same squares at the same strength, no rhythm visible at 2 frames a second). The handles then open from set down + 5 s to pick-up, so the whole set is kept with the getting ready. The start trimming would work (the set area goes quiet at the brace before the first rep), but it needs the set chosen first.
+- Movement sees **changed squares, not a person**, so a busy gym behind you counts as movement; body tracking is the check for that, but it finds clear reps in only some clips at 2 frames a second (3 of the 8), and otherwise movement decides alone.
+- **A long set moving under 8% of the picture isn't found by movement on the phone** (`IMG_6955`, 2–8%); body tracking finds it from its reps.
+- **A set that moves like the getting ready isn't found** (`IMG_6957`: a cable set from the floor, ~20 s of getting ready at the same cable, the same squares at the same strength, no rhythm visible at 2 frames a second; body tracking can't tell your reps from the person next to you). The handles then open from set down + 5 s to pick-up, so the whole set is kept with the getting ready. The start trimming would work (the set area goes quiet at the brace before the first rep), but it needs the set chosen first.
 - A rest of more than 10 s mid-set ends the set there.
 - It never decides anything final: it only **places the handles**, and the person can drag them.
-- The next step, if needed, is Apple's on-device body pose detection (Vision).
+- Body tracking's settings were chosen on these eight clips; new clips are the real test.
 
 ### One-liner
 > "A motion-based heuristic: downsample the video into a grid of changed squares, use whole-frame motion to detect the phone being set down and picked up, then pick the stretch with the most sustained movement in between, with an adaptive threshold per clip and special handling for walking past, filming from far away, tripods and pre-trimmed clips. Fully unit-tested on real and synthetic motion timelines."

@@ -1,5 +1,5 @@
-# MediaPipe's body tracking (MediaPipeTasksVision) for the pose timing test
-# (App/App/PoseTiming.swift). Google ships it for iPhone only through
+# MediaPipe's body tracking (MediaPipeTasksVision) for the trim screen's pose check
+# (App/App/PoseFinder.swift). Google ships it for iPhone only through
 # CocoaPods; everything else in the app comes through Swift Package Manager.
 #
 # Kept out of ios/App: Capacitor treats a Podfile there as a CocoaPods app.

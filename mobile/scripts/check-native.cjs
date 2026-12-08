@@ -296,6 +296,29 @@ if (!codeOf("Logic/SetVideoExportLogic.swift").includes("enum SetVideoExportPlan
     problems.push("Logic/SetVideoExportLogic.swift: no SetVideoExportPlan (it must stay in Logic/ for swift test)");
 }
 
+// ---- 8. Body tracking on the trim screen ----
+// PoseFinder.swift runs MediaPipe (CocoaPods: ios/pose/Podfile, built as
+// App.xcworkspace by the TestFlight workflow) on the model bundled as a
+// resource (downloaded and checked there); the rules are PoseCheck's, in
+// Logic/ for swift test; the handles move once, when movement and body
+// tracking are both done.
+
+const poseFinder = codeOf("PoseFinder.swift");
+if (/import MediaPipeTasksVision/.test(Object.keys(swiftText).map(f => codeOf(path.relative(appDir, f))).join("\n"))) {
+    const podfile = fs.existsSync(path.join(mobile, "ios", "pose", "Podfile")) ? readText(path.join(mobile, "ios", "pose", "Podfile")) : "";
+    if (!/^\s*pod 'MediaPipeTasksVision'/m.test(podfile)) problems.push("ios/pose/Podfile: no pod 'MediaPipeTasksVision' (MediaPipe is imported)");
+    if (!/^\s*target 'App' do/m.test(podfile) || !/workspace '\.\.\/App\/App\.xcworkspace'/.test(podfile)) problems.push("ios/pose/Podfile: must add MediaPipe to the App target, in ../App/App.xcworkspace");
+    const appResources = targetPhase("App", "Resources") || "";
+    if (!appResources.includes("/* pose_landmarker_full.task in Resources */")) problems.push("App.xcodeproj: the pose model (pose_landmarker_full.task) isn't bundled with the app");
+    const testflight = readText(path.join(mobile, "..", ".github", "workflows", "ios-testflight.yml"));
+    if (!/-o ios\/App\/App\/pose_landmarker_full\.task/.test(testflight) || !/shasum -a 256 -c/.test(testflight)) problems.push("ios-testflight.yml: doesn't download and check the pose model");
+    if (!/pod install/.test(testflight) || !/--workspace ios\/App\/App\.xcworkspace/.test(testflight)) problems.push("ios-testflight.yml: must pod install and build App.xcworkspace (MediaPipe isn't in App.xcodeproj alone)");
+    if (!/pose_landmarker_full", ofType: "task"/.test(poseFinder)) problems.push("PoseFinder.swift: doesn't load pose_landmarker_full.task");
+}
+if (!/PoseCheck\.check\(/.test(poseFinder) || !/PoseCheck\.zoom\(/.test(poseFinder)) problems.push("PoseFinder.swift: must take its rules from PoseCheck (check, zoom)");
+if (!/PoseFinder\.start\(/.test(trimScreen) || !/PoseCheck\.combine\(/.test(trimScreen)) problems.push("SetVideoTrim.swift: body tracking isn't started with the screen or its set isn't combined with SetFinder's");
+if (!codeOf("Logic/PoseCheck.swift").includes("enum PoseCheck")) problems.push("Logic/PoseCheck.swift: no PoseCheck (it must stay in Logic/ for swift test)");
+
 if (problems.length) {
     console.error(`Native wiring: ${problems.length} problem(s)`);
     for (const p of problems) console.error(" - " + p);

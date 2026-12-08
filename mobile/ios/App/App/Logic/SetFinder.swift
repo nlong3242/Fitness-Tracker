@@ -44,7 +44,11 @@ public enum SetFinder {
     static let hotMinSeconds = 5.0       // ...and the busiest moved at least this long
     static let walkSeconds = 10.0        // after Set down (or the start) and before Picked up (or the end): not scored
     static let smoothing = 2             // samples either side
-    static let quietPercentile = 0.2
+    static let quietPercentile = 0.2     // the set area's quiet level, for its end
+    /// The whole picture's quiet level (and the set area's, for its start):
+    /// a long, faint set can fill most of the clip, and then a higher
+    /// percentile lands inside the set and puts the bar above it.
+    static let stillPercentile = 0.1
     static let quietTimes = 2.0
     static let minLevel = 0.08           // share of all squares
     static let maxLevel = 0.12           // so a set filling most of the clip still counts
@@ -165,7 +169,7 @@ public enum SetFinder {
         // Smoothed only within lo...hi: the phone moving mustn't spill in.
         let inner = { (v: [Double]) -> [Double] in v.indices.map { lo...hi ~= $0 ? v[$0] : 0 } }
         let smooth = smoothed(inner(share))
-        let level = max(minLevel, min(maxLevel, percentile(Array(share[lo...hi]), quietPercentile) * quietTimes))
+        let level = max(minLevel, min(maxLevel, percentile(Array(share[lo...hi]), stillPercentile) * quietTimes))
         let longEnough = { (run: ClosedRange<Int>) -> Bool in Double(run.upperBound - run.lowerBound + 1) / r >= minSetSeconds }
         var signal = smooth
         var runs = stretches(smooth, lo: lo, hi: hi, level: level, gap: Int(joinGapSeconds * r)).filter(longEnough)
@@ -211,12 +215,16 @@ public enum SetFinder {
             }
             let areaSmooth = smoothed(inner(inArea))
             let areaLevel = max(areaMinLevel, percentile(Array(inArea[lo...hi]), quietPercentile) * quietTimes)
-            // Back to when movement in the set area began.
+            // Back to when movement in the set area began, against its quiet
+            // level away from the set: the first reps can be lighter than the
+            // rest, and a set filling most of the clip would set the bar.
+            let away = (lo...hi).filter { !core.contains($0) }.map { inArea[$0] }
+            let startLevel = max(areaMinLevel, percentile(away, stillPercentile) * quietTimes)
             var i = start
             let limit = Int(backMaxSeconds * r)
             while i > lo && core.lowerBound - i < limit {
                 i -= 1
-                if areaSmooth[i] >= areaLevel { start = i } else if start - i > backGapSamples { break }
+                if areaSmooth[i] >= startLevel { start = i } else if start - i > backGapSamples { break }
             }
             // On to when it stopped: the busiest stretch breaks at a pause
             // (a breather before the last reps, slow last reps), so the

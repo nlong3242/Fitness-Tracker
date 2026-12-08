@@ -48,19 +48,21 @@ It doesn't judge by timing. Within those 15 s, only one kind of movement counts:
 The bar a moment has to clear to count as "something happening", worked out **separately for each clip**, because background movement differs a lot: a still phone in a quiet garage might see 1–2% of the picture change at rest, while a busy gym with people behind you and flickering lights sees 5–6% all the time. One fixed number would either flag the whole busy clip or miss a distant set in the quiet one.
 
 Worked out only between set down and pick-up:
-1. **The typical calm moment:** sort the samples by movement and take the one 20% of the way up (the 20th percentile). Most of a gym clip is resting or setting up, so this is background, and it isn't thrown by one frozen frame the way the very lowest would be.
+1. **The typical calm moment:** sort the samples by movement and take the one 10% of the way up (the 10th percentile). The calmest tenth of a gym clip is resting or standing still, so this is background, and it isn't thrown by one frozen frame the way the very lowest would be.
 2. **Doubled:** something must move at least twice the background to count.
 3. **Kept between 8% and 12%** of the picture:
    - **8% floor:** in a very still clip, doubled noise might be 2%, and scratching your face would count.
-   - **12% cap:** when the set fills most of the clip (a trimmed video), the 20th percentile lands inside the set; without the cap the bar would rise above the set and miss it.
+   - **12% cap:** when the set fills most of the clip (a trimmed video), even the 10th percentile lands inside the set; without the cap the bar would rise above the set and miss it.
+
+**Why the 10th and not the 20th (changed 2026-12-08):** a cable set filmed from the floor (`IMG_6955`) moved only 4–9% of the picture, for 30 of the 73 s between set down and pick-up. The only really still moment was a 5 s brace before it, under a fifth of the clip, so the 20th percentile landed *inside the set* (5.4%), doubled to 10.7%: above the set, which never became a candidate, and the setup at the machine won instead. The 10th percentile is real stillness (2.7%), so the bar drops to the 8% floor and the set wins. The cap couldn't catch it: the bar was under 12%, just above a faint set.
 
 Then, after light smoothing (±1 s), every stretch above the bar for at least 5 s (gaps under 4 s joined) is a candidate.
 
 **Example:**
-- **Busy gym:** 20th percentile 5%, doubled to 10%. The set (~30%) clears it; people walking behind (~6%) don't.
+- **Busy gym:** 10th percentile 5%, doubled to 10%. The set (~30%) clears it; people walking behind (~6%) don't.
 - **Quiet garage:** 1%, doubled to 2%, raised to the 8% floor. The set clears it; breathing between sets doesn't.
 
-> "Instead of a hard-coded threshold, each clip sets its own: the 20th-percentile motion, which is almost always background, doubled for a noise margin, then clamped to a sane range, so very still clips and clips that are mostly the set both work."
+> "Instead of a hard-coded threshold, each clip sets its own: the 10th-percentile motion, which is almost always background, doubled for a noise margin, then clamped to a sane range, so very still clips and clips that are mostly the set both work."
 
 #### Why the join gap stays at 4 s
 The 4 s join only decides **which stretch is the set**; step 4 finds its real edges. Keeping the two jobs apart is deliberate. A bigger join gap (say 10 s) would cause false merges:
@@ -120,6 +122,8 @@ Still weak spots:
 ### Step 4: find the set's exact edges
 - **The set area** is the squares that move during the chosen stretch (where the bench or rack is).
 - **Start:** walk backwards while the set area keeps moving. Getting into position counts; walking up from elsewhere doesn't.
+  - "Moving" is measured against the set area's quiet level **away from the chosen stretch**. Measured over the whole clip, a long set sets its own bar, and the lighter first reps fall under it: in `IMG_6955` the bar was 0.67 of the set area while the first reps moved 0.2–0.3, so the start stopped 4 s late. Away from the set, the bar is 0.22.
+  - The end keeps the whole-clip bar on purpose: a lower one lets the walk back to the phone count as the set (`IMG_6848` ran 15 s long).
 - **End:** walk forwards across pauses up to 10 s, so a breather before the last reps doesn't cut the set short.
 - **Walking back to the phone** (as much movement outside the set area as inside): trimmed off.
 
@@ -131,7 +135,7 @@ Still weak spots:
 - **Over 2 minutes:** keep the end and pull the start in.
 
 ### How I tested it
-- **Five real gym clips:** lat pulldown, squat, a re-placed phone, filming from far away, and walking past the phone. The real ones are fixtures in the tests.
+- **Six real gym clips:** lat pulldown, squat, a re-placed phone, filming from far away, walking past the phone, and a long faint cable set. Four of them are fixtures in the tests.
 - **About 40 made-up cases**, one per rule: pauses mid-set, slow last reps, tripod, already trimmed, held by hand, a 4:30 recording, and more.
 - **I mirrored the Swift code in JavaScript** so I could run it on real videos on Windows and look at contact sheets of what it picked.
 

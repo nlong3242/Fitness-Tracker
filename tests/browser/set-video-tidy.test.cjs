@@ -109,6 +109,9 @@ run({ prefix: "setvideotidy", workoutName: "Tidy Day", exercises: 2 }, "#/home",
             && eq(await keys(), [OTHER]), JSON.stringify(await keys()));
 
     // --- A workout in progress keeps its drafts ---
+    // The remove's answer redraws the edit page, which notes its address:
+    // let it land first, or the reload can open the edit page again.
+    await t.settle();
     await t.reloadAt("#/workouts");
     await t.startWorkout();
     await t.settle();

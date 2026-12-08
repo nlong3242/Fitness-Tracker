@@ -88,7 +88,7 @@ run({ prefix: "homeweek", workoutName: "Week Day", exercises: 1 }, "#/workouts",
     await t.shot("home-week-01-today");
 
     // 2. Tap another day: it's selected, Today wakes up
-    await page.click(`.home-day.in-week[data-date="${plannedDay}"]`);
+    await t.tap(`.home-day.in-week[data-date="${plannedDay}"]`);
     s = await strip();
     const ring = await page.$eval(`.home-day.in-week[data-date="${plannedDay}"] .home-day-box`, b => getComputedStyle(b).boxShadow);
     check("tapped day is selected with a ring", /\bselected\b/.test(s.days.find(d => d.date === plannedDay).cls) && ring.startsWith("rgb(59, 39, 35) 0px 0px 0px 2px"), ring);
@@ -129,7 +129,8 @@ run({ prefix: "homeweek", workoutName: "Week Day", exercises: 1 }, "#/workouts",
     check("no today mark in last week", !s.days.some(d => /\btoday\b/.test(d.cls)));
     check("only one day selected in the whole strip", await page.$$eval("#home-days .home-day.selected", d => d.length) === 1);
     check("last week's line counts both sessions, no goal", /^2 sessions done that week/.test(s.foot), s.foot);
-    await page.click(`.home-day.in-week[data-date="${lastMon}"]`);
+    // The strip can redraw as the week's answer lands: t.tap clicks the new day.
+    await t.tap(`.home-day.in-week[data-date="${lastMon}"]`);
     await t.shot("home-week-04-last-week");
 
     // 4. The strip runs on: scrolled to its start, more weeks come in before

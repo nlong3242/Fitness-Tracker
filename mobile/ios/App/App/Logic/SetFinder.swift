@@ -329,7 +329,8 @@ public enum SetFinder {
             "duration \(duration)",
             "squares \(samples.first?.count ?? 0)",
             "set down \(seconds(found.setDown)), picked up \(seconds(found.pickedUp))",
-            "set \(seconds(found.setStart))-\(seconds(found.setEnd))" + (found.areaCoversFrame ? ", covering the frame" : ""),
+            found.setStart == nil ? "set -"
+                : "set \(seconds(found.setStart))-\(seconds(found.setEnd))" + (found.areaCoversFrame ? ", covering the frame" : ""),
             "handles " + (range.map { "\($0.start)-\($0.end)" } ?? "-"),
             "samples \(samples.count)"
         ]

@@ -57,6 +57,8 @@ Worked out only between set down and pick-up:
 
 **Why the 10th and not the 20th (changed 2026-12-08):** a cable set filmed from the floor (`IMG_6955`) moved only 4–9% of the picture, for 30 of the 73 s between set down and pick-up. The only really still moment was a 5 s brace before it, under a fifth of the clip, so the 20th percentile landed *inside the set* (5.4%), doubled to 10.7%: above the set, which never became a candidate, and the setup at the machine won instead. The 10th percentile is real stillness (2.7%), so the bar drops to the 8% floor and the set wins. The cap couldn't catch it: the bar was under 12%, just above a faint set.
 
+**But not on the phone:** those numbers came from reading the video on a computer. The phone shrinks frames its own way and sees less movement: on its own samples (its report) the same set moves only 2–8% of the picture, under the 8% floor, so the setup still wins there. A 6% floor finds it but cuts `IMG_6957`'s set in half, so the floor stays and this clip waits for the pose tracker. Its test holds what the phone does.
+
 Then, after light smoothing (±1 s), every stretch above the bar for at least 5 s (gaps under 4 s joined) is a candidate.
 
 **Example:**
@@ -136,13 +138,14 @@ Still weak spots:
 - **Over 2 minutes:** keep the end and pull the start in.
 
 ### How I tested it
-- **Eight real gym clips:** lat pulldown, squat, a re-placed phone, filming from far away, walking past the phone, a long faint cable set, a cable set that looks like its own getting ready, and a set after a busier warm-up in a busy gym. Six of them are fixtures in the tests.
+- **Eight real gym clips:** lat pulldown, squat, a re-placed phone, filming from far away, walking past the phone, a long faint cable set, a cable set that looks like its own getting ready, and a set after a busier warm-up in a busy gym. All eight are fixtures in the tests, taken from the phone's own reports (exactly what the app sees).
 - **The phone reads frames a little differently** from my JavaScript copy (Chrome on Windows, different HDR handling), and borderline clips can come out differently: making the copy slightly more sensitive moved some clips by 30 s or more. Fixtures from the phone's own numbers are the fix for that: **a long press on the line under the video** on the trim screen shares a text file of what the finder saw (its samples, in the fixtures' format, and what it made of them).
 - **About 40 made-up cases**, one per rule: pauses mid-set, slow last reps, tripod, already trimmed, held by hand, a 4:30 recording, and more.
 - **I mirrored the Swift code in JavaScript** so I could run it on real videos on Windows and look at contact sheets of what it picked.
 
 ### Honest limits
 - It sees **changed squares, not a person**, so a busy gym behind you counts as movement.
+- **A long set moving under 8% of the picture isn't found on the phone** (`IMG_6955`, 2–8%): the setup is taken. Lowering the floor trades it for `IMG_6957`.
 - **A set that moves like the getting ready isn't found** (`IMG_6957`: a cable set from the floor, ~20 s of getting ready at the same cable, the same squares at the same strength, no rhythm visible at 2 frames a second). The handles then open from set down + 5 s to pick-up, so the whole set is kept with the getting ready. The start trimming would work (the set area goes quiet at the brace before the first rep), but it needs the set chosen first.
 - A rest of more than 10 s mid-set ends the set there.
 - It never decides anything final: it only **places the handles**, and the person can drag them.

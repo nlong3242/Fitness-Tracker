@@ -315,7 +315,9 @@ if (/import MediaPipeTasksVision/.test(Object.keys(swiftText).map(f => codeOf(pa
     if (!/pod install/.test(testflight) || !/--workspace ios\/App\/App\.xcworkspace/.test(testflight)) problems.push("ios-testflight.yml: must pod install and build App.xcworkspace (MediaPipe isn't in App.xcodeproj alone)");
     if (!/pose_landmarker_full", ofType: "task"/.test(poseFinder)) problems.push("PoseFinder.swift: doesn't load pose_landmarker_full.task");
 }
-if (!/PoseCheck\.check\(/.test(poseFinder) || !/PoseCheck\.zoom\(/.test(poseFinder)) problems.push("PoseFinder.swift: must take its rules from PoseCheck (check, zoom)");
+if (!/PoseCheck\.check\(/.test(poseFinder) || !/PoseCheck\.zoom\(/.test(poseFinder) || !/PoseCheck\.closerLook\(/.test(poseFinder)) problems.push("PoseFinder.swift: must take its rules from PoseCheck (check, zoom, closerLook)");
+// A second look reads frames only as big as its box needs: 4K frames whole were most of the wait.
+if (/generator\(maximumWidth: nil\)/.test(poseFinder)) problems.push("PoseFinder.swift: a second look reads whole full-size frames; size the read to the box");
 if (!/PoseFinder\.start\(/.test(trimScreen) || !/PoseCheck\.combine\(/.test(trimScreen)) problems.push("SetVideoTrim.swift: body tracking isn't started with the screen or its set isn't combined with SetFinder's");
 if (!codeOf("Logic/PoseCheck.swift").includes("enum PoseCheck")) problems.push("Logic/PoseCheck.swift: no PoseCheck (it must stay in Logic/ for swift test)");
 

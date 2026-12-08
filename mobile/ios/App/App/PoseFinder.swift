@@ -206,16 +206,20 @@ final class PoseFinder {
                 self.answer(result, done)
             }
         }
-        // Far away: that stretch again, at full size, only the set area.
+        // Far away: that stretch again, only the set area, read bigger.
         guard let box = result.zoom else {
             return checkFrames(window.map { PoseCheck.Frame(time: times[$0], poses: poses[$0] ?? []) })
         }
         look(at: window, in: box, then: checkFrames)
     }
 
-    /// The frames at those indices again, at full size, only the box; then, on queue.
+    /* The frames at those indices again, only the box, read just big
+       enough for the box to come out 384 px wide, as on the PC where these
+       looks were tuned (the model works at 256 px; reading 4K frames whole
+       was most of the wait). Then, on queue. */
     private func look(at window: [Int], in box: PoseCheck.Box, then: @escaping ([PoseCheck.Frame]) -> Void) {
-        guard let reader = generator(maximumWidth: nil) else { return }
+        let width = Int((Double(Self.width) / max(box.width, 0.05)).rounded(.up))
+        guard let reader = generator(maximumWidth: width) else { return }
         var found = [[[PoseCheck.Point]]](repeating: [], count: window.count)
         var left = window.count
         let requested = window.map { NSValue(time: CMTime(seconds: times[$0], preferredTimescale: 600)) }

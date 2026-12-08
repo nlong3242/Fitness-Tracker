@@ -11,3 +11,10 @@ capacitor-cordova-ios-plugins
 # Generated Config files
 App/App/capacitor.config.json
 App/App/config.xml
+
+# MediaPipe (pose/Podfile): made by pod install on the build machine
+App/App.xcworkspace
+pose/Pods
+pose/Podfile.lock
+# The pose model, downloaded and checked by the TestFlight workflow
+App/App/pose_landmarker_full.task

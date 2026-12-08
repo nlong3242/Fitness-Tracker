@@ -1,0 +1,16 @@
+# MediaPipe's body tracking (MediaPipeTasksVision) for the pose timing test
+# (App/App/PoseTiming.swift). Google ships it for iPhone only through
+# CocoaPods; everything else in the app comes through Swift Package Manager.
+#
+# Kept out of ios/App: Capacitor treats a Podfile there as a CocoaPods app.
+# Run after `npx cap sync ios` (the TestFlight workflow does):
+#   cd mobile/ios/pose && pod install
+# then build ios/App/App.xcworkspace, not App.xcodeproj.
+platform :ios, '15.0'
+project '../App/App.xcodeproj'
+workspace '../App/App.xcworkspace'
+
+target 'App' do
+  use_frameworks!
+  pod 'MediaPipeTasksVision', '~> 0.10.14'
+end

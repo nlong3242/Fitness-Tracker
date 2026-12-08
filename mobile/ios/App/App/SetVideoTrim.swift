@@ -40,6 +40,9 @@ final class SetVideoTrimController: UIViewController {
     private var sampler: SetFinderSampler?
     /// What the finder saw, to send from the phone (a long press on the status line).
     private var report: String?
+    /// Set down to Picked up, for the pose timing test (also on the long press).
+    private var poseWindow: (from: Double, to: Double)?
+    private var poseTiming: PoseTiming?
     private var thumbnails: AVAssetImageGenerator?
 
     // Views.
@@ -94,6 +97,7 @@ final class SetVideoTrimController: UIViewController {
             let report = SetFinder.report(samples, found: found, duration: duration)
             DispatchQueue.main.async {
                 self?.report = report
+                self?.poseWindow = (found.setDown ?? 0, found.pickedUp ?? duration)
                 self?.found(found)
             }
         }
@@ -214,13 +218,55 @@ final class SetVideoTrimController: UIViewController {
         statusLabel.text = found.setStart != nil ? "Set found: check the handles" : "Drag the handles around the set"
     }
 
-    // Shares what the finder saw as a text file (SetFinder.report), named
-    // for the time, to send to a computer.
+    // Hidden, for a computer: share what the finder saw (SetFinder.report),
+    // or time the pose check on this phone (PoseTiming, a test).
     @objc private func statusPressed(_ press: UILongPressGestureRecognizer) {
-        guard press.state == .began, let report = report, presentedViewController == nil else { return }
-        let stamp = Int(Date().timeIntervalSince1970)
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent("set-finder-\(stamp).txt")
-        guard (try? report.write(to: url, atomically: true, encoding: .utf8)) != nil else { return }
+        guard press.state == .began, report != nil, presentedViewController == nil else { return }
+        let menu = UIAlertController(title: nil, message: nil, preferredStyle: .actionSheet)
+        menu.addAction(UIAlertAction(title: "Share the finder's report", style: .default) { [weak self] _ in
+            guard let report = self?.report else { return }
+            let stamp = Int(Date().timeIntervalSince1970)
+            self?.share(text: report, name: "set-finder-\(stamp).txt")
+        })
+        if poseTiming == nil, let window = poseWindow {
+            menu.addAction(UIAlertAction(title: "Time body tracking (test)", style: .default) { [weak self] _ in
+                self?.timePose(window)
+            })
+        }
+        menu.addAction(UIAlertAction(title: "Cancel", style: .cancel))
+        if let popover = menu.popoverPresentationController {
+            popover.sourceView = statusLabel
+            popover.sourceRect = statusLabel.bounds
+        }
+        present(menu, animated: true)
+    }
+
+    private func timePose(_ window: (from: Double, to: Double)) {
+        let before = statusLabel.text
+        statusLabel.text = "Timing body tracking… (a minute or two)"
+        poseTiming = PoseTiming.run(asset: asset, from: window.from, to: window.to) { [weak self] summary, poses in
+            guard let self = self, !self.finished else { return }
+            self.poseTiming = nil
+            self.statusLabel.text = before
+            let alert = UIAlertController(title: "Body tracking", message: summary, preferredStyle: .alert)
+            if let poses = poses {
+                alert.addAction(UIAlertAction(title: "Share the poses", style: .default) { [weak self] _ in
+                    let stamp = Int(Date().timeIntervalSince1970)
+                    self?.share(data: poses, name: "pose-timing-\(stamp).json")
+                })
+            }
+            alert.addAction(UIAlertAction(title: "OK", style: .cancel))
+            if self.presentedViewController == nil { self.present(alert, animated: true) }
+        }
+    }
+
+    private func share(text: String, name: String) {
+        share(data: Data(text.utf8), name: name)
+    }
+
+    private func share(data: Data, name: String) {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(name)
+        guard (try? data.write(to: url)) != nil else { return }
         let sheet = UIActivityViewController(activityItems: [url], applicationActivities: nil)
         if let popover = sheet.popoverPresentationController {
             popover.sourceView = statusLabel
@@ -398,6 +444,8 @@ final class SetVideoTrimController: UIViewController {
         }
         sampler?.cancel()
         sampler = nil
+        poseTiming?.cancel()
+        poseTiming = nil
         thumbnails?.cancelAllCGImageGeneration()
         thumbnails = nil
     }

@@ -98,6 +98,22 @@ jobs:
           APP_DEBUG_BUILD: "false"
         run: node scripts/set-api-base.cjs
 
+      # The pose timing test (App/PoseTiming.swift): MediaPipe's full pose
+      # model, checked against the copy it was tried with on a computer.
+      - name: Pose model
+        run: |
+          curl -sSfL -o ios/App/App/pose_landmarker_full.task \
+            https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/latest/pose_landmarker_full.task
+          echo "4eaa5eb7a98365221087693fcc286334cf0858e2eb6e15b506aa4a7ecdcec4ad  ios/App/App/pose_landmarker_full.task" | shasum -a 256 -c -
+
+      # MediaPipe comes only through CocoaPods (ios/pose/Podfile); this makes
+      # ios/App/App.xcworkspace, which is what gets built.
+      - name: MediaPipe
+        working-directory: mobile/ios/pose
+        run: |
+          pod --version
+          pod install
+
       - name: Signing certificate and App Store profile
         env:
           CERTIFICATE_PRIVATE_KEY: ${{ secrets.CERTIFICATE_PRIVATE_KEY }}
@@ -124,7 +140,7 @@ jobs:
           NEXT=$(( LATEST + 1 ))
           echo "Build number $NEXT"
           xcode-project build-ipa \
-            --project ios/App/App.xcodeproj \
+            --workspace ios/App/App.xcworkspace \
             --scheme App \
             --config Release \
             --archive-xcargs "COMPILER_INDEX_STORE_ENABLE=NO CURRENT_PROJECT_VERSION=$NEXT"

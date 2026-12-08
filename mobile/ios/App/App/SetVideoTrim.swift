@@ -38,6 +38,8 @@ final class SetVideoTrimController: UIViewController {
     private var pendingSeek: CMTime?
 
     private var sampler: SetFinderSampler?
+    /// What the finder saw, to send from the phone (a long press on the status line).
+    private var report: String?
     private var thumbnails: AVAssetImageGenerator?
 
     // Views.
@@ -87,8 +89,13 @@ final class SetVideoTrimController: UIViewController {
         }
         loadThumbnails()
         statusLabel.text = "Finding the set…"
-        sampler = SetFinderSampler.run(asset: asset) { [weak self] found in
-            DispatchQueue.main.async { self?.found(found) }
+        let duration = selection.duration
+        sampler = SetFinderSampler.run(asset: asset) { [weak self] found, samples in
+            let report = SetFinder.report(samples, found: found, duration: duration)
+            DispatchQueue.main.async {
+                self?.report = report
+                self?.found(found)
+            }
         }
     }
 
@@ -121,6 +128,9 @@ final class SetVideoTrimController: UIViewController {
         strip.addGestureRecognizer(UIPanGestureRecognizer(target: self, action: #selector(stripPanned(_:))))
         strip.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(stripTapped(_:))))
         strip.accessibilityLabel = "Film strip"
+        // Hidden, for checking the set finder on a computer: what it saw.
+        statusLabel.isUserInteractionEnabled = true
+        statusLabel.addGestureRecognizer(UILongPressGestureRecognizer(target: self, action: #selector(statusPressed(_:))))
 
         let controls = UIStackView(arrangedSubviews: [startHereButton, playButton, endHereButton, speedButton])
         controls.axis = .horizontal
@@ -202,6 +212,22 @@ final class SetVideoTrimController: UIViewController {
             seek(to: selection.start)
         }
         statusLabel.text = found.setStart != nil ? "Set found: check the handles" : "Drag the handles around the set"
+    }
+
+    // Shares what the finder saw as a text file (SetFinder.report), named
+    // for the time, to send to a computer.
+    @objc private func statusPressed(_ press: UILongPressGestureRecognizer) {
+        guard press.state == .began, let report = report, presentedViewController == nil else { return }
+        let stamp = Int(Date().timeIntervalSince1970)
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("set-finder-\(stamp).txt")
+        guard (try? report.write(to: url, atomically: true, encoding: .utf8)) != nil else { return }
+        let sheet = UIActivityViewController(activityItems: [url], applicationActivities: nil)
+        if let popover = sheet.popoverPresentationController {
+            popover.sourceView = statusLabel
+            popover.sourceRect = statusLabel.bounds
+        }
+        sheet.completionWithItemsHandler = { _, _, _, _ in try? FileManager.default.removeItem(at: url) }
+        present(sheet, animated: true)
     }
 
     // MARK: - Playing
@@ -493,8 +519,8 @@ final class TrimStripView: UIView {
 
 /* Looks through a video for SetFinder: tiny grey frames (64 px wide,
    SetFinder.samplesPerSecond a second), each pair turned into the squares
-   that changed, then SetFinder.find. done comes on a background queue,
-   not at all if cancelled. */
+   that changed, then SetFinder.find. done comes on a background queue
+   with the samples too (for SetFinder.report), not at all if cancelled. */
 final class SetFinderSampler {
     static let width = 64
 
@@ -519,12 +545,12 @@ final class SetFinderSampler {
         return cancelled
     }
 
-    static func run(asset: AVAsset, done: @escaping (SetFinder.Found) -> Void) -> SetFinderSampler {
+    static func run(asset: AVAsset, done: @escaping (SetFinder.Found, [[Bool]]) -> Void) -> SetFinderSampler {
         let generator = AVAssetImageGenerator(asset: asset)
         let sampler = SetFinderSampler(generator: generator)
         let duration = asset.duration.seconds
         guard let track = asset.tracks(withMediaType: .video).first, duration.isFinite, duration > 0 else {
-            DispatchQueue.global().async { done(SetFinder.Found()) }
+            DispatchQueue.global().async { done(SetFinder.Found(), []) }
             return sampler
         }
         // The picture as it's seen (upright), 64 px wide.
@@ -554,7 +580,7 @@ final class SetFinderSampler {
                 // A frame that couldn't be had stands in as the one before
                 // (no change), so every sample keeps its place in time.
                 guard let firstFrame = frames.first(where: { $0 != nil }) ?? nil else {
-                    done(SetFinder.Found())
+                    done(SetFinder.Found(), [])
                     return
                 }
                 var samples = [[Bool]]()
@@ -564,7 +590,7 @@ final class SetFinderSampler {
                     if i > 0 { samples.append(SetFinder.changedSquares(previous, now, width: width, height: height)) }
                     previous = now
                 }
-                done(SetFinder.find(samples))
+                done(SetFinder.find(samples), samples)
             }
         }
         return sampler

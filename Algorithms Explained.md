@@ -41,8 +41,9 @@ It doesn't judge by timing. Within those 15 s, only one kind of movement counts:
 1. **Learn this clip's "quiet" level:** roughly twice the clip's typical calm movement, clamped to a sensible range. Every gym and angle is different, so the threshold adapts per clip.
 2. **Find stretches of activity** above that level, joining gaps under 4 s, at least 5 s long.
 3. **Pick the stretch with the most total movement**, not the longest one. A short burst, like someone walking past the camera, loses to a sustained set.
-4. **Ignore the walk to the bench and back.** Movement in the first 10 s after set down and the last 10 s before pick-up doesn't count when choosing. Otherwise walking right past the camera (big and close) beats the actual set (smaller, further back).
-5. **Filmed from far away:** the person is only a few squares wide, so nothing passes the threshold. Look again at just the busiest squares; the set is where most of them move together. That also makes flexing beforehand lose to the set.
+   - **Unless a later one follows a real break:** a later stretch more than 10 s after the one before it, with at least half the most movement, wins. Warming up or getting ready at the same machine can move more than the set itself (`IMG_6960`: 30 s at the cable before an 18 s break, then the set). The break counts from the stretch just before, so a set split by breathers stays one.
+4. **Ignore the walk to the bench and back.** Movement in the first 10 s after set down and the last 10 s before pick-up doesn't count when choosing. Otherwise walking right past the camera (big and close) beats the actual set (smaller, further back). And a stretch that runs straight out of set down or into pick-up and stays inside those 10 s **is** that walk: it's never the set, even when nothing else qualifies. In `IMG_6957` the set was too faint to pass and the walk back was the only stretch left, so the handles opened on the walk.
+5. **Filmed from far away:** the person is only a few squares wide, so nothing passes the threshold. Look again at just the busiest squares; the set is where most of them move together (at least half of them, and at least twice their own quiet level). That also makes flexing beforehand lose to the set. Standing at a cable the whole clip keeps the arms' squares busy all along; their quiet level pushes the bar past 100%, and nothing is the set.
 
 #### What the "quiet level" is
 The bar a moment has to clear to count as "something happening", worked out **separately for each clip**, because background movement differs a lot: a still phone in a quiet garage might see 1–2% of the picture change at rest, while a busy gym with people behind you and flickering lights sees 5–6% all the time. One fixed number would either flag the whole busy clip or miss a distant set in the quiet one.
@@ -135,12 +136,14 @@ Still weak spots:
 - **Over 2 minutes:** keep the end and pull the start in.
 
 ### How I tested it
-- **Six real gym clips:** lat pulldown, squat, a re-placed phone, filming from far away, walking past the phone, and a long faint cable set. Four of them are fixtures in the tests.
+- **Eight real gym clips:** lat pulldown, squat, a re-placed phone, filming from far away, walking past the phone, a long faint cable set, a cable set that looks like its own getting ready, and a set after a busier warm-up in a busy gym. Six of them are fixtures in the tests.
+- **The phone reads frames a little differently** from my JavaScript copy (Chrome on Windows, different HDR handling), and borderline clips can come out differently: making the copy slightly more sensitive moved some clips by 30 s or more. Fixtures from the phone's own numbers are the fix for that: **a long press on the line under the video** on the trim screen shares a text file of what the finder saw (its samples, in the fixtures' format, and what it made of them).
 - **About 40 made-up cases**, one per rule: pauses mid-set, slow last reps, tripod, already trimmed, held by hand, a 4:30 recording, and more.
 - **I mirrored the Swift code in JavaScript** so I could run it on real videos on Windows and look at contact sheets of what it picked.
 
 ### Honest limits
 - It sees **changed squares, not a person**, so a busy gym behind you counts as movement.
+- **A set that moves like the getting ready isn't found** (`IMG_6957`: a cable set from the floor, ~20 s of getting ready at the same cable, the same squares at the same strength, no rhythm visible at 2 frames a second). The handles then open from set down + 5 s to pick-up, so the whole set is kept with the getting ready. The start trimming would work (the set area goes quiet at the brace before the first rep), but it needs the set chosen first.
 - A rest of more than 10 s mid-set ends the set there.
 - It never decides anything final: it only **places the handles**, and the person can drag them.
 - The next step, if needed, is Apple's on-device body pose detection (Vision).

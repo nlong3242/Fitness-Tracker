@@ -43,6 +43,9 @@ public enum SetFinder {
     static let hotShare = 0.5            // far away: squares at least half as busy as the busiest; half of them moving
     static let hotMinSeconds = 5.0       // ...and the busiest moved at least this long
     static let walkSeconds = 10.0        // after Set down (or the start) and before Picked up (or the end): not scored
+    static let touchSamples = 2          // a stretch this near Set down or Picked up runs out of or into it
+    static let laterGapSeconds = 10.0    // a later stretch after this long a break...
+    static let laterShare = 0.5          // ...with this share of the most movement is the set
     static let smoothing = 2             // samples either side
     static let quietPercentile = 0.2     // the set area's quiet level, for its end
     /// The whole picture's quiet level (and the set area's, for its start):
@@ -170,9 +173,24 @@ public enum SetFinder {
         let inner = { (v: [Double]) -> [Double] in v.indices.map { lo...hi ~= $0 ? v[$0] : 0 } }
         let smooth = smoothed(inner(share))
         let level = max(minLevel, min(maxLevel, percentile(Array(share[lo...hi]), stillPercentile) * quietTimes))
-        let longEnough = { (run: ClosedRange<Int>) -> Bool in Double(run.upperBound - run.lowerBound + 1) / r >= minSetSeconds }
+        // Walking away after setting the phone down and back to pick it up
+        // can be bigger than a set further off: their 10 s don't score. On a
+        // tripod (no Set down or Picked up) the clip's start and end stand in.
+        let walk = Int(walkSeconds * r)
+        let from = lo + walk
+        let to = hi - walk
+        // A stretch running out of Set down or into Picked up and all inside
+        // their 10 s is that walk, never the set, even with nothing else to
+        // pick (a set too faint to stand out: the walk back was taken).
+        let walking = { (run: ClosedRange<Int>) -> Bool in
+            (found.setDown != nil && run.lowerBound <= lo + touchSamples && run.upperBound < from)
+                || (found.pickedUp != nil && run.upperBound >= hi - touchSamples && run.lowerBound > to)
+        }
+        let candidate = { (run: ClosedRange<Int>) -> Bool in
+            Double(run.upperBound - run.lowerBound + 1) / r >= minSetSeconds && !walking(run)
+        }
         var signal = smooth
-        var runs = stretches(smooth, lo: lo, hi: hi, level: level, gap: Int(joinGapSeconds * r)).filter(longEnough)
+        var runs = stretches(smooth, lo: lo, hi: hi, level: level, gap: Int(joinGapSeconds * r)).filter(candidate)
         if runs.isEmpty {
             // Nothing in the whole picture: maybe far from the phone, a few
             // squares wide. Look again at just the busiest squares.
@@ -187,16 +205,25 @@ public enum SetFinder {
                 for (k, v) in s.enumerated() where v && k < squares && hot[k] { on += 1 }
                 return Double(on) / hotSize
             }))
-            runs = stretches(signal, lo: lo, hi: hi, level: hotShare, gap: Int(joinGapSeconds * r)).filter(longEnough)
+            // Against those squares' own quiet level too: busy all along (the
+            // arms of someone standing at a cable the whole clip), the bar goes
+            // past all of them and nothing is the set.
+            let hotLevel = max(hotShare, percentile(Array(signal[lo...hi]), stillPercentile) * quietTimes)
+            runs = stretches(signal, lo: lo, hi: hi, level: hotLevel, gap: Int(joinGapSeconds * r)).filter(candidate)
         }
-        // Walking away after setting the phone down and back to pick it up
-        // can be bigger than a set further off: their 10 s don't score. On a
-        // tripod (no Set down or Picked up) the clip's start and end stand in.
-        let walk = Int(walkSeconds * r)
-        let from = lo + walk
-        let to = hi - walk
         let score = { (run: ClosedRange<Int>) -> Double in total(signal, from: max(run.lowerBound, from), to: min(run.upperBound, to)) }
-        guard let core = runs.max(by: { score($0) < score($1) }) else { return found }
+        guard var core = runs.max(by: { score($0) < score($1) }) else { return found }
+        // A later stretch after a real break, with at least half as much
+        // movement, is the set: getting ready or warming up can move more
+        // (reported on the phone: the handles opened on the warm-up). The
+        // break counts from the stretch just before, so a set split by
+        // breathers stays one.
+        let best = score(core)
+        for j in runs.indices.dropFirst() where runs[j].lowerBound > core.upperBound
+            && runs[j].lowerBound - runs[j - 1].upperBound > Int(laterGapSeconds * r)
+            && score(runs[j]) >= best * laterShare {
+            core = runs[j]
+        }
 
         // The set area: squares busy in at least a quarter of the set.
         var counts = [Int](repeating: 0, count: squares)
@@ -284,6 +311,44 @@ public enum SetFinder {
         }
         return SetVideoExportPlan.range(start: start, end: end, duration: duration)
             ?? SetVideoExportPlan.range(start: 0, end: duration, duration: duration)
+    }
+
+    // MARK: - Report
+
+    /* What the finder saw and made of it, as text sent from the phone to
+       check on a computer (SetVideoTrim.swift: a long press on the line
+       under the video). The samples are what SetFinderTests' real clips
+       hold: one a line, 4 squares a hex digit, row by row. The frames are
+       read here as nowhere else (the phone's own decoder and scaling), so
+       these, not a computer's reading of the video, are what to test with. */
+    public static func report(_ samples: [[Bool]], found: Found, duration: Double) -> String {
+        let seconds = { (v: Double?) -> String in v.map { String($0) } ?? "-" }
+        let range = handles(found, duration: duration)
+        var lines = [
+            "set-finder 1",
+            "duration \(duration)",
+            "squares \(samples.first?.count ?? 0)",
+            "set down \(seconds(found.setDown)), picked up \(seconds(found.pickedUp))",
+            "set \(seconds(found.setStart))-\(seconds(found.setEnd))" + (found.areaCoversFrame ? ", covering the frame" : ""),
+            "handles " + (range.map { "\($0.start)-\($0.end)" } ?? "-"),
+            "samples \(samples.count)"
+        ]
+        lines += samples.map(hex)
+        return lines.joined(separator: "\n") + "\n"
+    }
+
+    /// One sample as hex: 4 squares a digit, the first the highest bit.
+    public static func hex(_ sample: [Bool]) -> String {
+        let digits = Array("0123456789abcdef")
+        var out = ""
+        var i = 0
+        while i < sample.count {
+            var v = 0
+            for b in 0..<4 { v = v << 1 | (i + b < sample.count && sample[i + b] ? 1 : 0) }
+            out.append(digits[v])
+            i += 4
+        }
+        return out
     }
 
     // MARK: - Helpers

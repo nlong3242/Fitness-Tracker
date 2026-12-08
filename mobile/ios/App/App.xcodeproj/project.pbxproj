@@ -29,6 +29,7 @@
 		7E5A1C012F0000000000005C /* SetVideoTrim.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E5A1C012F0000000000005B /* SetVideoTrim.swift */; };
 		7E5A1C012F0000000000005E /* SetFinder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E5A1C012F0000000000005D /* SetFinder.swift */; };
 		7E5A1C012F00000000000060 /* SetVideoTrimLogic.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E5A1C012F0000000000005F /* SetVideoTrimLogic.swift */; };
+		7E5A1C012F0000000000006E /* PoseCheck.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E5A1C012F0000000000006D /* PoseCheck.swift */; };
 		7E5A1C012F0000000000006A /* PoseTiming.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E5A1C012F00000000000069 /* PoseTiming.swift */; };
 		7E5A1C012F0000000000006C /* pose_landmarker_full.task in Resources */ = {isa = PBXBuildFile; fileRef = 7E5A1C012F0000000000006B /* pose_landmarker_full.task */; };
 		7E5A1C012F00000000000062 /* SetVideoProcessing.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E5A1C012F00000000000061 /* SetVideoProcessing.swift */; };
@@ -109,6 +110,7 @@
 		7E5A1C012F0000000000005B /* SetVideoTrim.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SetVideoTrim.swift; sourceTree = "<group>"; };
 		7E5A1C012F0000000000005D /* SetFinder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Logic/SetFinder.swift; sourceTree = "<group>"; };
 		7E5A1C012F0000000000005F /* SetVideoTrimLogic.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Logic/SetVideoTrimLogic.swift; sourceTree = "<group>"; };
+		7E5A1C012F0000000000006D /* PoseCheck.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Logic/PoseCheck.swift; sourceTree = "<group>"; };
 		7E5A1C012F00000000000069 /* PoseTiming.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PoseTiming.swift; sourceTree = "<group>"; };
 		7E5A1C012F0000000000006B /* pose_landmarker_full.task */ = {isa = PBXFileReference; lastKnownFileType = file; path = pose_landmarker_full.task; sourceTree = "<group>"; };
 		7E5A1C012F00000000000061 /* SetVideoProcessing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SetVideoProcessing.swift; sourceTree = "<group>"; };
@@ -191,6 +193,7 @@
 				7E5A1C012F0000000000005B /* SetVideoTrim.swift */,
 				7E5A1C012F0000000000005D /* SetFinder.swift */,
 				7E5A1C012F0000000000005F /* SetVideoTrimLogic.swift */,
+				7E5A1C012F0000000000006D /* PoseCheck.swift */,
 				7E5A1C012F00000000000069 /* PoseTiming.swift */,
 				7E5A1C012F0000000000006B /* pose_landmarker_full.task */,
 				7E5A1C012F00000000000061 /* SetVideoProcessing.swift */,
@@ -393,6 +396,7 @@
 				7E5A1C012F0000000000005C /* SetVideoTrim.swift in Sources */,
 				7E5A1C012F0000000000005E /* SetFinder.swift in Sources */,
 				7E5A1C012F00000000000060 /* SetVideoTrimLogic.swift in Sources */,
+				7E5A1C012F0000000000006E /* PoseCheck.swift in Sources */,
 				7E5A1C012F0000000000006A /* PoseTiming.swift in Sources */,
 				7E5A1C012F00000000000062 /* SetVideoProcessing.swift in Sources */,
 				7E5A1C012F00000000000064 /* SetVideoJobs.swift in Sources */,

@@ -100,18 +100,23 @@ public enum SetFinder {
         public var setEnd: Double?
         /// The set's squares cover most of the picture (very close to the camera).
         public var areaCoversFrame = false
+        /// The set area: for each square (row by row), busy in a quarter of the set. Empty with no set.
+        public var area: [Bool] = []
 
         public init(setDown: Double? = nil, pickedUp: Double? = nil, setStart: Double? = nil,
-                    setEnd: Double? = nil, areaCoversFrame: Bool = false) {
+                    setEnd: Double? = nil, areaCoversFrame: Bool = false, area: [Bool] = []) {
             self.setDown = setDown
             self.pickedUp = pickedUp
             self.setStart = setStart
             self.setEnd = setEnd
             self.areaCoversFrame = areaCoversFrame
+            self.area = area
         }
     }
 
-    public static func find(_ samples: [[Bool]]) -> Found {
+    /* chosen: a set found elsewhere (PoseCheck), in seconds. Then only its
+       set area and edges are found here. */
+    public static func find(_ samples: [[Bool]], core chosen: ClosedRange<Double>? = nil) -> Found {
         let n = samples.count
         guard n > 0, let squares = samples.first?.count, squares > 0 else { return Found() }
         let r = samplesPerSecond
@@ -189,40 +194,49 @@ public enum SetFinder {
         let candidate = { (run: ClosedRange<Int>) -> Bool in
             Double(run.upperBound - run.lowerBound + 1) / r >= minSetSeconds && !walking(run)
         }
-        var signal = smooth
-        var runs = stretches(smooth, lo: lo, hi: hi, level: level, gap: Int(joinGapSeconds * r)).filter(candidate)
-        if runs.isEmpty {
-            // Nothing in the whole picture: maybe far from the phone, a few
-            // squares wide. Look again at just the busiest squares.
-            var counts = [Int](repeating: 0, count: squares)
-            for i in lo...hi { for (k, on) in samples[i].enumerated() where on && k < squares { counts[k] += 1 } }
-            let top = counts.max() ?? 0
-            guard Double(top) >= hotMinSeconds * r else { return found }
-            let hot = counts.map { Double($0) >= Double(top) * hotShare }
-            let hotSize = Double(hot.filter { $0 }.count)
-            signal = smoothed(inner(samples.map { s -> Double in
-                var on = 0
-                for (k, v) in s.enumerated() where v && k < squares && hot[k] { on += 1 }
-                return Double(on) / hotSize
-            }))
-            // Against those squares' own quiet level too: busy all along (the
-            // arms of someone standing at a cable the whole clip), the bar goes
-            // past all of them and nothing is the set.
-            let hotLevel = max(hotShare, percentile(Array(signal[lo...hi]), stillPercentile) * quietTimes)
-            runs = stretches(signal, lo: lo, hi: hi, level: hotLevel, gap: Int(joinGapSeconds * r)).filter(candidate)
-        }
-        let score = { (run: ClosedRange<Int>) -> Double in total(signal, from: max(run.lowerBound, from), to: min(run.upperBound, to)) }
-        guard var core = runs.max(by: { score($0) < score($1) }) else { return found }
-        // A later stretch after a real break, with at least half as much
-        // movement, is the set: getting ready or warming up can move more
-        // (reported on the phone: the handles opened on the warm-up). The
-        // break counts from the stretch just before, so a set split by
-        // breathers stays one.
-        let best = score(core)
-        for j in runs.indices.dropFirst() where runs[j].lowerBound > core.upperBound
-            && runs[j].lowerBound - runs[j - 1].upperBound > Int(laterGapSeconds * r)
-            && score(runs[j]) >= best * laterShare {
-            core = runs[j]
+        var core: ClosedRange<Int>
+        if let chosen = chosen {
+            let a = max(lo, Int((chosen.lowerBound * r).rounded()))
+            let b = min(hi, Int((chosen.upperBound * r).rounded()) - 1)
+            guard a <= b else { return found }
+            core = a...b
+        } else {
+            var signal = smooth
+            var runs = stretches(smooth, lo: lo, hi: hi, level: level, gap: Int(joinGapSeconds * r)).filter(candidate)
+            if runs.isEmpty {
+                // Nothing in the whole picture: maybe far from the phone, a few
+                // squares wide. Look again at just the busiest squares.
+                var counts = [Int](repeating: 0, count: squares)
+                for i in lo...hi { for (k, on) in samples[i].enumerated() where on && k < squares { counts[k] += 1 } }
+                let top = counts.max() ?? 0
+                guard Double(top) >= hotMinSeconds * r else { return found }
+                let hot = counts.map { Double($0) >= Double(top) * hotShare }
+                let hotSize = Double(hot.filter { $0 }.count)
+                signal = smoothed(inner(samples.map { s -> Double in
+                    var on = 0
+                    for (k, v) in s.enumerated() where v && k < squares && hot[k] { on += 1 }
+                    return Double(on) / hotSize
+                }))
+                // Against those squares' own quiet level too: busy all along (the
+                // arms of someone standing at a cable the whole clip), the bar goes
+                // past all of them and nothing is the set.
+                let hotLevel = max(hotShare, percentile(Array(signal[lo...hi]), stillPercentile) * quietTimes)
+                runs = stretches(signal, lo: lo, hi: hi, level: hotLevel, gap: Int(joinGapSeconds * r)).filter(candidate)
+            }
+            let score = { (run: ClosedRange<Int>) -> Double in total(signal, from: max(run.lowerBound, from), to: min(run.upperBound, to)) }
+            guard let busiest = runs.max(by: { score($0) < score($1) }) else { return found }
+            core = busiest
+            // A later stretch after a real break, with at least half as much
+            // movement, is the set: getting ready or warming up can move more
+            // (reported on the phone: the handles opened on the warm-up). The
+            // break counts from the stretch just before, so a set split by
+            // breathers stays one.
+            let best = score(core)
+            for j in runs.indices.dropFirst() where runs[j].lowerBound > core.upperBound
+                && runs[j].lowerBound - runs[j - 1].upperBound > Int(laterGapSeconds * r)
+                && score(runs[j]) >= best * laterShare {
+                core = runs[j]
+            }
         }
 
         // The set area: squares busy in at least a quarter of the set.
@@ -232,6 +246,7 @@ public enum SetFinder {
         let area = counts.map { Double($0) / length >= areaShare }
         let areaSize = area.filter { $0 }.count
         found.areaCoversFrame = Double(areaSize) / Double(squares) > areaCoversFrameShare
+        found.area = area
 
         var start = core.lowerBound, end = core.upperBound
         if areaSize > 0 {

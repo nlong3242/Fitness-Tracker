@@ -147,7 +147,8 @@ if (!/applicationSupportsShakeToEdit = false/.test(codeOf("AppDelegate.swift")))
 // The music never stops for the camera or a muted video (MixingAudio,
 // SetVideoCamera.swift): set up at launch, in place before the camera or
 // a video plays, and switched off only by MixingAudio itself (endSolo,
-// after a video's sound paused the music on purpose).
+// after a video's sound paused the music on purpose; doneRecording, as
+// the camera closes).
 if (!/MixingAudio\.prepare\(\)/.test(codeOf("AppDelegate.swift"))) {
     problems.push("AppDelegate.swift no longer calls MixingAudio.prepare() (other apps' music stops for the camera or a video)");
 }
@@ -160,10 +161,27 @@ for (const file of Object.keys(swiftText)) {
     if (/setActive\(false/.test(text.replace(mixingAudio, ""))) {
         problems.push(`${where}: turns the sound setup off (setActive(false)) outside MixingAudio, which stalls the music; use MixingAudio.endSolo()`);
     }
-    const setCategory = [...text.matchAll(/setCategory\(([^,)]*)/g)].map(m => m[1].trim());
-    for (const category of setCategory) {
-        if (category !== ".playAndRecord") problems.push(`${where}: sets the sound setup to ${category}; only MixingAudio's .playAndRecord keeps music playing`);
+    if (/setCategory\(/.test(text.replace(mixingAudio, ""))) {
+        problems.push(`${where}: sets the sound setup outside MixingAudio; its setups are the ones that keep the music playing`);
     }
+}
+/* Play only (.playback) except while the camera records: iOS turns the
+   app's sound off when it's left, and turning off a recording setup
+   stalled other apps' music for 1–2 s each time the app was left after a
+   video was logged. */
+{
+    const body = (codeOf("SetVideoCamera.swift").match(mixingAudio) || [""])[0];
+    const fn = name => (body.match(new RegExp(`func ${name}\\(\\)[\\s\\S]*?\\n    \\}`)) || [""])[0];
+    if (!/setCategory\(\.playback, mode: \.default, options: \[\.mixWithOthers\]\)/.test(fn("prepare"))) {
+        problems.push("MixingAudio.prepare(): the setup at launch must be play only, mixing (.playback, [.mixWithOthers])");
+    }
+    const recordingSetups = (body.match(/setCategory\(\.playAndRecord/g) || []).length;
+    if (recordingSetups !== 1 || !/setCategory\(\.playAndRecord/.test(fn("forRecording"))) {
+        problems.push("MixingAudio: the recording setup (.playAndRecord) belongs only in forRecording()");
+    }
+    const camera = codeOf("SetVideoCamera.swift").replace(mixingAudio, "");
+    if (!/func micOn\(\)[\s\S]*?MixingAudio\.forRecording\(\)/.test(camera)) problems.push("SetVideoCamera.swift: micOn() must call MixingAudio.forRecording()");
+    if (!/func end\(_ outcome[\s\S]*?MixingAudio\.doneRecording\(\)/.test(camera)) problems.push("SetVideoCamera.swift: the camera's end() must call MixingAudio.doneRecording()");
 }
 for (const [name, call] of [["SetVideoCamera.swift", "camera"], ["SetVideo.swift", "video player"]]) {
     if (!/MixingAudio\.activate\(\)/.test(codeOf(name))) {

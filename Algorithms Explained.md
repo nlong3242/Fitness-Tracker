@@ -150,7 +150,7 @@ Movement can't tell a person from a busy gym, or a set from getting ready that m
   - **They agree:** movement's set, but starting no more than 2 s before the first rep (getting ready trimmed off).
   - **They don't overlap:** the reps are the set, and movement finds its edges (`IMG_6955`: 39–75 s for the real 38–70, where movement alone took the setup, 3–35.5).
   - **No reps found:** movement's answer, as before.
-- **Speed:** 17 ms a frame on an iPhone (2.5 s for an 80 s clip), mostly while movement is still reading the video.
+- **Speed:** 17 ms a frame on an iPhone (2.5 s for an 80 s clip), mostly while movement is still reading the video, and split between two copies of the model taking every other frame (each frame is looked at on its own, so the poses are the same). On the phone the handles came about 2 s later than with movement alone, before the split.
 
 ### How I tested it
 - **Eight real gym clips:** lat pulldown, squat, a re-placed phone, filming from far away, walking past the phone, a long faint cable set, a cable set that looks like its own getting ready, and a set after a busier warm-up in a busy gym. All eight are fixtures in the tests, taken from the phone's own reports (exactly what the app sees).

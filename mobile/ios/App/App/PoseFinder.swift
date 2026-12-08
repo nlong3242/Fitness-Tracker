@@ -26,12 +26,16 @@ final class PoseFinder {
 
     private let asset: AVAsset
     private let began = Date()
-    private let queue = DispatchQueue(label: "pose-finder")   // the model and everything below
+    private let queue = DispatchQueue(label: "pose-finder")   // everything below
+    // Two copies of the model, each on its own queue, take every other
+    // frame: the phone has the cores, and each frame is looked at on its own
+    // (image mode), so which copy looks makes no difference to the poses.
+    private let workers = [DispatchQueue(label: "pose-finder-1"), DispatchQueue(label: "pose-finder-2")]
     private let lock = NSLock()
     private var cancelled = false
     private var generators: [AVAssetImageGenerator] = []
 
-    private var landmarker: PoseLandmarker?
+    private var landmarkers: [PoseLandmarker] = []   // set before the first frame, then only read
     private var problem: String?
     private var aspect = 1.0
     private var duration = 0.0
@@ -102,7 +106,7 @@ final class PoseFinder {
         options.minPosePresenceConfidence = 0.4
         options.minTrackingConfidence = 0.4
         do {
-            landmarker = try PoseLandmarker(options: options)
+            landmarkers = try workers.map { _ in try PoseLandmarker(options: options) }
         } catch {
             problem = "model: \(error.localizedDescription)"
             return finishReading()
@@ -113,11 +117,9 @@ final class PoseFinder {
         guard let reader = generator(maximumWidth: Self.width) else { return }
         let requested = times.map { NSValue(time: CMTime(seconds: $0, preferredTimescale: 600)) }
         reader.generateCGImagesAsynchronously(forTimes: requested) { [self] at, image, _, _, _ in
-            queue.async {
-                let i = Int((at.seconds * Self.fps).rounded())
-                if i >= 0 && i < self.poses.count, let image = image, !self.isCancelled {
-                    self.poses[i] = self.detect(image, in: nil)
-                }
+            let i = Int((at.seconds * Self.fps).rounded())
+            self.track(image, in: nil, slot: i) { found in
+                if i >= 0 && i < self.poses.count, let found = found { self.poses[i] = found }
                 self.answered += 1
                 if self.answered == requested.count { self.finishReading() }
             }
@@ -131,9 +133,20 @@ final class PoseFinder {
         waiting.forEach { $0() }
     }
 
+    /// The poses in a picture (nil: none read) on one of the workers; then, on queue.
+    private func track(_ image: CGImage?, in box: PoseCheck.Box?, slot: Int, then: @escaping ([[PoseCheck.Point]]?) -> Void) {
+        let k = abs(slot) % workers.count
+        workers[k].async {
+            var found: [[PoseCheck.Point]]?
+            if let image = image, !self.isCancelled, k < self.landmarkers.count {
+                found = self.detect(image, in: box, with: self.landmarkers[k])
+            }
+            self.queue.async { then(found) }
+        }
+    }
+
     /// The poses in a picture, or in a part of it (box), as 0–1 of the whole picture.
-    private func detect(_ image: CGImage, in box: PoseCheck.Box?) -> [[PoseCheck.Point]] {
-        guard let landmarker = landmarker else { return [] }
+    private func detect(_ image: CGImage, in box: PoseCheck.Box?, with landmarker: PoseLandmarker) -> [[PoseCheck.Point]] {
         var picture = image
         if let box = box {
             let w = Double(image.width), h = Double(image.height)
@@ -189,11 +202,10 @@ final class PoseFinder {
         var left = window.count
         let requested = window.map { NSValue(time: CMTime(seconds: times[$0], preferredTimescale: 600)) }
         reader.generateCGImagesAsynchronously(forTimes: requested) { [self] at, image, _, _, _ in
-            queue.async {
-                let t = at.seconds
-                if let k = window.firstIndex(where: { abs(self.times[$0] - t) < 0.01 }), let image = image, !self.isCancelled {
-                    zoomed[k] = self.detect(image, in: box)
-                }
+            let t = at.seconds
+            let k = window.firstIndex(where: { abs(self.times[$0] - t) < 0.01 })
+            self.track(image, in: box, slot: k ?? 0) { found in
+                if let k = k, let found = found { zoomed[k] = found }
                 left -= 1
                 if left == 0 && !self.isCancelled {
                     checkFrames(window.indices.map { PoseCheck.Frame(time: self.times[window[$0]], poses: zoomed[$0]) })

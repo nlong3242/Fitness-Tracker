@@ -30,7 +30,7 @@ public enum PoseCheck {
     static let stillTorso = 0.3     // body heights the torso may drift in a window and still count
     static let minSwing = 0.1       // body heights a joint must move in a window
     static let rhythmLevel = 0.8    // how well it repeats (1 = exactly)
-    static let joinSeconds = 2.0
+    static let joinSeconds = 4.0    // a dip in the rhythm mid-set (IMG_6957: twice, ~2 s each)
     static let windowSeconds = 8.0
     static let shortestRep = 1.5    // seconds, for the rhythm
     static let longestRep = 6.0
@@ -42,6 +42,10 @@ public enum PoseCheck {
     static let maxRepSeconds = 8.0
     static let minReps = 3
     static let lead = 2.0           // the set starts at most this long before the first rep
+    static let walkSeconds = 10.0   // a closer look: you missing in the middle (this far in from each end)...
+    static let missingShare = 0.15  // ...this often
+    static let youMargin = 0.25     // the box around you: this much of your height more each side
+    static let wholePicture = 0.8   // a box this big is the whole picture
 
     public struct Point: Equatable {
         public var x: Double      // 0–1 across the upright picture
@@ -118,6 +122,41 @@ public enum PoseCheck {
         let x = max(0, min(1 - width, (left + right) / 2 - width / 2))
         let y = max(0, min(1 - height, (top + bottom) / 2 - height / 2))
         return Box(x: x, y: y, width: width, height: height)
+    }
+
+    /* A closer look at you: the model finds people by their face first, so
+       a hand or a handle in front of it at the top of every rep loses you
+       (IMG_6957: you in 21 of 46 frames of the set, 46 of 46 zoomed in).
+       No reps found (pose: what check found) and you missing in at least
+       15 % of the middle (10 s in from each end, clear of the walks): the
+       box around you, for the app to look again at just that. nil: no
+       need, or you're most of the picture already. */
+    public static func closerLook(_ frames: [Frame], aspect: Double, from: Double, to: Double, pose: Found?) -> Box? {
+        if let pose = pose, pose.reps > 0 { return nil }
+        guard let picked = you(frames, aspect: aspect, from: from, to: to) else { return nil }
+        let middle = frames.indices.filter { frames[$0].time >= from + walkSeconds && frames[$0].time <= to - walkSeconds }
+        guard !middle.isEmpty else { return nil }
+        let missing = middle.filter { picked[$0] == nil }.count
+        if Double(missing) / Double(middle.count) < missingShare { return nil }
+        return youBox(frames, picked, aspect: aspect, from: from, to: to)
+    }
+
+    /// Where your joints are (2–98 % of them), a quarter of your height more each side.
+    static func youBox(_ frames: [Frame], _ picked: [Pick?], aspect: Double, from: Double, to: Double) -> Box? {
+        var xs: [Double] = [], ys: [Double] = []
+        for (i, pick) in picked.enumerated() where frames[i].time >= from && frames[i].time <= to {
+            guard let pick = pick else { continue }
+            for point in pick.pose where point.seen > seenLevel {
+                xs.append(point.x)
+                ys.append(point.y)
+            }
+        }
+        guard xs.count >= 20 else { return nil }
+        let x0 = percentile(xs, 0.02), x1 = percentile(xs, 0.98), y0 = percentile(ys, 0.02), y1 = percentile(ys, 0.98)
+        let margin = (y1 - y0) * youMargin
+        let x = max(0, x0 - margin / aspect), y = max(0, y0 - margin)
+        let box = Box(x: x, y: y, width: min(1, x1 + margin / aspect) - x, height: min(1, y1 + margin) - y)
+        return box.width * box.height > wholePicture ? nil : box
     }
 
     // MARK: - The set from the poses
@@ -285,7 +324,7 @@ public enum PoseCheck {
         var b: Int
     }
 
-    /// The longest stretch of rhythm between from and to, its gaps up to 2 s
+    /// The longest stretch of rhythm between from and to, its gaps up to 4 s
     /// joined; rhythm shows about half a window before the first rep and
     /// after the last, so its ends are pulled in.
     static func rhythmSet(_ frames: [Frame], _ r: [Beat], fps: Double, from: Double, to: Double) -> RhythmSet? {

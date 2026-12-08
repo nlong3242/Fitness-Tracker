@@ -18,7 +18,8 @@ final class PoseFinder {
     struct Result {
         var pose: PoseCheck.Found?
         var frames: [PoseCheck.Frame] = []   // Set down to Picked up, as checked
-        var zoom: PoseCheck.Box?
+        var zoom: PoseCheck.Box?             // far away: the set area's box
+        var closer: PoseCheck.Box?           // you went missing: the box around you
         var aspect = 1.0
         var seconds = 0.0                    // from opening to the answer
         var problem: String?
@@ -188,27 +189,44 @@ final class PoseFinder {
         guard problem == nil, !window.isEmpty else { return answer(result, done) }
         let columns = SetFinderSampler.width / SetFinder.square
         result.zoom = PoseCheck.zoom(found.area, columns: columns, aspect: aspect)
+        // Then, with no reps and you often missing (a face hidden mid-rep),
+        // a closer look at just you; its set, if it finds one.
         let checkFrames = { (frames: [PoseCheck.Frame]) in
             result.frames = frames
             result.pose = PoseCheck.check(frames, aspect: self.aspect, fps: Self.fps, from: from, to: to)
-            self.answer(result, done)
+            guard let box = PoseCheck.closerLook(frames, aspect: self.aspect, from: from, to: to, pose: result.pose) else {
+                return self.answer(result, done)
+            }
+            result.closer = box
+            self.look(at: window, in: box) { closer in
+                if let pose = PoseCheck.check(closer, aspect: self.aspect, fps: Self.fps, from: from, to: to) {
+                    result.pose = pose
+                    result.frames = closer
+                }
+                self.answer(result, done)
+            }
         }
+        // Far away: that stretch again, at full size, only the set area.
         guard let box = result.zoom else {
             return checkFrames(window.map { PoseCheck.Frame(time: times[$0], poses: poses[$0] ?? []) })
         }
-        // Far away: that stretch again, at full size, only the box.
+        look(at: window, in: box, then: checkFrames)
+    }
+
+    /// The frames at those indices again, at full size, only the box; then, on queue.
+    private func look(at window: [Int], in box: PoseCheck.Box, then: @escaping ([PoseCheck.Frame]) -> Void) {
         guard let reader = generator(maximumWidth: nil) else { return }
-        var zoomed = [[[PoseCheck.Point]]](repeating: [], count: window.count)
+        var found = [[[PoseCheck.Point]]](repeating: [], count: window.count)
         var left = window.count
         let requested = window.map { NSValue(time: CMTime(seconds: times[$0], preferredTimescale: 600)) }
         reader.generateCGImagesAsynchronously(forTimes: requested) { [self] at, image, _, _, _ in
             let t = at.seconds
             let k = window.firstIndex(where: { abs(self.times[$0] - t) < 0.01 })
-            self.track(image, in: box, slot: k ?? 0) { found in
-                if let k = k, let found = found { zoomed[k] = found }
+            self.track(image, in: box, slot: k ?? 0) { poses in
+                if let k = k, let poses = poses { found[k] = poses }
                 left -= 1
                 if left == 0 && !self.isCancelled {
-                    checkFrames(window.indices.map { PoseCheck.Frame(time: self.times[window[$0]], poses: zoomed[$0]) })
+                    then(window.indices.map { PoseCheck.Frame(time: self.times[window[$0]], poses: found[$0]) })
                 }
             }
         }
@@ -228,7 +246,9 @@ final class PoseFinder {
         var lines = ["pose " + (result.problem.map { "couldn't run: \($0)" }
             ?? result.pose.map { "\(one($0.start))-\(one($0.end)), \($0.reps) reps" } ?? "-")]
         lines.append("pose frames \(result.frames.count), a person in \(result.frames.filter { !$0.poses.isEmpty }.count)")
-        lines.append("pose zoom " + (result.zoom.map { b in [b.x, b.y, b.width, b.height].map { String(format: "%.3f", $0) }.joined(separator: ",") } ?? "-"))
+        let box = { (b: PoseCheck.Box?) -> String in b.map { b in [b.x, b.y, b.width, b.height].map { String(format: "%.3f", $0) }.joined(separator: ",") } ?? "-" }
+        lines.append("pose zoom " + box(result.zoom))
+        lines.append("pose closer " + box(result.closer))
         lines.append("pose seconds \(one(result.seconds))")
         return lines.joined(separator: "\n") + "\n"
     }
@@ -242,6 +262,7 @@ final class PoseFinder {
         var all: [String: Any] = ["joints": PoseCheck.joints, "duration": duration, "W": 1000 * result.aspect, "H": 1000,
                                   "fps": fps, "model": "full", "frames": frames]
         if let b = result.zoom { all["zoom"] = [b.x, b.y, b.width, b.height] }
+        if let b = result.closer { all["closer"] = [b.x, b.y, b.width, b.height] }
         if let p = result.pose { all["pose"] = [p.start, p.end, Double(p.reps)] }
         return try? JSONSerialization.data(withJSONObject: all)
     }

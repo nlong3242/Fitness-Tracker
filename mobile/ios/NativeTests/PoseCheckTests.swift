@@ -128,14 +128,30 @@ final class PoseCheckTests: XCTestCase {
         }
     }
 
-    /// The pose check on a real clip, between SetFinder's Set down and Picked up, and the handles together.
-    func checked(_ poses: PoseFixture, _ motion: String, duration: Double) -> (pose: PoseCheck.Found?, found: SetFinder.Found, handles: SetVideoExportPlan.Range?) {
+    /* The pose check on a real clip, as the app runs it (PoseFinder):
+       between SetFinder's Set down and Picked up; if it asks for a closer
+       look, the closer frames (when the test has them) and their set if
+       they find one; then the handles together. */
+    func checked(_ poses: PoseFixture, _ motion: String, duration: Double, closer: PoseFixture? = nil)
+        -> (pose: PoseCheck.Found?, found: SetFinder.Found, handles: SetVideoExportPlan.Range?, box: PoseCheck.Box?) {
         let samples = SetFinderTests.real(motion)
         let found = SetFinder.find(samples)
-        let pose = PoseCheck.check(poses.frames, aspect: poses.width / poses.height, fps: poses.fps,
-                                   from: found.setDown ?? 0, to: found.pickedUp ?? duration)
+        let from = found.setDown ?? 0, to = found.pickedUp ?? duration, aspect = poses.width / poses.height
+        var pose = PoseCheck.check(poses.frames, aspect: aspect, fps: poses.fps, from: from, to: to)
+        let box = PoseCheck.closerLook(poses.frames, aspect: aspect, from: from, to: to, pose: pose)
+        if box != nil, let closer = closer,
+           let closerPose = PoseCheck.check(closer.frames, aspect: aspect, fps: closer.fps, from: from, to: to) {
+            pose = closerPose
+        }
         let together = PoseCheck.combine(found, samples: samples, pose: pose, duration: duration)
-        return (pose, together, SetFinder.handles(together, duration: duration))
+        return (pose, together, SetFinder.handles(together, duration: duration), box)
+    }
+
+    func assertBox(_ box: PoseCheck.Box?, _ x: Double, _ y: Double, _ width: Double, _ height: Double, file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertEqual(box?.x ?? -1, x, accuracy: 0.0001, file: file, line: line)
+        XCTAssertEqual(box?.y ?? -1, y, accuracy: 0.0001, file: file, line: line)
+        XCTAssertEqual(box?.width ?? -1, width, accuracy: 0.0001, file: file, line: line)
+        XCTAssertEqual(box?.height ?? -1, height, accuracy: 0.0001, file: file, line: line)
     }
 
     func assertSet(_ found: PoseCheck.Found?, _ start: Double, _ end: Double, reps: Int, file: StaticString = #filePath, line: UInt = #line) {
@@ -173,19 +189,72 @@ final class PoseCheckTests: XCTestCase {
     }
 
     func testRealClipsWithoutRepsKeepMovementsSet() {
-        // Too few clear reps at 2 frames a second (or, IMG_6957, someone
-        // else in the way): movement's set stands, as before.
+        // Too few clear reps at 2 frames a second: movement's set stands, as
+        // before. (The lat pulldown's short rhythm, 49–54.5 s, overlaps
+        // movement's set and starts before it: no change.)
         let cases: [(PoseFixture, String, Double, SetVideoExportPlan.Range)] = [
             (Self.latPulldown, SetFinderTests.latPulldown, 88.37, SetVideoExportPlan.Range(start: 50.5, end: 86.5)),
             (Self.squat, SetFinderTests.squat, 73.49, SetVideoExportPlan.Range(start: 44.5, end: 72)),
             (Self.phoneMovedAgain, SetFinderTests.phoneMovedAgain, 83.93, SetVideoExportPlan.Range(start: 40, end: 82.5)),
-            (Self.lookingLikeTheGetReady, SetFinderTests.lookingLikeTheGetReady, 55.62, SetVideoExportPlan.Range(start: 9, end: 54.5)),
             (Self.afterABusierWarmUp, SetFinderTests.afterABusierWarmUp, 80.03, SetVideoExportPlan.Range(start: 51.5, end: 78.5)),
         ]
         for (poses, motion, duration, handles) in cases {
             let r = checked(poses, motion, duration: duration)
-            XCTAssertNil(r.pose)
+            XCTAssertEqual(r.pose?.reps ?? 0, 0)
             XCTAssertEqual(r.handles, handles)
         }
+    }
+
+    // MARK: - A closer look
+
+    func testAFaceHiddenAtTheTopOfEveryRepGetsACloserLook() {
+        // Curls 20–50 s; at the top of each rep (1–2 s into it) the model
+        // loses the person: no reps, so a look at the box around them.
+        let frames = (0..<140).map { (i: Int) -> PoseCheck.Frame in
+            let t = Double(i) / 2
+            let into = (t - 20).truncatingRemainder(dividingBy: 3)
+            let hidden = t >= 20 && t <= 50 && into >= 1 && into < 2
+            return PoseCheck.Frame(time: t, poses: hidden ? [] : [Self.person(t, curl: 20...50)])
+        }
+        let pose = PoseCheck.check(frames, aspect: Self.aspect, fps: 2, from: 0, to: 70)
+        XCTAssertNil(pose)
+        // Joints 0.43–0.57 across, 0.27–0.75 down; a quarter of 0.48 more each side.
+        assertBox(PoseCheck.closerLook(frames, aspect: Self.aspect, from: 0, to: 70, pose: pose), 0.216667, 0.15, 0.566667, 0.72)
+        // Reps found, or always in view: no closer look.
+        XCTAssertNil(PoseCheck.closerLook(frames, aspect: Self.aspect, from: 0, to: 70, pose: PoseCheck.Found(start: 20, end: 47, reps: 9)))
+        let seen = Self.clip(70, [{ Self.person($0, curl: 20...50) }])
+        XCTAssertNil(PoseCheck.closerLook(seen, aspect: Self.aspect, from: 0, to: 70, pose: nil))
+    }
+
+    func testRealSetWithTheFaceHiddenIsFoundCloser() {
+        // IMG_6957: a cable set from the floor, 0:26–0:49, the hand and handle
+        // in front of the face at the top of each rep; ~20 s of getting ready
+        // at the same cable, as busy. Movement keeps both (9–54.5); the first
+        // look finds you in under half the set's frames, the closer one in all.
+        let first = checked(Self.lookingLikeTheGetReady, SetFinderTests.lookingLikeTheGetReady, duration: 55.62)
+        XCTAssertNil(first.pose)
+        XCTAssertEqual(first.handles, SetVideoExportPlan.Range(start: 9, end: 54.5))
+        assertBox(first.box, 0.406451, 0.202808, 0.520676, 0.515751)
+        let r = checked(Self.lookingLikeTheGetReady, SetFinderTests.lookingLikeTheGetReady, duration: 55.62,
+                        closer: Self.lookingLikeTheGetReadyCloser)
+        assertSet(r.pose, 29.49, 41.99, reps: 4)
+        XCTAssertEqual(r.handles?.start ?? -1, 27.49, accuracy: 0.001)
+        XCTAssertEqual(r.handles?.end, 54.5)
+    }
+
+    func testRealClipsAskForACloserLookOnlyWhenYouGoMissing() {
+        // The squat loses you crouching (no reps either way): a look, no change.
+        let squat = checked(Self.squat, SetFinderTests.squat, duration: 73.49)
+        assertBox(squat.box, 0.032351, 0.247741, 0.905993, 0.410256)
+        XCTAssertEqual(squat.handles, SetVideoExportPlan.Range(start: 44.5, end: 72))
+        let cases: [(PoseFixture, String, Double)] = [
+            (Self.latPulldown, SetFinderTests.latPulldown, 88.37),
+            (Self.farAway, SetFinderTests.farAway, 88.83),
+            (Self.walkingPastThePhone, SetFinderTests.walkingPastThePhone, 83.57),
+            (Self.phoneMovedAgain, SetFinderTests.phoneMovedAgain, 83.93),
+            (Self.longFaintSet, SetFinderTests.longFaintSet, 78.53),
+            (Self.afterABusierWarmUp, SetFinderTests.afterABusierWarmUp, 80.03),
+        ]
+        for (poses, motion, duration) in cases { XCTAssertNil(checked(poses, motion, duration: duration).box) }
     }
 }

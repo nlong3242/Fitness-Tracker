@@ -8,7 +8,7 @@
   },
   "dependencies": {
     "@capacitor/core": "^8.5.3",
-    "@capacitor/ios": "^8.5.3",
+    "@capacitor/ios": "^9.1.1",
     "@capgo/capacitor-health": "8.13.0"
   },
   "devDependencies": {

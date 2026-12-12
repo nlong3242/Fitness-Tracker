@@ -7,7 +7,7 @@
     "check": "node scripts/check-native.cjs"
   },
   "dependencies": {
-    "@capacitor/core": "^8.5.3",
+    "@capacitor/core": "^9.1.1",
     "@capacitor/ios": "^8.5.3",
     "@capgo/capacitor-health": "8.13.0"
   },

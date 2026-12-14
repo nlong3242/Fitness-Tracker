@@ -13,7 +13,8 @@ import AVKit
    the video; with headphones it isn't).
 
    Like Apple's: record/stop with the clock running, flip camera, pinch to
-   zoom, then the take plays in a loop with Retake and Use Video. 1080p,
+   zoom or tap a zoom chip (.5, 1×, 2, 3: CameraZoom), then the take
+   plays in a loop with Retake and Use Video. 1080p,
    at most 10 minutes (the trim screen then keeps at most 2:00 of it).
    The screen stays upright; the video is saved the way the phone was
    held when recording started (CameraTurn). As in Apple's,
@@ -165,6 +166,8 @@ final class SetVideoCameraController: UIViewController, AVCaptureFileOutputRecor
     private var clockTimer: Timer?
     private var lastAngle: Double = 90
     private var zoomAtPinchStart: CGFloat = 1   // sessionQueue
+    private var cameraZoom: CameraZoom?          // sessionQueue: the camera in use
+    private var chipZoom: CameraZoom?            // main: the same, for the chips
     // The take's sound is on (the music paused for it).
     private var takeSound = false
     // The capture session stopped for the take's sound (sessionQueue).
@@ -183,6 +186,8 @@ final class SetVideoCameraController: UIViewController, AVCaptureFileOutputRecor
     private let useButton = UIButton(type: .system)
     private let soundButton = UIButton(type: .system)
     private let clockLabel = PaddedLabel()
+    private let zoomChips = UIStackView()
+    private var chipButtons: [UIButton] = []
 
     init(finish: @escaping (Outcome) -> Void) {
         self.finish = finish
@@ -216,7 +221,11 @@ final class SetVideoCameraController: UIViewController, AVCaptureFileOutputRecor
         sessionQueue.async {
             // Picture only: no sound touched until recording (micOn).
             let ok = self.configureSession()
-            if ok { self.session.startRunning() }
+            if ok {
+                // Once the session's settings are in (they set the camera's format).
+                if let camera = self.videoInput?.device { self.startZoom(camera) }
+                self.session.startRunning()
+            }
             DispatchQueue.main.async {
                 if ok {
                     self.recordButton.isEnabled = true
@@ -272,7 +281,15 @@ final class SetVideoCameraController: UIViewController, AVCaptureFileOutputRecor
         soundButton.isHidden = true
         showSound(on: false)
 
-        for v in [clockLabel, cancelButton, flipButton, recordButton, retakeButton, useButton, soundButton] as [UIView] {
+        zoomChips.axis = .horizontal
+        zoomChips.spacing = 6
+        zoomChips.isLayoutMarginsRelativeArrangement = true
+        zoomChips.layoutMargins = UIEdgeInsets(top: 4, left: 4, bottom: 4, right: 4)
+        zoomChips.backgroundColor = UIColor(white: 0, alpha: 0.3)
+        zoomChips.layer.cornerRadius = 23
+        zoomChips.isHidden = true
+
+        for v in [clockLabel, cancelButton, flipButton, recordButton, retakeButton, useButton, soundButton, zoomChips] as [UIView] {
             v.translatesAutoresizingMaskIntoConstraints = false
             view.addSubview(v)
         }
@@ -285,6 +302,9 @@ final class SetVideoCameraController: UIViewController, AVCaptureFileOutputRecor
             recordButton.centerXAnchor.constraint(equalTo: view.centerXAnchor),
             recordButton.widthAnchor.constraint(equalToConstant: 76),
             recordButton.heightAnchor.constraint(equalToConstant: 76),
+
+            zoomChips.bottomAnchor.constraint(equalTo: recordButton.topAnchor, constant: -20),
+            zoomChips.centerXAnchor.constraint(equalTo: view.centerXAnchor),
 
             cancelButton.centerYAnchor.constraint(equalTo: recordButton.centerYAnchor),
             cancelButton.leadingAnchor.constraint(equalTo: safe.leadingAnchor, constant: 24),
@@ -311,6 +331,58 @@ final class SetVideoCameraController: UIViewController, AVCaptureFileOutputRecor
         soundButton.setImage(UIImage(systemName: on ? "speaker.wave.2.fill" : "speaker.slash.fill",
                                      withConfiguration: UIImage.SymbolConfiguration(pointSize: 18, weight: .regular)), for: .normal)
         soundButton.accessibilityLabel = on ? "Turn sound off" : "Turn sound on"
+    }
+
+    // MARK: - Zoom chips
+
+    /* The chips for the camera now in use (main): none for one lens.
+       Kept while recording, as in Apple's camera. */
+    private func showChips(_ zoom: CameraZoom, shown: Double) {
+        chipZoom = zoom
+        chipButtons.forEach { $0.removeFromSuperview() }
+        chipButtons = zoom.chips.indices.map { (index: Int) -> UIButton in
+            let chip = UIButton(type: .custom)
+            chip.tag = index
+            chip.backgroundColor = UIColor(white: 0.1, alpha: 0.6)
+            chip.layer.cornerRadius = 19
+            chip.titleLabel?.adjustsFontSizeToFitWidth = true
+            chip.translatesAutoresizingMaskIntoConstraints = false
+            NSLayoutConstraint.activate([
+                chip.widthAnchor.constraint(equalToConstant: 38),
+                chip.heightAnchor.constraint(equalToConstant: 38)
+            ])
+            chip.addTarget(self, action: #selector(chipTapped(_:)), for: .touchUpInside)
+            zoomChips.addArrangedSubview(chip)
+            return chip
+        }
+        zoomChips.isHidden = chipButtons.isEmpty || reviewPlayer != nil
+        showZoom(shown)
+    }
+
+    private func showZoom(_ shown: Double) {
+        guard let zoom = chipZoom else { return }
+        let selected = zoom.selected(shown: shown)
+        for chip in chipButtons {
+            let on = chip.tag == selected
+            chip.setTitle(zoom.label(chip: chip.tag, shown: shown), for: .normal)
+            chip.setTitleColor(on ? .systemYellow : .white, for: .normal)
+            chip.titleLabel?.font = .systemFont(ofSize: on ? 14 : 12, weight: .semibold)
+            chip.accessibilityLabel = "Zoom \(CameraZoom.text(zoom.chips[chip.tag]))×"
+            chip.accessibilityTraits = on ? [.button, .selected] : .button
+        }
+    }
+
+    @objc private func chipTapped(_ chip: UIButton) {
+        guard let zoom = chipZoom, zoom.chips.indices.contains(chip.tag) else { return }
+        let target = zoom.chips[chip.tag]
+        showZoom(target)
+        sessionQueue.async {
+            guard let device = self.videoInput?.device, let zoom = self.cameraZoom,
+                  (try? device.lockForConfiguration()) != nil else { return }
+            // Glides there, as Apple's does (rate 8: doubling in an eighth of a second).
+            device.ramp(toVideoZoomFactor: CGFloat(zoom.factor(shown: target)), withRate: 8)
+            device.unlockForConfiguration()
+        }
     }
 
     private func style(_ button: UIButton, title: String, action: Selector) {
@@ -359,8 +431,7 @@ final class SetVideoCameraController: UIViewController, AVCaptureFileOutputRecor
         session.automaticallyConfiguresApplicationAudioSession = false
         session.sessionPreset = session.canSetSessionPreset(.hd1920x1080) ? .hd1920x1080 : .high
 
-        guard let camera = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back)
-                ?? AVCaptureDevice.default(for: .video),
+        guard let camera = SetVideoCameraController.backCamera() ?? AVCaptureDevice.default(for: .video),
               let input = try? AVCaptureDeviceInput(device: camera),
               session.canAddInput(input) else { return false }
         session.addInput(input)
@@ -371,6 +442,33 @@ final class SetVideoCameraController: UIViewController, AVCaptureFileOutputRecor
         session.addOutput(movieOutput)
         movieOutput.maxRecordedDuration = CMTime(seconds: SetVideoCameraLimits.maxRecordingSeconds, preferredTimescale: 600)
         return true
+    }
+
+    /* The back camera with every lens it has, so the chips can switch
+       between them: all three, ultra wide + main, main + telephoto, or the
+       main lens alone. A camera of several lenses picks the lens for the
+       zoom by itself (CameraZoom). */
+    private static func backCamera() -> AVCaptureDevice? {
+        for type in [.builtInTripleCamera, .builtInDualWideCamera, .builtInDualCamera, .builtInWideAngleCamera] as [AVCaptureDevice.DeviceType] {
+            if let device = AVCaptureDevice.default(type, for: .video, position: .back) { return device }
+        }
+        return nil
+    }
+
+    /* A camera just chosen (sessionQueue): its zoom at 1× (on a camera
+       with an ultra wide its own factor 1 is 0.5×), and its chips. */
+    private func startZoom(_ device: AVCaptureDevice) {
+        let ultraWide = device.deviceType == .builtInTripleCamera || device.deviceType == .builtInDualWideCamera
+        let zoom = CameraZoom(startsUltraWide: ultraWide,
+                              switchOvers: device.virtualDeviceSwitchOverVideoZoomFactors.map { $0.doubleValue },
+                              minFactor: Double(device.minAvailableVideoZoomFactor),
+                              maxFactor: Double(device.activeFormat.videoMaxZoomFactor))
+        cameraZoom = zoom
+        if (try? device.lockForConfiguration()) != nil {
+            device.videoZoomFactor = CGFloat(zoom.factor(shown: 1))
+            device.unlockForConfiguration()
+        }
+        DispatchQueue.main.async { self.showChips(zoom, shown: 1) }
     }
 
     // MARK: - Controls
@@ -414,8 +512,9 @@ final class SetVideoCameraController: UIViewController, AVCaptureFileOutputRecor
         sessionQueue.async {
             defer { DispatchQueue.main.async { self.flipButton.isEnabled = true } }
             guard let current = self.videoInput else { return }
-            let position: AVCaptureDevice.Position = current.device.position == .front ? .back : .front
-            guard let device = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: position),
+            let toBack = current.device.position == .front
+            guard let device = toBack ? SetVideoCameraController.backCamera()
+                    : AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .front),
                   let input = try? AVCaptureDeviceInput(device: device) else { return }
             self.session.beginConfiguration()
             self.session.removeInput(current)
@@ -426,6 +525,7 @@ final class SetVideoCameraController: UIViewController, AVCaptureFileOutputRecor
                 self.session.addInput(current)
             }
             self.session.commitConfiguration()
+            if let device = self.videoInput?.device { self.startZoom(device) }
         }
     }
 
@@ -433,13 +533,14 @@ final class SetVideoCameraController: UIViewController, AVCaptureFileOutputRecor
         let scale = pinch.scale
         let state = pinch.state
         sessionQueue.async {
-            guard let device = self.videoInput?.device else { return }
+            guard let device = self.videoInput?.device, let zoom = self.cameraZoom else { return }
             if state == .began { self.zoomAtPinchStart = device.videoZoomFactor }
-            let most = min(device.activeFormat.videoMaxZoomFactor, 10)
-            let zoom = max(1, min(most, self.zoomAtPinchStart * scale))
+            // Kept in range: 0.5× (or 1×) to 10× shown.
+            let factor = zoom.factor(shown: zoom.shown(factor: Double(self.zoomAtPinchStart * scale)))
             guard (try? device.lockForConfiguration()) != nil else { return }
-            device.videoZoomFactor = zoom
+            device.videoZoomFactor = CGFloat(factor)
             device.unlockForConfiguration()
+            DispatchQueue.main.async { self.showZoom(zoom.shown(factor: factor)) }
         }
     }
 
@@ -553,6 +654,7 @@ final class SetVideoCameraController: UIViewController, AVCaptureFileOutputRecor
         flipButton.isHidden = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .front) == nil
         flipButton.isEnabled = true
         clockLabel.isHidden = false
+        zoomChips.isHidden = chipButtons.isEmpty
         clockLabel.backgroundColor = .clear
         clockLabel.text = RecordingClock.text(seconds: 0)
     }
@@ -568,6 +670,7 @@ final class SetVideoCameraController: UIViewController, AVCaptureFileOutputRecor
         cancelButton.isHidden = true
         flipButton.isHidden = true
         clockLabel.isHidden = true
+        zoomChips.isHidden = true
         retakeButton.isHidden = false
         useButton.isHidden = false
         // Muted at first: the music keeps playing (soundTapped).

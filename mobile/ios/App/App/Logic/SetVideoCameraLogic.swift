@@ -66,10 +66,15 @@ public struct CameraZoom: Equatable {
     public static let mostShown: Double = 10
 
     public init(startsUltraWide: Bool, switchOvers: [Double], minFactor: Double = 1, maxFactor: Double) {
+        // Locals first: the closures below can't read self before every
+        // property is set.
         let firstSwitch = switchOvers.first ?? 2
-        base = startsUltraWide ? firstSwitch : 1
-        lowest = max(minFactor, 1) / base
-        highest = max(1, min(maxFactor / base, CameraZoom.mostShown))
+        let base = startsUltraWide ? firstSwitch : 1
+        let lowest = max(minFactor, 1) / base
+        let highest = max(1, min(maxFactor / base, CameraZoom.mostShown))
+        self.base = base
+        self.lowest = lowest
+        self.highest = highest
         let lenses = switchOvers.count + 1
         guard lenses > 1 else { chips = []; return }
         let teles = (startsUltraWide ? Array(switchOvers.dropFirst()) : switchOvers).map { CameraZoom.tenths($0 / base) }

@@ -7,13 +7,18 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import jakarta.validation.Valid;
+
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
+import com.tsu2track.fitness_tracker.dto.LastVideosRequest;
 import com.tsu2track.fitness_tracker.service.ExerciseService;
 import com.tsu2track.fitness_tracker.service.LastTimeService;
 
@@ -29,7 +34,10 @@ import com.tsu2track.fitness_tracker.service.LastTimeService;
    - lastDone: for one never done in this workout, the last time it was
      done in any (null if never).
    - sessionSets: resuming (beforeSessionId), the sets already logged.
-   Each is what the endpoint the app used before answers. */
+   Each is what the endpoint the app used before answers.
+
+   And last time's videos for the same page (iPhone app), asked for after
+   it opens: POST /workouts/{id}/last-videos (LastTimeService.findLastVideos). */
 @RestController
 public class WorkoutStartController {
 
@@ -75,5 +83,12 @@ public class WorkoutStartController {
         }
         List<ExerciseSet> sessionSets = beforeSessionId != null ? lastTimeService.findSetsBySession(beforeSessionId) : List.of();
         return new StartData(own, today, lastSets, lastDone, sessionSets);
+    }
+
+    public record LastVideos(Map<Long, List<LastTimeService.LastVideo>> videos) {}
+
+    @PostMapping("/workouts/{workoutId}/last-videos")
+    public LastVideos lastVideos(@PathVariable Long workoutId, @RequestBody @Valid LastVideosRequest body) {
+        return new LastVideos(lastTimeService.findLastVideos(workoutId, body.exerciseIds(), body.setIds(), body.beforeSessionId()));
     }
 }

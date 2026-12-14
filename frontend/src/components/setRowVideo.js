@@ -4,6 +4,12 @@
    camera badge on the set number while the row has one, pulsing while
    it's still being made (Play and Share then say it'll be ready soon).
 
+   Last time's video (live workout, utils/lastVideos.js): the newest video
+   filmed at the row's place, from an earlier time. While the row has
+   none of its own, a faint badge says there is one; "Play last video (7
+   Dec)" is in the ⋮ either way, downloading it first if it's only backed
+   up. It's never the row's own: filming this row doesn't touch it.
+
    The video follows the row, not just its set:
    - filmed before the set is saved (or while it's saving), it waits under
      a draft key, kept with the row's draft (drafts.js), and moves to the
@@ -26,7 +32,8 @@
    asked about twice (a summary's rows, views/summary.js, where row is
    just { _savedSet }); onChange() after the video changes (the row
    re-saves its draft); shareName() the shared file's name
-   (videoShareName). Returns the ⋮ button's owner: { button,
+   (videoShareName); lastVideo() last time's video at the row's place
+   ({ setId, date } or null; left out: none). Returns the ⋮ button's owner: { button,
    saved(set), unsaved(), deleted(), draftKey(), restoreDraft(key) }. */
 import { createMoreButton, showActionMenu } from "./actionMenu.js";
 import { showConfirmModal, showNoticeModal, showChoiceModal } from "./modals.js";
@@ -41,8 +48,10 @@ import {
     moveSetVideo, deleteSetVideos, draftVideoKey, isDraftVideoKey, setVideosListed, videoKey, ensureVideoAccount,
     setVideoProcessing, onSetVideoChange
 } from "../utils/setVideo.js";
+import { onLastVideos } from "../utils/lastVideos.js";
+import { formatShortDate } from "../utils/format.js";
 
-export function createRowVideo(row, { numEl, deleteRow, deleteAsks = false, onChange, shareName }) {
+export function createRowVideo(row, { numEl, deleteRow, deleteAsks = false, onChange, shareName, lastVideo }) {
     // Where this row's video is kept: its set's key, a draft key, or null.
     let key = null;
     let busy = false;
@@ -66,8 +75,18 @@ export function createRowVideo(row, { numEl, deleteRow, deleteAsks = false, onCh
         numEl.classList.toggle("has-video", key !== null || remote);
         numEl.classList.toggle("video-processing", making);
         numEl.classList.toggle("video-remote", remote);
+        numEl.classList.toggle("last-video", key === null && !remote && last() !== null);
         button.setAttribute("aria-label", `Options for this set${making ? " (its video is being made)"
             : key ? " (has a video)" : remote ? " (its video is backed up, not on this phone)" : ""}`);
+    }
+
+    // Last time's video at this row's place, on this phone or backed up:
+    // { key, date }, or null.
+    function last() {
+        const v = lastVideo ? lastVideo() : null;
+        const k = v ? videoKey(v.setId) : null;
+        if (!k || k === setKey() || !(hasSetVideo(k) || isBackedUp(k))) return null;
+        return { key: k, date: v.date };
     }
 
     // Backed up from another phone, not on this one.
@@ -105,7 +124,16 @@ export function createRowVideo(row, { numEl, deleteRow, deleteAsks = false, onCh
             stopWatching();
             return;
         }
-        if (change.key === key || change.key === setKey()) refresh();
+        const l = last();
+        if (change.key === key || change.key === setKey() || (l && change.key === l.key)) refresh();
+    });
+    // Last time's videos known (they're asked for after the page opens).
+    const stopLast = onLastVideos(function() {
+        if (!numEl.isConnected) {
+            stopLast();
+            return;
+        }
+        refresh();
     });
 
     async function stillMaking() {
@@ -122,8 +150,15 @@ export function createRowVideo(row, { numEl, deleteRow, deleteAsks = false, onCh
 
     const deleteSetItem = deleteRow ? [{ label: "Delete set", danger: true, onSelect: () => run(removeRow) }] : [];
 
+    // "Play last video (7 Dec)", when there is one.
+    function lastItems() {
+        const l = last();
+        return l ? [{ label: `Play last video (${formatShortDate(l.date)})`, onSelect: () => run(playLast) }] : [];
+    }
+
     function noVideoItems() {
         return [
+            ...lastItems(),
             { label: "Record video", onSelect: () => run(() => keep("record")) },
             { label: "Choose video", onSelect: () => run(() => keep("pick")) },
             ...deleteSetItem
@@ -133,6 +168,7 @@ export function createRowVideo(row, { numEl, deleteRow, deleteAsks = false, onCh
     function withVideoItems() {
         return [
             { label: "Play video", onSelect: () => run(play) },
+            ...lastItems(),
             { label: "Share video", onSelect: () => run(share) },
             { label: "Replace video", onSelect: () => run(replace) },
             { label: "Delete video", danger: true, onSelect: () => run(deleteVideo) },
@@ -222,6 +258,33 @@ export function createRowVideo(row, { numEl, deleteRow, deleteAsks = false, onCh
         refresh();
         onChange();
         await showNoticeModal("This set's video isn't on this phone any more.");
+    }
+
+    // Last time's: downloaded first if it's only backed up.
+    async function playLast() {
+        const l = last();
+        if (!l) return;
+        if (setVideoProcessing(l.key)) {
+            await showNoticeModal("That video is still being made. It'll be ready in a moment.");
+            return;
+        }
+        if (!hasSetVideo(l.key)) {
+            let bar = null;
+            const ok = await fetchSetVideo(l.key, function(fraction) {
+                if (!bar) bar = showVideoProgress("Downloading video…");
+                bar.set(fraction);
+            });
+            if (bar) bar.close();
+            refresh();
+            if (!ok) {
+                await showNoticeModal("Last time's video couldn't be downloaded. Check your connection and try again.");
+                return;
+            }
+        }
+        if (await playSetVideo(l.key)) return;
+        await loadSetVideos(true);
+        refresh();
+        await showNoticeModal("Last time's video isn't on this phone any more.");
     }
 
     async function replace() {

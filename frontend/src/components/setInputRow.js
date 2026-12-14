@@ -7,6 +7,7 @@ import { logColumns, optionalColumns, MAX_SET_WEIGHT_KG, MAX_SET_DISTANCE_KM, MA
 import { formatDecimal } from "../utils/format.js";
 import { setVideosAvailable, videoShareName } from "../utils/setVideo.js";
 import { createRowVideo } from "./setRowVideo.js";
+import { lastVideoAt } from "../utils/lastVideos.js";
 import {
     boxValues, formatSeconds, fitKmText, kmBoxResizes, cellHtml, setRows, partnerOf,
     updateHeaderVisibility, renumberSetRows
@@ -171,6 +172,8 @@ export function createInputRow(workout, exercise, exerciseIndex, side, savedSet)
     const video = setVideosAvailable()
         ? createRowVideo(row, {
             numEl, deleteRow: () => track(removeRow()), onChange: () => saveDraft(),
+            // The newest video filmed at this row's place (utils/lastVideos.js).
+            lastVideo: () => lastVideoAt(exercise, isUnilateral ? side : null, rowPosition()),
             // A finished workout being edited: its day; live: today.
             shareName: () => videoShareName(exercise.name, numEl.textContent.trim(), workout.pastSessionDate)
         })
@@ -219,18 +222,22 @@ export function createInputRow(workout, exercise, exerciseIndex, side, savedSet)
         el.classList.remove("pos", "neg");
     }
 
-    function lookupPrev() {
+    // The row's place among the card's rows (its side's, one side at a
+    // time): 1 for the first. 0 while it isn't in a card.
+    function rowPosition() {
         const container = document.getElementById("sets-" + exerciseIndex);
+        if (!container) return 0;
         const rows = setRows(container);
+        return (isUnilateral ? rows.filter(r => r.dataset.side === side) : rows).indexOf(row) + 1;
+    }
+
+    function lookupPrev() {
+        const position = rowPosition();
         if (isUnilateral) {
-            const sameSide = rows.filter(r => r.dataset.side === side);
-            const position = sameSide.indexOf(row) + 1;
             const prevList = side === "LEFT" ? exercise.previousLSets : exercise.previousRSets;
             return prevList[position - 1];
-        } else {
-            const position = rows.indexOf(row) + 1;
-            return exercise.previousSets[position - 1];
         }
+        return exercise.previousSets[position - 1];
     }
 
     // Last time's value per column; time compares the whole time (▲0:15).

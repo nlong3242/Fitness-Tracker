@@ -159,6 +159,17 @@ export function loadSetVideos(force) {
     return loaded;
 }
 
+// This account's set ids with a video on the phone (not drafts), as far
+// as this page knows (loadSetVideos first).
+export function videoSetIds() {
+    const ids = [];
+    for (const key of known) {
+        const id = setIdOfKey(key);
+        if (id !== null) ids.push(id);
+    }
+    return ids;
+}
+
 export function hasSetVideo(setOrKey) {
     const key = videoKey(setOrKey);
     return key !== null && known.has(key);

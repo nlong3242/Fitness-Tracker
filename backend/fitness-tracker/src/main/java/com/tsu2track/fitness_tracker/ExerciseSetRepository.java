@@ -115,4 +115,44 @@ public interface ExerciseSetRepository extends JpaRepository<ExerciseSet, Long> 
         @Param("beforeSessionId") Long beforeSessionId,
         @Param("beforeDate") LocalDate beforeDate
     );
+
+    // Which of these sets (the ones with a video) are the exercise's, as
+    // its current type, in the account's finished sessions before the
+    // anchor; in this workout's only when workoutId is given. Newest
+    // session first (POST /workouts/{id}/last-videos).
+    @Query("""
+        SELECT s FROM ExerciseSet s JOIN FETCH s.session ses LEFT JOIN ses.workout w
+        WHERE s.id IN :ids
+          AND s.exercise.id = :exerciseId
+          AND s.logType = :logType
+          AND ses.userId = :userId
+          AND ses.finished = true
+          AND (:workoutId IS NULL OR w.id = :workoutId)
+          AND (:beforeSessionId IS NULL
+               OR ses.date < :beforeDate
+               OR (ses.date = :beforeDate AND ses.id < :beforeSessionId))
+        ORDER BY ses.date DESC, ses.id DESC, s.id
+        """)
+    List<ExerciseSet> findVideoCandidates(
+        @Param("ids") List<Long> ids,
+        @Param("exerciseId") Long exerciseId,
+        @Param("logType") LogType logType,
+        @Param("userId") Long userId,
+        @Param("workoutId") Long workoutId,
+        @Param("beforeSessionId") Long beforeSessionId,
+        @Param("beforeDate") LocalDate beforeDate
+    );
+
+    // The exercise's sets (as this type) in these sessions, in logging
+    // order: where each set stood (set 1, 2, …) in its session.
+    @Query("""
+        SELECT s FROM ExerciseSet s
+        WHERE s.session.id IN :sessionIds AND s.exercise.id = :exerciseId AND s.logType = :logType
+        ORDER BY s.id
+        """)
+    List<ExerciseSet> findInSessionsForExercise(
+        @Param("sessionIds") List<Long> sessionIds,
+        @Param("exerciseId") Long exerciseId,
+        @Param("logType") LogType logType
+    );
 }

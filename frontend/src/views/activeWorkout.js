@@ -4,6 +4,7 @@ import { deleteSetVideos } from "../utils/setVideo.js";
 import { showConfirmModal, showNoticeModal } from "../components/modals.js";
 import { createMoreButton } from "../components/actionMenu.js";
 import { setHints, appendExerciseCard, loggedSetsGo } from "../components/exerciseCard.js";
+import { loadLastVideos } from "../utils/lastVideos.js";
 import { createInputRow, settleSaves } from "../components/setInputRow.js";
 import { updateHeaderVisibility, renumberSetRows } from "../components/setRows.js";
 import { attachLongPressDrag } from "../utils/dragDrop.js";
@@ -555,6 +556,8 @@ export async function startWorkout(workoutId, options) {
     }
 
     restoreDrafts(workout);
+    // iPhone app: each row's last video, once the server says which (the rows redraw).
+    loadLastVideos(workout.id, workout.exercises, resumeSessionId);
     // Asked for (a reload's page, or reopen); else resuming lands on the
     // exercise logged last (components/resumeWorkout.js), a fresh start on the first.
     const openOn = options && options.exerciseId != null ? options.exerciseId : lastLoggedExerciseId(resumedSets);

@@ -1,9 +1,14 @@
 package com.tsu2track.fitness_tracker.service;
 
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
@@ -14,9 +19,11 @@ import com.tsu2track.fitness_tracker.Exercise;
 import com.tsu2track.fitness_tracker.ExerciseRepository;
 import com.tsu2track.fitness_tracker.ExerciseSet;
 import com.tsu2track.fitness_tracker.ExerciseSetRepository;
+import com.tsu2track.fitness_tracker.LogType;
 import com.tsu2track.fitness_tracker.Session;
 import com.tsu2track.fitness_tracker.SessionController;
 import com.tsu2track.fitness_tracker.SessionRepository;
+import com.tsu2track.fitness_tracker.Side;
 import com.tsu2track.fitness_tracker.Workout;
 import com.tsu2track.fitness_tracker.WorkoutRepository;
 import com.tsu2track.fitness_tracker.security.CurrentUser;
@@ -119,6 +126,54 @@ public class LastTimeService {
     }
 
     public record LastDone(Long sessionId, LocalDate date, Long workoutId, String workoutName, List<ExerciseSet> sets) {}
+
+    /* Last time's videos (the iPhone app keeps them by set id): for each
+       exercise and each set position (set 1, 2, … and, one side at a
+       time, L1, R1, …), the newest of the given sets (those with a video)
+       at that position, so a set row can play the last video filmed for
+       it even when last time wasn't filmed. Like the "last time" hints:
+       in this workout's finished sessions, or in any workout's when the
+       exercise was never done in this one; only its current type; before
+       beforeSessionId when resuming. An exercise with none is left out. */
+    public record LastVideo(Long setId, Side side, int position, LocalDate date) {}
+
+    @Transactional(readOnly = true)
+    public Map<Long, List<LastVideo>> findLastVideos(Long workoutId, List<Long> exerciseIds, List<Long> setIds, Long beforeSessionId) {
+        Map<Long, List<LastVideo>> out = new LinkedHashMap<>();
+        if (setIds.isEmpty() || workoutRepository.findByIdAndUserId(workoutId, CurrentUser.id()).isEmpty()) return out;
+        Optional<Before> before = before(beforeSessionId);
+        if (before.isEmpty()) return out;
+        for (Long exerciseId : new LinkedHashSet<>(exerciseIds)) {
+            Optional<Exercise> exercise = exerciseRepository.findUsable(exerciseId, CurrentUser.id());
+            if (exercise.isEmpty()) continue;
+            LogType type = exercise.get().getLogType();
+            boolean doneHere = !findLastSets(workoutId, exerciseId, beforeSessionId).isEmpty();
+            List<ExerciseSet> filmed = exerciseSetRepository.findVideoCandidates(setIds, exerciseId, type,
+                CurrentUser.id(), doneHere ? workoutId : null, beforeSessionId, before.get().date());
+            if (filmed.isEmpty()) continue;
+            List<Long> sessionIds = filmed.stream().map(s -> s.getSession().getId()).distinct().toList();
+            // Each set's position in its session, counted per side.
+            Map<Long, Integer> positions = new HashMap<>();
+            Map<String, Integer> counts = new HashMap<>();
+            for (ExerciseSet s : exerciseSetRepository.findInSessionsForExercise(sessionIds, exerciseId, type)) {
+                positions.put(s.getId(), counts.merge(s.getSession().getId() + ":" + s.getSide(), 1, Integer::sum));
+            }
+            // Newest session first: the first at a position wins.
+            Map<String, LastVideo> newest = new LinkedHashMap<>();
+            for (ExerciseSet s : filmed) {
+                Integer position = positions.get(s.getId());
+                if (position == null) continue;
+                newest.putIfAbsent(s.getSide() + ":" + position,
+                    new LastVideo(s.getId(), s.getSide(), position, s.getSession().getDate()));
+            }
+            List<LastVideo> videos = new ArrayList<>(newest.values());
+            videos.sort((a, b) -> a.side() != b.side()
+                ? String.valueOf(a.side()).compareTo(String.valueOf(b.side()))
+                : Integer.compare(a.position(), b.position()));
+            out.put(exerciseId, videos);
+        }
+        return out;
+    }
 
     // "Before this session": its date, so only earlier times count (date
     // null when no session was given). Empty if it isn't one of the

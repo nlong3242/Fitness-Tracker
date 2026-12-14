@@ -616,6 +616,16 @@ export async function existingSetIds(ids) {
     return found;
 }
 
+/* Last time's videos for the live workout (utils/lastVideos.js): for each
+   exercise, the newest of these sets (the phone's with a video) at each
+   set position. → { videos: { [exerciseId]: [{ setId, side, position,
+   date }] } }. At most LAST_VIDEOS_MAX_SET_IDS set ids (the server's cap). */
+export const LAST_VIDEOS_MAX_SET_IDS = 2000;
+
+export function fetchLastVideos(workoutId, { exerciseIds, setIds, beforeSessionId }) {
+    return requestJson("POST", `/workouts/${workoutId}/last-videos`, { exerciseIds, setIds, beforeSessionId });
+}
+
 /* Set video backup (utils/setVideoBackup.js). Each throws ApiError (its
    status: 404 set gone, 400 too big or long, 409 not uploaded yet, 503
    backup not set up) or, offline, a TypeError. */

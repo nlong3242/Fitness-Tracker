@@ -49,9 +49,45 @@
     font-size: 1.2em;
 }
 
-/* "Last time: from Push, 3 Nov" under the name: the hints in the set rows
-   come from another workout, not this one. Pink box, like the library's
-   "Showing your Custom exercises only." (.custom-only-note). */
+/* The hints in the set rows come from another workout, not this one:
+   "Full Body · 8 Dec" in a small pink chip with a clock, after "Chest ·
+   Smith machine" on the same line (wrapping under a long one), so it
+   costs the card no height. */
+.exercise-card-subline {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px 6px;
+}
+
+.last-done-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    max-width: 100%;
+    padding: 1px 8px 1px 6px;
+    border-radius: 999px;
+    background: var(--accent-pink-light);
+    box-shadow: var(--ring-pink);
+    color: var(--accent-pink-deep);
+    font-size: 0.72em;
+    line-height: 1.35;
+}
+
+.last-done-chip > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.last-done-clock {
+    flex: 0 0 11px;
+    width: 11px;
+    height: 11px;
+}
+
+/* The summary's "Compared with Push, 3 Nov" (views/summary.js): pink box,
+   like the library's "Showing your Custom exercises only." (.custom-only-note). */
 .last-done-note {
     margin: -4px 0 12px;
     padding: 6px 10px;

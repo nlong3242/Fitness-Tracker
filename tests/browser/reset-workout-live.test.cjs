@@ -25,9 +25,10 @@ run({ prefix: "resetlive", workoutName: "Reset Live", exercises: 1 }, "#/workout
     const elsewhere = await done(otherDay.id, [[bench, 50, 5]]);
     const day = new Date(elsewhere.date + "T00:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 
+    // The chip after "Chest · …" (read out as "Last time: from …").
     const note = () => page.$eval(".exercise-card.active", c => {
-        const n = c.querySelector(".last-done-note");
-        return n ? n.textContent : null;
+        const n = c.querySelector(".last-done-chip");
+        return n ? n.getAttribute("aria-label") : null;
     });
     const hints = () => page.$$eval(".exercise-card.active .set-input-row", rows => rows.map(r =>
         `${r.querySelector(".weight-input").placeholder}x${r.querySelector(".reps-input").placeholder}`));
@@ -77,7 +78,7 @@ run({ prefix: "resetlive", workoutName: "Reset Live", exercises: 1 }, "#/workout
     await page.click(".modal-confirm");
     check("Reset sends the delete", (await reset).ok());
     await page.waitForFunction(() => !document.querySelector(".modal-confirm"));
-    await page.waitForFunction(() => document.querySelector(".exercise-card.active .last-done-note"), { timeout: 15000 });
+    await page.waitForFunction(() => document.querySelector(".exercise-card.active .last-done-chip"), { timeout: 15000 });
     check("after: and shows Other Day's numbers", await firstHint("50x5"), (await hints()).join(", "));
     await t.settle();
     check("after: the bench says its hints are from Other Day", (await note()) === `Last time: from Other Day, ${day}`, await note());

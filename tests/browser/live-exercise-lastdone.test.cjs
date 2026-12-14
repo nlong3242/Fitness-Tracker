@@ -1,7 +1,8 @@
 /* "Last time" hints for an exercise never done in the workout being done
    (added or swapped in, or new to it): they come from the last time it was
-   done in any workout, and the card says where ("Last time: from Push Day,
-   3 Nov"). Once it has history in this workout, that wins and the note goes. */
+   done in any workout, and the card says where: a chip "Push Day · 3 Nov"
+   after the category, on the same line, read out as "Last time: from Push
+   Day, 3 Nov". Once it has history in this workout, that wins and the chip goes. */
 const { run } = require("./harness.cjs");
 
 run({ prefix: "lastdone", workoutName: "Upper A", exercises: 1 }, "#/workouts", async t => {
@@ -21,9 +22,10 @@ run({ prefix: "lastdone", workoutName: "Upper A", exercises: 1 }, "#/workouts", 
     ]);
     const day = new Date(s.date + "T00:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 
+    // The chip after "Chest · …" (read out as "Last time: from …").
     const note = () => page.$eval(".exercise-card.active", c => {
-        const n = c.querySelector(".last-done-note");
-        return n ? n.textContent : null;
+        const n = c.querySelector(".last-done-chip");
+        return n ? n.getAttribute("aria-label") : null;
     });
     const hints = () => page.$$eval(".exercise-card.active .set-input-row", rows => rows.map(r =>
         `${r.querySelector(".weight-input").placeholder}x${r.querySelector(".reps-input").placeholder}`));
@@ -31,6 +33,18 @@ run({ prefix: "lastdone", workoutName: "Upper A", exercises: 1 }, "#/workouts", 
     // 1. The bench was never done in Upper A: hints from Push Day, and it says so
     await t.startWorkout();
     check("never done here: says where the hints are from", (await note()) === `Last time: from Push Day, ${day}`, await note());
+    {
+        const chip = await page.$eval(".exercise-card.active .last-done-chip", c => {
+            const line = c.closest(".exercise-card-subline");
+            const sub = line && line.querySelector(".exercise-card-sub");
+            const r = c.getBoundingClientRect(), name = c.closest(".exercise-card-name").getBoundingClientRect();
+            return { text: c.textContent.trim(), sameLine: !!sub && Math.abs(sub.getBoundingClientRect().top - r.top) < 6,
+                fits: r.right <= name.right + 1, height: Math.round(r.height), noBox: !document.querySelector(".exercise-card.active .last-done-note") };
+        });
+        check("…as a small chip, \"Push Day · day\", after the category on the same line, no box",
+            chip.text === `Push Day · ${day}` && chip.sameLine && chip.fits && chip.height <= 22 && chip.noBox, JSON.stringify(chip));
+        await t.shot("last-done-chip");
+    }
     check("and shows them", JSON.stringify(await hints()) === JSON.stringify(["50x5"]), (await hints()).join(", "));
 
     // 2. An exercise added today gets the same

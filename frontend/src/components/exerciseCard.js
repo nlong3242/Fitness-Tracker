@@ -12,6 +12,9 @@ import { hasSetVideo } from "../utils/setVideo.js";
 /* An exercise's card on the set-logging page, shared by the live workout
    (views/activeWorkout.js) and editing a finished one (views/editSession.js). */
 
+// The last-done chip's clock (a circle with an arrow turning back).
+const CLOCK_ICON = '<svg class="last-done-clock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v4h4"/><path d="M12 7.5V12l3 2"/></svg>';
+
 /* Last time's sets become the rows' hints and arrows: this workout's, or,
    when it was never done here, the last time in any workout (elsewhere,
    from GET /exercises/{id}/last-done). */
@@ -133,7 +136,7 @@ function wireTimedSets(card, button, workout, exercise, i, columns) {
 
 /* Builds the card into cards (it must be on the page before its rows are
    numbered): the title (tap for details), an optional ⋮ (menu() returns its
-   items), the "Last time: from …" note when the hints are from elsewhere,
+   items), the "Full Body · 8 Dec" chip when the hints are from elsewhere,
    one row per set last time or per saved set (saved sets fill the first
    rows), Add Set and the notes panel. Call setHints first. */
 export function appendExerciseCard(cards, workout, exercise, i, { saved, elsewhere, menu }) {
@@ -173,11 +176,23 @@ export function appendExerciseCard(cards, workout, exercise, i, { saved, elsewhe
         more.classList.add("plain");
         card.querySelector(".exercise-card-head").appendChild(more);
     }
+    // Hints from another workout: a small pink chip after "Chest ·
+    // Barbell", on the same line (it wraps under a long one), with a
+    // clock: "Full Body · 8 Dec". Read out in full.
     if (elsewhere) {
-        const note = document.createElement("p");
-        note.className = "last-done-note";
-        note.textContent = `Last time: from ${elsewhere.workoutName || "another workout"}, ${formatShortDate(elsewhere.date)}`;
-        card.querySelector(".exercise-card-head").after(note);
+        const where = elsewhere.workoutName || "another workout";
+        const date = formatShortDate(elsewhere.date);
+        const chip = document.createElement("span");
+        chip.className = "last-done-chip";
+        chip.setAttribute("role", "note");
+        chip.setAttribute("aria-label", `Last time: from ${where}, ${date}`);
+        chip.innerHTML = `${CLOCK_ICON}<span>${escapeHtml(where)} · ${escapeHtml(date)}</span>`;
+        const line = document.createElement("span");
+        line.className = "exercise-card-subline";
+        const sub = card.querySelector(".exercise-card-sub");
+        if (sub) line.appendChild(sub);
+        line.appendChild(chip);
+        card.querySelector(".exercise-card-name").appendChild(line);
     }
 
     const addSetBtn = document.createElement("button");

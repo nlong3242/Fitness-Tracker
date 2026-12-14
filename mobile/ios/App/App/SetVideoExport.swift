@@ -14,10 +14,12 @@ import CoreMedia
    and drops frames to the kept rate, an AVAssetWriter encodes it.
 
    The source is any AVAsset: a file in the app or (later) a video still
-   in Photos, so only the stretch kept is ever read.
+   in Photos, so only the stretch kept is ever read. turns: quarter
+   turns clockwise chosen on the trim screen, on top of the way the video
+   already shows.
 
        let export = SetVideoExport.run(asset: AVURLAsset(url: file),
-           start: 33, end: 83, to: out, progress: { f in … }) { result in … }
+           start: 33, end: 83, turns: 1, to: out, progress: { f in … }) { result in … }
        export.cancel()   // stops it; the half-written file is deleted
 
    progress (0…1) and done come on a background queue. */
@@ -29,6 +31,7 @@ final class SetVideoExport {
     private let asset: AVAsset
     private let start: Double
     private let end: Double
+    private let turns: Int
     private let output: URL
     private let progress: ((Double) -> Void)?
     private let done: (Result<URL, Error>) -> Void
@@ -40,21 +43,22 @@ final class SetVideoExport {
     private var reader: AVAssetReader?
     private var writer: AVAssetWriter?
 
-    private init(asset: AVAsset, start: Double, end: Double, output: URL,
+    private init(asset: AVAsset, start: Double, end: Double, turns: Int, output: URL,
                  progress: ((Double) -> Void)?, done: @escaping (Result<URL, Error>) -> Void) {
         self.asset = asset
         self.start = start
         self.end = end
+        self.turns = turns
         self.output = output
         self.progress = progress
         self.done = done
     }
 
     @discardableResult
-    static func run(asset: AVAsset, start: Double, end: Double, to output: URL,
+    static func run(asset: AVAsset, start: Double, end: Double, turns: Int = 0, to output: URL,
                     progress: ((Double) -> Void)? = nil,
                     done: @escaping (Result<URL, Error>) -> Void) -> SetVideoExport {
-        let export = SetVideoExport(asset: asset, start: start, end: end, output: output, progress: progress, done: done)
+        let export = SetVideoExport(asset: asset, start: start, end: end, turns: turns, output: output, progress: progress, done: done)
         export.queue.async {
             do { try export.begin() } catch { export.finish(.failure(error)) }
         }
@@ -82,9 +86,17 @@ final class SetVideoExport {
         }
         let turn = videoTrack.preferredTransform
         let natural = videoTrack.naturalSize
+        let shownTurns = SetVideoExportPlan.quarterTurns(a: Double(turn.a), b: Double(turn.b))
         let size = SetVideoExportPlan.outputSize(
             naturalWidth: Double(natural.width), naturalHeight: Double(natural.height),
-            quarterTurns: SetVideoExportPlan.quarterTurns(a: Double(turn.a), b: Double(turn.b)))
+            quarterTurns: shownTurns + turns)
+        // The trim screen's turn, on the picture as it shows (before scaling).
+        let sideways = shownTurns % 2 == 1
+        let extra = SetVideoExportPlan.turn(quarterTurns: turns,
+                                            width: Double(sideways ? natural.height : natural.width),
+                                            height: Double(sideways ? natural.width : natural.height))
+        let chosen = CGAffineTransform(a: CGFloat(extra.a), b: CGFloat(extra.b), c: CGFloat(extra.c),
+                                       d: CGFloat(extra.d), tx: CGFloat(extra.tx), ty: CGFloat(extra.ty))
         let fps = SetVideoExportPlan.frameRate(source: Double(videoTrack.nominalFrameRate))
         let bitrate = SetVideoExportPlan.videoBitrate(width: size.width, height: size.height, fps: fps)
         let timeRange = CMTimeRange(start: CMTime(seconds: range.start, preferredTimescale: 600),
@@ -104,7 +116,7 @@ final class SetVideoExport {
         self.reader = reader
         self.writer = writer
 
-        // Picture: turned upright, scaled down, at most 30 fps, SDR colours.
+        // Picture: turned upright (and as chosen), scaled down, at most 30 fps, SDR colours.
         let composition = AVMutableVideoComposition()
         composition.renderSize = CGSize(width: size.width, height: size.height)
         composition.frameDuration = CMTime(value: 1000, timescale: CMTimeScale((fps * 1000).rounded()))
@@ -115,7 +127,7 @@ final class SetVideoExport {
         instruction.timeRange = CMTimeRange(start: .zero, duration: asset.duration)
         let layer = AVMutableVideoCompositionLayerInstruction(assetTrack: videoTrack)
         let scale = CGFloat(size.scale)
-        layer.setTransform(turn.concatenating(CGAffineTransform(scaleX: scale, y: scale)), at: .zero)
+        layer.setTransform(turn.concatenating(chosen).concatenating(CGAffineTransform(scaleX: scale, y: scale)), at: .zero)
         instruction.layerInstructions = [layer]
         composition.instructions = [instruction]
 

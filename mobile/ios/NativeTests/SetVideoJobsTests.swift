@@ -129,6 +129,21 @@ final class SetVideoJobsTests: XCTestCase {
         XCTAssertTrue(filesInFolder().isEmpty)
     }
 
+    func testTheTrimScreensTurnIsKept() throws {
+        let turned = try jobs.add(key: "a7-1", assetId: "X", start: 0, end: 10, turns: 3)
+        let plain = try jobs.add(key: "a7-2", assetId: "Y", start: 0, end: 10)
+        let reopened = SetVideoJobs(folder: jobs.folder)
+        XCTAssertEqual(reopened.job(turned.id)?.turns, 3)
+        XCTAssertNil(reopened.job(plain.id)?.turns, "no turn: none written")
+    }
+
+    func testAListFromBeforeTurnsStillReads() throws {
+        let old = #"[{"id":"j1","key":"a7-1","assetId":"X","start":0,"end":10,"tries":1}]"#
+        try Data(old.utf8).write(to: jobs.folder.appendingPathComponent("jobs.json"))
+        XCTAssertEqual(jobs.all().count, 1)
+        XCTAssertNil(jobs.all().first?.turns)
+    }
+
     func testAnUnreadableListIsEmpty() throws {
         try Data("not json".utf8).write(to: jobs.folder.appendingPathComponent("jobs.json"))
         XCTAssertTrue(jobs.all().isEmpty)

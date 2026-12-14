@@ -4,7 +4,9 @@ import AVFoundation
 /* The trim screen every set video goes through before it's kept
    (SetVideo.swift's record and pick): the video on top, a film strip
    with two handles below, the length against "2:00 max", Start here /
-   End here while it plays (1× or 2×), Save and Cancel.
+   End here while it plays (1× or 2×), a rotate button over the video
+   (a quarter turn clockwise a tap, for a video that shows sideways),
+   Save and Cancel.
 
    It opens with the handles on the last minute, then moves them around
    the set as soon as SetFinderSampler has looked through the video
@@ -14,13 +16,13 @@ import AVFoundation
    Dragging a handle shows its frame in the big picture; a slow drag takes
    finer steps (TrimSelection.dragSeconds). Save is disabled over 2:00.
 
-   Save hands the range to the caller (finish(.save)), which closes the
+   Save hands the range and turn to the caller (finish(.save)), which closes the
    screen at once (close): the video is processed in the background
    (SetVideoProcessing.swift). Muted throughout, so the music keeps
    playing. */
 final class SetVideoTrimController: UIViewController {
     enum Outcome {
-        case save(SetVideoExportPlan.Range)
+        case save(SetVideoExportPlan.Range, turns: Int)
         case cancelled
     }
 
@@ -29,6 +31,8 @@ final class SetVideoTrimController: UIViewController {
     private var finished = false
     private var selection: TrimSelection
     private var movedByHand = false
+    private var turns = 0                 // quarter turns clockwise, 0…3
+    private var turnsShown = 0            // the same, counted on (the picture spins one way)
 
     private let player: AVPlayer
     private var timeObserver: Any?
@@ -44,6 +48,7 @@ final class SetVideoTrimController: UIViewController {
     /// What body tracking found, to send from the phone (the same long press).
     private var poseResult: PoseFinder.Result?
     private var thumbnails: AVAssetImageGenerator?
+    private var thumbnailImages: [CGImage?] = []
 
     // Views.
     private let videoView = TrimPlayerView()
@@ -56,6 +61,7 @@ final class SetVideoTrimController: UIViewController {
     private let endHereButton = UIButton(type: .system)
     private let playButton = UIButton(type: .system)
     private let speedButton = UIButton(type: .system)
+    private let rotateButton = UIButton(type: .system)
 
     // Dragging.
     private enum Grab { case start, end, playhead }
@@ -135,6 +141,13 @@ final class SetVideoTrimController: UIViewController {
         playButton.tintColor = .white
         playButton.addTarget(self, action: #selector(playTapped), for: .touchUpInside)
         style(speedButton, title: "1×", bold: true, action: #selector(speedTapped))
+        rotateButton.setImage(UIImage(systemName: "rotate.right",
+                                      withConfiguration: UIImage.SymbolConfiguration(pointSize: 18, weight: .regular)), for: .normal)
+        rotateButton.tintColor = .white
+        rotateButton.backgroundColor = UIColor(white: 0.2, alpha: 0.7)
+        rotateButton.layer.cornerRadius = 20
+        rotateButton.accessibilityLabel = "Rotate"
+        rotateButton.addTarget(self, action: #selector(rotateTapped), for: .touchUpInside)
         speedButton.accessibilityLabel = "Speed"
         for b in [startHereButton, endHereButton, speedButton] {
             b.backgroundColor = UIColor(white: 0.2, alpha: 1)
@@ -154,7 +167,7 @@ final class SetVideoTrimController: UIViewController {
         controls.distribution = .equalSpacing
         controls.alignment = .center
 
-        for v in [videoView, cancelButton, saveButton, lengthLabel, statusLabel, strip, controls] as [UIView] {
+        for v in [videoView, cancelButton, saveButton, lengthLabel, statusLabel, strip, controls, rotateButton] as [UIView] {
             v.translatesAutoresizingMaskIntoConstraints = false
             view.addSubview(v)
         }
@@ -171,6 +184,11 @@ final class SetVideoTrimController: UIViewController {
             videoView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             videoView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             videoView.bottomAnchor.constraint(equalTo: statusLabel.topAnchor, constant: -8),
+
+            rotateButton.trailingAnchor.constraint(equalTo: safe.trailingAnchor, constant: -12),
+            rotateButton.bottomAnchor.constraint(equalTo: videoView.bottomAnchor, constant: -12),
+            rotateButton.widthAnchor.constraint(equalToConstant: 40),
+            rotateButton.heightAnchor.constraint(equalToConstant: 40),
 
             statusLabel.leadingAnchor.constraint(equalTo: safe.leadingAnchor, constant: 16),
             statusLabel.trailingAnchor.constraint(equalTo: safe.trailingAnchor, constant: -16),
@@ -300,6 +318,16 @@ final class SetVideoTrimController: UIViewController {
         if playing { player.rate = speed }
     }
 
+    // A quarter turn clockwise: the picture and the film strip turn; the
+    // kept file is turned when it's made (SetVideoExport).
+    @objc private func rotateTapped() {
+        turns = SetVideoExportPlan.turned(turns)
+        turnsShown += 1
+        videoView.turn(to: turnsShown, animated: true)
+        showThumbnails()
+        rotateButton.accessibilityValue = turns == 0 ? nil : "\(turns * 90) degrees"
+    }
+
     @objc private func startHereTapped() {
         movedByHand = true
         selection.moveStart(to: player.currentTime().seconds)
@@ -391,17 +419,24 @@ final class SetVideoTrimController: UIViewController {
         let times = (0..<count).map { i in
             NSValue(time: CMTime(seconds: duration * (Double(i) + 0.5) / Double(count), preferredTimescale: 600))
         }
-        var images = [UIImage?](repeating: nil, count: count)
+        thumbnailImages = [CGImage?](repeating: nil, count: count)
         generator.generateCGImagesAsynchronously(forTimes: times) { [weak self] requested, image, _, _, _ in
             let i = Int((requested.seconds / duration * Double(count) - 0.5).rounded())
-            let picture = image.map { UIImage(cgImage: $0) }
             DispatchQueue.main.async {
                 guard let self = self, i >= 0, i < count else { return }
-                images[i] = picture
-                self.strip.thumbnails = images
+                self.thumbnailImages[i] = image
+                self.showThumbnails()
             }
         }
         thumbnails = generator
+    }
+
+    // The strip's pictures, turned as the video is.
+    private func showThumbnails() {
+        let orientation: UIImage.Orientation = [.up, .right, .down, .left][turns]
+        strip.thumbnails = thumbnailImages.map { image in
+            image.map { UIImage(cgImage: $0, scale: 1, orientation: orientation) }
+        }
     }
 
     // MARK: - Save and cancel
@@ -419,7 +454,7 @@ final class SetVideoTrimController: UIViewController {
         stopWork()
         saveButton.isEnabled = false
         cancelButton.isEnabled = false
-        finish(.save(selection.range))
+        finish(.save(selection.range, turns: turns))
     }
 
     /// The caller has taken the range: the screen goes.
@@ -446,9 +481,46 @@ final class SetVideoTrimController: UIViewController {
 
 // MARK: - Views
 
+/* The video, turned by the rotate button: the player's layer is turned
+   inside the view, its sides swapped for an odd turn, so the picture
+   still fits. Turns are counted on (5 shows as 1), so each tap spins it
+   the same way. */
 final class TrimPlayerView: UIView {
-    override class var layerClass: AnyClass { return AVPlayerLayer.self }
-    var playerLayer: AVPlayerLayer { return layer as! AVPlayerLayer }
+    let playerLayer = AVPlayerLayer()
+    private var turnsShown = 0
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        layer.addSublayer(playerLayer)
+    }
+
+    required init?(coder: NSCoder) { fatalError("not used") }
+
+    func turn(to turns: Int, animated: Bool) {
+        turnsShown = turns
+        CATransaction.begin()
+        CATransaction.setDisableActions(!animated)
+        CATransaction.setAnimationDuration(0.25)
+        placePlayer()
+        CATransaction.commit()
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        placePlayer()
+        CATransaction.commit()
+    }
+
+    private func placePlayer() {
+        let sideways = turnsShown % 2 == 1
+        playerLayer.bounds = CGRect(x: 0, y: 0,
+                                    width: sideways ? bounds.height : bounds.width,
+                                    height: sideways ? bounds.width : bounds.height)
+        playerLayer.position = CGPoint(x: bounds.midX, y: bounds.midY)
+        playerLayer.setAffineTransform(CGAffineTransform(rotationAngle: CGFloat(turnsShown) * .pi / 2))
+    }
 }
 
 /* The film strip: thumbnails across the whole video, dimmed outside the

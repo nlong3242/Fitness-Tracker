@@ -141,4 +141,54 @@ final class SetVideoExportLogicTests: XCTestCase {
         XCTAssertNil(Plan.range(start: 50, end: 10, duration: 100))
         XCTAssertNil(Plan.range(start: 0, end: 10, duration: 0))
     }
+
+    // MARK: - The trim screen's turn
+
+    func testEachTapTurnsOnAndBackToNone() {
+        XCTAssertEqual([0, 1, 2, 3].map(Plan.turned), [1, 2, 3, 0])
+    }
+
+    // Where a point of the picture lands.
+    private func place(_ t: Plan.Turn, _ x: Double, _ y: Double) -> [Double] {
+        return [t.a * x + t.c * y + t.tx, t.b * x + t.d * y + t.ty]
+    }
+
+    func testNoTurnLeavesThePictureAlone() {
+        let t = Plan.turn(quarterTurns: 0, width: 1920, height: 1080)
+        XCTAssertEqual(place(t, 0, 0), [0, 0])
+        XCTAssertEqual(place(t, 1920, 1080), [1920, 1080])
+        XCTAssertEqual(Plan.turn(quarterTurns: 4, width: 1920, height: 1080), t)
+    }
+
+    func testAQuarterTurnClockwise() {
+        // A sideways (landscape) picture turned to portrait, 1080 × 1920:
+        // its top left goes to the top right, its top right to the bottom right.
+        let t = Plan.turn(quarterTurns: 1, width: 1920, height: 1080)
+        XCTAssertEqual(place(t, 0, 0), [1080, 0])
+        XCTAssertEqual(place(t, 1920, 0), [1080, 1920])
+        XCTAssertEqual(place(t, 0, 1080), [0, 0])
+        XCTAssertEqual(place(t, 1920, 1080), [0, 1920])
+    }
+
+    func testUpsideDown() {
+        let t = Plan.turn(quarterTurns: 2, width: 1920, height: 1080)
+        XCTAssertEqual(place(t, 0, 0), [1920, 1080])
+        XCTAssertEqual(place(t, 1920, 1080), [0, 0])
+    }
+
+    func testAQuarterTurnTheOtherWay() {
+        // Top left to the bottom left, top right to the top left.
+        let t = Plan.turn(quarterTurns: 3, width: 1920, height: 1080)
+        XCTAssertEqual(place(t, 0, 0), [0, 1920])
+        XCTAssertEqual(place(t, 1920, 0), [0, 0])
+        XCTAssertEqual(place(t, 1920, 1080), [1080, 0])
+        XCTAssertEqual(Plan.turn(quarterTurns: -1, width: 1920, height: 1080), t)
+    }
+
+    func testAPortraitRecordingTurnedOnceMoreIsLandscape() {
+        // Stored 1920 × 1080 with a quarter turn (portrait), plus one: 1920 wide.
+        let size = Plan.outputSize(naturalWidth: 1920, naturalHeight: 1080, quarterTurns: 1 + 1)
+        XCTAssertEqual(size, Plan.Size(width: 1920, height: 1080, scale: 1))
+        XCTAssertEqual(Plan.outputSize(naturalWidth: 1920, naturalHeight: 1080, quarterTurns: 0 + 3).width, 1080)
+    }
 }

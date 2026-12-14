@@ -104,7 +104,7 @@ final class SetVideoProcessor {
                 return
             }
             let out = FileManager.default.temporaryDirectory.appendingPathComponent("kept-\(UUID().uuidString).mov")
-            self.export = SetVideoExport.run(asset: asset, start: job.start, end: job.end, to: out) { result in
+            self.export = SetVideoExport.run(asset: asset, start: job.start, end: job.end, turns: job.turns ?? 0, to: out) { result in
                 DispatchQueue.main.async {
                     if case .success(let file) = result { self.finished(job, file: file) } else { self.finished(job, file: nil) }
                 }

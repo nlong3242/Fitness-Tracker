@@ -4,7 +4,9 @@ import Foundation
    disk so a video saved just before the app closes is still made next
    time: a list (jobs.json) and the source files, in one folder.
 
-   A job is a key, what to read and the stretch to keep:
+   A job is a key, what to read, the stretch to keep and any turn chosen
+   on the trim screen (turns: quarter turns clockwise; absent in a list
+   from before there was one, which reads as none):
    - a file of our own (a recording, or a video copied out of Photos),
      moved into the folder and deleted with the job;
    - or a video in Photos, by its asset id (read in place, never copied).
@@ -23,6 +25,7 @@ struct SetVideoJob: Codable, Equatable {
     var start: Double
     var end: Double
     var tries: Int
+    var turns: Int? = nil
 }
 
 struct SetVideoJobs {
@@ -85,7 +88,7 @@ struct SetVideoJobs {
        job already waiting for the same key is replaced (its file deleted):
        the newer video is the one wanted. */
     @discardableResult
-    func add(key: String, file: URL? = nil, assetId: String? = nil, start: Double, end: Double) throws -> SetVideoJob {
+    func add(key: String, file: URL? = nil, assetId: String? = nil, start: Double, end: Double, turns: Int = 0) throws -> SetVideoJob {
         let id = UUID().uuidString
         var name: String?
         if let file = file {
@@ -93,7 +96,8 @@ struct SetVideoJobs {
             name = "\(id).\(ext)"
             try FileManager.default.moveItem(at: file, to: folder.appendingPathComponent(name!))
         }
-        let job = SetVideoJob(id: id, key: key, file: name, assetId: file == nil ? assetId : nil, start: start, end: end, tries: 0)
+        let job = SetVideoJob(id: id, key: key, file: name, assetId: file == nil ? assetId : nil, start: start, end: end, tries: 0,
+                              turns: turns == 0 ? nil : turns)
         var jobs = all()
         for old in jobs where old.key == key { deleteFile(of: old) }
         jobs.removeAll { $0.key == key }

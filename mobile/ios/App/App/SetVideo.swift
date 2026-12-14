@@ -380,16 +380,16 @@ public class SetVideoPlugin: CAPPlugin, CAPBridgedPlugin,
             case .cancelled:
                 screen = nil
                 done(["saved": false, "reason": "cancelled"])
-            case .save(let range):
+            case .save(let range, let turns):
                 // Kept as a job (its file moved in, or Photos' id), processed
                 // in the background; the screen closes at once.
                 var queued = false
                 if let jobs = try? SetVideoJobs.app() {
                     switch source {
                     case .file(let url):
-                        queued = (try? jobs.add(key: key, file: url, start: range.start, end: range.end)) != nil
+                        queued = (try? jobs.add(key: key, file: url, start: range.start, end: range.end, turns: turns)) != nil
                     case .photos(let id, _):
-                        queued = (try? jobs.add(key: key, assetId: id, start: range.start, end: range.end)) != nil
+                        queued = (try? jobs.add(key: key, assetId: id, start: range.start, end: range.end, turns: turns)) != nil
                     }
                 }
                 screen = nil

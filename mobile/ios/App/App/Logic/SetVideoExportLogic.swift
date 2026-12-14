@@ -60,6 +60,31 @@ public enum SetVideoExportPlan {
         return ((turns % 4) + 4) % 4
     }
 
+    /* A turn chosen on the trim screen (the rotate button), on top of the
+       way the video already shows: quarter turns clockwise, 0…3. turned
+       moves on by one (after 3, back to 0). */
+    public static func turned(_ quarterTurns: Int) -> Int {
+        return (((quarterTurns + 1) % 4) + 4) % 4
+    }
+
+    /* The picture turned by that many quarter turns clockwise, as the
+       matrix a video composition wants (x' = a x + c y + tx,
+       y' = b x + d y + ty, y down): the upright picture (width × height,
+       before any scaling) lands back on 0,0, its sides swapped when the
+       turns are odd. */
+    public struct Turn: Equatable {
+        public let a, b, c, d, tx, ty: Double
+    }
+
+    public static func turn(quarterTurns: Int, width: Double, height: Double) -> Turn {
+        switch ((quarterTurns % 4) + 4) % 4 {
+        case 1: return Turn(a: 0, b: 1, c: -1, d: 0, tx: height, ty: 0)
+        case 2: return Turn(a: -1, b: 0, c: 0, d: -1, tx: width, ty: height)
+        case 3: return Turn(a: 0, b: -1, c: 1, d: 0, tx: 0, ty: width)
+        default: return Turn(a: 1, b: 0, c: 0, d: 1, tx: 0, ty: 0)
+        }
+    }
+
     /// The kept frame rate: the original's, at most 30 (30 if unknown).
     public static func frameRate(source: Double) -> Double {
         guard source.isFinite, source > 0 else { return maxFps }

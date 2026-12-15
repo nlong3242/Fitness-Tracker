@@ -133,6 +133,15 @@ let endTimer = null;
 // that, "nothing in progress" may only mean not known yet.
 let ready = false;
 
+/* Logging out: lift now, not batched (the page reloads straight after),
+   and its "Apps unblocked" reminder goes (Refactor Plan 2, S2-02). */
+export function unblockNow() {
+    if (!isNative()) return;
+    applied = "off";
+    forget("focus-end");
+    call("unblock").catch(function() { applied = undefined; });
+}
+
 /* Block or lift, to match the rule above. Batched to the end of the
    current task, so a change in steps (the started workout giving way to
    its session) is one call, never a lift and a block. */

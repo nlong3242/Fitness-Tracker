@@ -8,6 +8,9 @@ import { policyContent } from "./login.js";
 import { backLinkHtml } from "../components/backLink.js";
 import { showNotice } from "./settingsNotice.js";
 import { deleteAllMySetVideos } from "../utils/setVideo.js";
+import { endLiveCard } from "../utils/liveActivity.js";
+import { forget } from "../utils/reminders.js";
+import { unblockNow } from "../utils/focus.js";
 
 /* Leaving the account: Log out, Log out everywhere and Delete account;
    and the Change password and Privacy policy pages. */
@@ -41,6 +44,12 @@ export async function logOutEverywhere() {
 }
 
 function endLoginOnThisDevice() {
+    // On the phone, a workout in progress leaves nothing behind: the Lock
+    // Screen card goes, its reminders are cancelled and apps are unblocked
+    // (Refactor Plan 2, S2-02). Each is sent before the reload.
+    endLiveCard();
+    forget("rest", "idle");
+    unblockNow();
     // The next account mustn't inherit anything: drafts, the started
     // workout, the last route, the rest timer, Home's day, ... A fresh
     // start with no token then opens the login page.

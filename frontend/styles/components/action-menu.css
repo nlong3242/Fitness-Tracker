@@ -25,7 +25,7 @@
         background: none;
     }
     .more-btn:hover .more-box {
-        background-color: #E9D9C4;
+        background-color: var(--surface-press);
     }
 }
 
@@ -139,7 +139,7 @@
 .action-menu {
     border: none;
     border-radius: 18px;
-    box-shadow: 0 0 0 1.5px var(--border), 0 10px 28px rgba(59, 39, 35, 0.2);
+    box-shadow: var(--menu-shadow);
 }
 
 .action-menu-item {

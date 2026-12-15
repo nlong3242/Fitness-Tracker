@@ -33,7 +33,7 @@
 }
 
 .exercise-card .set-input-row.saved .set-input {
-    background: #F5FAF0;
+    background: var(--saved-bg);
     color: var(--action-text);
     box-shadow: var(--glow-green);
 }

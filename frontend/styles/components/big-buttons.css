@@ -36,7 +36,7 @@
 }
 
 .big-btn.floating {
-    box-shadow: 0 6px 18px rgba(184, 102, 90, 0.28), 0 2px 4px rgba(59, 39, 35, 0.08) !important;
+    box-shadow: var(--float-shadow) !important;
 }
 
 .big-btn.full {

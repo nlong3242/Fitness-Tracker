@@ -1,29 +1,42 @@
-/* Filter pills (the Filters sheet, components/filterSheet.js, and the
-   History tab's ranges): outlined, filled when selected. */
-
+/* Pills (.filter-pill: the Filters sheet, components/filterSheet.js, the
+   History tab's ranges, Steps' quick goals; .modal-pill: the exercise
+   form's choices, components/modals.css): soft capsules, the picked one
+   light pink with a pink ring and glow. With :active, so a press doesn't
+   bring back the button's bevel (base/buttons.css). */
 .filter-pill {
-    background-color: var(--surface);
-    color: var(--text-on-bg);
-    border: 2px solid var(--frame);
     padding: 5px 13px;
-    border-radius: 3px;
-    box-shadow: 0 2px 0 var(--shadow-hard);
     cursor: pointer;
     font-size: 0.95em;
     font-weight: 600;
     transition: background-color 0.15s, border-color 0.15s, color 0.15s;
 }
 
+.filter-pill,
+.filter-pill:active,
+.modal-pill,
+.modal-pill:active {
+    border: none;
+    border-radius: 999px;
+    background-color: var(--surface);
+    color: var(--text-primary);
+    box-shadow: var(--ring-soft);
+    transform: none;
+}
+
 @media (hover: hover) {
-    .filter-pill:hover {
+    .filter-pill:hover,
+    .modal-pill:hover {
         background-color: var(--accent-pink-light);
     }
 }
 
-.filter-pill.selected {
-    background-color: var(--accent-pink);
-    color: var(--text-primary);
-    box-shadow: inset -2px -2px 0 var(--accent-pink-shade), inset 2px 2px 0 var(--accent-pink-light);
+.filter-pill.selected,
+.filter-pill.selected:active,
+.modal-pill.selected,
+.modal-pill.selected:active {
+    background-color: var(--accent-pink-light);
+    color: var(--accent-pink-deep);
+    box-shadow: var(--lit-pink);
 }
 
 /* The eye at the right end of the Create row (categoryPills.js

@@ -83,7 +83,7 @@
 
 @media (hover: hover) {
     .notes-cancel:hover {
-        background-color: #E9D9C4;
+        background-color: var(--surface-press);
     }
 }
 

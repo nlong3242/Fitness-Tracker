@@ -289,15 +289,20 @@ body.swipe-left #app-scroll.swipe-back {
 }
 
 /* + Add …: something to add to the list above it (Create Workout's
-   exercises, + Create Exercise, + Add cues). Rounded with a soft pink
-   ring, like the calendar's + Plan a workout. */
+   exercises, + Create Exercise, + Add cues), and the calendar's + Plan a
+   workout (.day-detail-add-cta, without the margin). Rounded with a soft
+   pink ring. */
 .dashed-add-btn {
+    margin: 8px 0 18px;
+}
+
+.dashed-add-btn,
+.day-detail-add-cta {
     display: block;
     width: 100%;
-    margin: 8px 0 18px;
     padding: 14px;
     font-size: 0.95em;
-    background: rgba(255, 250, 242, 0.55);
+    background: var(--add-bg);
     color: var(--accent-pink-deep);
     border: none;
     border-radius: 16px;
@@ -305,7 +310,8 @@ body.swipe-left #app-scroll.swipe-back {
 }
 
 @media (hover: hover) {
-    .dashed-add-btn:hover {
+    .dashed-add-btn:hover,
+    .day-detail-add-cta:hover {
         background: var(--accent-pink-deep);
         color: white;
     }

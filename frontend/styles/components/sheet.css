@@ -1,0 +1,138 @@
+/* The bottom sheet (components/sheet.js openSheet): up from the bottom
+   over a dimmed page, above the tab bar, in the soft look (no hard
+   outline, round top corners). Its users: the Filters sheet
+   (library-list.css), the schedule sheets (schedule-sheet.css), the set
+   timer (set-timer.css), Steps' goal (steps.css) and Create Workout's
+   picked ones (workouts.css, which keeps the old outlined look). */
+.sheet-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 900;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    background-color: rgba(59, 39, 35, 0);
+    transition: background-color 0.2s;
+}
+
+.sheet-backdrop.open {
+    background-color: rgba(59, 39, 35, 0.45);
+}
+
+.sheet {
+    width: 100%;
+    max-width: 540px;
+    box-sizing: border-box;
+    padding: 6px 20px max(24px, env(safe-area-inset-bottom));
+    background-color: var(--surface);
+    border: none;
+    border-radius: 24px 24px 0 0;
+    box-shadow: var(--sheet-shadow);
+    transform: translateY(100%);
+    transition: transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.sheet-backdrop.open .sheet {
+    transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .sheet-backdrop,
+    .sheet {
+        transition: none;
+    }
+}
+
+.sheet-handle,
+.sheet-handle:hover,
+.sheet-handle:active {
+    display: block;
+    width: 60px;
+    height: 20px;
+    margin: 0 auto 4px;
+    padding: 0;
+    background: none;
+    border: none;
+    box-shadow: none;
+}
+
+.sheet-handle::before {
+    content: "";
+    display: block;
+    width: 40px;
+    height: 5px;
+    margin: 0 auto;
+    background-color: var(--frame-soft);
+    border-radius: 3px;
+}
+
+.sheet-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-bottom: 10px;
+    margin-bottom: 14px;
+    border-bottom: 2px dashed var(--frame-soft);
+}
+
+.sheet-title {
+    margin: 0;
+    font-size: 1.6em;
+    color: var(--text-primary);
+}
+
+.sheet-clear,
+.sheet-clear:hover,
+.sheet-clear:active {
+    padding: 6px 2px;
+    background: none;
+    border: none;
+    box-shadow: none;
+    color: var(--accent-pink-deep);
+    font-size: 1em;
+}
+
+.sheet-clear:disabled {
+    background: none;
+    box-shadow: none;
+    color: var(--text-muted);
+    opacity: 0.5;
+}
+
+.sheet .section-label {
+    margin-top: 4px;
+}
+
+/* Dragged with the finger (sheet.js), not the page scrolled. */
+.sheet {
+    touch-action: none;
+}
+
+/* The sheet is as tall as they need, up to most of the
+   screen; past that its body scrolls (then only the top drags it). */
+.sheet {
+    display: flex;
+    flex-direction: column;
+    max-height: calc(100% - max(40px, env(safe-area-inset-top)));
+}
+
+.sheet-head {
+    flex-shrink: 0;
+}
+
+.sheet-body {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: none;
+}
+
+.sheet.scrolls .sheet-body {
+    touch-action: pan-y;
+}
+
+/* The button at the foot (a .big-btn.full): Show, Done. */
+.sheet-show {
+    flex-shrink: 0;
+    margin-top: 16px;
+}

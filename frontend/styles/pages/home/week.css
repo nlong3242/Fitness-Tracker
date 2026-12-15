@@ -108,7 +108,7 @@
     height: 16px;
     border: none;
     border-radius: 50%;
-    background-color: #5E8A50;
+    background-color: var(--action-deep);
     color: #ffffff;
     box-shadow: 0 0 0 2px var(--bg);
 }
@@ -166,15 +166,15 @@
 
 .home-day.skipped .home-day-box {
     background-color: var(--surface-sunk);
-    box-shadow: 0 0 0 1.5px var(--border);
+    box-shadow: var(--ring-line);
 }
 
 /* Done: green, keeping its number. */
 .home-day.done .home-day-box {
-    border-color: #5E8A50;
+    border-color: var(--action-deep);
     background-color: var(--action);
     color: var(--text-primary);
-    box-shadow: 0 0 0 1.5px rgba(94, 138, 80, 0.55), 0 0 10px 1px rgba(94, 138, 80, 0.25);
+    box-shadow: var(--glow-done);
 }
 
 .home-day.selected .home-day-box {
@@ -183,7 +183,7 @@
 }
 
 .home-day.done.selected .home-day-box {
-    box-shadow: 0 0 0 2px #5E8A50, 0 0 10px 1px rgba(94, 138, 80, 0.35);
+    box-shadow: 0 0 0 2px var(--action-deep), 0 0 10px 1px rgba(94, 138, 80, 0.35);
 }
 
 .home-day:focus-visible .home-day-box {

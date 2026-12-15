@@ -65,7 +65,7 @@ button:disabled {
 
 @media (hover: hover) {
     .btn-secondary:hover {
-        background-color: #E9D9C4;
+        background-color: var(--surface-press);
     }
 }
 

@@ -1,6 +1,8 @@
 /* Past sessions — views/pastSessions.js. A card per month (Home's
    style: one frame, dashed lines between rows), a row per session: the
-   day in a small box, sets and volume, the time under them, a plain ⋮. */
+   day in a small box, sets and volume, the time under them, a plain ⋮.
+   Bodyweight's month cards (pages/bodyweight.css) share the date tile and
+   the lines between rows: .bw-day, .bw-dow, .bw-dnum, .bw-row. */
 
 .past-title {
     margin-bottom: 2px;
@@ -28,7 +30,8 @@
     transition: transform 0.1s;
 }
 
-.session-day {
+.session-day,
+.bw-day {
     flex-shrink: 0;
     width: 40px;
     height: 42px;
@@ -40,14 +43,16 @@
     line-height: 1;
 }
 
-.session-dow {
+.session-dow,
+.bw-dow {
     font-size: 0.62em;
     text-transform: uppercase;
     letter-spacing: 0.05em;
     color: var(--text-muted);
 }
 
-.session-dnum {
+.session-dnum,
+.bw-dnum {
     font-size: 1.25em;
     margin-top: 2px;
 }
@@ -112,15 +117,18 @@
     box-shadow: var(--panel-soft);
 }
 
-.session-row {
+.session-row,
+.bw-row {
     border-bottom: 1.5px solid var(--border);
 }
 
-.session-row:last-child {
+.session-row:last-child,
+.bw-row:last-child {
     border-bottom: none;
 }
 
-.session-day {
+.session-day,
+.bw-day {
     border: none;
     border-radius: 12px;
     background: var(--surface);

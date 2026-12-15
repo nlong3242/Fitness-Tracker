@@ -66,7 +66,7 @@
 
 @media (hover: hover) {
     .modal-cancel:hover {
-        background-color: #E9D9C4;
+        background-color: var(--surface-press);
     }
 }
 
@@ -225,30 +225,13 @@
     align-items: center;
 }
 
+/* Its look: components/category-pills.css, with .filter-pill's. */
 .modal-pill {
-    background-color: transparent;
-    color: var(--text-primary);
-    border: 2px solid var(--frame);
     padding: 5px 11px;
-    border-radius: 3px;
-    box-shadow: 0 2px 0 var(--shadow-hard);
     cursor: pointer;
     font-size: 0.95em;
     font-weight: 600;
     transition: background-color 0.15s, border-color 0.15s;
-}
-
-@media (hover: hover) {
-    .modal-pill:hover {
-        border-color: var(--accent-pink-hover);
-        background-color: rgba(247, 183, 195, 0.12);
-    }
-}
-
-.modal-pill.selected {
-    background-color: var(--accent-pink);
-    color: var(--text-primary);
-    box-shadow: inset -2px -2px 0 var(--accent-pink-shade), inset 2px 2px 0 var(--accent-pink-light);
 }
 
 .modal-delete {
@@ -286,7 +269,7 @@
     min-width: 0;
     border: none;
     border-radius: 24px;
-    box-shadow: 0 0 0 1.5px var(--border), 0 16px 40px rgba(59, 39, 35, 0.28);
+    box-shadow: var(--modal-shadow);
 }
 
 /* Over components/big-buttons.css. */
@@ -304,7 +287,7 @@
 .modal-form-box {
     border: none;
     border-radius: 24px;
-    box-shadow: 0 0 0 1.5px var(--border), 0 16px 40px rgba(59, 39, 35, 0.28);
+    box-shadow: var(--modal-shadow);
 }
 
 .modal-field input[type="text"],

@@ -110,7 +110,7 @@
     border: none;
     border-radius: 999px;
     overflow: hidden;
-    box-shadow: inset 0 0 0 1.5px var(--border);
+    box-shadow: var(--ring-line-inset);
 }
 
 .home-meter-fill {
@@ -255,7 +255,7 @@
 .home-steps-streak.none {
     background-color: var(--surface-sunk);
     border-color: var(--frame);
-    box-shadow: 0 0 0 1.5px var(--border);
+    box-shadow: var(--ring-line);
 }
 
 .home-steps-streak-flame {

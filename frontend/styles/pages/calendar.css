@@ -378,27 +378,11 @@
 }
 
 /* + Plan a workout */
-.day-detail-add-cta {
-    display: block;
-    width: 100%;
-    padding: 14px;
-    font-size: 0.95em;
-    background: transparent;
-    color: var(--accent-pink-deep);
-}
-
-@media (hover: hover) {
-    .day-detail-add-cta:hover {
-        background: var(--accent-pink-deep);
-        color: white;
-    }
-}
-
 /* ---------- Soft look ----------
    No dark outlines (tokens in base/variables.css): the month and the
    day's plans as soft panels with thin solid lines, today's number in a
-   pink circle, the picked day a soft ring, round dots, + Plan a workout a
-   rounded button with a pink ring. */
+   pink circle, the picked day a soft ring, round dots. + Plan a workout
+   is layout/page.css's .dashed-add-btn look. */
 .calendar-card,
 .schedule-card {
     border: none;
@@ -465,9 +449,3 @@
     }
 }
 
-.day-detail-add-cta {
-    border: none;
-    border-radius: 16px;
-    background-color: rgba(255, 250, 242, 0.55);
-    box-shadow: var(--ring-pink);
-}

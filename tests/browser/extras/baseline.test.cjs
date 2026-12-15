@@ -294,6 +294,25 @@ run({ prefix: "baseline", workoutName: "Mixed Day", exercises: 1, restSeconds: 9
     await t.tap("#day-add");
     await page.waitForSelector(".sheet-backdrop.open .sch-sheet");
     await capture("sheet-plan");
+    // Create Workout with two ticked, then the picked ones' sheet; Steps'
+    // goal sheet (Refactor Plan 2, Phase 3: the sheets and pills).
+    await reopen("#/workouts");
+    await page.click("#workouts-create-btn");
+    await page.waitForSelector("#cw-library .picker-select-row");
+    await page.evaluate(() => [...document.querySelectorAll("#cw-library .picker-select-row")].slice(0, 2).forEach(r => r.click()));
+    await t.waitFor(() => {
+        const d = document.getElementById("cw-dock");
+        return d.classList.contains("shown") && getComputedStyle(d).transform === "none";
+    });
+    await capture("create-workout");
+    await page.click("#cw-up");
+    await page.waitForSelector(".sheet-backdrop.open #cw-picked-list li");
+    await capture("sheet-picked");
+    await reopen("#/steps");
+    await page.waitForSelector("#steps-edit-goal");
+    await page.click("#steps-edit-goal");
+    await page.waitForSelector(".sheet-backdrop.open .steps-goal-sheet");
+    await capture("sheet-steps-goal");
 
     // The live workout: every exercise's page (last time's numbers as
     // hints), the review and the summary.
@@ -324,6 +343,15 @@ run({ prefix: "baseline", workoutName: "Mixed Day", exercises: 1, restSeconds: 9
     await t.tap(".action-menu-item:first-child");
     await page.waitForSelector("#picker-list .picker-checkbox");
     await capture("picker");
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await t.appStarted();
+    await page.waitForSelector("#workout-home-btn", { visible: true });
+    await page.waitForSelector(".exercise-card.active");
+    // The timed exercise's set timer, ready (closed by reloading).
+    for (let i = 0; i < ex.length && !(await page.$(".exercise-card.active .time-set-btn")); i++) await t.goToPill(i + 1);
+    await page.click(".exercise-card.active .time-set-btn");
+    await page.waitForSelector(".sheet-backdrop.open .st-sheet");
+    await capture("sheet-set-timer");
     await page.reload({ waitUntil: "domcontentloaded" });
     await t.appStarted();
     await page.waitForSelector("#workout-home-btn", { visible: true });
@@ -370,6 +398,20 @@ run({ prefix: "baseline", workoutName: "Mixed Day", exercises: 1, restSeconds: 9
     await page.evaluate(sel => document.querySelector(sel).click(), more);
     await page.waitForSelector(".action-menu-item");
     await capture("video-summary-menu");
+    // Set 3 backed up from another phone only: the hollow camera.
+    const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "*", "Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS" };
+    t.setOnRequest(function(req, url) {
+        if (new URL(url).pathname !== "/set-videos") return false;
+        if (req.method() === "OPTIONS") { req.respond({ status: 204, headers: cors }); return true; }
+        req.respond({ status: 200, headers: cors, contentType: "application/json", body: JSON.stringify({
+            videos: [{ setId: firstSets[2].id, bytes: 3000, durationSeconds: 30, uploadedAt: "2026-12-07T10:00:00Z" }],
+            totalBytes: 3000, capBytes: 3e9, available: true }) });
+        return true;
+    });
+    await reopen(`#/workouts/${workout.id}/sessions/${done.id}?date=${sessionDate}`);
+    await page.waitForSelector(`.summary-set-num.video-remote[data-set-id="${firstSets[2].id}"]`);
+    await capture("video-session-remote");
+    t.setOnRequest(null);
     await reopen(`#/workouts/${workout.id}/sessions/${done.id}?date=${sessionDate}`);
     // The Lock Screen card's answer: its fields and their kinds (the key
     // itself is new each time).

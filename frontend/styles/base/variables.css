@@ -75,6 +75,17 @@
     --glow-red: 0 0 0 2.5px var(--danger), 0 0 14px 2px rgba(196, 81, 63, 0.3);  /* didn't save */
     --lit-pink: 0 0 0 2px var(--accent-pink-deep), 0 0 10px 1px rgba(184, 102, 90, 0.22);
     --soft-btn-shadow: 0 4px 12px rgba(184, 102, 90, 0.18), 0 1px 3px rgba(59, 39, 35, 0.06);
+    --float-shadow: 0 6px 18px rgba(184, 102, 90, 0.28), 0 2px 4px rgba(59, 39, 35, 0.08);  /* a button floating over the page */
+    --ring-line: 0 0 0 1.5px var(--border);              /* a thin beige ring, no shadow */
+    --ring-line-inset: inset 0 0 0 1.5px var(--border);  /* the same, inside the edge */
+    --cut-out: 0 0 0 2px var(--surface);                 /* a badge's edge cut out of what it sits on */
+    --menu-shadow: 0 0 0 1.5px var(--border), 0 10px 28px rgba(59, 39, 35, 0.2);   /* a menu, the rest panel */
+    --modal-shadow: 0 0 0 1.5px var(--border), 0 16px 40px rgba(59, 39, 35, 0.28); /* a pop-up */
+    --action-deep: #5E8A50;   /* done: the badge, the ring */
+    --glow-done: 0 0 0 1.5px rgba(94, 138, 80, 0.55), 0 0 10px 1px rgba(94, 138, 80, 0.25);
+    --surface-press: #E9D9C4;                  /* a menu item or row as it's pressed */
+    --add-bg: rgba(255, 250, 242, 0.55);       /* + Add buttons: see-through cream */
+    --saved-bg: #F5FAF0;                       /* a saved box: the lightest green */
 
     /* "Workout open" light: nav-tab dot + the home Resume button. */
     --live: #6FCF5F;

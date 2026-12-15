@@ -36,7 +36,7 @@
 }
 
 .exercise-card .set-input-row.timed.saved .set-timed-show {
-    background: #F5FAF0;
+    background: var(--saved-bg);
     color: var(--action-text);
     box-shadow: var(--glow-green);
 }
@@ -55,7 +55,7 @@
     min-height: 52px;
     border: none;
     border-radius: 16px;
-    background: rgba(255, 250, 242, 0.55);
+    background: var(--add-bg);
     box-shadow: var(--ring-pink);
     font-size: 1em;
 }
@@ -68,9 +68,6 @@
 
 /* ---------- The sheet ---------- */
 .sheet.st-sheet {
-    border: none;
-    border-radius: 24px 24px 0 0;
-    box-shadow: var(--sheet-shadow);
     text-align: center;
 }
 

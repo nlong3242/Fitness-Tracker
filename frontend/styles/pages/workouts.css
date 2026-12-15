@@ -423,10 +423,14 @@ li.workouts-empty {
 }
 
 
-/* The picked ones' sheet (workouts.js openPicked): rounder than the
-   Filters one, to go with the card; the list as on a workout's page. */
+/* The picked ones' sheet (workouts.js openPicked): still the old
+   outlined look (kept, Refactor Plan 2 Q2-07), its corners rounder to go
+   with the card; the list as on a workout's page. */
 .sheet.cw-picked-sheet {
+    border: 2px solid var(--frame);
+    border-bottom: none;
     border-radius: 20px 20px 0 0;
+    box-shadow: 0 -6px 24px rgba(0, 0, 0, 0.2);
 }
 
 .cw-picked-head {

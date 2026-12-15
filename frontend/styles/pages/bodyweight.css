@@ -105,30 +105,8 @@
     transform: translateY(2px);
 }
 
-.bw-day {
-    flex-shrink: 0;
-    width: 40px;
-    height: 42px;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    box-sizing: border-box;
-    background: var(--surface-sunk);
-    line-height: 1;
-}
-
-.bw-dow {
-    font-size: 0.62em;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-    color: var(--text-muted);
-}
-
-.bw-dnum {
-    font-size: 1.25em;
-    margin-top: 2px;
-}
+/* The date tile (.bw-day, .bw-dow, .bw-dnum) and the lines between rows
+   are Past sessions' (pages/past-sessions.css). */
 
 .bw-row-kg {
     flex: 1;
@@ -157,36 +135,7 @@
     box-shadow: var(--panel-soft);
 }
 
-.bw-row {
-    border-bottom: 1.5px solid var(--border);
-}
-
-.bw-row:last-child {
-    border-bottom: none;
-}
-
-.bw-day {
-    border: none;
-    border-radius: 12px;
-    background-color: var(--surface);
-    box-shadow: var(--ring-soft);
-}
-
-/* The range: the app's switch (components/tab-switch.css), as a pill. */
+/* The range: the app's switch, as a pill (components/tab-switch.css). */
 .bw-ranges {
     margin: 12px 0 8px;
-    padding: 4px;
-    border-radius: 999px;
-}
-
-.bw-range,
-.bw-range:active {
-    border: none;
-    border-radius: 999px;
-}
-
-.bw-range.selected {
-    background: var(--surface);
-    color: var(--accent-pink-deep);
-    box-shadow: 0 0 0 1.5px var(--border), 0 2px 8px rgba(59, 39, 35, 0.1);
 }

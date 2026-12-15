@@ -5,6 +5,12 @@
    after exercise-card-sets.css and exercise-history.css (main.css); the
    summary rules are specific enough to win over summary.css, loaded later. */
 
+/* The camera, white (on the pink disc) and pink (backed up only). */
+:root {
+    --camera-white: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2.6' stroke-linejoin='round'%3E%3Crect x='2' y='6' width='14' height='12' rx='3'/%3E%3Cpath d='M16 10.5l6-3.5v10l-6-3.5z'/%3E%3C/svg%3E");
+    --camera-pink: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23B8665A' stroke-width='2.6' stroke-linejoin='round'%3E%3Crect x='2' y='6' width='14' height='12' rx='3'/%3E%3Cpath d='M16 10.5l6-3.5v10l-6-3.5z'/%3E%3C/svg%3E");
+}
+
 /* The ⋮: as narrow as the × it replaces, so the boxes keep their width;
    a full-height tap area. */
 .set-input-row .more-btn.set-input-more {
@@ -15,7 +21,8 @@
     color: var(--text-muted);
 }
 
-.set-input-row .more-btn.set-input-more .more-box {
+.set-input-row .more-btn.set-input-more .more-box,
+.summary-set-row .more-btn.summary-set-more .more-box {
     width: 20px;
     height: 36px;
     border-radius: 8px;
@@ -39,8 +46,8 @@
     width: 17px;
     height: 17px;
     border-radius: 50%;
-    background: var(--accent-pink-deep) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2.6' stroke-linejoin='round'%3E%3Crect x='2' y='6' width='14' height='12' rx='3'/%3E%3Cpath d='M16 10.5l6-3.5v10l-6-3.5z'/%3E%3C/svg%3E") center / 11px 11px no-repeat;
-    box-shadow: 0 0 0 2px var(--surface);
+    background: var(--accent-pink-deep) var(--camera-white) center / 11px 11px no-repeat;
+    box-shadow: var(--cut-out);
     pointer-events: none;
 }
 
@@ -57,8 +64,8 @@
 .set-input-num.has-video.video-remote::after,
 .summary-set-num.has-video.video-remote span::after,
 .exh-set.has-video.video-remote::after {
-    background: var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23B8665A' stroke-width='2.6' stroke-linejoin='round'%3E%3Crect x='2' y='6' width='14' height='12' rx='3'/%3E%3Cpath d='M16 10.5l6-3.5v10l-6-3.5z'/%3E%3C/svg%3E") center / 11px 11px no-repeat;
-    box-shadow: inset 0 0 0 1.5px var(--accent-pink-deep), 0 0 0 2px var(--surface);
+    background: var(--surface) var(--camera-pink) center / 11px 11px no-repeat;
+    box-shadow: inset 0 0 0 1.5px var(--accent-pink-deep), var(--cut-out);
 }
 
 .exh-set.has-video.video-remote::after {
@@ -115,12 +122,6 @@
     color: var(--text-muted);
 }
 
-.summary-set-row .more-btn.summary-set-more .more-box {
-    width: 20px;
-    height: 36px;
-    border-radius: 8px;
-}
-
 /* A History chip with a video: a small camera after its numbers, in a
    pink disc as the badge. */
 .exh-set.has-video {
@@ -135,7 +136,7 @@
     width: 18px;
     height: 18px;
     border-radius: 50%;
-    background: var(--accent-pink-deep) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2.6' stroke-linejoin='round'%3E%3Crect x='2' y='6' width='14' height='12' rx='3'/%3E%3Cpath d='M16 10.5l6-3.5v10l-6-3.5z'/%3E%3C/svg%3E") center / 12px 12px no-repeat;
+    background: var(--accent-pink-deep) var(--camera-white) center / 12px 12px no-repeat;
 }
 
 /* "Adding video… 45%" (components/videoProgress.js): a small card with a

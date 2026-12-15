@@ -365,7 +365,7 @@ ul#exercise-list {
 #workout-add-exercise-btn {
     border: none;
     border-radius: 16px;
-    background-color: rgba(255, 250, 242, 0.55);
+    background-color: var(--add-bg);
     box-shadow: var(--ring-pink);
 }
 

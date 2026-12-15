@@ -451,7 +451,7 @@ body.rest-timer-open #bottom-nav::after {
 
 /* Soft look: the rest panel's shadow blurred, no hard edge under it. */
 .rest-timer-panel {
-    box-shadow: 0 0 0 1.5px var(--border), 0 10px 28px rgba(59, 39, 35, 0.2);
+    box-shadow: var(--menu-shadow);
 }
 
 /* As wide as the bar under it, its sides on the bar's sides. */

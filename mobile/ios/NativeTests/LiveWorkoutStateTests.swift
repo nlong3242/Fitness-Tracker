@@ -270,8 +270,9 @@ final class LiveWorkoutStateTests: XCTestCase {
         XCTAssertNil(s.browsing(by: 1))
     }
 
-    func testTheListFitsTheCard() throws {
-        // iOS refuses a card's data over 4 KB: the most exercises, long names.
+    // The biggest a card's state gets: the most exercises, long names and
+    // targets, every one done, a rest running.
+    private func longestState() throws -> LiveWorkoutState {
         let long = (1...LiveWorkoutState.maxExercises).map { i -> [String: Any] in
             ["id": 1000 + i, "name": "Single-Arm Cable Rear Delt Fly " + String(i), "setLabel": "L10", "setsDone": 9, "setCount": 10,
              "target": "1250.5 kg × 999 m · 1:02:03"]
@@ -279,7 +280,12 @@ final class LiveWorkoutStateTests: XCTestCase {
         var d = sent(["exerciseId": 1001, "exerciseCount": LiveWorkoutState.maxExercises, "exercises": long,
                       "restStartedAt": ms, "restEndsAt": ms + 60_000])
         d["exercisesDone"] = Array(repeating: true, count: LiveWorkoutState.maxExercises)
-        let s = try XCTUnwrap(LiveWorkoutState.from(d))
+        return try XCTUnwrap(LiveWorkoutState.from(d))
+    }
+
+    func testTheListFitsTheCard() throws {
+        // iOS refuses a card's data over 4 KB.
+        let s = try longestState()
         XCTAssertEqual(s.exercises.count, LiveWorkoutState.maxExercises)
         XCTAssertLessThan(try JSONEncoder().encode(s).count, 4096)
         XCTAssertEqual(try state(["exerciseCount": 21, "exercises": Array(repeating: list[0], count: 21)]).exercises, [],
@@ -350,14 +356,7 @@ final class LiveWorkoutStateTests: XCTestCase {
 
     func testTheReadyLookFitsTheServersLimit() throws {
         // The server takes at most 4000 characters (LiveCardRequest).
-        let long = (1...LiveWorkoutState.maxExercises).map { i -> [String: Any] in
-            ["id": 1000 + i, "name": "Single-Arm Cable Rear Delt Fly " + String(i), "setLabel": "L10", "setsDone": 9,
-             "setCount": 10, "target": "1250.5 kg × 999 m · 1:02:03"]
-        }
-        var d = sent(["exerciseId": 1001, "exerciseCount": LiveWorkoutState.maxExercises, "exercises": long,
-                      "restStartedAt": ms, "restEndsAt": ms + 60_000])
-        d["exercisesDone"] = Array(repeating: true, count: LiveWorkoutState.maxExercises)
-        let s = try XCTUnwrap(LiveWorkoutState.from(d))
+        let s = try longestState()
         let json = try XCTUnwrap(try s.serverBody(pushToken: nil, at: now)["readyState"] as? String)
         XCTAssertLessThanOrEqual(json.count, 4000)
     }

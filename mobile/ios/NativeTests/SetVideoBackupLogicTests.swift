@@ -77,4 +77,28 @@ final class SetVideoBackupLogicTests: XCTestCase {
         XCTAssertNil(SetVideoUploadTag(text: "|4|f.mov"))
         XCTAssertNil(SetVideoUploadTag(text: "a7-1|4|../x.mov"), "never a path")
     }
+
+    // MARK: - ProgressThrottle
+
+    func testProgressIsSentEvery2Percent() {
+        var throttle = ProgressThrottle()
+        XCTAssertNil(throttle.next(0.01), "under 2 % is skipped")
+        XCTAssertEqual(throttle.next(0.02), 0.02)
+        XCTAssertNil(throttle.next(0.03))
+        XCTAssertEqual(throttle.next(0.05), 0.05)
+        XCTAssertNil(throttle.next(0.04), "a step back is skipped")
+    }
+
+    func testProgressNeverReaches100() {
+        var throttle = ProgressThrottle()
+        XCTAssertEqual(throttle.next(1.0), 0.99)
+        XCTAssertNil(throttle.next(1.5))
+    }
+
+    func testOddProgressCountsAsNone() {
+        var throttle = ProgressThrottle()
+        XCTAssertNil(throttle.next(.nan))
+        XCTAssertNil(throttle.next(-0.5))
+        XCTAssertEqual(throttle.sent, 0)
+    }
 }

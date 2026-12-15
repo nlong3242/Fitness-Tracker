@@ -25,6 +25,13 @@ final class SetVideoJobsTests: XCTestCase {
         return url
     }
 
+    func testTheAppsFolderIsLeftOutOfBackup() throws {
+        let backedUp = root.appendingPathComponent("app-like", isDirectory: true)
+        _ = SetVideoJobs(folder: backedUp, excludeFromBackup: true)
+        let values = try backedUp.resourceValues(forKeys: [.isExcludedFromBackupKey])
+        XCTAssertEqual(values.isExcludedFromBackup, true)
+    }
+
     private func filesInFolder() -> [String] {
         return ((try? FileManager.default.contentsOfDirectory(atPath: jobs.folder.path)) ?? []).filter { $0 != "jobs.json" }
     }

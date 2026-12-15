@@ -41,15 +41,7 @@ struct SetVideoJobs {
 
     init(folder: URL, excludeFromBackup: Bool = false) {
         self.folder = folder
-        if !FileManager.default.fileExists(atPath: folder.path) {
-            try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-            if excludeFromBackup {
-                var values = URLResourceValues()
-                values.isExcludedFromBackup = true
-                var dir = folder
-                try? dir.setResourceValues(values)
-            }
-        }
+        SetVideoStore.makeFolder(folder, excludeFromBackup: excludeFromBackup)
     }
 
     private var listFile: URL { return folder.appendingPathComponent("jobs.json") }
@@ -92,7 +84,7 @@ struct SetVideoJobs {
         let id = UUID().uuidString
         var name: String?
         if let file = file {
-            let ext = file.pathExtension.isEmpty ? "mov" : file.pathExtension.lowercased()
+            let ext = SetVideoStore.fileExtension(file)
             name = "\(id).\(ext)"
             try FileManager.default.moveItem(at: file, to: folder.appendingPathComponent(name!))
         }

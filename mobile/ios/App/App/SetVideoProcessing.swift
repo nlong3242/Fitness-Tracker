@@ -2,6 +2,20 @@ import UIKit
 import AVFoundation
 import Photos
 
+/* How a set video is read from Photos, by the trim screen and later by the
+   processor: they must agree, or the processed file is cut from another
+   version of the video than the one the handles were put on. iCloud ones
+   are downloaded; the edited version, as Photos shows it. */
+extension PHVideoRequestOptions {
+    static func setVideo() -> PHVideoRequestOptions {
+        let options = PHVideoRequestOptions()
+        options.isNetworkAccessAllowed = true
+        options.deliveryMode = .highQualityFormat
+        options.version = .current
+        return options
+    }
+}
+
 /* Works through the set videos waiting to be processed (SetVideoJobs),
    one at a time, in the background: the trim screen's Save adds a job and
    closes at once, and the set shows its video as "processing" until this
@@ -125,10 +139,7 @@ final class SetVideoProcessor {
             then(nil)
             return
         }
-        let options = PHVideoRequestOptions()
-        options.isNetworkAccessAllowed = true
-        options.deliveryMode = .highQualityFormat
-        options.version = .current
+        let options = PHVideoRequestOptions.setVideo()
         PHImageManager.default().requestAVAsset(forVideo: photo, options: options) { video, _, _ in
             DispatchQueue.main.async { then(video) }
         }

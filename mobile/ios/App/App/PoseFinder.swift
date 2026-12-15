@@ -94,7 +94,7 @@ final class PoseFinder {
             return finishReading()
         }
         let shown = track.naturalSize.applying(track.preferredTransform)
-        aspect = abs(shown.height) > 0 ? abs(shown.width) / abs(shown.height) : 1
+        aspect = PoseCheck.aspect(shownWidth: Double(shown.width), shownHeight: Double(shown.height))
         guard let model = Bundle.main.path(forResource: "pose_landmarker_full", ofType: "task") else {
             problem = "no model"
             return finishReading()
@@ -187,8 +187,7 @@ final class PoseFinder {
         let from = found.setDown ?? 0, to = found.pickedUp ?? duration
         let window = times.indices.filter { times[$0] >= from && times[$0] <= to }
         guard problem == nil, !window.isEmpty else { return answer(result, done) }
-        let columns = SetFinderSampler.width / SetFinder.square
-        result.zoom = PoseCheck.zoom(found.area, columns: columns, aspect: aspect)
+        result.zoom = PoseCheck.zoom(found.area, columns: SetFinder.columns, aspect: aspect)
         // Then, with no reps and you often missing (a face hidden mid-rep),
         // a closer look at just you; its set, if it finds one.
         let checkFrames = { (frames: [PoseCheck.Frame]) in

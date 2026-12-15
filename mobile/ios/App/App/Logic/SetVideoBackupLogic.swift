@@ -59,6 +59,24 @@ public enum SetVideoLink {
    tmp only when it needs space. Swept when the plugin loads, before
    anything that makes them can run, so every one there then is left over
    (Refactor Plan 2, S2-09). */
+/* Progress sent to the page ("Adding video… 45%"): at most every 2 %, so
+   it isn't flooded, and never past 99 % (100 % is sent once the file is
+   there). next(raw) → the fraction to send, or nil to skip this one. */
+public struct ProgressThrottle {
+    public static let step = 0.02
+    public static let most = 0.99
+    public private(set) var sent = 0.0
+
+    public init() {}
+
+    public mutating func next(_ raw: Double) -> Double? {
+        let fraction = min(ProgressThrottle.most, max(0, raw))
+        guard fraction - sent >= ProgressThrottle.step else { return nil }
+        sent = fraction
+        return fraction
+    }
+}
+
 public enum SetVideoTemp {
     public static let prefixes = ["set-video-", "picked-", "again-", "kept-", "down-", "share-", "set-finder-", "poses-"]
 

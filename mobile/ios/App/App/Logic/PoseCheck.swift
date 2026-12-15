@@ -98,6 +98,12 @@ public enum PoseCheck {
 
     // MARK: - Where to look
 
+    // Width over height of a picture shown this size (upright); 1 when it
+    // can't be read.
+    public static func aspect(shownWidth: Double, shownHeight: Double) -> Double {
+        return abs(shownHeight) > 0 ? abs(shownWidth) / abs(shownHeight) : 1
+    }
+
     /* Far away, the set area is a few squares: pose looks at a box 3 times
        its size (at least 0.4 of the picture high) around it, so the person
        is big enough to be found. nil: the whole picture. aspect: width over

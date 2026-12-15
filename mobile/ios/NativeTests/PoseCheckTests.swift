@@ -101,7 +101,7 @@ final class PoseCheckTests: XCTestCase {
         let found = SetFinder.find(SetFinderTests.real(SetFinderTests.farAway))
         XCTAssertEqual(found.area.count, 112)
         XCTAssertEqual(found.area.filter { $0 }.count, 3, "far away: a few squares")
-        XCTAssertNotNil(PoseCheck.zoom(found.area, columns: 8, aspect: Self.aspect))
+        XCTAssertNotNil(PoseCheck.zoom(found.area, columns: SetFinder.columns, aspect: Self.aspect))
     }
 
     // MARK: - Real clips (fixtures in PoseCheckFixtures.swift; set times the person's own)

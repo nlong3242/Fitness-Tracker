@@ -635,8 +635,6 @@ final class TrimStripView: UIView {
    that changed, then SetFinder.find. done comes on a background queue
    with the samples too (for SetFinder.report), not at all if cancelled. */
 final class SetFinderSampler {
-    static let width = 64
-
     private let generator: AVAssetImageGenerator
     private let lock = NSLock()
     private var cancelled = false
@@ -668,9 +666,8 @@ final class SetFinderSampler {
         }
         // The picture as it's seen (upright), 64 px wide.
         let shown = track.naturalSize.applying(track.preferredTransform)
-        let w = abs(shown.width), h = abs(shown.height)
-        let width = SetFinderSampler.width
-        let height = w > 0 ? max(SetFinder.square, Int((Double(width) * Double(h) / Double(w)).rounded())) : width
+        let width = SetFinder.sampleWidth
+        let height = SetFinder.sampleHeight(shownWidth: Double(shown.width), shownHeight: Double(shown.height))
         generator.appliesPreferredTrackTransform = true
         generator.maximumSize = CGSize(width: width * 2, height: height * 2)
         let tolerance = CMTime(seconds: 0.1, preferredTimescale: 600)
@@ -690,18 +687,9 @@ final class SetFinderSampler {
                 if i >= 0 && i < count { frames[i] = gray }
                 answered += 1
                 guard answered == count, !sampler.isCancelled else { return }
-                // A frame that couldn't be had stands in as the one before
-                // (no change), so every sample keeps its place in time.
-                guard let firstFrame = frames.first(where: { $0 != nil }) ?? nil else {
+                guard let samples = SetFinder.samples(frames, width: width, height: height) else {
                     done(SetFinder.Found(), [])
                     return
-                }
-                var samples = [[Bool]]()
-                var previous = firstFrame
-                for (i, frame) in frames.enumerated() {
-                    let now = frame ?? previous
-                    if i > 0 { samples.append(SetFinder.changedSquares(previous, now, width: width, height: height)) }
-                    previous = now
                 }
                 done(SetFinder.find(samples), samples)
             }

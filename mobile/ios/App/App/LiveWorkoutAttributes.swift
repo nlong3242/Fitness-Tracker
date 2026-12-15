@@ -10,3 +10,21 @@ struct LiveWorkoutAttributes: ActivityAttributes {
     typealias ContentState = LiveWorkoutState
     var workoutId: Int
 }
+
+// A card that is still showing (stale is still showing: its rest is over).
+@available(iOS 16.1, *)
+extension Activity {
+    var isAlive: Bool {
+        return activityState == .active || activityState == .stale
+    }
+}
+
+/* What the card is given for a state: stale at the rest's end, when the
+   server sends the ready look (LiveCardSync), as iOS doesn't redraw it by
+   itself. */
+@available(iOS 16.2, *)
+extension LiveWorkoutState {
+    var cardContent: ActivityContent<LiveWorkoutState> {
+        return ActivityContent(state: self, staleDate: restEndsAt)
+    }
+}

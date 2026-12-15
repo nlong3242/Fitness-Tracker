@@ -32,6 +32,10 @@ public enum SetFinder {
     public static let samplesPerSecond = 2.0
     /// The squares, in pixels of the tiny frame.
     public static let square = 8
+    /// The tiny frame's width in pixels (the picture as it's shown, scaled down).
+    public static let sampleWidth = 64
+    /// Squares across a frame.
+    public static var columns: Int { return sampleWidth / square }
     /// A square has changed when its pixels differ by this much on average (0–255 grey).
     public static let changeLevel = 6.0
 
@@ -65,6 +69,30 @@ public enum SetFinder {
     static let areaCoversFrameShare = 0.5
 
     // MARK: - Frames to samples
+
+    /* The tiny frame's height for a picture shown this size (upright): as
+       tall as keeps its shape, at least a square; sampleWidth when the size
+       can't be read. */
+    public static func sampleHeight(shownWidth: Double, shownHeight: Double) -> Int {
+        let w = abs(shownWidth), h = abs(shownHeight)
+        return w > 0 ? max(square, Int((Double(sampleWidth) * h / w).rounded())) : sampleWidth
+    }
+
+    /* The video's grey frames (in time order, nil where one couldn't be
+       had) → a sample per pair, the squares that changed. A missing frame
+       stands in as the one before (no change), so every sample keeps its
+       place in time. nil when no frame came at all. */
+    public static func samples(_ frames: [[UInt8]?], width: Int, height: Int) -> [[Bool]]? {
+        guard let firstFrame = frames.first(where: { $0 != nil }) ?? nil else { return nil }
+        var samples = [[Bool]]()
+        var previous = firstFrame
+        for (i, frame) in frames.enumerated() {
+            let now = frame ?? previous
+            if i > 0 { samples.append(changedSquares(previous, now, width: width, height: height)) }
+            previous = now
+        }
+        return samples
+    }
 
     /* Which squares changed between two grey frames of the same size
        (row by row, width × height bytes). Squares that don't fit whole at

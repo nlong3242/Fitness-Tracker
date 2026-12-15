@@ -286,15 +286,10 @@ public class SetVideoPlugin: CAPPlugin, CAPBridgedPlugin,
        one is downloaded first, with progress). Falls back to a copy if
        Photos won't hand it over this way. */
     private func readInPlace(_ asset: PHAsset, id: String, provider: NSItemProvider, call: CAPPluginCall, key: String) {
-        let options = PHVideoRequestOptions()
-        options.isNetworkAccessAllowed = true
-        options.deliveryMode = .highQualityFormat
-        options.version = .current
-        var sent = 0.0
+        let options = PHVideoRequestOptions.setVideo()
+        var throttle = ProgressThrottle()
         options.progressHandler = { [weak self] progress, _, _, _ in
-            let fraction = min(0.99, max(0, progress))
-            guard fraction - sent >= 0.02 else { return }
-            sent = fraction
+            guard let fraction = throttle.next(progress) else { return }
             self?.notifyListeners("pickProgress", data: ["key": key, "fraction": fraction])
         }
         PHImageManager.default().requestAVAsset(forVideo: asset, options: options) { video, _, _ in
@@ -318,7 +313,7 @@ public class SetVideoPlugin: CAPPlugin, CAPBridgedPlugin,
         let progress = provider.loadFileRepresentation(forTypeIdentifier: UTType.movie.identifier) { url, _ in
             var own: URL?
             if let url = url {
-                let ext = url.pathExtension.isEmpty ? "mov" : url.pathExtension.lowercased()
+                let ext = SetVideoStore.fileExtension(url)
                 let target = FileManager.default.temporaryDirectory.appendingPathComponent("picked-\(UUID().uuidString).\(ext)")
                 if (try? FileManager.default.moveItem(at: url, to: target)) != nil
                     || (try? FileManager.default.copyItem(at: url, to: target)) != nil {
@@ -337,12 +332,9 @@ public class SetVideoPlugin: CAPPlugin, CAPBridgedPlugin,
                 self.trim(.file(own), call: call, key: key)
             }
         }
-        // At most every 2 %, so the page isn't flooded.
-        var sent = 0.0
+        var throttle = ProgressThrottle()
         pickProgress = progress.observe(\.fractionCompleted) { [weak self] p, _ in
-            let fraction = min(0.99, max(0, p.fractionCompleted))
-            guard fraction - sent >= 0.02 else { return }
-            sent = fraction
+            guard let fraction = throttle.next(p.fractionCompleted) else { return }
             self?.notifyListeners("pickProgress", data: ["key": key, "fraction": fraction])
         }
     }
@@ -578,10 +570,9 @@ public class SetVideoPlugin: CAPPlugin, CAPBridgedPlugin,
             return
         }
         DispatchQueue.main.async {
-            var sent = 0.0
-            SetVideoTransfers.shared.download(key: key, url: url, progress: { [weak self] fraction in
-                guard fraction - sent >= 0.02 else { return }
-                sent = fraction
+            var throttle = ProgressThrottle()
+            SetVideoTransfers.shared.download(key: key, url: url, progress: { [weak self] raw in
+                guard let fraction = throttle.next(raw) else { return }
                 self?.notifyListeners("downloadProgress", data: ["key": key, "fraction": fraction])
             }, done: { bytes in
                 if let bytes = bytes { call.resolve(["saved": true, "bytes": bytes]) } else { call.resolve(["saved": false]) }

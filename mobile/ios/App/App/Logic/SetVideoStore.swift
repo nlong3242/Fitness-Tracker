@@ -21,15 +21,26 @@ struct SetVideoStore {
 
     init(folder: URL, excludeFromBackup: Bool = false) {
         self.folder = folder
-        if !FileManager.default.fileExists(atPath: folder.path) {
-            try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-            if excludeFromBackup {
-                var values = URLResourceValues()
-                values.isExcludedFromBackup = true
-                var dir = folder
-                try? dir.setResourceValues(values)
-            }
+        SetVideoStore.makeFolder(folder, excludeFromBackup: excludeFromBackup)
+    }
+
+    // Makes a store's folder when it's missing; a new one is left out of
+    // iCloud backup when asked (the app's own: "on this phone only").
+    static func makeFolder(_ folder: URL, excludeFromBackup: Bool) {
+        guard !FileManager.default.fileExists(atPath: folder.path) else { return }
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        if excludeFromBackup {
+            var values = URLResourceValues()
+            values.isExcludedFromBackup = true
+            var dir = folder
+            try? dir.setResourceValues(values)
         }
+    }
+
+    // The extension a video is kept under: its own, lowercased; ".mov" when
+    // it has none.
+    static func fileExtension(_ url: URL) -> String {
+        return url.pathExtension.isEmpty ? "mov" : url.pathExtension.lowercased()
     }
 
     static func validKey(_ key: String?) -> String? {
@@ -48,7 +59,7 @@ struct SetVideoStore {
     // Moves (or copies) a file in as the key's video, replacing any old one
     // (whatever its extension). No extension: ".mov".
     func store(_ source: URL, as key: String, copy: Bool) throws {
-        let ext = source.pathExtension.isEmpty ? "mov" : source.pathExtension.lowercased()
+        let ext = SetVideoStore.fileExtension(source)
         let target = folder.appendingPathComponent("\(key).\(ext)")
         if let old = file(for: key), old.standardizedFileURL != source.standardizedFileURL {
             try? FileManager.default.removeItem(at: old)
@@ -85,7 +96,7 @@ struct SetVideoStore {
         guard let source = file(for: key) else { return nil }
         let holder = temp.appendingPathComponent("share-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: holder, withIntermediateDirectories: true)
-        let ext = source.pathExtension.isEmpty ? "mov" : source.pathExtension.lowercased()
+        let ext = SetVideoStore.fileExtension(source)
         let target = holder.appendingPathComponent("\(name).\(ext)")
         do {
             try FileManager.default.linkItem(at: source, to: target)

@@ -112,6 +112,12 @@ final class SetVideoStoreTests: XCTestCase {
         XCTAssertEqual(values.isExcludedFromBackup, true)
     }
 
+    func testAVideoKeepsItsExtensionLowercasedOrMov() {
+        XCTAssertEqual(SetVideoStore.fileExtension(URL(fileURLWithPath: "/tmp/take")), "mov")
+        XCTAssertEqual(SetVideoStore.fileExtension(URL(fileURLWithPath: "/tmp/take.MOV")), "mov")
+        XCTAssertEqual(SetVideoStore.fileExtension(URL(fileURLWithPath: "/tmp/take.mp4")), "mp4")
+    }
+
     // MARK: - Saving
 
     func testARecordingIsMovedInUnderItsKey() throws {

@@ -130,13 +130,10 @@ public class LiveWorkoutPlugin: CAPPlugin, CAPBridgedPlugin {
 private enum LiveWorkoutCard {
     static func show(workoutId: Int, state: LiveWorkoutState) async -> Bool {
         guard ActivityAuthorizationInfo().areActivitiesEnabled else { return false }
-        // Stale at the rest's end; the server then sends the ready look
-        // (LiveCardSync), as iOS doesn't redraw it by itself.
-        let content = ActivityContent(state: state, staleDate: state.restEndsAt)
+        let content = state.cardContent
         var current: Activity<LiveWorkoutAttributes>?
         for activity in Activity<LiveWorkoutAttributes>.activities {
-            let alive = activity.activityState == .active || activity.activityState == .stale
-            if alive && activity.attributes.workoutId == workoutId && current == nil {
+            if activity.isAlive && activity.attributes.workoutId == workoutId && current == nil {
                 current = activity
             } else {
                 // Another workout's, an extra one, or one already over.

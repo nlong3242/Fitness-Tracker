@@ -49,6 +49,44 @@ final class SetFinderTests: XCTestCase {
         return SetFinder.handles(SetFinder.find(Self.clip(seconds, parts)), duration: seconds)
     }
 
+    // MARK: - Frames to samples
+
+    func testTheTinyFrameKeepsThePicturesShape() {
+        XCTAssertEqual(SetFinder.columns, 8)
+        XCTAssertEqual(SetFinder.sampleHeight(shownWidth: 1920, shownHeight: 1080), 36, "landscape")
+        XCTAssertEqual(SetFinder.sampleHeight(shownWidth: 1080, shownHeight: 1920), 114, "portrait")
+        XCTAssertEqual(SetFinder.sampleHeight(shownWidth: -1080, shownHeight: 1920), 114, "turned by the track")
+        XCTAssertEqual(SetFinder.sampleHeight(shownWidth: 1000, shownHeight: 10), SetFinder.square, "at least a square")
+        XCTAssertEqual(SetFinder.sampleHeight(shownWidth: 0, shownHeight: 1080), 64, "size unknown")
+    }
+
+    func testAPictureShownWithNoHeightCountsAsSquare() {
+        XCTAssertEqual(PoseCheck.aspect(shownWidth: 1080, shownHeight: 0), 1)
+        XCTAssertEqual(PoseCheck.aspect(shownWidth: 1080, shownHeight: -1920), 0.5625)
+    }
+
+    // 8 × 8 grey frames: one square.
+    private let still = [UInt8](repeating: 0, count: 64)
+    private let moved = [UInt8](repeating: 200, count: 64)
+
+    func testEveryPairOfFramesIsASample() throws {
+        let samples = try XCTUnwrap(SetFinder.samples([still, moved, moved], width: 8, height: 8))
+        XCTAssertEqual(samples, [[true], [false]])
+    }
+
+    func testAMissingFrameIsNoChange() throws {
+        let samples = try XCTUnwrap(SetFinder.samples([still, nil, moved], width: 8, height: 8))
+        XCTAssertEqual(samples, [[false], [true]], "the gap keeps its place in time")
+        let first = try XCTUnwrap(SetFinder.samples([nil, still, moved], width: 8, height: 8))
+        XCTAssertEqual(first, [[false], [true]], "a missing first frame is the first one there")
+    }
+
+    func testNoFramesNoSamples() throws {
+        XCTAssertNil(SetFinder.samples([nil, nil], width: 8, height: 8))
+        XCTAssertNil(SetFinder.samples([], width: 8, height: 8))
+        XCTAssertEqual(try XCTUnwrap(SetFinder.samples([still], width: 8, height: 8)).count, 0, "one frame: no pair yet")
+    }
+
     func testPhoneSetDownAndPickedUp() {
         let found = SetFinder.find(Self.clip(70, [(.phone, 0, 4), (.set, 30, 60), (.phone, 67, 70)]))
         XCTAssertEqual(found.setDown, 4)

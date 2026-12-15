@@ -1,3 +1,4 @@
+import AVFoundation
 import UIKit
 
 /* Set videos to and from the backup (R2), for SetVideo.swift. The page gets
@@ -153,6 +154,12 @@ final class SetVideoTransfers: NSObject, URLSessionDataDelegate, URLSessionDownl
 
     func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask, didWriteData bytesWritten: Int64,
                     totalBytesWritten: Int64, totalBytesExpectedToWrite: Int64) {
+        // Bigger than the server takes: stopped, not downloaded whole and
+        // then thrown away (the phone's space). Ends as a failed download.
+        if totalBytesWritten > Int64(SetVideoBackupPlan.maxBytes) {
+            downloadTask.cancel()
+            return
+        }
         guard let download = downloading[downloadTask.taskIdentifier], totalBytesExpectedToWrite > 0 else { return }
         download.progress(min(0.99, Double(totalBytesWritten) / Double(totalBytesExpectedToWrite)))
     }
@@ -168,6 +175,15 @@ final class SetVideoTransfers: NSObject, URLSessionDataDelegate, URLSessionDownl
         let temp = FileManager.default.temporaryDirectory.appendingPathComponent("down-\(UUID().uuidString).mov")
         do {
             try FileManager.default.moveItem(at: location, to: temp)
+            // Kept only if it's a video of a size the server takes: no
+            // bigger, and with a picture (Refactor Plan 2, S2-04).
+            let size = (try? temp.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
+            guard SetVideoLink.keeps(downloadedBytes: size),
+                  !AVURLAsset(url: temp).tracks(withMediaType: .video).isEmpty else {
+                try? FileManager.default.removeItem(at: temp)
+                download.done(nil)
+                return
+            }
             try SetVideoStore.app().store(temp, as: download.key, copy: false)
             let bytes = (try? SetVideoStore.app().file(for: download.key))
                 .flatMap { try? $0.resourceValues(forKeys: [.fileSizeKey]).fileSize } ?? 0

@@ -130,6 +130,21 @@ class RateLimitWebTest {
     /* A whole workout, done as fast as the requests go (far quicker than a
        real one): 5 exercises x 4 sets, a few edits, the Home and history
        pages along the way, and finish. Never a 429. */
+    // A workout's start data and last time's videos run a few queries per
+    // exercise: heavy reads, like the overview (Refactor Plan 2, S1-02).
+    @Test
+    void startDataAndLastVideosAreHeavyReads() throws Exception {
+        String bearer = newAccount();
+        MvcResult workout = send(json(post("/workouts"), "{\"name\": \"Push\"}"), bearer);
+        Integer workoutId = JsonPath.read(workout.getResponse().getContentAsString(), "$.id");
+        bearerInUse = bearer;
+        assertThat(allowedInARow(() -> get("/workouts/" + workoutId + "/start-data"))).isBetween(30, 33);
+
+        mvc.perform(json(post("/workouts/" + workoutId + "/last-videos"), "{\"exerciseIds\": [], \"setIds\": []}")
+            .header("Authorization", bearer)).andExpect(status().isTooManyRequests());
+        mvc.perform(get("/workouts").header("Authorization", bearer)).andExpect(status().isOk());
+    }
+
     @Test
     void aWholeNormalWorkoutNeverReachesALimit() throws Exception {
         String bearer = newAccount();

@@ -24,8 +24,10 @@ import jakarta.servlet.http.HttpServletResponse;
      login                        per IP       (default 10 a minute)
      every signed-in request      per account  (default 300 a minute)
        of which writes            per account  (default 60 a minute)
-     /sessions/overview and
-     /exercises/{id}/history      per account  (default 30 a minute)
+     /sessions/overview,
+     /exercises/{id}/history,
+     /workouts/{id}/start-data and
+     /workouts/{id}/last-videos   per account  (default 30 a minute)
      the Lock Screen card's       per IP       (the writes limit, 60 a minute)
        PUT / DELETE /live-card/{key} (no login: TokenAuthFilter.CARD_KEY_PATHS)
    The IP is request.getRemoteAddr(). Behind Railway's proxy that's the
@@ -39,6 +41,9 @@ public class RateLimitFilter extends OncePerRequestFilter {
             int requestsPerMinute, int writesPerMinute, int heavyReadsPerMinute) {}
 
     private static final Pattern EXERCISE_HISTORY = Pattern.compile("/exercises/[^/]+/history");
+    // A few queries per exercise each (Refactor Plan 2, S1-02).
+    private static final Pattern START_DATA = Pattern.compile("/workouts/[^/]+/start-data");
+    private static final Pattern LAST_VIDEOS = Pattern.compile("/workouts/[^/]+/last-videos");
 
     private final ObjectMapper objectMapper;
     private final RateLimiter signups;
@@ -85,10 +90,12 @@ public class RateLimitFilter extends OncePerRequestFilter {
         String account = String.valueOf(user.id());
         Duration wait = requests.tryTake(account);
         if (!wait.isZero()) return wait;
-        if (isWrite(request.getMethod())) return writes.tryTake(account);
-        if (path.equals("/sessions/overview") || EXERCISE_HISTORY.matcher(path).matches()) {
+        // Before writes: last-videos is a read sent as a POST (its id list).
+        if (path.equals("/sessions/overview") || EXERCISE_HISTORY.matcher(path).matches()
+                || START_DATA.matcher(path).matches() || (post && LAST_VIDEOS.matcher(path).matches())) {
             return heavyReads.tryTake(account);
         }
+        if (isWrite(request.getMethod())) return writes.tryTake(account);
         return Duration.ZERO;
     }
 

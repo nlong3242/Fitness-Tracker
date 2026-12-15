@@ -444,14 +444,3 @@ struct AllowedAppsPicker: View {
         .navigationViewStyle(.stack)
     }
 }
-
-/* The app's screen: Capacitor's own, plus the plugins that live in the app
-   itself (an npm plugin registers on its own; these are registered here). */
-class AppViewController: CAPBridgeViewController {
-    override open func capacitorDidLoad() {
-        bridge?.registerPluginInstance(WorkoutFocusPlugin())
-        bridge?.registerPluginInstance(RemindersPlugin())
-        bridge?.registerPluginInstance(SetVideoPlugin())
-        bridge?.registerPluginInstance(LiveWorkoutPlugin())
-    }
-}

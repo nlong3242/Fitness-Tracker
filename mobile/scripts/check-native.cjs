@@ -5,7 +5,7 @@
    1. every Swift file in ios/App/App is in App.xcodeproj and compiled
       (a file left out of project.pbxproj is simply not built);
    2. every in-app plugin is registered in AppViewController
-      (WorkoutFocus.swift), and the methods it lists in pluginMethods are
+      (SceneDelegate.swift), and the methods it lists in pluginMethods are
       the @objc methods it has (one missing from the list is "not
       implemented" in JS);
    3. every plugin method the frontend calls (a utils wrapper's
@@ -145,7 +145,7 @@ if (!/applicationSupportsShakeToEdit = false/.test(codeOf("AppDelegate.swift")))
     problems.push("AppDelegate.swift no longer sets applicationSupportsShakeToEdit = false (shake pops the Undo panel)");
 }
 // The music never stops for the camera or a muted video (MixingAudio,
-// SetVideoCamera.swift): set up at launch, in place before the camera or
+// MixingAudio.swift): set up at launch, in place before the camera or
 // a video plays, and switched off only by MixingAudio itself (endSolo,
 // after a video's sound paused the music on purpose; doneRecording, as
 // the camera closes).
@@ -154,7 +154,7 @@ if (!/MixingAudio\.prepare\(\)/.test(codeOf("AppDelegate.swift"))) {
 }
 // MixingAudio's own body, from "enum MixingAudio {" to its closing "}".
 const mixingAudio = /\nenum MixingAudio \{[\s\S]*?\n\}/;
-if (!mixingAudio.test(codeOf("SetVideoCamera.swift"))) problems.push("SetVideoCamera.swift: no enum MixingAudio");
+if (!mixingAudio.test(codeOf("MixingAudio.swift"))) problems.push("MixingAudio.swift: no enum MixingAudio");
 for (const file of Object.keys(swiftText)) {
     const text = codeOf(path.relative(appDir, file));
     const where = path.basename(file);
@@ -170,7 +170,7 @@ for (const file of Object.keys(swiftText)) {
    stalled other apps' music for 1–2 s each time the app was left after a
    video was logged. */
 {
-    const body = (codeOf("SetVideoCamera.swift").match(mixingAudio) || [""])[0];
+    const body = (codeOf("MixingAudio.swift").match(mixingAudio) || [""])[0];
     const fn = name => (body.match(new RegExp(`func ${name}\\(\\)[\\s\\S]*?\\n    \\}`)) || [""])[0];
     if (!/setCategory\(\.playback, mode: \.default, options: \[\.mixWithOthers\]\)/.test(fn("prepare"))) {
         problems.push("MixingAudio.prepare(): the setup at launch must be play only, mixing (.playback, [.mixWithOthers])");
@@ -179,7 +179,7 @@ for (const file of Object.keys(swiftText)) {
     if (recordingSetups !== 1 || !/setCategory\(\.playAndRecord/.test(fn("forRecording"))) {
         problems.push("MixingAudio: the recording setup (.playAndRecord) belongs only in forRecording()");
     }
-    const camera = codeOf("SetVideoCamera.swift").replace(mixingAudio, "");
+    const camera = codeOf("SetVideoCamera.swift");
     if (!/func micOn\(\)[\s\S]*?MixingAudio\.forRecording\(\)/.test(camera)) problems.push("SetVideoCamera.swift: micOn() must call MixingAudio.forRecording()");
     if (!/func end\(_ outcome[\s\S]*?MixingAudio\.doneRecording\(\)/.test(camera)) problems.push("SetVideoCamera.swift: the camera's end() must call MixingAudio.doneRecording()");
 }

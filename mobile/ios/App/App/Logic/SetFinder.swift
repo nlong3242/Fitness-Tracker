@@ -25,7 +25,7 @@ import Foundation
      reps doesn't cut them off); a tail with as much movement elsewhere
      (walking back to the phone) is cut.
 
-   SetVideoTrim.swift takes the frames; everything here is plain numbers so
+   SetFinderSampler.swift takes the frames; everything here is plain numbers so
    `swift test` checks it (NativeTests/SetFinderTests.swift, with made-up
    clips and two real ones). */
 public enum SetFinder {

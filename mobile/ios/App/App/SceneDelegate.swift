@@ -8,7 +8,7 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         guard let windowScene = scene as? UIWindowScene else { return }
 
         window = UIWindow(windowScene: windowScene)
-        // Capacitor's screen plus the app's own plugins (WorkoutFocus.swift).
+        // Capacitor's screen plus the app's own plugins (AppViewController, below).
         window?.rootViewController = AppViewController()
         window?.makeKeyAndVisible()
 
@@ -43,5 +43,16 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
 
     func scene(_ scene: UIScene, continue userActivity: NSUserActivity) {
         SceneDelegateProxy.shared.scene(scene, continue: userActivity)
+    }
+}
+
+/* The app's screen: Capacitor's own, plus the plugins that live in the app
+   itself (an npm plugin registers on its own; these are registered here). */
+class AppViewController: CAPBridgeViewController {
+    override open func capacitorDidLoad() {
+        bridge?.registerPluginInstance(WorkoutFocusPlugin())
+        bridge?.registerPluginInstance(RemindersPlugin())
+        bridge?.registerPluginInstance(SetVideoPlugin())
+        bridge?.registerPluginInstance(LiveWorkoutPlugin())
     }
 }

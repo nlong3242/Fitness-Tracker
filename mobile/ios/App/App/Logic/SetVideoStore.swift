@@ -60,17 +60,6 @@ struct SetVideoStore {
         }
     }
 
-    // A file handed over for the app to keep (the picker's temporary copy,
-    // deleted by iOS afterwards anyway): moved, not copied a second time;
-    // copied only if it can't be moved.
-    func take(_ source: URL, as key: String) throws {
-        do {
-            try store(source, as: key, copy: false)
-        } catch {
-            try store(source, as: key, copy: true)
-        }
-    }
-
     /* The name a shared video goes by ("Bench Press - Set 2 - 7 Dec 2026",
        from the page) made safe as a file name: no / \ : and the like, no
        line breaks, no leading dot, spaces squeezed, at most 120

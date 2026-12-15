@@ -19,10 +19,10 @@ import CoreMedia
    already shows.
 
        let export = SetVideoExport.run(asset: AVURLAsset(url: file),
-           start: 33, end: 83, turns: 1, to: out, progress: { f in … }) { result in … }
+           start: 33, end: 83, turns: 1, to: out) { result in … }
        export.cancel()   // stops it; the half-written file is deleted
 
-   progress (0…1) and done come on a background queue. */
+   done comes on a background queue. */
 final class SetVideoExport {
     enum Failure: Error {
         case noVideo, badRange, cannotRead, cannotWrite, cancelled
@@ -33,7 +33,6 @@ final class SetVideoExport {
     private let end: Double
     private let turns: Int
     private let output: URL
-    private let progress: ((Double) -> Void)?
     private let done: (Result<URL, Error>) -> Void
 
     private let queue = DispatchQueue(label: "set-video-export")
@@ -44,21 +43,19 @@ final class SetVideoExport {
     private var writer: AVAssetWriter?
 
     private init(asset: AVAsset, start: Double, end: Double, turns: Int, output: URL,
-                 progress: ((Double) -> Void)?, done: @escaping (Result<URL, Error>) -> Void) {
+                 done: @escaping (Result<URL, Error>) -> Void) {
         self.asset = asset
         self.start = start
         self.end = end
         self.turns = turns
         self.output = output
-        self.progress = progress
         self.done = done
     }
 
     @discardableResult
     static func run(asset: AVAsset, start: Double, end: Double, turns: Int = 0, to output: URL,
-                    progress: ((Double) -> Void)? = nil,
                     done: @escaping (Result<URL, Error>) -> Void) -> SetVideoExport {
-        let export = SetVideoExport(asset: asset, start: start, end: end, turns: turns, output: output, progress: progress, done: done)
+        let export = SetVideoExport(asset: asset, start: start, end: end, turns: turns, output: output, done: done)
         export.queue.async {
             do { try export.begin() } catch { export.finish(.failure(error)) }
         }
@@ -178,9 +175,9 @@ final class SetVideoExport {
         writer.startSession(atSourceTime: timeRange.start)
 
         let group = DispatchGroup()
-        pump(videoOut, into: videoIn, group: group, label: "video", from: range.start, seconds: range.seconds)
+        pump(videoOut, into: videoIn, group: group, label: "video")
         if let pair = audio {
-            pump(pair.0, into: pair.1, group: group, label: "audio", from: range.start, seconds: nil)
+            pump(pair.0, into: pair.1, group: group, label: "audio")
         }
         group.notify(queue: queue) { [self] in
             self.wrapUp(end: timeRange.end)
@@ -227,13 +224,11 @@ final class SetVideoExport {
     // MARK: - Copy samples across
 
     /* Moves samples from the reader to the writer as fast as the writer
-       takes them, until the stretch ends, it's cancelled or a step fails.
-       With seconds given (the video), reports progress every 2 %. */
+       takes them, until the stretch ends, it's cancelled or a step fails. */
     private func pump(_ output: AVAssetReaderOutput, into input: AVAssetWriterInput,
-                      group: DispatchGroup, label: String, from start: Double, seconds: Double?) {
+                      group: DispatchGroup, label: String) {
         group.enter()
         var over = false
-        var sent = -1.0
         let pumpQueue = DispatchQueue(label: "set-video-export-\(label)")
         input.requestMediaDataWhenReady(on: pumpQueue) { [self] in
             guard !over else { return }
@@ -250,14 +245,6 @@ final class SetVideoExport {
                     over = true
                     group.leave()
                     return
-                }
-                if let seconds = seconds, seconds > 0, let progress = self.progress {
-                    let at = CMSampleBufferGetPresentationTimeStamp(sample).seconds
-                    let fraction = min(1, max(0, (at - start) / seconds))
-                    if fraction - sent >= 0.02 {
-                        sent = fraction
-                        progress(fraction)
-                    }
                 }
             }
         }
@@ -287,7 +274,6 @@ final class SetVideoExport {
         writer.finishWriting { [self] in
             self.queue.async {
                 if writer.status == .completed && !self.isCancelled {
-                    self.progress?(1)
                     self.finish(.success(self.output))
                 } else {
                     self.finish(.failure(self.isCancelled ? Failure.cancelled : (writer.error ?? Failure.cannotWrite)))

@@ -29,19 +29,19 @@ final class SetVideoStoreTests: XCTestCase {
         return try FileManager.default.contentsOfDirectory(atPath: store.folder.path).sorted()
     }
 
-    // MARK: - Taking a picked file
+    // MARK: - Keeping a file without a copy
 
-    func testTakeMovesTheHandedOverFileInsteadOfCopyingIt() throws {
+    func testStoredWithoutACopyTheFileIsMovedNotCopied() throws {
         let picked = try source("picked.MOV", bytes: 42)
-        try store.take(picked, as: "a7-5")
+        try store.store(picked, as: "a7-5", copy: false)
         XCTAssertEqual(try names(), ["a7-5.mov"])
         XCTAssertFalse(FileManager.default.fileExists(atPath: picked.path), "moved, not copied")
         XCTAssertEqual(store.list().totalBytes, 42)
     }
 
     func testTakeReplacesTheSetsOldVideo() throws {
-        try store.take(try source("first.mp4", bytes: 5), as: "a7-5")
-        try store.take(try source("second.mov", bytes: 9), as: "a7-5")
+        try store.store(try source("first.mp4", bytes: 5), as: "a7-5", copy: false)
+        try store.store(try source("second.mov", bytes: 9), as: "a7-5", copy: false)
         XCTAssertEqual(try names(), ["a7-5.mov"])
         XCTAssertEqual(store.list().totalBytes, 9)
     }
@@ -83,7 +83,7 @@ final class SetVideoStoreTests: XCTestCase {
     }
 
     func testShareCopyIsNamedAndLeavesTheKeptFileAlone() throws {
-        try store.take(try source("rec.MOV", bytes: 33), as: "a7-5")
+        try store.store(try source("rec.MOV", bytes: 33), as: "a7-5", copy: false)
         let temp = root.appendingPathComponent("tmp", isDirectory: true)
         let copy = try XCTUnwrap(store.shareCopy(of: "a7-5", named: "Bench - Set 1 - 7 Dec 2026", in: temp))
         XCTAssertEqual(copy.lastPathComponent, "Bench - Set 1 - 7 Dec 2026.mov")

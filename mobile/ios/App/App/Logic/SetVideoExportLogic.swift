@@ -104,13 +104,6 @@ public enum SetVideoExportPlan {
         return max(1, min(maxAudioChannels, source))
     }
 
-    /// About how big the kept file is, in bytes.
-    public static func estimatedBytes(seconds: Double, videoBitrate: Int, hasAudio: Bool = true) -> Int {
-        guard seconds.isFinite, seconds > 0 else { return 0 }
-        let bits = Double(videoBitrate + (hasAudio ? audioBitrate : 0)) * seconds
-        return Int((bits / 8).rounded())
-    }
-
     /* The stretch of the video kept: inside the video, at most 2:00 (a
        longer one keeps its end and pulls the start in), nil if under half
        a second. Seconds from the video's start. */

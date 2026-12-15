@@ -285,7 +285,7 @@ if (!/self\.trim\(\.file\(own\),/.test(pickBody)) problems.push("SetVideo.swift:
 const inPlaceBody = (plugin.match(/requestAVAsset\(forVideo:([\s\S]*?)\n        \}\n/) || [])[1] || "";
 if (!/self\.trim\(\.photos\(/.test(inPlaceBody)) problems.push("SetVideo.swift: a video read in place in Photos no longer goes through the trim screen (requestAVAsset → trim)");
 if (!/PHPickerConfiguration\(photoLibrary: \.shared\(\)\)/.test(plugin)) problems.push("SetVideo.swift: the picker isn't on the photo library (no asset ids: every pick would be copied out)");
-if (/SetVideoStore\.app\(\)\.take\(|\.store\(url, as: key/.test(plugin)) problems.push("SetVideo.swift: keeps an original as it is; it must be trimmed and processed (SetVideoExport)");
+if (/\.store\(url, as: key/.test(plugin)) problems.push("SetVideo.swift: keeps an original as it is; it must be trimmed and processed (SetVideoExport)");
 const trimBody = (plugin.match(/private func trim\(([\s\S]*?)\n    \}\n/) || [])[1] || "";
 if (!/SetVideoTrimController\(/.test(trimBody) || !/jobs\.add\(/.test(trimBody) || !/SetVideoProcessor\.shared\.added\(\)/.test(trimBody)) {
     problems.push("SetVideo.swift: trim() must show SetVideoTrimController, then queue the stretch (SetVideoJobs.add, SetVideoProcessor.added)");

@@ -96,25 +96,6 @@ final class SetVideoExportLogicTests: XCTestCase {
         XCTAssertEqual(Plan.audioChannels(source: 0), 1)
     }
 
-    // MARK: - File size
-
-    func testAMinuteIsAbout35MB() {
-        let bytes = Plan.estimatedBytes(seconds: 60, videoBitrate: 4_500_000)
-        XCTAssertEqual(bytes, 34_710_000)
-        XCTAssertLessThan(bytes, 38_000_000)
-    }
-
-    func testAFull2MinutesFitsUnderTheServers80MB() {
-        let bytes = Plan.estimatedBytes(seconds: Plan.maxSeconds, videoBitrate: Plan.fullBitrate)
-        XCTAssertLessThan(bytes, 80 * 1_000_000)
-    }
-
-    func testNoSoundOrNoTime() {
-        XCTAssertEqual(Plan.estimatedBytes(seconds: 8, videoBitrate: 1_000_000, hasAudio: false), 1_000_000)
-        XCTAssertEqual(Plan.estimatedBytes(seconds: 0, videoBitrate: 4_500_000), 0)
-        XCTAssertEqual(Plan.estimatedBytes(seconds: .nan, videoBitrate: 4_500_000), 0)
-    }
-
     // MARK: - The stretch kept
 
     func testARangeInsideTheVideoIsKept() {

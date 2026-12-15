@@ -99,6 +99,21 @@ class LiveCardServiceTest {
         assertThat(cards.findAll()).hasSize(1);
     }
 
+    // Log out everywhere: the card's key stops working and its rest end
+    // isn't sent (Refactor Plan 2, S1-04).
+    @Test
+    void forgottenTheKeyIsNoCardAndNothingIsSent() {
+        String key = service.newKey(me());
+        assertThat(service.update(key, TOKEN, NOW.plusSeconds(90), READY)).isTrue();
+
+        service.forget(me());
+
+        assertThat(service.update(key, TOKEN, null, null)).isFalse();
+        assertThat(cards.findByUserId(me())).isEmpty();
+        verify(FUTURES.get(FUTURES.size() - 1)).cancel(false);
+        service.forget(me());   // none: fine
+    }
+
     @Test
     void anUnknownKeyIsNoCard() {
         assertThat(service.update("x".repeat(43), TOKEN, NOW, READY)).isFalse();

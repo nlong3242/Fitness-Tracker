@@ -85,6 +85,16 @@ public class LiveCardService {
         return true;
     }
 
+    /* Log out everywhere: the account's card key stops working and nothing
+       more is sent (Refactor Plan 2, S1-04). The phone's next card asks for
+       a new key once logged in again. */
+    public void forget(Long userId) {
+        cards.findByUserId(userId).ifPresent(card -> {
+            cancel(card);
+            cards.delete(card);
+        });
+    }
+
     // The card's gone: nothing more is sent. False if the key isn't a card's.
     public boolean end(String key) {
         LiveCard card = find(key);

@@ -19,6 +19,7 @@ import com.tsu2track.fitness_tracker.security.AuthUser;
 import com.tsu2track.fitness_tracker.security.TokenAuthFilter;
 import com.tsu2track.fitness_tracker.service.AccountService;
 import com.tsu2track.fitness_tracker.service.AuthService;
+import com.tsu2track.fitness_tracker.service.LiveCardService;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
@@ -29,10 +30,12 @@ import jakarta.validation.Valid;
 public class AuthController {
     private final AuthService authService;
     private final AccountService accountService;
+    private final LiveCardService liveCards;
 
-    public AuthController(AuthService authService, AccountService accountService) {
+    public AuthController(AuthService authService, AccountService accountService, LiveCardService liveCards) {
         this.authService = authService;
         this.accountService = accountService;
+        this.liveCards = liveCards;
     }
 
     @PostMapping("/signup")
@@ -54,10 +57,11 @@ public class AuthController {
         return ResponseEntity.noContent().build();
     }
 
-    // Every device, this one included.
+    // Every device, this one included, and the Lock Screen card's key.
     @PostMapping("/logout-all")
     public ResponseEntity<Void> logoutEverywhere(@AuthenticationPrincipal AuthUser user) {
         authService.logoutEverywhere(user.id());
+        liveCards.forget(user.id());
         return ResponseEntity.noContent().build();
     }
 

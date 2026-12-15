@@ -156,12 +156,30 @@ run({ prefix: "baseline", workoutName: "Mixed Day", exercises: 1, restSeconds: 9
     async function capture(name) {
         await t.settle();
         if (cssUsage) cssUsage.merge(cssTotal, await cssUsage.usage(page));
+        // Opening animations run to their end first (the rest panel's edge
+        // was caught mid-slide); endless ones (spinners) aren't waited for.
+        await page.evaluate(() => Promise.race([
+            Promise.all(document.getAnimations()
+                .filter(a => Number.isFinite(a.effect && a.effect.getComputedTiming().endTime))
+                .map(a => a.finished.catch(() => {}))),
+            new Promise(r => setTimeout(r, 900))   // under 1 s: the test clock holds longer ones
+        ]));
         await page.addStyleTag({ content: STILL });
+        // Pictures fully decoded (the login logo's corners differed by a
+        // few pixels between two runs of the same code).
+        await page.evaluate(() => Promise.all([...document.images].map(i => i.decode().catch(() => {}))));
         await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
         // Real time passing (the live stopwatch, how long the workout took
         // on the summary): blanked in the picture and text.
         await page.evaluate(() => document.querySelectorAll(".workout-stopwatch-time, #workout-stopwatch .time, [data-stopwatch], .summary-length-time")
             .forEach(el => { el.textContent = "0:00"; }));
+        // The test account's email (new each run), as MASK does for the text.
+        await page.evaluate(() => {
+            const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+            for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+                if (/[a-z]+\d+@test\.dev/.test(n.nodeValue)) n.nodeValue = n.nodeValue.replace(/[a-z]+\d+@test\.dev/g, "EMAIL@test.dev");
+            }
+        });
         await page.screenshot({ path: path.join(OUT, `${name}.png`) });
         const scroller = await page.$("#app-scroll");
         const tall = scroller && await scroller.evaluate(s => s.scrollHeight > s.clientHeight + 4);
@@ -191,9 +209,16 @@ run({ prefix: "baseline", workoutName: "Mixed Day", exercises: 1, restSeconds: 9
         }, STYLE_PROPS);
         fs.writeFileSync(path.join(OUT, `${name}.css.txt`), mask(css) + "\n");
     }
+    // Each screen from a reload: the app reads the hash only when it starts
+    // (no hashchange listener), so setting it alone left every screen
+    // showing Home (Refactor Plan 2, Q1-01). A screen that still reads like
+    // Home stops the run.
+    let homeText = null;
     async function open(name, hash) {
-        await page.evaluate(h => { location.hash = h; }, hash);
-        await page.waitForFunction(h => location.hash === h || location.hash.startsWith(h.split("?")[0]), { timeout: 10000 }, hash);
+        await reopen(hash);
+        const text = await page.evaluate(() => document.body.innerText);
+        if (name === "home") homeText = text;
+        else if (text === homeText) throw new Error(`${name} (${hash}) shows Home: it never opened`);
         await capture(name);
     }
 
@@ -293,6 +318,61 @@ run({ prefix: "baseline", workoutName: "Mixed Day", exercises: 1, restSeconds: 9
     await page.click("#summary-finish-btn");
     await page.waitForSelector(".summary-exercise-card");
     await capture("summary");
+
+    // ---- Set videos (the iPhone app, with the stand-in SetVideo plugin) and
+    // the last-done chip (Refactor Plan 2, Phase 0) ----------------------------
+    // An exercise Mixed Day has never had, done in another workout: linked
+    // now, its card shows "Other Day · <date>" in the next live workout.
+    const elsewhereEx = legs[0];
+    const other = await t.api("POST", "/workouts", { name: "Other Day" });
+    await t.api("POST", `/workouts/${other.id}/exercises/${elsewhereEx.id}/link`);
+    const otherSession = await t.api("POST", `/workouts/${other.id}/sessions`, {});
+    await t.api("POST", `/sessions/${otherSession.id}/sets?exerciseId=${elsewhereEx.id}`, { weight: 60, reps: 8 });
+    await t.api("POST", `/sessions/${otherSession.id}/finish`);
+    await t.api("POST", `/workouts/${workout.id}/exercises/${elsewhereEx.id}/link`);
+    // Videos on the first exercise's first two sets of the seeded time.
+    const me = await t.api("GET", "/auth/me");
+    const firstSets = (await t.api("GET", `/sessions/${done.id}/sets`)).filter(s => s.exerciseId === first).sort((a, b) => a.id - b.id);
+    const filmed = firstSets.slice(0, 2).map(s => s.id);
+    const writeApi = (name, body) => fs.writeFileSync(path.join(OUT, "api", `${name}.json`),
+        mask(JSON.stringify(sortKeys(wholeMinutes(body)), null, 1)) + "\n");
+    writeApi("set-videos", await t.api("GET", "/set-videos"));
+    writeApi("last-videos", await t.api("POST", `/workouts/${workout.id}/last-videos`,
+        { exerciseIds: [...exIds, elsewhereEx.id], setIds: filmed, beforeSessionId: null }));
+    await installHealthStub(page, { steps, asked: true,
+        video: { videos: Object.fromEntries(filmed.map(id => [`a${me.id}-${id}`, 1000])) } });
+    await reopen("#/settings/videos");
+    await capture("video-settings");
+    // Each from a reload, waiting for its own filmed set: a hash change
+    // from Settings › Set videos left that page showing.
+    await reopen(`#/workouts/${workout.id}/exercises/${first}/history`);
+    await page.waitForSelector(`.exh-set.has-video[data-set-id="${filmed[0]}"]`);
+    await capture("video-history");
+    await reopen(`#/workouts/${workout.id}/sessions/${done.id}?date=${sessionDate}`);
+    const more = `.summary-set-num[data-set-id="${filmed[0]}"] ~ .summary-set-more`;
+    await page.waitForSelector(more);
+    await capture("video-session");
+    await page.evaluate(sel => document.querySelector(sel).click(), more);
+    await page.waitForSelector(".action-menu-item");
+    await capture("video-summary-menu");
+    await reopen(`#/workouts/${workout.id}/sessions/${done.id}?date=${sessionDate}`);
+    // The Lock Screen card's answer: its fields and their kinds (the key
+    // itself is new each time).
+    const card = await t.api("POST", "/live-card");
+    writeApi("live-card", Object.fromEntries(Object.entries(card).map(([k, v]) => [k, typeof v])));
+    // The live workout: last time's videos (faint badges) and a row's ⋮.
+    await page.evaluate(() => { location.hash = "#/workouts"; });
+    await t.startWorkout();
+    await page.waitForFunction(() => document.querySelectorAll(".exercise-card.active .set-input-num.last-video").length > 0,
+        { timeout: 10000 }).catch(() => {});
+    await capture("video-live-rows");
+    await page.evaluate(() => document.querySelector(".exercise-card.active .set-input-more").click());
+    await page.waitForSelector(".action-menu-item");
+    await capture("video-row-menu");
+    await page.keyboard.press("Escape");
+    await page.waitForFunction(() => !document.querySelector(".action-menu-item"));
+    await t.goToPill(ex.length + 1);
+    await capture("live-last-done-chip");
 
     // Logged out (having logged in before, so Log in first), Create an
     // account's first page, and the welcome.

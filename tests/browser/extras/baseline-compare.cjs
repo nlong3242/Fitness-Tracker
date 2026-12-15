@@ -69,7 +69,9 @@ function comparePng(name) {
     const diff = Buffer.from(b.rgba);
     let n = 0;
     for (let i = 0; i < a.rgba.length; i += 4) {
-        const same = a.rgba[i] === b.rgba[i] && a.rgba[i + 1] === b.rgba[i + 1] && a.rgba[i + 2] === b.rgba[i + 2];
+        // Off by a few steps (out of 255): the browser's rounding (a shadow's edge
+        // came out 1 lighter in two runs of the same code), not a change.
+        const same = [0, 1, 2].every(k => Math.abs(a.rgba[i + k] - b.rgba[i + k]) <= 4);
         if (!same) { n++; diff[i] = 255; diff[i + 1] = 0; diff[i + 2] = 255; diff[i + 3] = 255; }
         else diff[i + 3] = 60; // the rest faded
     }

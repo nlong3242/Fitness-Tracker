@@ -24,8 +24,7 @@ run({ prefix: "tabbar", workoutName: "Audit Day", exercises: 2 }, "#/home", asyn
     });
     const results = [];
     const record = async label => {
-        await t.settle();
-        await new Promise(r => setTimeout(r, 400));
+        await t.settle(); // network and the bar's slide both done
         results.push(`${(await navShown()) ? "BAR   " : "hidden"}  ${label}  (${await page.evaluate(() => location.hash)})`);
     };
     const open = async hash => {
@@ -65,7 +64,6 @@ run({ prefix: "tabbar", workoutName: "Audit Day", exercises: 2 }, "#/home", asyn
         await t.settle();
         const plus = await page.$("#workouts-add-btn, #new-workout-btn, .page-title-row .icon-btn, [aria-label*='New workout' i], [aria-label*='Create' i]");
         await plus.click();
-        await new Promise(r => setTimeout(r, 600));
     });
     await tapThen("Add picker (workout page)", async () => {
         await open(`#/workouts/${workout.id}`); results.pop();
@@ -78,7 +76,6 @@ run({ prefix: "tabbar", workoutName: "Audit Day", exercises: 2 }, "#/home", asyn
         await t.settle();
         const plus = await page.$("#library-create-btn");
         await plus.click();
-        await new Promise(r => setTimeout(r, 600));
     });
     await tapThen("Calendar: Plan a workout", async () => {
         await page.click('#bottom-nav [data-tab="calendar"]');
@@ -86,7 +83,6 @@ run({ prefix: "tabbar", workoutName: "Audit Day", exercises: 2 }, "#/home", asyn
         await t.settle();
         const b = await page.evaluateHandle(() => [...document.querySelectorAll("button")].find(x => /Plan a workout/.test(x.textContent)));
         await b.click();
-        await new Promise(r => setTimeout(r, 600));
     });
     await tapThen("Live workout (Start)", async () => {
         await t.startWorkout();

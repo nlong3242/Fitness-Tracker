@@ -136,6 +136,8 @@ run({ prefix: "liverest", workoutName: "Rest Card", restSeconds: 60 }, "#/home",
     check("at its end, the card is asked before the rest ends", await t.waitFor(n => window.__taken > n, before));
     check("and its move keeps it going", await t.waitFor(e => Number(localStorage.getItem("restTimerEndsAt")) === e + 30000, now7),
         (await endsAt()) - now7);
+    // Nothing should happen: give the rest timer's redraw (every 250-500 ms,
+    // real time) the chance to show a pop-up it shouldn't.
     await new Promise(r => setTimeout(r, 600));
     check("no Rest's over on the old time", !(await page.$("#rest-timer-popup")));
 });

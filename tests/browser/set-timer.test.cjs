@@ -42,6 +42,8 @@ run({ prefix: "settimer", workoutName: "Unused", exercises: 1 }, "#/home", async
     const dial = () => text(".st-sheet #st-time");
     const line = () => text(".st-sheet #st-line");
     const sheetOpen = () => page.$eval(".sheet-backdrop.open .st-sheet", () => true).catch(() => false);
+    // After a tick the timers redraw on their own 250-500 ms interval (real
+    // time, see harness fakeClock), so give them one.
     const tick = async ms => { await t.clock.tick(ms); await new Promise(r => setTimeout(r, 400)); };
 
     // 1. The card: no boxes, no headings, Time set 1

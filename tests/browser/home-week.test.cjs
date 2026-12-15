@@ -105,6 +105,8 @@ run({ prefix: "homeweek", workoutName: "Week Day", exercises: 1 }, "#/workouts",
     const stripLeft = () => page.$eval("#home-days", el => el.scrollLeft);
     const left0 = await stripLeft();
     await scrollBy(-200);
+    // The strip loads the weeks in view 150 ms after scrolling stops (home.js),
+    // a real-time timer settle can't see; past it, settle waits for the load.
     await new Promise(r => setTimeout(r, 400));
     await t.settle();
     s = await strip();

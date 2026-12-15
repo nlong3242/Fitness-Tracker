@@ -79,6 +79,7 @@ run({ prefix: "dragscroll", workoutName: "Long Drag", exercises: 12 }, "#/workou
     const m = await rowCenter(5);
     await pressAndStart(m, 1);
     for (let i = 1; i <= 5; i++) await page.mouse.move(m.x, m.y + 12 * i);
+    // Nothing should happen: time for an autoscroll that shouldn't start.
     await new Promise(r => setTimeout(r, 400));
     check("in the middle: no scrolling", await scrollTop() === still);
     await page.mouse.up();

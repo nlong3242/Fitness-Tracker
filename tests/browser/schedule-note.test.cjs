@@ -16,7 +16,7 @@ run({ prefix: "note", workoutName: "Test", exercises: 1 }, "#/home", async t => 
     await page.focus("#sched-notes"); await page.keyboard.type("Bring straps");
     await t.settle();
     await page.setViewport({ width: 390, height: 470 });
-    await t.settle(); await new Promise(r => setTimeout(r, 400));
+    await t.settle(); // the sheet scrolls the note into view on the next frame
     const m = await page.evaluate(() => { const b = document.querySelector(".sch-sheet .sheet-body").getBoundingClientRect(), n = document.getElementById("sched-notes").getBoundingClientRect(); return { bodyTop: Math.round(b.top), bodyBottom: Math.round(b.bottom), noteTop: Math.round(n.top), noteBottom: Math.round(n.bottom), summary: getComputedStyle(document.getElementById("sched-summary")).display }; });
     check("note fully in view while typing", m.noteTop >= m.bodyTop && m.noteBottom <= m.bodyBottom, JSON.stringify(m));
     check("summary hidden while typing", m.summary === "none");

@@ -7,33 +7,18 @@ import java.time.temporal.ChronoUnit;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jpa.test.autoconfigure.TestEntityManager;
-import org.springframework.context.annotation.Import;
 
-import com.tsu2track.fitness_tracker.security.AuthConfig;
 import com.tsu2track.fitness_tracker.dto.CreateSetRequest;
 import com.tsu2track.fitness_tracker.dto.UpdateSetRequest;
-import com.tsu2track.fitness_tracker.service.CalendarPlans;
-import com.tsu2track.fitness_tracker.service.ExerciseNotes;
-import com.tsu2track.fitness_tracker.service.SessionLookups;
-import com.tsu2track.fitness_tracker.service.SessionCleanup;
 import com.tsu2track.fitness_tracker.service.SetService;
-import com.tsu2track.fitness_tracker.service.SessionFinishService;
 import com.tsu2track.fitness_tracker.service.SessionHistoryService;
-import com.tsu2track.fitness_tracker.service.HomeOverviewService;
-import com.tsu2track.fitness_tracker.service.LastTimeService;
 import com.tsu2track.fitness_tracker.service.SessionService;
-import com.tsu2track.fitness_tracker.service.WeeklyGoals;
 
 /* Session.lastActivityAt drives the app's idle auto-end: it must move on
    every set change, and only then. */
-@DataJpaTest
-@ExtendWith(LoggedIn.class)
-@Import({ SessionService.class, SessionLookups.class, SessionCleanup.class, SetService.class, SessionFinishService.class,
-          SessionHistoryService.class, HomeOverviewService.class, LastTimeService.class, ExerciseNotes.class, WeeklyGoals.class, CalendarPlans.class, AuthConfig.class })
+@SessionServicesTest
 class SessionActivityTest {
 
     private static final Instant LONG_AGO = Instant.parse("2026-01-01T08:00:00Z");

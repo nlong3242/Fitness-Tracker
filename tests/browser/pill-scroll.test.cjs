@@ -12,6 +12,7 @@ run({ prefix: "pillscroll", workoutName: "Long Day", exercises: 8 }, "#/home", a
     const cdp = await page.target().createCDPSession();
     await cdp.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
     const touch = (type, x, y) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y }] });
+    // Gesture pacing: a finger's moves arrive about a frame apart, a long press is held.
     const wait = ms => new Promise(r => setTimeout(r, ms));
     const row = () => page.$eval("#exercise-pills", e => ({
         left: Math.round(e.scrollLeft), wider: e.scrollWidth > e.clientWidth,

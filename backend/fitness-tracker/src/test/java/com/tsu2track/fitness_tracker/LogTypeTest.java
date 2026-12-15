@@ -7,44 +7,29 @@ import java.util.List;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jpa.test.autoconfigure.TestEntityManager;
-import org.springframework.context.annotation.Import;
 
-import com.tsu2track.fitness_tracker.security.AuthConfig;
 import com.tsu2track.fitness_tracker.dto.CreateExerciseRequest;
 import com.tsu2track.fitness_tracker.dto.CreateSetRequest;
 import com.tsu2track.fitness_tracker.dto.UpdateExerciseRequest;
 import com.tsu2track.fitness_tracker.dto.UpdateSetRequest;
-import com.tsu2track.fitness_tracker.service.CalendarPlans;
 import com.tsu2track.fitness_tracker.service.ExerciseHistoryService;
 import com.tsu2track.fitness_tracker.service.ExerciseHistoryService.History;
 import com.tsu2track.fitness_tracker.service.ExerciseHistoryService.HistorySession;
 import com.tsu2track.fitness_tracker.service.ExerciseHistoryService.HistorySet;
 import com.tsu2track.fitness_tracker.service.ExerciseHistoryService.TrendPoint;
-import com.tsu2track.fitness_tracker.service.ExerciseNotes;
 import com.tsu2track.fitness_tracker.service.ExerciseService;
-import com.tsu2track.fitness_tracker.service.HiddenExercises;
-import com.tsu2track.fitness_tracker.service.SessionLookups;
-import com.tsu2track.fitness_tracker.service.SessionCleanup;
 import com.tsu2track.fitness_tracker.service.SetService;
 import com.tsu2track.fitness_tracker.service.SessionFinishService;
 import com.tsu2track.fitness_tracker.service.SessionHistoryService;
-import com.tsu2track.fitness_tracker.service.HomeOverviewService;
 import com.tsu2track.fitness_tracker.service.LastTimeService;
 import com.tsu2track.fitness_tracker.service.SessionService;
-import com.tsu2track.fitness_tracker.service.WeeklyGoals;
 
 /* Exercises that aren't weight × reps (LogType): which numbers a set
    takes, Cardio, a type change waiting for the workout being done, and
    "last time" and records starting fresh after a change. */
-@DataJpaTest
-@ExtendWith(LoggedIn.class)
-@Import({ SessionService.class, SessionLookups.class, SessionCleanup.class, SetService.class, SessionFinishService.class,
-          SessionHistoryService.class, HomeOverviewService.class, LastTimeService.class, ExerciseService.class, ExerciseHistoryService.class,
-          ExerciseNotes.class, HiddenExercises.class, WeeklyGoals.class, CalendarPlans.class, AuthConfig.class })
+@SessionServicesTest
 class LogTypeTest {
 
     @Autowired TestEntityManager em;

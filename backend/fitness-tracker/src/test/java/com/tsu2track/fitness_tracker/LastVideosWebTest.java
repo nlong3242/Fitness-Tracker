@@ -138,6 +138,22 @@ class LastVideosWebTest {
 
     // --- helpers ---
 
+    // "Last time" in this workout is a finished session, as it is in any
+    // workout: the open one (asked without beforeSessionId) doesn't count
+    // (Refactor Plan 2, Q3-10).
+    @Test
+    void lastTimeIsAFinishedSessionNotTheOpenOne() throws Exception {
+        List<Long> done = doWorkout(push, bench, true, 3);
+        doWorkout(push, bench, false, 1);
+
+        String json = mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                .get("/workouts/" + push + "/exercises/" + bench + "/last-sets")
+                .header("Authorization", bearer))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        List<Number> ids = JsonPath.read(json, "$[*].id");
+        assertThat(ids.stream().map(Number::longValue).toList()).isEqualTo(done);
+    }
+
     private final Map<List<Long>, Long> sessions = new java.util.HashMap<>();
 
     // A session of the workout with this many sets (60 × 5); their ids.

@@ -59,11 +59,14 @@ public interface ExerciseSetRepository extends JpaRepository<ExerciseSet, Long> 
     // Ordered by id (= logging order): the live workout maps these onto
     // set rows by position, so the order is part of the contract. Only
     // sets of logType count: after a type change the exercise starts fresh.
+    // Only finished sessions, as in any workout below: the open one isn't
+    // "last time" (Refactor Plan 2, Q3-10).
     @Query("""
         SELECT s FROM ExerciseSet s
         WHERE s.exercise.id = :exerciseId
           AND s.session.workout.id = :workoutId
           AND s.logType = :logType
+          AND s.session.finished = true
           AND (:beforeSessionId IS NULL
                OR s.session.date < :beforeDate
                OR (s.session.date = :beforeDate AND s.session.id < :beforeSessionId))
@@ -72,6 +75,7 @@ public interface ExerciseSetRepository extends JpaRepository<ExerciseSet, Long> 
             WHERE s2.exercise.id = :exerciseId
               AND s2.session.workout.id = :workoutId
               AND s2.logType = :logType
+              AND s2.session.finished = true
               AND (:beforeSessionId IS NULL
                    OR s2.session.date < :beforeDate
                    OR (s2.session.date = :beforeDate AND s2.session.id < :beforeSessionId))

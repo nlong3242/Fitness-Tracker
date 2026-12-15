@@ -1,6 +1,7 @@
 package com.tsu2track.fitness_tracker;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -75,6 +76,28 @@ class WorkoutStartWebTest {
         assertThat((String) JsonPath.read(json, "$.lastDone." + curl + ".workoutName")).isEqualTo("Arms");
         List<Number> curlWeights = JsonPath.read(json, "$.lastDone." + curl + ".sets[*].weight");
         assertThat(curlWeights).extracting(Number::doubleValue).containsExactly(15.0);
+    }
+
+    @Test
+    void aDeletedExerciseAddedTodayStillGetsItsLastTime() throws Exception {
+        mvc.perform(delete("/exercises/" + curl)
+                .header("Authorization", bearer))
+            .andExpect(status().is2xxSuccessful());
+
+        String json = start(upper, "?ids=" + bench + "," + curl);
+
+        assertThat(ids(json, "$.exercises[*].id")).containsExactly(bench, curl);
+        assertThat((String) JsonPath.read(json, "$.lastDone." + curl + ".workoutName")).isEqualTo("Arms");
+    }
+
+    @Test
+    void anotherAccountsSessionAsTheAnchorIsNotFound() throws Exception {
+        String theirs = TestApi.signup(mvc, "start-data-anchor@example.com");
+        long theirWorkout = TestApi.id(TestApi.send(mvc, theirs, post("/workouts"), "{\"name\": \"Theirs\"}"));
+        long theirSession = TestApi.id(TestApi.send(mvc, theirs, post("/workouts/" + theirWorkout + "/sessions"), "{}"));
+
+        mvc.perform(get("/workouts/" + upper + "/start-data?beforeSessionId=" + theirSession).header("Authorization", bearer))
+            .andExpect(status().isNotFound());
     }
 
     @Test

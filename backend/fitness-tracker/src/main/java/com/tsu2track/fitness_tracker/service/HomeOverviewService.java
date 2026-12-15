@@ -108,11 +108,19 @@ public class HomeOverviewService {
     public List<WeekDay> weekDays(LocalDate weekStart) {
         LocalDate weekEnd = weekEnd(weekStart);
         Map<LocalDate, List<DaySession>> sessions = new HashMap<>();
-        for (Session session : sessionRepository
-                .findByUserIdAndFinishedTrueAndDateBetweenOrderByDateAscIdAsc(CurrentUser.id(), weekStart, weekEnd)) {
+        List<Session> finished = sessionRepository
+            .findByUserIdAndFinishedTrueAndDateBetweenOrderByDateAscIdAsc(CurrentUser.id(), weekStart, weekEnd);
+        // Their set counts in one query, not one each.
+        Map<Long, Long> setCounts = new HashMap<>();
+        if (!finished.isEmpty()) {
+            for (Object[] row : exerciseSetRepository.countBySessionIds(finished.stream().map(Session::getId).toList())) {
+                setCounts.put((Long) row[0], ((Number) row[1]).longValue());
+            }
+        }
+        for (Session session : finished) {
             sessions.computeIfAbsent(session.getDate(), d -> new ArrayList<>()).add(new DaySession(
                 session.getId(), session.getWorkoutId(), session.getWorkout().getName(),
-                countSets(session), session.getDurationSeconds()));
+                setCounts.getOrDefault(session.getId(), 0L), session.getDurationSeconds()));
         }
         Map<LocalDate, List<DayPlan>> plans = new HashMap<>();
         Map<LocalDate, List<DayPlan>> skipped = new HashMap<>();

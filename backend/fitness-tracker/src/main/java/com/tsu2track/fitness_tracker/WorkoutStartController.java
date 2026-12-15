@@ -76,15 +76,9 @@ public class WorkoutStartController {
                 if (e != null && taken.add(e.getId())) today.add(e);
             }
         }
-        Map<Long, List<ExerciseSet>> lastSets = new LinkedHashMap<>();
-        Map<Long, LastTimeService.LastDone> lastDone = new LinkedHashMap<>();
-        for (Exercise e : today) {
-            List<ExerciseSet> sets = lastTimeService.findLastSets(workoutId, e.getId(), beforeSessionId);
-            lastSets.put(e.getId(), sets);
-            if (sets.isEmpty()) lastDone.put(e.getId(), lastTimeService.findLastDone(e.getId(), beforeSessionId).orElse(null));
-        }
+        LastTimeService.StartHints hints = lastTimeService.startHints(workoutId, today, beforeSessionId);
         List<ExerciseSet> sessionSets = beforeSessionId != null ? lastTimeService.findSetsBySession(beforeSessionId) : List.of();
-        return new StartData(own, today, lastSets, lastDone, sessionSets);
+        return new StartData(own, today, hints.lastSets(), hints.lastDone(), sessionSets);
     }
 
     public record LastVideos(Map<Long, List<LastTimeService.LastVideo>> videos) {}

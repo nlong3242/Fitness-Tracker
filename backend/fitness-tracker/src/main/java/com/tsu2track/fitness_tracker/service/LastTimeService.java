@@ -2,6 +2,7 @@ package com.tsu2track.fitness_tracker.service;
 
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -127,8 +128,46 @@ public class LastTimeService {
         if (before.isEmpty()) {
             return Collections.emptyList();
         }
+        return lastSets(workoutId, exercise.get(), before.get(), beforeSessionId);
+    }
+
+    // findLastSets with the workout, the exercise and the anchor already checked.
+    private List<ExerciseSet> lastSets(Long workoutId, Exercise exercise, Before before, Long beforeSessionId) {
         return exerciseSetRepository.findLastSetsForExercise(
-            workoutId, exerciseId, exercise.get().getLogType(), beforeSessionId, before.get().date());
+            workoutId, exercise.getId(), exercise.getLogType(), beforeSessionId, before.date());
+    }
+
+    /* The live workout's "last time" hints when it opens (GET start-data),
+       for the workout's exercises (already the account's: the workout is):
+       each one's sets last time in this workout, and for one never done
+       here, its last time in any workout (null if none). The anchor and
+       the exercises are looked up once, not per exercise. */
+    public record StartHints(Map<Long, List<ExerciseSet>> lastSets, Map<Long, LastDone> lastDone) {}
+
+    @Transactional(readOnly = true)
+    public StartHints startHints(Long workoutId, List<Exercise> exercises, Long beforeSessionId) {
+        Map<Long, List<ExerciseSet>> lastSets = new LinkedHashMap<>();
+        Map<Long, LastDone> lastDone = new LinkedHashMap<>();
+        Optional<Before> before = before(beforeSessionId);
+        Map<Long, Exercise> usable = usable(exercises.stream().map(Exercise::getId).toList());
+        for (Exercise e : exercises) {
+            Exercise ex = usable.get(e.getId());
+            List<ExerciseSet> sets = ex == null || before.isEmpty() ? List.of() : lastSets(workoutId, ex, before.get(), beforeSessionId);
+            lastSets.put(e.getId(), sets);
+            if (sets.isEmpty()) {
+                lastDone.put(e.getId(), ex == null || before.isEmpty() ? null : lastDone(ex, before.get(), beforeSessionId).orElse(null));
+            }
+        }
+        return new StartHints(lastSets, lastDone);
+    }
+
+    // The account's usable exercises among these ids (deleted ones too, as
+    // findUsable), in one query.
+    private Map<Long, Exercise> usable(Collection<Long> ids) {
+        Map<Long, Exercise> byId = new HashMap<>();
+        if (ids.isEmpty()) return byId;
+        for (Exercise e : exerciseRepository.findAllUsable(ids, CurrentUser.id())) byId.put(e.getId(), e);
+        return byId;
     }
 
     /* The sets of the last time the exercise was done in any workout, and
@@ -142,8 +181,12 @@ public class LastTimeService {
         if (exercise.isEmpty()) return Optional.empty();
         Optional<Before> before = before(beforeSessionId);
         if (before.isEmpty()) return Optional.empty();
+        return lastDone(exercise.get(), before.get(), beforeSessionId);
+    }
+
+    private Optional<LastDone> lastDone(Exercise exercise, Before before, Long beforeSessionId) {
         List<ExerciseSet> sets = exerciseSetRepository.findLastSetsInAnyWorkout(
-            CurrentUser.id(), exerciseId, exercise.get().getLogType(), beforeSessionId, before.get().date());
+            CurrentUser.id(), exercise.getId(), exercise.getLogType(), beforeSessionId, before.date());
         if (sets.isEmpty()) return Optional.empty();
         Session session = sets.get(0).getSession();
         Workout workout = session.getWorkout();
@@ -169,27 +212,30 @@ public class LastTimeService {
         if (setIds.isEmpty() || workoutRepository.findByIdAndUserId(workoutId, CurrentUser.id()).isEmpty()) return out;
         Optional<Before> before = before(beforeSessionId);
         if (before.isEmpty()) return out;
-        for (Long exerciseId : new LinkedHashSet<>(exerciseIds)) {
-            Optional<Exercise> exercise = exerciseRepository.findUsable(exerciseId, CurrentUser.id());
-            if (exercise.isEmpty()) continue;
-            LogType type = exercise.get().getLogType();
-            boolean doneHere = !findLastSets(workoutId, exerciseId, beforeSessionId).isEmpty();
+        Set<Long> wanted = new LinkedHashSet<>(exerciseIds);
+        wanted.remove(null);
+        Map<Long, Exercise> usable = usable(wanted);
+        for (Long exerciseId : wanted) {
+            Exercise exercise = usable.get(exerciseId);
+            if (exercise == null) continue;
+            LogType type = exercise.getLogType();
+            boolean doneHere = !lastSets(workoutId, exercise, before.get(), beforeSessionId).isEmpty();
             List<ExerciseSet> filmed = exerciseSetRepository.findVideoCandidates(setIds, exerciseId, type,
                 CurrentUser.id(), doneHere ? workoutId : null, beforeSessionId, before.get().date());
             if (filmed.isEmpty()) continue;
             List<Long> sessionIds = filmed.stream().map(s -> s.getSession().getId()).distinct().toList();
             // Each set's position in its session, counted per side.
             Map<Long, Integer> positions = new HashMap<>();
-            Map<String, Integer> counts = new HashMap<>();
+            Map<SessionSide, Integer> counts = new HashMap<>();
             for (ExerciseSet s : exerciseSetRepository.findInSessionsForExercise(sessionIds, exerciseId, type)) {
-                positions.put(s.getId(), counts.merge(s.getSession().getId() + ":" + s.getSide(), 1, Integer::sum));
+                positions.put(s.getId(), counts.merge(new SessionSide(s.getSession().getId(), s.getSide()), 1, Integer::sum));
             }
             // Newest session first: the first at a position wins.
-            Map<String, LastVideo> newest = new LinkedHashMap<>();
+            Map<SidePosition, LastVideo> newest = new LinkedHashMap<>();
             for (ExerciseSet s : filmed) {
                 Integer position = positions.get(s.getId());
                 if (position == null) continue;
-                newest.putIfAbsent(s.getSide() + ":" + position,
+                newest.putIfAbsent(new SidePosition(s.getSide(), position),
                     new LastVideo(s.getId(), s.getSide(), position, s.getSession().getDate()));
             }
             List<LastVideo> videos = new ArrayList<>(newest.values());
@@ -200,6 +246,10 @@ public class LastTimeService {
         }
         return out;
     }
+
+    // A set's place: per session and side, and per side and position.
+    private record SessionSide(Long sessionId, Side side) {}
+    private record SidePosition(Side side, int position) {}
 
     // "Before this session": its date, so only earlier times count (date
     // null when no session was given). Empty if it isn't one of the

@@ -1,6 +1,7 @@
 package com.tsu2track.fitness_tracker;
 
 import java.time.LocalDate;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -38,6 +39,9 @@ public interface ExerciseSetRepository extends JpaRepository<ExerciseSet, Long> 
         """)
     List<Object[]> findSessionTotals(@Param("workoutId") Long workoutId);
     long countBySession_Id(Long sessionId);
+    // Each of these sessions' set count, [sessionId, sets]; one with none isn't listed.
+    @Query("SELECT s.session.id, COUNT(s) FROM ExerciseSet s WHERE s.session.id IN :ids GROUP BY s.session.id")
+    List<Object[]> countBySessionIds(@Param("ids") Collection<Long> ids);
 
     // Which of these ids are sets of this account (POST /sets/existing).
     @Query("SELECT s.id FROM ExerciseSet s WHERE s.id IN :ids AND s.session.userId = :userId")

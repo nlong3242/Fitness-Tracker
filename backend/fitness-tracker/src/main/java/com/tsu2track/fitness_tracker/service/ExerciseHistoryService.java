@@ -270,7 +270,7 @@ public class ExerciseHistoryService {
             case WEIGHT_TIME -> anyKg ? "KG" : "SECONDS";
         };
         // Sets come oldest first, so the points do too.
-        Map<String, TrendPoint> points = new LinkedHashMap<>();
+        Map<DaySide, TrendPoint> points = new LinkedHashMap<>();
         for (ExerciseSet set : sets) {
             if (set.getLogType() != type) continue;
             Double value = switch (metric) {
@@ -282,12 +282,15 @@ public class ExerciseHistoryService {
             };
             if (value == null) continue;
             double rounded = Math.round(value * 10) / 10.0;
-            points.merge(set.getSession().getDate() + "/" + set.getSide(),
+            points.merge(new DaySide(set.getSession().getDate(), set.getSide()),
                 new TrendPoint(set.getSession().getDate(), set.getSide(), rounded),
                 (a, b) -> b.value() > a.value() ? b : a);
         }
         return new Trend(metric, new ArrayList<>(points.values()));
     }
+
+    // A trend point's place: one a day per side.
+    private record DaySide(LocalDate date, Side side) {}
 
     /* Each side's Best set (the null key: two-sided sets), the ones with
        the ★. Shared by the History tab and Home's Latest PR so they always

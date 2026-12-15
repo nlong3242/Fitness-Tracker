@@ -249,12 +249,14 @@ class ExerciseHistoryTest {
 
     @Test
     void aPlateauWalksBackPastPagesOfSessionsWithNoStar() {
+        // More than the 20 sessions the walk this replaced looked at in one go.
+        final int SESSIONS_PER_PAGE = 20;
         Exercise squat = exercise("Squat", false);
         set(session(upper, DAY, true), bench, 85, 5, null);
         Session squatPr = session(upper, DAY.plusDays(1), true);
         set(squatPr, squat, 100, 5, null);
         // More than a page of sessions with nothing new.
-        for (int i = 0; i < ExerciseHistoryService.SESSIONS_PER_PAGE + 5; i++) {
+        for (int i = 0; i < SESSIONS_PER_PAGE + 5; i++) {
             set(session(upper, DAY.plusDays(2 + i), true), bench, 70, 5, null);
         }
 

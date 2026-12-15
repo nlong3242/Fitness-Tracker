@@ -52,6 +52,7 @@ public class SetVideoService {
     private static final Logger log = LoggerFactory.getLogger(SetVideoService.class);
 
     public static final long MAX_BYTES = 80L * 1024 * 1024;
+    private static final String TOO_BIG = "A set's video can be at most 80 MB.";
     // 2:00 plus a second for rounding in the phone's length.
     public static final double MAX_SECONDS = 121;
     // 3 GB as the app shows it (formatBytes counts in 1000s).
@@ -91,7 +92,7 @@ public class SetVideoService {
         long userId = CurrentUser.id();
         requireOwnedSet(setId, userId);
         if (bytes > MAX_BYTES) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "A set's video can be at most 80 MB.");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, TOO_BIG);
         }
         if (durationSeconds > MAX_SECONDS) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "A set's video can be at most 2 minutes.");
@@ -133,7 +134,7 @@ public class SetVideoService {
         }
         if (size.getAsLong() > MAX_BYTES) {
             remove(row);
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "A set's video can be at most 80 MB.");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, TOO_BIG);
         }
         Instant now = clock.instant();
         jdbc.update("update set_video set uploaded_at = ?, bytes = ? where id = ?",

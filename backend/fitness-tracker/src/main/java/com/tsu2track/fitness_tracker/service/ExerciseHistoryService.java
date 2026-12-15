@@ -152,10 +152,6 @@ public class ExerciseHistoryService {
     public record LatestPr(Long exerciseId, String exerciseName, LogType logType, Long sessionId,
                            Long workoutId, LocalDate date, List<PrSide> sides) {}
 
-    // Kept for tests that log more sessions than the walk this replaced
-    // looked at in one go.
-    public static final int SESSIONS_PER_PAGE = 20;
-
     /* Each exercise's counted sets (as counts()) in the account's finished
        sessions. measure: what Best set compares first (higher wins);
        then_by: what breaks a tie in it (lower wins). The %s: the one-rep

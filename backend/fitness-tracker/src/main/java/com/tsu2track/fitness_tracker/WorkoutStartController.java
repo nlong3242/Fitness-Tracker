@@ -27,8 +27,9 @@ import com.tsu2track.fitness_tracker.service.LastTimeService;
    for each, then where the ones never done here were last done):
    - workoutExercises: the workout's own list.
    - exercises: today's list. With ids (exercises added, replaced or removed
-     during the workout), those, in order; one gone from the library is
-     left out. Without, the workout's own.
+     during the workout), those, in order; an unknown id (or another
+     account's) is left out, a deleted exercise still shows. Without, the
+     workout's own.
    - lastSets: per exercise of today's list, its sets the last time it was
      done in this workout (before beforeSessionId, when resuming).
    - lastDone: for one never done in this workout, the last time it was
@@ -69,7 +70,7 @@ public class WorkoutStartController {
             Set<Long> taken = new HashSet<>();
             for (Long id : ids) {
                 Exercise e = byId.get(id);
-                // Added today: left out if it's gone from the library.
+                // Added today: an unknown id is left out; a deleted one still shows.
                 if (e == null) e = exerciseService.findUsable(id).orElse(null);
                 if (e != null && taken.add(e.getId())) today.add(e);
             }

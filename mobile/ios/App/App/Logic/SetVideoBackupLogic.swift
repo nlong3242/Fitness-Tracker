@@ -30,6 +30,28 @@ public enum SetVideoBackupPlan: String {
     }
 }
 
+/* Where the native side sends and fetches set videos: only R2's own https
+   addresses, as the server signs them (R2Storage: https://<account
+   id>.r2.cloudflarestorage.com/...). The page passes them on, but the
+   phone's URLSession isn't bound by the page's CSP, so a script slipped
+   into the page mustn't be able to send videos anywhere (Refactor Plan 2,
+   S2-03). And a downloaded file is kept only if it's something and no
+   bigger than the server takes (S2-04). */
+public enum SetVideoLink {
+    public static let hostSuffix = ".r2.cloudflarestorage.com"
+
+    public static func url(_ text: String?) -> URL? {
+        guard let text = text, let url = URL(string: text), url.scheme?.lowercased() == "https",
+              let host = url.host?.lowercased(), host.hasSuffix(hostSuffix), host.count > hostSuffix.count,
+              url.user == nil, url.port == nil || url.port == 443 else { return nil }
+        return url
+    }
+
+    public static func keeps(downloadedBytes bytes: Int) -> Bool {
+        return bytes > 0 && bytes <= SetVideoBackupPlan.maxBytes
+    }
+}
+
 /* What an upload under way is, kept on its URLSession task (taskDescription)
    so it's known again after the app was closed and relaunched for it:
    the video's key, the server's upload id (for complete) and the staged

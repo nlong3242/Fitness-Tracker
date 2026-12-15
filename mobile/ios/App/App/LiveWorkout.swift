@@ -83,7 +83,12 @@ public class LiveWorkoutPlugin: CAPPlugin, CAPBridgedPlugin {
             call.resolve(["shown": false])
             return
         }
-        if let address = LiveCardAddress.from(call.options["server"]) { LiveCardSync.remember(address) }
+        #if DEBUG
+        let allowHttp = true    // a dev server
+        #else
+        let allowHttp = false
+        #endif
+        if let address = LiveCardAddress.from(call.options["server"], allowHttp: allowHttp) { LiveCardSync.remember(address) }
         Task {
             let shown = await LiveWorkoutCard.show(workoutId: workoutId, state: state)
             call.resolve(["shown": shown])

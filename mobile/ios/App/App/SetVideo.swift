@@ -544,7 +544,8 @@ public class SetVideoPlugin: CAPPlugin, CAPBridgedPlugin,
        when done (status 403: the link ran out waiting, ask again). */
     @objc func upload(_ call: CAPPluginCall) {
         guard let key = SetVideoPlugin.validKey(call.getString("key")) else { call.reject("bad-key"); return }
-        guard let text = call.getString("url"), let url = URL(string: text), url.scheme == "https" || url.scheme == "http",
+        // Only R2's own https address (SetVideoLink).
+        guard let url = SetVideoLink.url(call.getString("url")),
               let uploadId = call.getDouble("uploadId").map({ Int64($0) }), uploadId > 0 else {
             call.reject("bad-upload")
             return
@@ -566,7 +567,7 @@ public class SetVideoPlugin: CAPPlugin, CAPBridgedPlugin,
        under key, "downloadProgress" { key, fraction } on the way. */
     @objc func download(_ call: CAPPluginCall) {
         guard let key = SetVideoPlugin.validKey(call.getString("key")) else { call.reject("bad-key"); return }
-        guard let text = call.getString("url"), let url = URL(string: text), url.scheme == "https" || url.scheme == "http" else {
+        guard let url = SetVideoLink.url(call.getString("url")) else {
             call.reject("bad-url")
             return
         }

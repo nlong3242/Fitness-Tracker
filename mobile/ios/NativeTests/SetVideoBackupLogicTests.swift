@@ -6,6 +6,28 @@ import XCTest
 final class SetVideoBackupLogicTests: XCTestCase {
     private let mb = 1024 * 1024
 
+    // Refactor Plan 2, S2-03 and S2-04.
+    func testVideosGoOnlyToR2OverHttps() {
+        let signed = "https://abc123.r2.cloudflarestorage.com/fitness/set-videos/u1/s2/x.mov?X-Amz-Signature=ff"
+        XCTAssertEqual(SetVideoLink.url(signed)?.absoluteString, signed)
+        XCTAssertNotNil(SetVideoLink.url("HTTPS://ABC.R2.CloudflareStorage.com/k"), "case doesn't matter")
+        XCTAssertNil(SetVideoLink.url("http://abc123.r2.cloudflarestorage.com/k"), "not over plain http")
+        XCTAssertNil(SetVideoLink.url("https://evil.example.com/k"))
+        XCTAssertNil(SetVideoLink.url("https://abc.r2.cloudflarestorage.com.evil.com/k"), "only R2's own host")
+        XCTAssertNil(SetVideoLink.url("https://r2.cloudflarestorage.com/k"), "an account id first")
+        XCTAssertNil(SetVideoLink.url("https://x@abc.r2.cloudflarestorage.com/k"))
+        XCTAssertNil(SetVideoLink.url("https://abc.r2.cloudflarestorage.com:8443/k"))
+        XCTAssertNil(SetVideoLink.url(nil))
+        XCTAssertNil(SetVideoLink.url("not a url"))
+    }
+
+    func testADownloadIsKeptOnlyIfSomethingAndNotTooBig() {
+        XCTAssertTrue(SetVideoLink.keeps(downloadedBytes: 26 * mb))
+        XCTAssertTrue(SetVideoLink.keeps(downloadedBytes: SetVideoBackupPlan.maxBytes))
+        XCTAssertFalse(SetVideoLink.keeps(downloadedBytes: SetVideoBackupPlan.maxBytes + 1))
+        XCTAssertFalse(SetVideoLink.keeps(downloadedBytes: 0))
+    }
+
     func testATrimScreenVideoUploadsAsItIs() {
         // 1080p30 HEVC at ~4.6 Mbps: a 45 s set is ~26 MB.
         XCTAssertEqual(SetVideoBackupPlan.of(bytes: 26 * mb, seconds: 45), .upload)

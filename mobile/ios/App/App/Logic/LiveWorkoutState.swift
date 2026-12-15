@@ -296,11 +296,15 @@ public struct LiveCardAddress: Codable, Equatable {
         self.key = key
     }
 
-    // From the web app's { base, key }: an http(s) address and a 43-character key.
-    public static func from(_ value: Any?) -> LiveCardAddress? {
+    /* From the web app's { base, key }: an https address (http too only in
+       a debug build, for a dev server: allowHttp) and a 43-character key.
+       The page names it, and the phone's URLSession isn't bound by the
+       page's CSP (Refactor Plan 2, S2-03). */
+    public static func from(_ value: Any?, allowHttp: Bool = false) -> LiveCardAddress? {
         guard let d = value as? [String: Any], let base = d["base"] as? String, let key = d["key"] as? String,
               key.count == 43, key.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-" || $0 == "_") }),
-              let url = URL(string: base), url.scheme == "https" || url.scheme == "http", url.host != nil else { return nil }
+              let url = URL(string: base), url.scheme == "https" || (allowHttp && url.scheme == "http"),
+              url.host != nil, url.user == nil else { return nil }
         return LiveCardAddress(base: base, key: key)
     }
 

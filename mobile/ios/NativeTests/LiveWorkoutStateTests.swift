@@ -313,7 +313,9 @@ final class LiveWorkoutStateTests: XCTestCase {
     func testTheAddressIsReadFromTheWebApp() throws {
         let address = try XCTUnwrap(LiveCardAddress.from(["base": "https://app.example.com/", "key": key]))
         XCTAssertEqual(address.cardURL?.absoluteString, "https://app.example.com/live-card/" + key)
-        XCTAssertNotNil(LiveCardAddress.from(["base": "http://100.110.203.64:8080", "key": key]), "a dev build's server")
+        XCTAssertNotNil(LiveCardAddress.from(["base": "http://100.110.203.64:8080", "key": key], allowHttp: true), "a dev build's server")
+        XCTAssertNil(LiveCardAddress.from(["base": "http://100.110.203.64:8080", "key": key]), "not over http in a release build")
+        XCTAssertNil(LiveCardAddress.from(["base": "https://x@app.example.com", "key": key]))
         XCTAssertNil(LiveCardAddress.from(nil))
         XCTAssertNil(LiveCardAddress.from(["base": "https://app.example.com", "key": "short"]))
         XCTAssertNil(LiveCardAddress.from(["base": "https://app.example.com", "key": String(repeating: "a", count: 42) + "/"]), "not in a path")

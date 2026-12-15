@@ -4,8 +4,9 @@
 //
 // Security note: localStorage is readable by any JS running on this
 // origin, so a stored XSS bug would expose the token (views escape what
-// they render for that reason). In the native app it moves to the
-// Keychain.
+// they render for that reason; the CSP allows only the app's own
+// scripts). The iPhone app keeps it here too, in the web view's storage,
+// not the Keychain; moving it there would be a native plugin of its own.
 
 import { KEYS, readText, forget, readFlag, writeFlag } from "./utils/storage.js";
 

@@ -123,14 +123,14 @@ run({ prefix: "setvideoapi", workoutName: "Set Video API", exercises: 1 }, "#/ho
         const draft = V.draftVideoKey();
         const recorded = await V.recordSetVideo(draft);
         const before = V.hasSetVideo(draft);
-        const attached = await V.attachDraftVideo(draft, { id: 99 });
+        const attached = await V.moveSetVideo(draft, { id: 99 });
         return { recorded, before, attached, set: V.hasSetVideo(99), draftLeft: V.hasSetVideo(draft), draft };
     });
     let s = await stub();
     check("draft: filmed before the set saved, then moved to the set's key",
         r.recorded.saved && r.before && r.attached && r.set && !r.draftLeft && K(99) in s.videos && !(r.draft in s.videos), JSON.stringify(r));
     const before = (await calls()).length;
-    r = await V((V, k) => V.attachDraftVideo(k, { id: 98 }), K("draft-none"));
+    r = await V((V, k) => V.moveSetVideo(k, { id: 98 }), K("draft-none"));
     check("…a draft with no video: nothing to move, the phone isn't asked", r === false && (await calls()).length === before, String(r));
 
     // --- Play, share ---

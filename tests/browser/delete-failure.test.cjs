@@ -1,7 +1,7 @@
 /* A delete the server turns down says so (api.js assertGone): Delete
    workout with the server failing shows "Couldn't delete it" and the
    workout stays; one already gone (404) counts as deleted. A link that
-   fails when adding exercises (assertOk) says how many didn't go in. The
+   fails when adding exercises says how many didn't go in. The
    failures are made in the page, by answering the app's fetch. */
 const { run } = require("./harness.cjs");
 

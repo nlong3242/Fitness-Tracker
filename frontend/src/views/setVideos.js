@@ -18,7 +18,7 @@ import { formatBytes } from "../utils/format.js";
    here as over 2:00). The note says where they live. */
 
 // "3 videos · 120 MB of 3 GB · 1 uploading · 1 over 2:00 stays on this phone".
-export function backupSummary({ count, totalBytes, capBytes, uploading = 0, phoneOnly = 0 }) {
+function backupSummary({ count, totalBytes, capBytes, uploading = 0, phoneOnly = 0 }) {
     const parts = [count ? `${count} ${count === 1 ? "video" : "videos"} · ${formatBytes(totalBytes)} of ${formatBytes(capBytes).replace(".0 ", " ")}` : "None yet"];
     if (uploading) parts.push(`${uploading} uploading`);
     if (phoneOnly) parts.push(`${phoneOnly} over 2:00 ${phoneOnly === 1 ? "stays" : "stay"} on this phone`);

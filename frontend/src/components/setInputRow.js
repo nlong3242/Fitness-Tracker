@@ -150,7 +150,6 @@ export function createInputRow(workout, exercise, exerciseIndex, side, savedSet)
         retryBtn.onclick = null;
     }
     row._setFailed = setFailed;
-    row._clearFailed = clearFailed;
 
     function fill(values, onlyEmpty) {
         for (const key of Object.keys(boxes)) {
@@ -201,7 +200,6 @@ export function createInputRow(workout, exercise, exerciseIndex, side, savedSet)
             row.dispatchEvent(new CustomEvent("opentimer", { bubbles: true, detail: { row } }));
         };
     }
-    row._timed = timed;
 
     for (const box of Object.values(boxes)) {
         box.addEventListener("wheel", function() { this.blur(); });

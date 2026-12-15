@@ -9,10 +9,6 @@ const MAX_BYTES = 60 * 1024;
 
 /* crop: { x, y, side } in the picture's own pixels, or none for the
    centre square. */
-export async function squarePhoto(file, crop) {
-    return squareFrom(await loadPhoto(file), crop);
-}
-
 export async function squareFrom(image, crop) {
     const full = Math.min(image.naturalWidth, image.naturalHeight);
     if (!full) throw new Error("not an image");

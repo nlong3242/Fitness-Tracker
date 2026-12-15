@@ -219,15 +219,10 @@ async function requestJson(method, path, body) {
     return response.json();
 }
 
-/* For a helper that answers the raw response (some callers look at the
-   status): assertGone for a delete, where 404 means it's already gone;
-   assertOk for anything else. Each throws ApiError on a failure. */
-export function assertGone(response) {
+/* For a delete answered with the raw response: 404 means it's already
+   gone; any other failure throws ApiError. */
+function assertGone(response) {
     if (!response.ok && response.status !== 404) throw new ApiError(response);
-}
-
-export function assertOk(response) {
-    if (!response.ok) throw new ApiError(response);
 }
 
 // The JSON answer, or null for a 204 (nothing yet: no profile saved, never

@@ -346,12 +346,6 @@ export async function moveSetVideo(fromKey, toKey) {
     }
 }
 
-// A draft row's video, now that its set has an id. Replaces any video the
-// set had. → true if there was one to move.
-export function attachDraftVideo(draftKey, set) {
-    return moveSetVideo(draftKey, set);
-}
-
 // Deletes the videos of these sets or keys (those with none are skipped;
 // another account's never). Never throws: a set is deleted whether or not
 // its video could be.

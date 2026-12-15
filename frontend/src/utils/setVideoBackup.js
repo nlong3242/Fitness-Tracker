@@ -46,7 +46,7 @@ import { showConfirmModal } from "../components/modals.js";
 
 const PLUGIN = "SetVideo";
 // The server's limit (SetVideoService.MAX_BYTES).
-export const BACKUP_MAX_BYTES = 80 * 1024 * 1024;
+const BACKUP_MAX_BYTES = 80 * 1024 * 1024;
 
 function call(method, options) {
     return nativeCall(PLUGIN, method, options);

@@ -227,7 +227,7 @@ a.settings-row {
     display: none;
 }
 
-:is(#rest-settings, #side-rest-settings) .rest-settings-row {
+.rest-settings .rest-settings-row {
     display: flex;
     justify-content: space-between;
     margin: 0 0 12px;
@@ -244,8 +244,8 @@ a.settings-row {
     gap: 4px;
 }
 
-:is(#rest-settings, #side-rest-settings) .rest-settings-step,
-:is(#rest-settings, #side-rest-settings) .rest-settings-step:active {
+.rest-settings .rest-settings-step,
+.rest-settings .rest-settings-step:active {
     width: 36px;
     height: 36px;
     padding: 0;
@@ -258,16 +258,16 @@ a.settings-row {
     box-shadow: var(--ring-soft);
 }
 
-:is(#rest-settings, #side-rest-settings) .rest-settings-step:active {
+.rest-settings .rest-settings-step:active {
     transform: translateY(2px);
 }
 
-:is(#rest-settings, #side-rest-settings) .rest-settings-step:disabled {
+.rest-settings .rest-settings-step:disabled {
     opacity: 0.4;
     transform: none;
 }
 
-:is(#rest-settings, #side-rest-settings) .rest-settings-value {
+.rest-settings .rest-settings-value {
     min-width: 3.4ch;
     text-align: center;
     font-size: 1.7em;
@@ -276,7 +276,7 @@ a.settings-row {
     color: var(--text-primary);
 }
 
-:is(#rest-settings, #side-rest-settings) .rest-timer-chips,
+.rest-settings .rest-timer-chips,
 #focus-time .rest-timer-chips {
     gap: 6px;
 }
@@ -286,7 +286,7 @@ a.settings-row {
     grid-template-columns: repeat(5, minmax(0, 1fr));
 }
 
-:is(#rest-settings, #side-rest-settings) .rest-timer-chip,
+.rest-settings .rest-timer-chip,
 #focus-time .rest-timer-chip {
     min-height: 34px;
     padding: 4px 0;
@@ -298,21 +298,21 @@ a.settings-row {
     box-shadow: var(--ring-soft);
 }
 
-:is(#rest-settings, #side-rest-settings) .rest-timer-chip.mine,
+.rest-settings .rest-timer-chip.mine,
 #focus-time .rest-timer-chip.mine {
     background-color: var(--accent-pink-light);
     color: var(--accent-pink-deep);
     box-shadow: var(--lit-pink);
 }
 
-:is(#rest-settings, #side-rest-settings) .rest-settings-status:empty,
+.rest-settings .rest-settings-status:empty,
 #stopwatch-settings .rest-settings-status:empty,
 #focus-settings .rest-settings-status:empty {
     display: none;
 }
 
 #stopwatch-settings .settings-switch-row .settings-row-label,
-:is(#rest-settings, #side-rest-settings) .settings-switch-row .settings-row-label {
+.rest-settings .settings-switch-row .settings-row-label {
     font-size: 1.08em;
 }
 

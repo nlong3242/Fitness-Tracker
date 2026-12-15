@@ -15,7 +15,6 @@ import org.springframework.stereotype.Service;
 import com.tsu2track.fitness_tracker.ExerciseSetRepository;
 import com.tsu2track.fitness_tracker.ScheduledWorkoutRepository;
 import com.tsu2track.fitness_tracker.Session;
-import com.tsu2track.fitness_tracker.SessionController;
 import com.tsu2track.fitness_tracker.SessionRepository;
 import com.tsu2track.fitness_tracker.Workout;
 import com.tsu2track.fitness_tracker.security.CurrentUser;
@@ -27,6 +26,10 @@ import com.tsu2track.fitness_tracker.security.CurrentUser;
    LastTimeService ("last time"). */
 @Service
 public class SessionService {
+    // A row on Past sessions. bestVolume: the workout's most volume (finished).
+    public record PastSession(Long id, LocalDate date, boolean finished, Long durationSeconds,
+                              long sets, double volume, boolean bestVolume) {}
+
     private final SessionRepository sessionRepository;
     private final ExerciseSetRepository exerciseSetRepository;
     private final ScheduledWorkoutRepository scheduledWorkoutRepository;
@@ -48,7 +51,7 @@ public class SessionService {
     /* Past sessions, newest first, a page at a time: each with its sets
        and volume, and which one (finished, with any volume) has the
        workout's most volume of all, on whatever page it falls. */
-    public Page<SessionController.PastSession> findSessions(Long workoutId, Pageable pageable) {
+    public Page<PastSession> findSessions(Long workoutId, Pageable pageable) {
         lookups.ownedWorkout(workoutId);
         Page<Session> page = sessionRepository.findByWorkout_IdOrderByDateDescIdDesc(workoutId, pageable);
         Map<Long, Long> sets = new HashMap<>();
@@ -67,7 +70,7 @@ public class SessionService {
             if (v > bestSoFar || (v == bestSoFar && s.getId() < best)) best = s.getId();
         }
         final Long bestId = best;
-        return page.map(s -> new SessionController.PastSession(
+        return page.map(s -> new PastSession(
             s.getId(), s.getDate(), s.isFinished(), s.getDurationSeconds(),
             sets.getOrDefault(s.getId(), 0L),
             volume.getOrDefault(s.getId(), 0.0),

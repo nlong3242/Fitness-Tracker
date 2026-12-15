@@ -40,7 +40,7 @@ import com.tsu2track.fitness_tracker.validation.DateWindow;
 /* HTTP layer only (service mocked): ValidationExceptionHandler's error
    shape for both exception branches, and the session-history paging clamp.
    Runs through the real security chain, so requests carry a login token. */
-@WebMvcTest(controllers = { SessionController.class, ExerciseSetController.class })
+@WebMvcTest(controllers = { SessionController.class, HomeOverviewController.class, ExerciseSetController.class })
 @Import({ SecurityConfig.class, TestAuth.class, DateWindow.class, AuthConfig.class })
 class WebLayerTest {
 

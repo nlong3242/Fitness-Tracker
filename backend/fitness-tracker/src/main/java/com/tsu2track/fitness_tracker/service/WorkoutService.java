@@ -14,7 +14,6 @@ import com.tsu2track.fitness_tracker.RepeatDayClearedRepository;
 import com.tsu2track.fitness_tracker.Session;
 import com.tsu2track.fitness_tracker.SessionRepository;
 import com.tsu2track.fitness_tracker.Workout;
-import com.tsu2track.fitness_tracker.WorkoutController;
 import com.tsu2track.fitness_tracker.WorkoutExerciseRepository;
 import com.tsu2track.fitness_tracker.WorkoutRepeatRepository;
 import com.tsu2track.fitness_tracker.WorkoutRepository;
@@ -23,6 +22,15 @@ import com.tsu2track.fitness_tracker.security.CurrentUser;
 
 @Service
 public class WorkoutService {
+    /* Wire-shape for /workouts. The plain Workout entity hides
+       workoutExercises with @JsonIgnore (to avoid pulling the whole join
+       graph every request), so we surface the count separately for UIs
+       that need to gate "Start" on a non-empty workout. */
+    // lastDone: the date it was last finished (null: never).
+    // inProgress: it's the workout being done right now.
+    public record WorkoutSummary(Long id, String name, long exerciseCount,
+                                 WorkoutType type, LocalDate lastDone, boolean inProgress) {}
+
     private final WorkoutRepository workoutRepository;
     private final WorkoutExerciseRepository workoutExerciseRepository;
     private final WorkoutRepeatRepository workoutRepeatRepository;
@@ -41,7 +49,7 @@ public class WorkoutService {
         this.sessionRepository = sessionRepository;
     }
 
-    public List<WorkoutController.WorkoutSummary> findAllSummaries() {
+    public List<WorkoutSummary> findAllSummaries() {
         Long userId = CurrentUser.id();
         Map<Long, LocalDate> lastDone = new HashMap<>();
         for (Object[] row : sessionRepository.findLastFinishedDates(userId)) {
@@ -53,14 +61,14 @@ public class WorkoutService {
             .toList();
     }
 
-    public WorkoutController.WorkoutSummary create(String name, WorkoutType type) {
+    public WorkoutSummary create(String name, WorkoutType type) {
         Workout workout = new Workout(name);
         if (type != null) workout.setType(type);
         return toSummary(workoutRepository.save(workout), null, false);
     }
 
     @Transactional
-    public WorkoutController.WorkoutSummary setType(Long id, WorkoutType type) {
+    public WorkoutSummary setType(Long id, WorkoutType type) {
         Long userId = CurrentUser.id();
         Workout workout = workoutRepository.findOwned(id);
         workout.setType(type);
@@ -80,8 +88,8 @@ public class WorkoutService {
         workoutRepository.delete(workout);
     }
 
-    private WorkoutController.WorkoutSummary toSummary(Workout w, LocalDate lastDone, boolean inProgress) {
-        return new WorkoutController.WorkoutSummary(
+    private WorkoutSummary toSummary(Workout w, LocalDate lastDone, boolean inProgress) {
+        return new WorkoutSummary(
             w.getId(),
             w.getName(),
             workoutExerciseRepository.countLiveByWorkoutId(w.getId()),

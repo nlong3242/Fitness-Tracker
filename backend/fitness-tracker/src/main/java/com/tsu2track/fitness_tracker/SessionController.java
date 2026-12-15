@@ -1,7 +1,5 @@
 package com.tsu2track.fitness_tracker;
 
-import java.time.Instant;
-import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 
@@ -19,18 +17,16 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.tsu2track.fitness_tracker.dto.CreateSessionBody;
+import com.tsu2track.fitness_tracker.dto.ExerciseListBody;
+import com.tsu2track.fitness_tracker.dto.FinishBody;
 import com.tsu2track.fitness_tracker.dto.Limits;
-import com.tsu2track.fitness_tracker.service.ExerciseHistoryService;
-import com.tsu2track.fitness_tracker.service.HomeOverviewService;
 import com.tsu2track.fitness_tracker.service.SessionFinishService;
 import com.tsu2track.fitness_tracker.service.SessionHistoryService;
 import com.tsu2track.fitness_tracker.service.LastTimeService;
 import com.tsu2track.fitness_tracker.service.SessionService;
-import com.tsu2track.fitness_tracker.validation.DateWindow;
 
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.Size;
-
 
 @RestController
 public class SessionController {
@@ -39,30 +35,18 @@ public class SessionController {
     private final SessionService sessionService;
     private final SessionFinishService sessionFinishService;
     private final SessionHistoryService sessionHistoryService;
-    private final HomeOverviewService homeOverviewService;
     private final LastTimeService lastTimeService;
-    private final ExerciseHistoryService exerciseHistoryService;
-    private final DateWindow dateWindow;
 
     public SessionController(SessionService sessionService, SessionFinishService sessionFinishService,
-                             SessionHistoryService sessionHistoryService, HomeOverviewService homeOverviewService,
-                             LastTimeService lastTimeService, ExerciseHistoryService exerciseHistoryService,
-                             DateWindow dateWindow) {
+                             SessionHistoryService sessionHistoryService, LastTimeService lastTimeService) {
         this.sessionService = sessionService;
         this.sessionFinishService = sessionFinishService;
         this.sessionHistoryService = sessionHistoryService;
-        this.homeOverviewService = homeOverviewService;
         this.lastTimeService = lastTimeService;
-        this.exerciseHistoryService = exerciseHistoryService;
-        this.dateWindow = dateWindow;
     }
 
-    // A row on Past sessions. bestVolume: the workout's most volume (finished).
-    public record PastSession(Long id, LocalDate date, boolean finished, Long durationSeconds,
-                              long sets, double volume, boolean bestVolume) {}
-
     @GetMapping("/workouts/{workoutId}/sessions")
-    public Page<PastSession> getSessions(
+    public Page<SessionService.PastSession> getSessions(
         @PathVariable Long workoutId,
         @RequestParam(defaultValue = "0") int page,
         @RequestParam(defaultValue = "5") int size
@@ -93,74 +77,6 @@ public class SessionController {
         return sessionService.findUnfinishedSession()
             .map(ResponseEntity::ok)
             .orElseGet(() -> ResponseEntity.noContent().build());
-    }
-
-    /* Home page stats. lastSession / nextPlanned are null when there's none;
-       plannedThatDay counts nextPlanned's day's plans still to do, itself
-       included (0 with no nextPlanned). weekDays: the week strip, Monday
-       (weekStart) to Sunday. lastSessionSets: sets logged in lastSession (0
-       with none); its length is lastSession.durationSeconds. nextLastDone:
-       when nextPlanned's workout was last finished (null if never, or no
-       nextPlanned). latestPr: the newest ★ (ExerciseHistoryService.latestPr),
-       null with none. */
-    public record HomeOverview(long sessionsThisWeek, Session lastSession,
-                               int weekStreak, ScheduledWorkout nextPlanned,
-                               long plannedThatDay, List<HomeOverviewService.WeekDay> weekDays,
-                               long lastSessionSets, LocalDate nextLastDone,
-                               ExerciseHistoryService.LatestPr latestPr) {}
-
-    // The dates Home sends (weekStart, today) must fall in DateWindow (1900
-    // to ten years ahead); others are 400 rather than a search of
-    // centuries. Home's own wording, which installed apps may show.
-    static final String DATE_MESSAGE =
-        "must be from " + DateWindow.EARLIEST + " to " + DateWindow.YEARS_AHEAD + " years from today";
-
-    private void checkDate(String field, LocalDate date) {
-        dateWindow.check(field, date, DATE_MESSAGE);
-    }
-
-    // today defaults to the server's date for pages cached before it was sent.
-    @GetMapping("/sessions/overview")
-    public HomeOverview getOverview(@RequestParam LocalDate weekStart,
-                                    @RequestParam(required = false) LocalDate today) {
-        checkDate("weekStart", weekStart);
-        checkDate("today", today);
-        ScheduledWorkout next = homeOverviewService.findNextPlanned(today != null ? today : dateWindow.today()).orElse(null);
-        Session last = homeOverviewService.findLastFinishedSession().orElse(null);
-        return new HomeOverview(
-            homeOverviewService.countFinishedInWeek(weekStart),
-            last,
-            homeOverviewService.countWeekStreak(weekStart),
-            next,
-            next != null ? homeOverviewService.countPlannedOn(next.getDate()) : 0,
-            homeOverviewService.weekDays(weekStart),
-            last != null ? homeOverviewService.countSets(last) : 0,
-            next != null ? homeOverviewService.lastDone(next.getWorkoutId()).orElse(null) : null,
-            exerciseHistoryService.latestPr());
-    }
-
-    // One week's days for Home's week strip, Monday (weekStart) to Sunday,
-    // when stepping to another week (the overview has this week's).
-    @GetMapping("/sessions/week")
-    public List<HomeOverviewService.WeekDay> getWeek(@RequestParam LocalDate weekStart) {
-        checkDate("weekStart", weekStart);
-        return homeOverviewService.weekDays(weekStart);
-    }
-
-    // startedAt (optional): when Start was tapped, for the workout stopwatch.
-    // scheduledWorkoutId (optional): the calendar plan it was started from.
-    // date (optional): the phone's date, used within a day of the server's
-    // (SessionService.MAX_DATE_SKEW_DAYS).
-    public static class CreateSessionBody {
-        private Instant startedAt;
-        private Long scheduledWorkoutId;
-        private LocalDate date;
-        public Instant getStartedAt() { return startedAt; }
-        public void setStartedAt(Instant startedAt) { this.startedAt = startedAt; }
-        public Long getScheduledWorkoutId() { return scheduledWorkoutId; }
-        public void setScheduledWorkoutId(Long scheduledWorkoutId) { this.scheduledWorkoutId = scheduledWorkoutId; }
-        public LocalDate getDate() { return date; }
-        public void setDate(LocalDate date) { this.date = date; }
     }
 
     /* Only one workout in progress per account: with one already open
@@ -206,36 +122,6 @@ public class SessionController {
         return Optional.empty();
     }
 
-    /* finishedAt (optional): when the workout ended, if not now (auto-end).
-       exerciseIds (optional): exactly the exercises done today, in order,
-       when they differ from the workout's (added, replaced or removed during
-       the workout); it wins over orderedExerciseIds. updateWorkout: also
-       make the workout's own list match exerciseIds, from now on. */
-    public static class FinishBody {
-        @Size(max = Limits.MAX_IDS)
-        private List<Long> orderedExerciseIds;
-        @Size(max = Limits.MAX_IDS)
-        private List<Long> exerciseIds;
-        private boolean updateWorkout;
-        private Instant finishedAt;
-        // Tick it off on the calendar too (SessionFinishService.completeOnCalendar):
-        // the app sends this; scheduledWorkoutId is the plan it was started from.
-        private boolean syncCalendar;
-        private Long scheduledWorkoutId;
-        public boolean isSyncCalendar() { return syncCalendar; }
-        public void setSyncCalendar(boolean syncCalendar) { this.syncCalendar = syncCalendar; }
-        public Long getScheduledWorkoutId() { return scheduledWorkoutId; }
-        public void setScheduledWorkoutId(Long scheduledWorkoutId) { this.scheduledWorkoutId = scheduledWorkoutId; }
-        public List<Long> getOrderedExerciseIds() { return orderedExerciseIds; }
-        public void setOrderedExerciseIds(List<Long> orderedExerciseIds) { this.orderedExerciseIds = orderedExerciseIds; }
-        public List<Long> getExerciseIds() { return exerciseIds; }
-        public void setExerciseIds(List<Long> exerciseIds) { this.exerciseIds = exerciseIds; }
-        public boolean isUpdateWorkout() { return updateWorkout; }
-        public void setUpdateWorkout(boolean updateWorkout) { this.updateWorkout = updateWorkout; }
-        public Instant getFinishedAt() { return finishedAt; }
-        public void setFinishedAt(Instant finishedAt) { this.finishedAt = finishedAt; }
-    }
-
     @PostMapping("/sessions/{sessionId}/finish")
     public Session finishSession(@PathVariable Long sessionId, @RequestBody(required = false) @Valid FinishBody body) {
         // No body, or syncCalendar false (deprecated): today's app always sends
@@ -250,13 +136,6 @@ public class SessionController {
                 body.isUpdateWorkout(), body.getFinishedAt(), calendar);
         }
         return sessionFinishService.finishSession(sessionId, body.getOrderedExerciseIds(), body.getFinishedAt(), calendar);
-    }
-
-    public static class ExerciseListBody {
-        @Size(max = Limits.MAX_IDS)
-        private List<Long> exerciseIds;
-        public List<Long> getExerciseIds() { return exerciseIds; }
-        public void setExerciseIds(List<Long> exerciseIds) { this.exerciseIds = exerciseIds; }
     }
 
     /* The workout's exercises become exactly these, in order: "Update the
@@ -313,38 +192,12 @@ public class SessionController {
         sessionHistoryService.deleteSession(sessionId);
     }
 
-    public static class SessionTotals {
-        private int exercises;
-        private int sets;
-        private int reps;
-        private double volume;
-        private int durationSeconds;   // Time and Distance & time sets
-        private double distanceKm;
-        private LocalDate date;        // the session these are from ("Compared with Mon 23 Nov")
-
-        public LocalDate getDate() { return date; }
-        public void setDate(LocalDate date) { this.date = date; }
-        public int getExercises() { return exercises; }
-        public int getSets() { return sets; }
-        public int getReps() { return reps; }
-        public double getVolume() { return volume; }
-        public int getDurationSeconds() { return durationSeconds; }
-        public double getDistanceKm() { return distanceKm; }
-
-        public void setExercises(int exercises) { this.exercises = exercises; }
-        public void setSets(int sets) { this.sets = sets; }
-        public void setReps(int reps) { this.reps = reps; }
-        public void setVolume(double volume) { this.volume = volume; }
-        public void setDurationSeconds(int durationSeconds) { this.durationSeconds = durationSeconds; }
-        public void setDistanceKm(double distanceKm) { this.distanceKm = distanceKm; }
-    }
-
     @GetMapping("/workouts/{workoutId}/sessions/{sessionId}/previous-totals")
-    public ResponseEntity<SessionTotals> getPreviousTotals(
+    public ResponseEntity<LastTimeService.SessionTotals> getPreviousTotals(
         @PathVariable Long workoutId,
         @PathVariable Long sessionId
     ) {
-        Optional<SessionTotals> totals = lastTimeService.findPreviousTotals(workoutId, sessionId);
+        Optional<LastTimeService.SessionTotals> totals = lastTimeService.findPreviousTotals(workoutId, sessionId);
         return totals.map(ResponseEntity::ok).orElseGet(() -> ResponseEntity.notFound().build());
     }
 }

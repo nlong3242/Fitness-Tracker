@@ -21,7 +21,6 @@ import com.tsu2track.fitness_tracker.ExerciseSet;
 import com.tsu2track.fitness_tracker.ExerciseSetRepository;
 import com.tsu2track.fitness_tracker.LogType;
 import com.tsu2track.fitness_tracker.Session;
-import com.tsu2track.fitness_tracker.SessionController;
 import com.tsu2track.fitness_tracker.SessionRepository;
 import com.tsu2track.fitness_tracker.Side;
 import com.tsu2track.fitness_tracker.Workout;
@@ -32,6 +31,33 @@ import com.tsu2track.fitness_tracker.security.CurrentUser;
    before, which the live workout and the summary show beside today's. */
 @Service
 public class LastTimeService {
+    // GET /workouts/{id}/sessions/{id}/previous-totals: the session before's totals.
+    public static class SessionTotals {
+        private int exercises;
+        private int sets;
+        private int reps;
+        private double volume;
+        private int durationSeconds;   // Time and Distance & time sets
+        private double distanceKm;
+        private LocalDate date;        // the session these are from ("Compared with Mon 23 Nov")
+
+        public LocalDate getDate() { return date; }
+        public void setDate(LocalDate date) { this.date = date; }
+        public int getExercises() { return exercises; }
+        public int getSets() { return sets; }
+        public int getReps() { return reps; }
+        public double getVolume() { return volume; }
+        public int getDurationSeconds() { return durationSeconds; }
+        public double getDistanceKm() { return distanceKm; }
+
+        public void setExercises(int exercises) { this.exercises = exercises; }
+        public void setSets(int sets) { this.sets = sets; }
+        public void setReps(int reps) { this.reps = reps; }
+        public void setVolume(double volume) { this.volume = volume; }
+        public void setDurationSeconds(int durationSeconds) { this.durationSeconds = durationSeconds; }
+        public void setDistanceKm(double distanceKm) { this.distanceKm = distanceKm; }
+    }
+
     private final SessionRepository sessionRepository;
     private final WorkoutRepository workoutRepository;
     private final ExerciseRepository exerciseRepository;
@@ -50,7 +76,7 @@ public class LastTimeService {
         this.lookups = lookups;
     }
 
-    public Optional<SessionController.SessionTotals> findPreviousTotals(Long workoutId, Long sessionId) {
+    public Optional<SessionTotals> findPreviousTotals(Long workoutId, Long sessionId) {
         lookups.ownedWorkout(workoutId);
         Session current = lookups.ownedSession(sessionId);
         Optional<Session> previous = sessionRepository.findPreviousSession(workoutId, current.getDate(), sessionId);
@@ -73,7 +99,7 @@ public class LastTimeService {
             if (set.getDistanceKm() != null) distanceTotal += set.getDistanceKm();
         }
 
-        SessionController.SessionTotals totals = new SessionController.SessionTotals();
+        SessionTotals totals = new SessionTotals();
         totals.setExercises(uniqueExercises.size());
         totals.setSets(sets.size());
         totals.setReps(repsTotal);

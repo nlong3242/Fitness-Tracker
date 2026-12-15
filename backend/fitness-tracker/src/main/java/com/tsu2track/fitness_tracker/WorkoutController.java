@@ -1,6 +1,5 @@
 package com.tsu2track.fitness_tracker;
 
-import java.time.LocalDate;
 import java.util.List;
 
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -28,28 +27,19 @@ public class WorkoutController {
         this.workoutService = workoutService;
     }
 
-    /* Wire-shape for /workouts. The plain Workout entity hides
-       workoutExercises with @JsonIgnore (to avoid pulling the whole join
-       graph every request), so we surface the count separately for UIs
-       that need to gate "Start" on a non-empty workout. */
-    // lastDone: the date it was last finished (null: never).
-    // inProgress: it's the workout being done right now.
-    public record WorkoutSummary(Long id, String name, long exerciseCount,
-                                 WorkoutType type, LocalDate lastDone, boolean inProgress) {}
-
     @GetMapping
-    public List<WorkoutSummary> getAllWorkouts() {
+    public List<WorkoutService.WorkoutSummary> getAllWorkouts() {
         return workoutService.findAllSummaries();
     }
 
     @PostMapping
-    public WorkoutSummary createWorkout(@RequestBody @Valid CreateWorkoutRequest req) {
+    public WorkoutService.WorkoutSummary createWorkout(@RequestBody @Valid CreateWorkoutRequest req) {
         return workoutService.create(req.name(), req.type());
     }
 
     // The workout's type (the only field changed this way for now).
     @PatchMapping("/{id}")
-    public WorkoutSummary updateWorkout(@PathVariable Long id, @RequestBody @Valid UpdateWorkoutRequest req) {
+    public WorkoutService.WorkoutSummary updateWorkout(@PathVariable Long id, @RequestBody @Valid UpdateWorkoutRequest req) {
         return workoutService.setType(id, req.type());
     }
 

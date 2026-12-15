@@ -9,6 +9,7 @@ import { isoOf, dateOf, addDays } from "../utils/dates.js";
 import { KEYS } from "../utils/storage.js";
 import { backTarget } from "../utils/backTarget.js";
 import { backLinkHtml } from "../components/backLink.js";
+import { MSG_DELETE_FAILED } from "../config.js";
 
 /* Bodyweight history — opened from the Bodyweight tile on Home or from
    Settings. A card with the latest weight, the change over the chosen
@@ -98,7 +99,7 @@ export async function renderBodyWeightPage(options) {
         const confirmed = await showConfirmModal(`Delete the weigh-in from ${rowDate(entry.date)}?`, "Delete");
         if (!confirmed) return;
         try { await deleteBodyWeight(entry.date); } catch (e) {
-            await showNoticeModal("Couldn't delete it. Check your connection and try again.");
+            await showNoticeModal(MSG_DELETE_FAILED);
             return;
         }
         renderBodyWeightPage();

@@ -3,6 +3,8 @@
    downloaded from the backup ("Downloading video…"; components/
    setRowVideo.js, filmedSets.js). The page stays usable under it.
    showVideoProgress(label) → { set(fraction 0–1), close() }. */
+import { fetchSetVideo } from "../utils/setVideoBackup.js";
+
 export function showVideoProgress(label = "Adding video…") {
     const box = document.createElement("div");
     box.className = "video-progress";
@@ -28,4 +30,19 @@ export function showVideoProgress(label = "Adding video…") {
             box.remove();
         }
     };
+}
+
+/* fetchSetVideo with "Downloading video…" over the page while it comes
+   (the bar shows once the first progress does). → true if the video is on
+   this phone now; the caller says why if not. */
+export async function fetchWithBar(setOrKey) {
+    let bar = null;
+    try {
+        return await fetchSetVideo(setOrKey, function(fraction) {
+            if (!bar) bar = showVideoProgress("Downloading video…");
+            bar.set(fraction);
+        });
+    } finally {
+        if (bar) bar.close();
+    }
 }

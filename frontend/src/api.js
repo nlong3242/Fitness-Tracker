@@ -1,4 +1,4 @@
-import { API_BASE } from "./config.js";
+import { API_BASE, MSG_SOMETHING_WRONG } from "./config.js";
 import { getToken, clearAccountStorage, clearAccountAndReload } from "./auth.js";
 import { todayIso } from "./utils/dates.js";
 import { KEYS, readJson, writeJson, forget } from "./utils/storage.js";
@@ -245,6 +245,16 @@ async function resultOf(response) {
 // The first of a form answer's errors ({ field, message }), or undefined.
 export function firstServerError(result) {
     return result.data && Array.isArray(result.data.errors) ? result.data.errors[0] : undefined;
+}
+
+/* A failed form answer as one line to show: the server's first error, or
+   for a 400 on a field in rewordings ({ field: text }) that text instead
+   (where the server's validation text is technical). */
+export function serverErrorText(result, rewordings = {}) {
+    const first = firstServerError(result);
+    if (first && result.status === 400 && Object.hasOwn(rewordings, first.field)) return rewordings[first.field];
+    if (first && first.message) return first.message;
+    return MSG_SOMETHING_WRONG;
 }
 
 async function requestResult(method, path, body) {

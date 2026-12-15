@@ -114,44 +114,28 @@ function createHeaderRow(columns) {
     return row;
 }
 
+/* Last time's set at a row's place: set n (side null) or, for an
+   exercise done one side at a time, side "LEFT" (any other: right) and its
+   n. undefined if last time had no such set. */
+export function previousSetAt(exercise, side, position) {
+    if (side == null) return exercise.previousSets[position - 1];
+    return (side === "LEFT" ? exercise.previousLSets : exercise.previousRSets)[position - 1];
+}
+
 export function renumberSetRows(exerciseIndex, exercise) {
     const container = document.getElementById("sets-" + exerciseIndex);
     const isUnilateral = exercise.unilateral === true;
-    if (isUnilateral) {
-        let leftCount = 0;
-        let rightCount = 0;
-        for (const child of container.children) {
-            if (child.classList.contains("set-header-row")) continue;
-            const side = child.dataset.side;
-            let label, prev;
-            if (side === "LEFT") {
-                leftCount++;
-                label = `L${leftCount}`;
-                prev = exercise.previousLSets[leftCount - 1];
-            } else {
-                rightCount++;
-                label = `R${rightCount}`;
-                prev = exercise.previousRSets[rightCount - 1];
-            }
-            const numEl = child.querySelector(".set-input-num");
-            if (numEl) numEl.textContent = label;
-            if (numEl) numEl.classList.toggle("has-hint", Boolean(prev));
-            if (child._setHint) child._setHint(prev);
-            if (child._updateDeltas) child._updateDeltas();
-        }
-    } else {
-        let position = 0;
-        for (const child of container.children) {
-            if (child.classList.contains("set-header-row")) continue;
-            position++;
-            const label = String(position);
-            const prev = exercise.previousSets[position - 1];
-            const numEl = child.querySelector(".set-input-num");
-            if (numEl) numEl.textContent = label;
-            if (numEl) numEl.classList.toggle("has-hint", Boolean(prev));
-            if (child._setHint) child._setHint(prev);
-            if (child._updateDeltas) child._updateDeltas();
-        }
+    const counts = { LEFT: 0, RIGHT: 0, both: 0 };
+    for (const child of container.children) {
+        if (child.classList.contains("set-header-row")) continue;
+        const side = isUnilateral ? (child.dataset.side === "LEFT" ? "LEFT" : "RIGHT") : null;
+        const position = ++counts[side || "both"];
+        const prev = previousSetAt(exercise, side, position);
+        const numEl = child.querySelector(".set-input-num");
+        if (numEl) numEl.textContent = side ? side[0] + position : String(position);
+        if (numEl) numEl.classList.toggle("has-hint", Boolean(prev));
+        if (child._setHint) child._setHint(prev);
+        if (child._updateDeltas) child._updateDeltas();
     }
     container.dispatchEvent(new Event("setrowchange", { bubbles: true }));
 }

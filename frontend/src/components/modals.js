@@ -2,7 +2,7 @@ import { escapeHtml, formatSessionDate } from "../utils/format.js";
 import { attachLongPressDrag } from "../utils/dragDrop.js";
 import { renderExerciseHistory } from "./exerciseHistory.js";
 import { exerciseOverviewHtml } from "./exerciseOverview.js";
-import { bodyWeightInRange, BODY_WEIGHT_RANGE_MESSAGE } from "../config.js";
+import { bodyWeightInRange, BODY_WEIGHT_RANGE_MESSAGE, MSG_SAVE_FAILED } from "../config.js";
 import { addDays } from "../utils/dates.js";
 
 // A .modal-overlay holding html, on the page; each modal removes it itself.
@@ -231,7 +231,7 @@ export function showWeighInModal(options) {
             try {
                 await action();
             } catch (e) {
-                errorEl.textContent = "Couldn't save. Check your connection and try again.";
+                errorEl.textContent = MSG_SAVE_FAILED;
                 errorEl.hidden = false;
                 btn.disabled = false;
                 btn.textContent = label;

@@ -9,6 +9,7 @@ import { viewWorkout } from "./workoutDetail.js";
 import { viewSessionSummary } from "./summary.js";
 import { setRoute } from "../router.js";
 import { backLinkHtml } from "../components/backLink.js";
+import { MSG_DELETE_FAILED } from "../config.js";
 
 /* A workout's past sessions, newest first, by month: a card per month,
    a row per session with its day, sets and volume (Best volume on the
@@ -108,7 +109,7 @@ export async function viewPastSessions(workoutId, onBack) {
         try {
             await deleteSession(session.id);
         } catch (e) {
-            await showNoticeModal("Couldn't delete it. Check your connection and try again.");
+            await showNoticeModal(MSG_DELETE_FAILED);
             return;
         }
         if (state.currentSessionId === session.id) clearCurrentSession();

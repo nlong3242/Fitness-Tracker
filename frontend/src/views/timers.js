@@ -6,6 +6,7 @@ import { getRestSeconds, restTimerOn, turnRestTimerOff, getSideRestSeconds, side
 import { showWorkoutTimer } from "../components/workoutStopwatch.js";
 import { state } from "../state.js";
 import { backLinkHtml } from "../components/backLink.js";
+import { MSG_SAVE_FAILED } from "../config.js";
 
 /* Timers page (Settings → Timers), both saved with the account:
    - Workout stopwatch: on / off. A tap saves at once; if the save fails
@@ -86,7 +87,7 @@ function setUpStopwatchSetting() {
             if (state.profile) state.profile.showWorkoutTimer = profile.showWorkoutTimer;
         } catch (e) {
             draw(!on);
-            if (status.isConnected) setStatus("Couldn't save. Check your connection and try again.", true);
+            if (status.isConnected) setStatus(MSG_SAVE_FAILED, true);
         } finally {
             saving = false;
         }
@@ -213,7 +214,7 @@ function setUpRestCard(prefix, { isOn, seconds, saveOn, saveSeconds, keepOn, kee
             // time the timer won't use.
             shown = saved;
             draw();
-            setStatus("Couldn't save. Check your connection and try again.", true);
+            setStatus(MSG_SAVE_FAILED, true);
         }
     }
 
@@ -235,7 +236,7 @@ function setUpRestCard(prefix, { isOn, seconds, saveOn, saveSeconds, keepOn, kee
         } catch (e) {
             drawSwitch(!on);
             keepOn(!on);
-            if (status.isConnected) setStatus("Couldn't save. Check your connection and try again.", true);
+            if (status.isConnected) setStatus(MSG_SAVE_FAILED, true);
         } finally {
             switching = false;
         }

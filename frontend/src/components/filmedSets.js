@@ -1,6 +1,6 @@
 import { setVideosAvailable, loadSetVideos, hasSetVideo, playSetVideo, setVideoProcessing } from "../utils/setVideo.js";
-import { loadBackedUp, backedUpOnly, fetchSetVideo } from "../utils/setVideoBackup.js";
-import { showVideoProgress } from "./videoProgress.js";
+import { loadBackedUp, backedUpOnly } from "../utils/setVideoBackup.js";
+import { fetchWithBar } from "./videoProgress.js";
 import { showNoticeModal } from "./modals.js";
 
 /* An exercise's History (components/exerciseHistory.js), iPhone app only:
@@ -47,14 +47,8 @@ let downloading = false;
 async function downloadAndPlay(el, id) {
     if (downloading) return;
     downloading = true;
-    let bar = null;
     try {
-        const ok = await fetchSetVideo(id, function(fraction) {
-            if (!bar) bar = showVideoProgress("Downloading video…");
-            bar.set(fraction);
-        });
-        if (bar) bar.close();
-        bar = null;
+        const ok = await fetchWithBar(id);
         el.classList.toggle("video-remote", backedUpOnly(id));
         if (ok) {
             playSetVideo(id);
@@ -63,7 +57,6 @@ async function downloadAndPlay(el, id) {
             await showNoticeModal("This set's video couldn't be downloaded. Check your connection and try again.");
         }
     } finally {
-        if (bar) bar.close();
         downloading = false;
     }
 }

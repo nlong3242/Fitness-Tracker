@@ -1,10 +1,11 @@
 import { clearNavGuard } from "../components/bottomNav.js";
 import { setRoute } from "../router.js";
-import { fetchProfile, saveProfile, firstServerError } from "../api.js";
+import { fetchProfile, saveProfile, serverErrorText } from "../api.js";
 import { state } from "../state.js";
 import { renderSettingsPage } from "./settings.js";
 import { isoOf, thisMondayIso } from "../utils/dates.js";
 import { backLinkHtml } from "../components/backLink.js";
+import { MSG_NO_SERVER } from "../config.js";
 
 /* The profile form: renderProfilePage(), edit it any time from Settings.
    Only the name is required; the rest can stay blank. A new account fills
@@ -174,14 +175,13 @@ function wireForm(profile, onSaved) {
                 weeklyGoal: goalNumber(),
             }, thisMondayIso());
             if (!result.ok) {
-                const first = firstServerError(result);
-                showError(first && first.message ? first.message : "Something went wrong. Please try again.");
+                                showError(serverErrorText(result));
                 return;
             }
             state.profile = result.data;
             onSaved(result.data);
         } catch (err) {
-            showError("Unable to connect to the server. Please try again.");
+            showError(MSG_NO_SERVER);
         } finally {
             submit.disabled = false;
         }

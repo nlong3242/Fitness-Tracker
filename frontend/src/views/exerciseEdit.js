@@ -1,4 +1,4 @@
-import { CATEGORY_ORDER, EQUIPMENT, EXERCISE_TYPES, LOG_TYPES, MUSCLES, parseMuscles } from "../config.js";
+import { CATEGORY_ORDER, EQUIPMENT, EXERCISE_TYPES, LOG_TYPES, MUSCLES, parseMuscles, MSG_SAVE_FAILED } from "../config.js";
 import { clearNavGuard, getNavGuard, setNavGuard } from "../components/bottomNav.js";
 import { showConfirmModal, showNoticeModal } from "../components/modals.js";
 import {
@@ -382,7 +382,7 @@ function renderExerciseForm(cfg) {
                 logType: logType()
             });
         } catch (err) {
-            errorEl.textContent = "Couldn't save. Check your connection and try again.";
+            errorEl.textContent = MSG_SAVE_FAILED;
             errorEl.hidden = false;
             refresh();
         }

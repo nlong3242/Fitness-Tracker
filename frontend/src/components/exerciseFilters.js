@@ -2,6 +2,7 @@ import { CATEGORY_ORDER, MUSCLES, LOG_TYPES, EXERCISE_TYPES, EQUIPMENT } from ".
 import { escapeHtml, formatCategoryLabel } from "../utils/format.js";
 import { openFilterSheet } from "./filterSheet.js";
 import { filterExercises } from "./libraryList.js";
+import { renderCustomToggle } from "./categoryPills.js";
 
 /* The exercise filters, shared by the Exercises tab (views/library.js),
    the Add / Replace picker (views/exercisePicker.js) and Create Workout:
@@ -35,7 +36,7 @@ function filtersOn(f) {
 }
 
 // What's picked: a dot on the sliders, and a chip each that unpicks it.
-export function drawFilterChips(filterBtn, activeFilters, filters, pick) {
+function drawFilterChips(filterBtn, activeFilters, filters, pick) {
     const on = filtersOn(filters);
     filterBtn.querySelector(".filter-btn-dot").hidden = !on;
     filterBtn.classList.toggle("on", on);
@@ -50,20 +51,25 @@ export function drawFilterChips(filterBtn, activeFilters, filters, pick) {
         filters.side !== null && [SIDES.find(x => x[0] === filters.side)[1], { side: null }]
     ].filter(Boolean);
     for (const [label, off] of chips) {
-        const chip = document.createElement("button");
-        chip.type = "button";
-        chip.className = "filter-chip";
-        chip.setAttribute("aria-label", `Remove filter ${label}`);
-        chip.innerHTML = `${escapeHtml(label)}<span aria-hidden="true">&#10005;</span>`;
-        chip.onclick = function() { pick({ ...filters, ...off }); };
-        activeFilters.appendChild(chip);
+        activeFilters.appendChild(filterChip(label, () => pick({ ...filters, ...off })));
     }
+}
+
+// A picked filter shown as a chip; pressing it (its ✕) unpicks it.
+export function filterChip(label, onRemove) {
+    const chip = document.createElement("button");
+    chip.type = "button";
+    chip.className = "filter-chip";
+    chip.setAttribute("aria-label", `Remove filter ${label}`);
+    chip.innerHTML = `${escapeHtml(label)}<span aria-hidden="true">&#10005;</span>`;
+    chip.onclick = onRemove;
+    return chip;
 }
 
 /* The Filters sheet (components/filterSheet.js) over `exercises`, saying
    how many match with the search and Custom only as they are. Its rows'
    ids start with idPrefix ("library-pill-row", "picker-pill-row"...). */
-export function openExerciseFilters({ idPrefix, filters, exercises, query, customOnly, onChange }) {
+function openExerciseFilters({ idPrefix, filters, exercises, query, customOnly, onChange }) {
     openFilterSheet({
         sections: [
             { key: "category", label: "Category", id: `${idPrefix}-pill-row`, multi: true, options: CATEGORY_ORDER.map(c => [c, formatCategoryLabel(c)]) },
@@ -80,4 +86,37 @@ export function openExerciseFilters({ idPrefix, filters, exercises, query, custo
         noun: ["exercise", "exercises"],
         idPrefix
     });
+}
+
+/* A list of exercises with a search box, Filters and Custom only (the
+   library, the picker, Create workout): the elements with ids
+   `${idPrefix}-filter-btn`, -active-filters, -eye-btn and -custom-note.
+   view: { filters, customOnly }, changed in place as they're picked;
+   exercises(): the list the Filters sheet counts in; draw(): the list as
+   the view and search.value say. → rerender(), which draws it all again. */
+export function wireExerciseFilters({ idPrefix, view, search, exercises, draw }) {
+    const filterBtn = document.getElementById(`${idPrefix}-filter-btn`);
+    const activeFilters = document.getElementById(`${idPrefix}-active-filters`);
+    const toggleButton = document.getElementById(`${idPrefix}-eye-btn`);
+    const customNote = document.getElementById(`${idPrefix}-custom-note`);
+    function rerender() {
+        drawFilterChips(filterBtn, activeFilters, view.filters, pick);
+        filterBtn.onclick = function() {
+            openExerciseFilters({ idPrefix, filters: view.filters, exercises: exercises(), query: search.value,
+                customOnly: view.customOnly, onChange: pick });
+        };
+        renderCustomToggle(toggleButton, customNote, view.customOnly, function(on) {
+            view.customOnly = on;
+            rerender();
+        });
+        draw();
+    }
+    function pick(next) {
+        view.filters = next;
+        rerender();
+    }
+    search.oninput = draw;
+    // Return/Search on the keyboard just puts it away.
+    search.onkeydown = function(e) { if (e.key === "Enter") search.blur(); };
+    return rerender;
 }

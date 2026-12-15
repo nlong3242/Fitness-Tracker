@@ -8,10 +8,9 @@ import { showNoticeModal } from "../components/modals.js";
 import { findWorkout } from "../state.js";
 import { escapeHtml } from "../utils/format.js";
 import { renderExerciseCreatePage } from "./exerciseEdit.js";
-import { renderCustomToggle } from "../components/categoryPills.js";
 import { renderLibraryList, libraryRowTextHtml } from "../components/libraryList.js";
 import { SEARCH_ICON, FILTER_ICON } from "../components/filterSheet.js";
-import { NO_FILTERS, normalizeFilters, oneCategory, drawFilterChips, openExerciseFilters } from "../components/exerciseFilters.js";
+import { NO_FILTERS, normalizeFilters, oneCategory, wireExerciseFilters } from "../components/exerciseFilters.js";
 import { viewWorkout } from "./workoutDetail.js";
 import { alignPinnedHead } from "../utils/pageStrip.js";
 import { openPickedSheet } from "../components/pickedSheet.js";
@@ -80,14 +79,9 @@ export async function renderMultiSelectExercisePicker(opts, kept) {
     // Left for another page while the list loaded.
     if (!listContainer) return;
     alignPinnedHead(container.querySelector(".pinned-head"));
-    const filterBtn = document.getElementById("picker-filter-btn");
-    const activeFilters = document.getElementById("picker-active-filters");
-    const toggleButton = document.getElementById("picker-eye-btn");
-    const customNote = document.getElementById("picker-custom-note");
     const addBtn = document.getElementById("picker-add-btn");
 
-    let filters = normalizeFilters(kept?.filters);
-    let customOnly = !!kept?.customOnly;
+    const view = { filters: normalizeFilters(kept?.filters), customOnly: !!kept?.customOnly };
     const selectedIds = new Set(kept?.selectedIds || []);
 
     // The card floats in only once something is ticked. Its text and chips
@@ -165,36 +159,18 @@ export async function renderMultiSelectExercisePicker(opts, kept) {
                 : "Every library exercise is already in this workout."}</div>`;
             return;
         }
-        renderLibraryList(listContainer, available, filters.category, null, search.value, customOnly, filters, buildSelectableRow);
+        renderLibraryList(listContainer, available, view.filters.category, null, search.value, view.customOnly, view.filters, buildSelectableRow);
     }
-    search.oninput = renderList;
-    search.onkeydown = function(e) { if (e.key === "Enter") search.blur(); };
-
-    function rerender() {
-        drawFilterChips(filterBtn, activeFilters, filters, pick);
-        filterBtn.onclick = function() {
-            openExerciseFilters({ idPrefix: "picker", filters, exercises: available, query: search.value, customOnly, onChange: pick });
-        };
-        renderCustomToggle(toggleButton, customNote, customOnly, function(on) {
-            customOnly = on;
-            rerender();
-        });
-        renderList();
-    }
-    function pick(next) {
-        filters = next;
-        rerender();
-    }
-    rerender();
+    wireExerciseFilters({ idPrefix: "picker", view, search, exercises: () => available, draw: renderList })();
     updateAddBtn();
 
     // Create Exercise is a page of its own; coming back redraws the picker
     // with the ticks and filters kept (and a new exercise ticked, shown in
     // its category).
     document.getElementById("picker-create-btn").onclick = function() {
-        const kept = { selectedIds: [...selectedIds], filters, customOnly, query: search.value };
+        const kept = { selectedIds: [...selectedIds], filters: view.filters, customOnly: view.customOnly, query: search.value };
         renderExerciseCreatePage({
-            category: oneCategory(filters),
+            category: oneCategory(view.filters),
             onCancel: function() { renderMultiSelectExercisePicker(opts, kept); },
             onCreated: function(created) {
                 renderMultiSelectExercisePicker(opts, {

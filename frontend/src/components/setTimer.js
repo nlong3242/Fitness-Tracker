@@ -19,7 +19,7 @@
 
 import { stopRest, STOPWATCH_ICON } from "./restTimer.js";
 import { openSheet } from "./sheet.js";
-import { escapeHtml } from "../utils/format.js";
+import { escapeHtml, numberText } from "../utils/format.js";
 import { MAX_SET_WEIGHT_KG, MAX_SET_DISTANCE_KM } from "../config.js";
 import { KEYS, readJson, writeJson } from "../utils/storage.js";
 
@@ -65,14 +65,7 @@ function secondsOf(values) {
 
 // Kept to a number: digits, and for a decimal one "." (a comma counts).
 function keepNumber(input, decimal, max) {
-    let v = input.value;
-    if (decimal) {
-        v = v.replace(/,/g, ".").replace(/[^\d.]/g, "");
-        const dot = v.indexOf(".");
-        if (dot >= 0) v = v.slice(0, dot + 1) + v.slice(dot + 1).replace(/\./g, "");
-    } else {
-        v = v.replace(/\D/g, "");
-    }
+    let v = numberText(input.value, decimal);
     while (max != null && v !== "" && parseFloat(v) > max) v = v.slice(0, -1);
     if (v !== input.value) input.value = v;
 }

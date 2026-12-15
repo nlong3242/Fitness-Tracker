@@ -19,7 +19,7 @@ import { viewWorkout, scheduleWorkout, repeatMenuItems, isoToday } from "./worko
 import { addExercise, couldntAdd } from "./exercisePicker.js";
 import { renderExerciseCreatePage } from "./exerciseEdit.js";
 import { renderLibraryList, libraryRowTextHtml } from "../components/libraryList.js";
-import { NO_FILTERS as NO_EXERCISE_FILTERS, normalizeFilters, oneCategory, drawFilterChips, openExerciseFilters } from "../components/exerciseFilters.js";
+import { NO_FILTERS as NO_EXERCISE_FILTERS, normalizeFilters, oneCategory, wireExerciseFilters, filterChip } from "../components/exerciseFilters.js";
 import { alignPinnedHead } from "../utils/pageStrip.js";
 import { viewPastSessions } from "./pastSessions.js";
 import { startWorkout, discardOpenWorkout } from "./activeWorkout.js";
@@ -31,6 +31,7 @@ import { openPickedSheet } from "../components/pickedSheet.js";
 import { renderCustomToggle } from "../components/categoryPills.js";
 import { setRoute } from "../router.js";
 import { backLinkHtml } from "../components/backLink.js";
+import { MSG_DELETE_FAILED, MSG_SAVE_FAILED } from "../config.js";
 
 /* Search and the Type filter, as the Exercises tab has them, kept as they
    were left when the tab is opened again. The eye (mine only) is for when
@@ -96,14 +97,9 @@ export function renderWorkouts() {
         activeFilters.hidden = !on;
         activeFilters.innerHTML = "";
         if (on) {
-            const label = workoutTypeLabel(view.filters.type);
-            const chip = document.createElement("button");
-            chip.type = "button";
-            chip.className = "filter-chip";
-            chip.setAttribute("aria-label", `Remove filter ${label}`);
-            chip.innerHTML = `${escapeHtml(label)}<span aria-hidden="true">&#10005;</span>`;
-            chip.onclick = function() { view.filters = { ...NO_FILTERS }; draw(); };
-            activeFilters.appendChild(chip);
+            activeFilters.appendChild(filterChip(workoutTypeLabel(view.filters.type), () => {
+                view.filters = { ...NO_FILTERS }; draw();
+            }));
         }
         eye.hidden = !state.workouts.some(w => w.builtIn === true);
         if (eye.hidden) view.mineOnly = false;
@@ -260,7 +256,7 @@ async function removeWorkout(workout) {
     try {
         await deleteWorkout(workout.id);
     } catch (e) {
-        await showNoticeModal("Couldn't delete it. Check your connection and try again.");
+        await showNoticeModal(MSG_DELETE_FAILED);
         return;
     }
     // Its sessions go with it, including one still in progress.
@@ -388,10 +384,6 @@ export function renderCreateWorkoutPage(initialState, options) {
     // The library: rows as in the picker, ticked if picked.
     const libraryEl = document.getElementById("cw-library");
     const search = document.getElementById("cw-search");
-    const filterBtn = document.getElementById("cw-filter-btn");
-    const activeFilters = document.getElementById("cw-active-filters");
-    const eyeBtn = document.getElementById("cw-eye-btn");
-    const customNote = document.getElementById("cw-custom-note");
     search.value = chooser.query;
     let library = [];
 
@@ -424,25 +416,7 @@ export function renderCreateWorkoutPage(initialState, options) {
         }
         renderLibraryList(libraryEl, library, chooser.filters.category, null, search.value, chooser.customOnly, chooser.filters, buildSelectableRow);
     }
-    search.oninput = renderLibrary;
-    search.onkeydown = function(e) { if (e.key === "Enter") search.blur(); };
-
-    function rerender() {
-        drawFilterChips(filterBtn, activeFilters, chooser.filters, pickFilters);
-        filterBtn.onclick = function() {
-            openExerciseFilters({ idPrefix: "cw", filters: chooser.filters, exercises: library, query: search.value,
-                customOnly: chooser.customOnly, onChange: pickFilters });
-        };
-        renderCustomToggle(eyeBtn, customNote, chooser.customOnly, function(on) {
-            chooser.customOnly = on;
-            rerender();
-        });
-        renderLibrary();
-    }
-    function pickFilters(next) {
-        chooser.filters = next;
-        rerender();
-    }
+    const rerender = wireExerciseFilters({ idPrefix: "cw", view: chooser, search, exercises: () => library, draw: renderLibrary });
 
     fetchExercises().then(function(all) {
         if (!libraryEl.isConnected) return;   // left meanwhile
@@ -500,7 +474,7 @@ export function renderCreateWorkoutPage(initialState, options) {
             newWorkout = await createWorkout({ name: name, type: draft.type || UNCATEGORISED });
         } catch (e) {
             // Nothing was made: the draft stays, to save again.
-            await showNoticeModal("Couldn't save. Check your connection and try again.");
+            await showNoticeModal(MSG_SAVE_FAILED);
             saveBtn.disabled = false;
             return;
         }

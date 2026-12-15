@@ -32,7 +32,15 @@ export function formatDecimal(n) {
     return String(Math.round(n * 100) / 100);
 }
 
-// 2730 → "2,730", 62.5 → "62.5": formatDecimal with thousands marked.
+/* What a number box keeps of what was typed: digits only, or with decimal
+   a comma counting as a dot and only the first dot kept ("72,5" → "72.5"). */
+export function numberText(value, decimal) {
+    if (!decimal) return value.replace(/\D/g, "");
+    const v = value.replace(/,/g, ".").replace(/[^\d.]/g, "");
+    const dot = v.indexOf(".");
+    return dot < 0 ? v : v.slice(0, dot + 1) + v.slice(dot + 1).replace(/\./g, "");
+}
+
 // A file size as iPhone Settings shows it (1000s): "0 MB", "350 MB", "1.2 GB".
 export function formatBytes(bytes) {
     const mb = (bytes || 0) / 1e6;
@@ -41,6 +49,7 @@ export function formatBytes(bytes) {
     return `${gb < 10 ? gb.toFixed(1) : Math.round(gb)} GB`;
 }
 
+// 2730 → "2,730", 62.5 → "62.5": formatDecimal with thousands marked.
 export function formatCount(n) {
     return Number(formatDecimal(n)).toLocaleString("en-GB");
 }

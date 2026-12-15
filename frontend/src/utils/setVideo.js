@@ -243,30 +243,39 @@ export async function chooseSetVideo(setOrKey, { onProgress } = {}) {
     return keep(setOrKey, "pick", onProgress);
 }
 
-// pickProgress events from the plugin, to the call waiting on that key.
-const progressFor = new Map();
-let listening = false;
-
-function listenForProgress() {
-    if (listening || typeof window.Capacitor.addListener !== "function") return;
-    listening = true;
-    try {
-        window.Capacitor.addListener(PLUGIN, "pickProgress", function(data) {
-            const fn = data && progressFor.get(data.key);
-            if (fn) fn(Math.min(1, Math.max(0, Number(data.fraction) || 0)));
-        });
-    } catch (e) { /* no progress shown: the video still saves */ }
+/* A progress event of the plugin ({ key, fraction }), passed to the call
+   waiting on that key: watch(key, onProgress) while it runs, then
+   unwatch(key). The listener is added the first time one is watched. If
+   it can't be, no progress shows; the work still goes on. */
+function progressEvents(event) {
+    const waiting = new Map();
+    let listening = false;
+    return {
+        watch(key, onProgress) {
+            if (!listening && typeof window.Capacitor.addListener === "function") {
+                listening = true;
+                try {
+                    window.Capacitor.addListener(PLUGIN, event, function(data) {
+                        const fn = data && waiting.get(data.key);
+                        if (fn) fn(Math.min(1, Math.max(0, Number(data.fraction) || 0)));
+                    });
+                } catch (e) { /* no progress shown */ }
+            }
+            waiting.set(key, onProgress);
+        },
+        unwatch(key) { waiting.delete(key); }
+    };
 }
+
+const pickProgress = progressEvents("pickProgress");
+const downloadProgress = progressEvents("downloadProgress");
 
 async function keep(setOrKey, method, onProgress) {
     if (!setVideosAvailable()) return { saved: false, reason: "unavailable" };
     await ensureVideoAccount();
     const key = videoKey(setOrKey);
     if (!mine(key)) return { saved: false, reason: "failed" };
-    if (onProgress) {
-        listenForProgress();
-        progressFor.set(key, onProgress);
-    }
+    if (onProgress) pickProgress.watch(key, onProgress);
     try {
         const result = await call(method, { key });
         if (result && result.saved) {
@@ -278,7 +287,7 @@ async function keep(setOrKey, method, onProgress) {
     } catch (e) {
         return { saved: false, reason: "failed" };
     } finally {
-        if (onProgress) progressFor.delete(key);
+        if (onProgress) pickProgress.unwatch(key);
     }
 }
 
@@ -374,10 +383,7 @@ export async function mySetVideos() {
 export async function downloadSetVideo(setOrKey, url, onProgress) {
     const key = videoKey(setOrKey);
     if (!setVideosAvailable() || !mine(key)) return false;
-    if (onProgress) {
-        listenForDownloads();
-        downloadProgressFor.set(key, onProgress);
-    }
+    if (onProgress) downloadProgress.watch(key, onProgress);
     try {
         const { saved } = await call("download", { key, url });
         if (saved) known.add(key);
@@ -385,22 +391,8 @@ export async function downloadSetVideo(setOrKey, url, onProgress) {
     } catch (e) {
         return false;
     } finally {
-        downloadProgressFor.delete(key);
+        downloadProgress.unwatch(key);
     }
-}
-
-const downloadProgressFor = new Map();
-let listeningDownloads = false;
-
-function listenForDownloads() {
-    if (listeningDownloads || typeof window.Capacitor.addListener !== "function") return;
-    listeningDownloads = true;
-    try {
-        window.Capacitor.addListener(PLUGIN, "downloadProgress", function(data) {
-            const fn = data && downloadProgressFor.get(data.key);
-            if (fn) fn(Math.min(1, Math.max(0, Number(data.fraction) || 0)));
-        });
-    } catch (e) { /* no progress shown: it still downloads */ }
 }
 
 // This account's video keys, read from the phone again.
@@ -448,8 +440,7 @@ export function tidySetVideos() {
 async function tidyOnce() {
     try {
         if (!(await ensureVideoAccount())) return null;
-        const { videos } = await call("list");
-        const keys = (videos || []).map(v => String(v.key)).filter(mine);
+        const keys = (await mySetVideos()).map(v => String(v.key));
         const ids = keys.map(setIdOfKey).filter(id => id !== null);
         const alive = new Set();
         for (let i = 0; i < ids.length; i += EXISTING_SET_IDS_MAX) {
@@ -479,9 +470,7 @@ export function tidySetVideosDaily() {
 export async function setVideoStorage() {
     if (!setVideosAvailable()) return { count: 0, totalBytes: 0, processing: 0 };
     try {
-        await ensureVideoAccount();
-        const { videos } = await call("list");
-        const own = (videos || []).filter(v => mine(String(v.key)));
+        const own = await mySetVideos();
         return {
             count: own.length,
             totalBytes: own.reduce((n, v) => n + (v.bytes || 0), 0),

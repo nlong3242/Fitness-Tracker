@@ -6,7 +6,9 @@
      video (date)" first in its ⋮, which plays that one;
    - filmed now: the row's own badge, its own video under its own key, and
      last time's still in the ⋮ after Play video;
-   - a set never filmed anywhere: no badge, no item. */
+   - a set never filmed anywhere: no badge, no item;
+   - last time's video only backed up (another phone's): Play last video
+     downloads it first, with a bar that goes once done, then plays it. */
 const { run } = require("./harness.cjs");
 const { installHealthStub } = require("./healthStub.cjs");
 
@@ -86,4 +88,35 @@ run({ prefix: "setvideolast", workoutName: "Video Day", exercises: 1 }, "#/worko
     labels = await menu(0);
     check("…⋮: Play video, then Play last video", labels[0] === "Play video" && labels[1] === playLast, JSON.stringify(labels));
     await t.shot("set-video-last-03-own");
+
+    // Last time's set 3 filmed on another phone: only backed up.
+    const calls = [];
+    const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "*", "Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS" };
+    t.setOnRequest(function(req, url) {
+        const path = new URL(url).pathname;
+        if (path !== "/set-videos" && !/^\/sets\/\d+\/video\//.test(path)) return false;
+        const reply = body => { req.respond({ status: 200, headers: cors, contentType: "application/json", body: JSON.stringify(body) }); return true; };
+        if (req.method() === "OPTIONS") { req.respond({ status: 204, headers: cors }); return true; }
+        calls.push(`${req.method()} ${path}`);
+        if (path === "/set-videos") {
+            return reply({ videos: [{ setId: last[2], bytes: 3000, durationSeconds: 30, uploadedAt: "2026-12-07T10:00:00Z" }],
+                totalBytes: 3000, capBytes: 3e9, available: true });
+        }
+        if (path === `/sets/${last[2]}/video/download-url`) {
+            return reply({ url: `https://r2.test/get/${last[2]}`, expiresAt: "2026-12-07T10:20:00Z", bytes: 3000 });
+        }
+        return false;
+    });
+    await t.reloadAt(new URL(page.url()).hash);
+    await t.waitFor(() => document.querySelectorAll(".exercise-card.active .set-input-num.last-video").length >= 2);
+    await t.settle();
+    labels = await menu(2);
+    check("set 3: last time's backed-up video in the ⋮", labels[0] === playLast, JSON.stringify(labels));
+    await pick(playLast);
+    await t.waitFor(k => ((window.__videoStub || {}).played || []).includes(k), K(last[2]));
+    await t.settle();
+    check("…Play last video: downloaded (its link asked once), played, no bar left",
+        calls.filter(c => c === `GET /sets/${last[2]}/video/download-url`).length === 1
+            && ((await stub()).played || []).includes(K(last[2])) && !(await page.$("#video-progress")),
+        JSON.stringify([calls, (await stub()).played]));
 });

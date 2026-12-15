@@ -38,9 +38,9 @@
 import { createMoreButton, showActionMenu } from "./actionMenu.js";
 import { showConfirmModal, showNoticeModal, showChoiceModal } from "./modals.js";
 import { openAppSettings } from "../utils/reminders.js";
-import { showVideoProgress } from "./videoProgress.js";
+import { showVideoProgress, fetchWithBar } from "./videoProgress.js";
 import {
-    backedUpOnly, isBackedUp, loadBackedUp, fetchSetVideo, deleteBackup, offerSetVideoBackup, backUpSetVideos,
+    backedUpOnly, isBackedUp, loadBackedUp, deleteBackup, offerSetVideoBackup, backUpSetVideos,
     videoChangedHere
 } from "../utils/setVideoBackup.js";
 import {
@@ -100,12 +100,7 @@ export function createRowVideo(row, { numEl, deleteRow, deleteAsks = false, onCh
     async function download() {
         if (!remoteOnly()) return key !== null;
         const k = setKey();
-        let bar = null;
-        const ok = await fetchSetVideo(k, function(fraction) {
-            if (!bar) bar = showVideoProgress("Downloading video…");
-            bar.set(fraction);
-        });
-        if (bar) bar.close();
+        const ok = await fetchWithBar(k);
         if (ok) {
             key = k;
             refresh();
@@ -269,12 +264,7 @@ export function createRowVideo(row, { numEl, deleteRow, deleteAsks = false, onCh
             return;
         }
         if (!hasSetVideo(l.key)) {
-            let bar = null;
-            const ok = await fetchSetVideo(l.key, function(fraction) {
-                if (!bar) bar = showVideoProgress("Downloading video…");
-                bar.set(fraction);
-            });
-            if (bar) bar.close();
+            const ok = await fetchWithBar(l.key);
             refresh();
             if (!ok) {
                 await showNoticeModal("Last time's video couldn't be downloaded. Check your connection and try again.");

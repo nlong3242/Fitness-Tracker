@@ -4,13 +4,13 @@ import { restAfterSet } from "./restTimer.js";
 import { ensureCurrentSession, maybeCleanupOrphanSession, touchActivity, markWorkoutStarted } from "../session.js";
 import { saveExerciseDrafts } from "../drafts.js";
 import { logColumns, optionalColumns, MAX_SET_WEIGHT_KG, MAX_SET_DISTANCE_KM, MAX_RIR } from "../config.js";
-import { formatDecimal } from "../utils/format.js";
+import { formatDecimal, numberText } from "../utils/format.js";
 import { setVideosAvailable, videoShareName } from "../utils/setVideo.js";
 import { createRowVideo } from "./setRowVideo.js";
 import { lastVideoAt } from "../utils/lastVideos.js";
 import {
     boxValues, formatSeconds, fitKmText, kmBoxResizes, cellHtml, setRows, partnerOf,
-    updateHeaderVisibility, renumberSetRows
+    updateHeaderVisibility, renumberSetRows, previousSetAt
 } from "./setRows.js";
 
 /* Saves and deletes still on their way, so a page can wait for them before
@@ -230,12 +230,7 @@ export function createInputRow(workout, exercise, exerciseIndex, side, savedSet)
     }
 
     function lookupPrev() {
-        const position = rowPosition();
-        if (isUnilateral) {
-            const prevList = side === "LEFT" ? exercise.previousLSets : exercise.previousRSets;
-            return prevList[position - 1];
-        }
-        return exercise.previousSets[position - 1];
+        return previousSetAt(exercise, isUnilateral ? (side === "LEFT" ? "LEFT" : "RIGHT") : null, rowPosition());
     }
 
     // Last time's value per column; time compares the whole time (▲0:15).
@@ -375,15 +370,8 @@ export function createInputRow(workout, exercise, exerciseIndex, side, savedSet)
         rir: [MAX_RIR, `RIR can be at most ${MAX_RIR}`]
     };
     function keepNumber(input, key, decimal) {
-        let v = input.value;
-        if (decimal) {
-            v = v.replace(/,/g, ".").replace(/[^\d.]/g, "");
-            const dot = v.indexOf(".");
-            if (dot >= 0) v = v.slice(0, dot + 1) + v.slice(dot + 1).replace(/\./g, "");
-        } else {
-            v = v.replace(/\D/g, "");
-        }
-        if (input === boxes.s && Number(v) > 59) v = v.slice(0, -1);
+        let v = numberText(input.value, decimal);
+    if (input === boxes.s && Number(v) > 59) v = v.slice(0, -1);
         let limitHit = null;
         if (LIMITS[key]) {
             const [max, message] = LIMITS[key];

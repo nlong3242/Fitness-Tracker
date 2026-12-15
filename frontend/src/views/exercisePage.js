@@ -13,6 +13,7 @@ import { editPastSession } from "./editSession.js";
 import { viewSessionSummary } from "./summary.js";
 import { sessionSummaryRoute } from "../utils/routes.js";
 import { backLinkHtml } from "../components/backLink.js";
+import { MSG_DELETE_FAILED } from "../config.js";
 
 /* An exercise's page, opened from the Exercises tab or a workout's page:
    read-only, with Overview (cues and details) and History tabs (a session
@@ -122,7 +123,7 @@ async function removeExercise(exercise, opts) {
     try {
         await deleteExercise(exercise.id);
     } catch (e) {
-        await showNoticeModal("Couldn't delete it. Check your connection and try again.");
+        await showNoticeModal(MSG_DELETE_FAILED);
         return;
     }
     opts.onBack();

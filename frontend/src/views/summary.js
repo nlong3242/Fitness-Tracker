@@ -13,7 +13,7 @@ import {
 } from "../api.js";
 import { deltaSpan, formatCount, formatDecimal, formatDuration, formatMetres, formatSessionDate, formatShortDate, escapeHtml } from "../utils/format.js";
 import { STOPWATCH_ICON } from "../components/restTimer.js";
-import { logColumns } from "../config.js";
+import { logColumns, MSG_DELETE_FAILED } from "../config.js";
 import { showExerciseReadOnlyModal, showConfirmModal, showNoticeModal } from "../components/modals.js";
 import { createMoreButton } from "../components/actionMenu.js";
 import { createNotesPanel } from "../components/notesPanel.js";
@@ -232,7 +232,7 @@ export async function renderWorkoutSummary(workout, sessionId, sessionDate, opti
                 try {
                     await deleteSession(sessionId);
                 } catch (e) {
-                    await showNoticeModal("Couldn't delete it. Check your connection and try again.");
+                    await showNoticeModal(MSG_DELETE_FAILED);
                     return;
                 }
                 if (state.currentSessionId === sessionId) clearCurrentSession();

@@ -1,9 +1,8 @@
 import { fetchExercise, fetchExercises, keptExercise, keptExercises } from "../api.js";
-import { renderCustomToggle } from "../components/categoryPills.js";
 import { renderLibraryList } from "../components/libraryList.js";
 import { clearNavGuard } from "../components/bottomNav.js";
 import { SEARCH_ICON, FILTER_ICON } from "../components/filterSheet.js";
-import { NO_FILTERS, normalizeFilters, oneCategory, drawFilterChips, openExerciseFilters } from "../components/exerciseFilters.js";
+import { NO_FILTERS, normalizeFilters, oneCategory, wireExerciseFilters } from "../components/exerciseFilters.js";
 import { renderExercisePage } from "./exercisePage.js";
 import { renderExerciseCreatePage } from "./exerciseEdit.js";
 import { setRoute } from "../router.js";
@@ -41,12 +40,11 @@ export async function renderExerciseLibrary(view) {
     `;
     alignPinnedHead(container.querySelector(".pinned-head"));
 
-    let filters = normalizeFilters(shown.filters);
-    let customOnly = !!shown.customOnly;
+    const filterView = { filters: normalizeFilters(shown.filters), customOnly: !!shown.customOnly };
 
     document.getElementById("library-create-btn").onclick = function() {
         renderExerciseCreatePage({
-            category: oneCategory(filters),
+            category: oneCategory(filterView.filters),
             onCancel: function() { renderExerciseLibrary(); },
             // Shown in its category, whatever else was filtered.
             onCreated: function(created) {
@@ -61,10 +59,6 @@ export async function renderExerciseLibrary(view) {
     const groupsContainer = document.getElementById("library-groups");
     // Left for another page (Create Exercise) while the list loaded.
     if (!groupsContainer) return;
-    const filterBtn = document.getElementById("library-filter-btn");
-    const activeFilters = document.getElementById("library-active-filters");
-    const toggleButton = document.getElementById("library-eye-btn");
-    const customNote = document.getElementById("library-custom-note");
 
     /* The list only has names and categories; the page needs the rest.
        Asked for as a finger lands on the row, so most of the wait is over
@@ -100,29 +94,11 @@ export async function renderExerciseLibrary(view) {
     const search = document.getElementById("library-search");
     search.value = shown.query || "";
     function renderList() {
-        lastView = { filters, query: search.value, customOnly };
+        lastView = { filters: filterView.filters, query: search.value, customOnly: filterView.customOnly };
         search.placeholder = `Search ${exercises.length} exercises`;
-        renderLibraryList(groupsContainer, exercises, filters.category, onRowClick, search.value, customOnly, filters);
+        renderLibraryList(groupsContainer, exercises, filterView.filters.category, onRowClick, search.value, filterView.customOnly, filterView.filters);
     }
-    function rerender() {
-        drawFilterChips(filterBtn, activeFilters, filters, pick);
-        filterBtn.onclick = function() {
-            openExerciseFilters({ idPrefix: "library", filters, exercises, query: search.value, customOnly, onChange: pick });
-        };
-        renderCustomToggle(toggleButton, customNote, customOnly, function(on) {
-            customOnly = on;
-            rerender();
-        });
-        renderList();
-    }
-    function pick(next) {
-        filters = next;
-        rerender();
-    }
-    search.oninput = renderList;
-    // Return/Search on the keyboard just puts it away.
-    search.onkeydown = function(e) { if (e.key === "Enter") search.blur(); };
-    rerender();
+    wireExerciseFilters({ idPrefix: "library", view: filterView, search, exercises: () => exercises, draw: renderList })();
 
     if (kept !== undefined) {
         fetchExercises().then(function(fresh) {

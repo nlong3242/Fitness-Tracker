@@ -15,6 +15,7 @@ import { escapeHtml, formatShortDate, formatSessionDate, exerciseInitials } from
 import { KEYS, readJson, writeJson } from "../utils/storage.js";
 import { backLinkHtml } from "../components/backLink.js";
 import { editSessionRoute } from "../utils/routes.js";
+import { MSG_DELETE_FAILED } from "../config.js";
 
 /* Editing a finished workout (editing history), on the same set-logging
    page as a live one: its exercises as they were logged (the finish
@@ -217,7 +218,7 @@ export async function editPastSession(workoutId, sessionId, sessionDate, options
         try {
             await deleteSession(sessionId);
         } catch (e) {
-            await showNoticeModal("Couldn't delete it. Check your connection and try again.");
+            await showNoticeModal(MSG_DELETE_FAILED);
             return;
         }
         noteToTidy(sessionId, false);

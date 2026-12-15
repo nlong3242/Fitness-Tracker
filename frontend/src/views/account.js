@@ -1,7 +1,7 @@
 import { clearNavGuard } from "../components/bottomNav.js";
 import { showConfirmModal } from "../components/modals.js";
 import { setRoute } from "../router.js";
-import { fetchMe, logout, logoutEverywhere, changePassword, deleteAccount, firstServerError } from "../api.js";
+import { fetchMe, logout, logoutEverywhere, changePassword, deleteAccount, serverErrorText } from "../api.js";
 import { wireShow } from "../components/passwordField.js";
 import { clearAccountAndReload } from "../auth.js";
 import { policyContent } from "./login.js";
@@ -11,6 +11,7 @@ import { deleteAllMySetVideos } from "../utils/setVideo.js";
 import { endLiveCard } from "../utils/liveActivity.js";
 import { forget } from "../utils/reminders.js";
 import { unblockNow } from "../utils/focus.js";
+import { MSG_NO_SERVER } from "../config.js";
 
 /* Leaving the account: Log out, Log out everywhere and Delete account;
    and the Change password and Privacy policy pages. */
@@ -121,7 +122,7 @@ export function renderDeleteAccountPage() {
                 return;
             }
         } catch (err) {
-            showError("Unable to connect to the server. Please try again.");
+            showError(MSG_NO_SERVER);
             submit.disabled = false;
             return;
         }
@@ -261,7 +262,7 @@ export function renderChangePasswordPage() {
             }
             openSettings("Password changed. Other devices have been logged out.");
         } catch (err) {
-            showError("Unable to connect to the server. Please try again.");
+            showError(MSG_NO_SERVER);
         } finally {
             submit.disabled = false;
         }
@@ -272,10 +273,7 @@ export function renderChangePasswordPage() {
 
 // The server's explanation, reworded where its validation text is technical.
 function serverMessage(result) {
-    const first = firstServerError(result);
-    if (first && first.field === "newPassword" && result.status === 400) return "Password must be 8 to 72 characters.";
-    if (first && first.message) return first.message;
-    return "Something went wrong. Please try again.";
+    return serverErrorText(result, { newPassword: "Password must be 8 to 72 characters." });
 }
 
 // Settings, loaded when needed: settings.js imports this file.

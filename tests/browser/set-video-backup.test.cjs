@@ -188,7 +188,20 @@ run({ prefix: "setvideobackup", workoutName: "Backup Day", exercises: 1 }, "#/wo
         eq(await classes(s1), { video: true, remote: true }) && called(`POST /sets/${s1}/video/upload-url`) === 1,
         JSON.stringify(await classes(s1)));
 
+    // --- History: a tap on a backed-up-only set downloads it, then plays ---
+    const CHIP = `.exh-set[data-set-id="${s1}"]`;
+    await t.reloadAt(`#/exercises/${bench.id}/history`);
+    await t.waitFor(sel => !!document.querySelector(sel), CHIP + ".video-remote");
+    await page.click(CHIP);
+    await until("set 1 played from History", async () => ((await stub()).played || []).includes(K(s1)));
+    await t.settle();
+    check("History: set 1's chip downloads it (its link asked once), plays it, no bar left, the full badge",
+        called(`GET /sets/${s1}/video/download-url`) === 1 && !!((await stub()).videos || {})[K(s1)]
+            && !(await page.$("#video-progress")) && !(await page.$(CHIP + ".video-remote")),
+        JSON.stringify(server.calls));
+
     // --- Delete video ---
+    await openSummary();
     await menu(s4);
     await choose("Delete video");
     await page.waitForSelector(".modal-confirm");

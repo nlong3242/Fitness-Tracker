@@ -1,7 +1,8 @@
-import { login, signup, firstServerError } from "../api.js";
+import { login, signup, firstServerError, serverErrorText } from "../api.js";
 import { wireShow } from "../components/passwordField.js";
 import { setToken, hasLoggedInHere } from "../auth.js";
 import { backLinkHtml } from "../components/backLink.js";
+import { MSG_NO_SERVER } from "../config.js";
 
 /* Onboarding and Log in: Welcome, four intro slides, Log in, and sign-up
    as steps (the privacy page, whose box must be ticked first, then 1 invite
@@ -238,7 +239,7 @@ function wireSubmit(form, problem, send, rejected = () => false) {
             // in the address (or the last one remembered).
             location.reload();
         } catch (err) {
-            showError("Unable to connect to the server. Please try again.");
+            showError(MSG_NO_SERVER);
         } finally {
             submit.disabled = false;
         }
@@ -247,11 +248,7 @@ function wireSubmit(form, problem, send, rejected = () => false) {
 
 // The server's explanation, reworded where its validation text is technical.
 function serverMessage(result) {
-    const first = firstServerError(result);
-    if (first && first.field === "email" && result.status === 400) return "Invalid email format.";
-    if (first && first.field === "password" && result.status === 400) return "Password must be 8 to 72 characters.";
-    if (first && first.message) return first.message;
-    return "Something went wrong. Please try again.";
+    return serverErrorText(result, { email: "Invalid email format.", password: "Password must be 8 to 72 characters." });
 }
 
 function backRow(extra = "") {

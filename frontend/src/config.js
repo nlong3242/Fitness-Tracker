@@ -171,3 +171,10 @@ export function bodyWeightInRange(kg) {
     const rounded = Math.round(kg * 10) / 10;
     return rounded >= MIN_BODY_WEIGHT_KG && rounded <= MAX_BODY_WEIGHT_KG;
 }
+
+/* What a failed request says, the same wherever it happens. */
+export const MSG_DELETE_FAILED = "Couldn't delete it. Check your connection and try again.";
+export const MSG_SAVE_FAILED = "Couldn't save. Check your connection and try again.";
+export const MSG_RESET_FAILED = "Couldn't reset. Check your connection and try again.";
+export const MSG_NO_SERVER = "Unable to connect to the server. Please try again.";
+export const MSG_SOMETHING_WRONG = "Something went wrong. Please try again.";

@@ -1,4 +1,4 @@
-import { saveProfile, firstServerError } from "../api.js";
+import { saveProfile, serverErrorText } from "../api.js";
 import { state } from "../state.js";
 import { ICON, stepHtml } from "./login.js";
 import { escapeHtml } from "../utils/format.js";
@@ -8,6 +8,7 @@ import { renderCreateWorkoutPage } from "./workouts.js";
 import { setActiveTab } from "../components/bottomNav.js";
 import { showPermissionsIntro } from "./permissions.js";
 import { isoOf, thisMondayIso } from "../utils/dates.js";
+import { MSG_NO_SERVER } from "../config.js";
 
 /* Sign-up steps 3–5 and Done, for an account with no profile yet: right
    after Create account (the app restarts logged in), or any later start
@@ -125,14 +126,13 @@ export function showSetupSteps() {
                     weeklyGoal: draft.goal
                 }, thisMondayIso());
                 if (!result.ok) {
-                    const first = firstServerError(result);
-                    showError(first && first.message ? first.message : "Something went wrong. Please try again.");
+                                        showError(serverErrorText(result));
                     return;
                 }
                 state.profile = result.data;
                 show("done");
             } catch (err) {
-                showError("Unable to connect to the server. Please try again.");
+                showError(MSG_NO_SERVER);
             } finally {
                 if ($("#auth-submit")) { $("#auth-submit").disabled = false; $("#setup-skip").disabled = false; }
             }

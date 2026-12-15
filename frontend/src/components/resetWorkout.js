@@ -2,6 +2,7 @@ import { fetchWorkoutHistoryCount, resetWorkoutHistory } from "../api.js";
 import { state } from "../state.js";
 import { getStartedWorkoutId } from "../session.js";
 import { showConfirmModal, showNoticeModal } from "./modals.js";
+import { MSG_RESET_FAILED } from "../config.js";
 
 /* Reset workout, from the workout's ⋮ (list and page) and the live
    workout's ⋮: deletes every finished session of it, with its sets
@@ -14,7 +15,7 @@ export async function resetWorkout(workout) {
     try {
         count = await fetchWorkoutHistoryCount(workout.id);
     } catch (e) {
-        await showNoticeModal("Couldn't reset. Check your connection and try again.");
+        await showNoticeModal(MSG_RESET_FAILED);
         return false;
     }
     if (count.sessions === 0) {
@@ -33,7 +34,7 @@ export async function resetWorkout(workout) {
     try {
         await resetWorkoutHistory(workout.id);
     } catch (e) {
-        await showNoticeModal("Couldn't reset. Check your connection and try again.");
+        await showNoticeModal(MSG_RESET_FAILED);
         return false;
     }
     return true;

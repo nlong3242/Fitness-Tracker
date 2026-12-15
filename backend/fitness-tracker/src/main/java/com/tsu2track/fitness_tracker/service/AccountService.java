@@ -2,12 +2,16 @@ package com.tsu2track.fitness_tracker.service;
 
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /* Deleting an account for good (App Store guideline 5.1.1(v)): everything
    the account owns, then the account itself, in one transaction, children
    before the rows they point at. Its backed-up set videos are deleted in
-   R2 first (SetVideoService.deleteAllOf). Built-in exercises are shared and stay;
+   R2 first (SetVideoService.deleteAllOf), before that transaction starts:
+   no database connection is held while R2 answers (up to 30 s a call if
+   it's slow; Refactor Plan 2, S1-03). One that fails is left for the
+   nightly sweep. Built-in exercises are shared and stay;
    only this account's notes and hidden marks on them go. Needs the
    password again, so an unlocked phone isn't enough. */
 @Service
@@ -42,17 +46,21 @@ public class AccountService {
     private final AuthService authService;
     private final JdbcTemplate jdbc;
     private final SetVideoService setVideos;
+    private final TransactionTemplate transaction;
 
-    public AccountService(AuthService authService, JdbcTemplate jdbc, SetVideoService setVideos) {
+    public AccountService(AuthService authService, JdbcTemplate jdbc, SetVideoService setVideos,
+            PlatformTransactionManager transactions) {
         this.authService = authService;
         this.jdbc = jdbc;
         this.setVideos = setVideos;
+        this.transaction = new TransactionTemplate(transactions);
     }
 
-    @Transactional
     public void deleteAccount(Long userId, String password) {
         authService.confirmPassword(userId, password, "password", "Password is incorrect.");
         setVideos.deleteAllOf(userId);
-        for (String sql : DELETES) jdbc.update(sql, userId);
+        transaction.executeWithoutResult(status -> {
+            for (String sql : DELETES) jdbc.update(sql, userId);
+        });
     }
 }

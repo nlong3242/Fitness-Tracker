@@ -96,6 +96,211 @@ function stubInPage(key, now) {
     window.__videoStubFinish = (key, ok) => window.Capacitor.nativePromise("SetVideo", "__finish", { key, saved: ok });
     window.__videoStubUploaded = (key, ok, status) => window.Capacitor.nativePromise("SetVideo", "__uploaded", { key, ok, status });
     if (!window.__healthCalls) window.__healthCalls = [];
+    // A plugin event (notifyListeners) to the app's listeners.
+    const emit = (plugin, event, data) => (window.__capListeners || [])
+        .filter(l => l.plugin === plugin && l.event === event).forEach(l => l.fn(data));
+    // WorkoutFocus (Block apps, utils/focus.js), from saved.focus.
+    async function workoutFocus(method, options) {
+        const f = saved.focus;
+        const keep = () => sessionStorage.setItem(key, JSON.stringify(saved));
+        window.__focusStub = f;
+        if (method === "status") return { available: true, authorized: !!f.authorized, denied: !f.authorized && !!f.denied, allowedCount: f.allowedCount || 0, blocking: !!f.blocking, paused: !!f.paused };
+        if (method === "authorize") { f.authorized = f.grant !== false; keep(); return { authorized: f.authorized }; }
+        if (method === "pickAllowedApps") { f.allowedCount = f.pickCount ?? 3; keep(); return { allowedCount: f.allowedCount, saved: true }; }
+        if (method === "block") {
+            if (f.authorized && !f.paused) { f.blocking = true; f.endsAt = options.endsAt; }
+            keep();
+            return { blocking: !!f.blocking };
+        }
+        if (method === "unblock") { f.blocking = false; f.paused = false; f.endsAt = null; keep(); return { blocking: false }; }
+        if (method === "pause") { f.blocking = false; f.paused = true; f.endsAt = null; keep(); return { blocking: false, paused: true }; }
+        throw new Error("unexpected " + method);
+    }
+    // Reminders (utils/reminders.js), from saved.focus.
+    async function reminders(method, options) {
+        if (!window.__reminders) window.__reminders = {};
+        const f = saved.focus;
+        const keep = () => sessionStorage.setItem(key, JSON.stringify(saved));
+        if (method === "status") return { status: f.notify || "granted" };
+        if (method === "request") {
+            if (!f.notify || f.notify === "prompt") f.notify = "granted";
+            keep();
+            return { granted: f.notify === "granted" };
+        }
+        if (method === "openSettings") { window.__openedSettings = (window.__openedSettings || 0) + 1; return {}; }
+        if (method === "schedule") { window.__reminders[options.id] = { at: options.at, title: options.title, body: options.body }; return {}; }
+        if (method === "cancel") { for (const id of options.ids) delete window.__reminders[id]; return {}; }
+        throw new Error("unexpected " + method);
+    }
+    // SetVideo (utils/setVideo.js), from saved.video: window.__videoStub.
+    async function setVideo(method, options) {
+        const v = saved.video;
+        const keep = () => sessionStorage.setItem(key, JSON.stringify(saved));
+        const ok = k => typeof k === "string" && /^[A-Za-z0-9_-]{1,100}$/.test(k);
+        v.videos = v.videos || {};
+        v.played = v.played || [];
+        v.sharedKeys = v.sharedKeys || [];
+        v.sharedNames = v.sharedNames || [];
+        window.__videoStub = v;
+        const access = () => ({ camera: v.camera || "granted", microphone: v.microphone || "granted", photos: v.photos || "granted" });
+        if (method === "status") return access();
+        if (method === "askPhotos") {
+            if ((v.photos || "granted") === "prompt") v.photos = v.answer || "granted";
+            keep();
+            return access();
+        }
+        // Apple's questions: one not asked yet gets v.answer (default granted).
+        if (method === "askAccess") {
+            for (const k of ["camera", "microphone"]) if ((v[k] || "granted") === "prompt") v[k] = v.answer || "granted";
+            keep();
+            return access();
+        }
+        v.making = v.making || {};
+        if (method === "list") {
+            const keys = [...new Set([...Object.keys(v.videos), ...Object.keys(v.making)])].sort();
+            const videos = keys.map(k => {
+                const item = { key: k, bytes: v.videos[k] || 0 };
+                if (k in v.making) item.processing = true;
+                return item;
+            });
+            return { videos, totalBytes: videos.reduce((n, x) => n + x.bytes, 0) };
+        }
+        if (method === "remove") {
+            for (const k of options.keys || []) if (ok(k)) { delete v.videos[k]; delete v.making[k]; if (v.uploading) delete v.uploading[k]; }
+            keep();
+            return {};
+        }
+        v.uploads = v.uploads || [];
+        v.uploading = v.uploading || {};
+        if (method === "uploading") return { keys: Object.keys(v.uploading).sort() };
+        if (method === "describe") {
+            const videos = (options.keys || []).filter(k => k in v.videos).map(k => {
+                const bytes = v.videos[k], seconds = (v.seconds || {})[k] ?? 30;
+                const plan = seconds > 121 ? "too-long" : (bytes > 80 * 1024 * 1024 || bytes * 8 / seconds > 6e6) ? "process" : "upload";
+                return { key: k, bytes, seconds, plan };
+            });
+            return { videos };
+        }
+        // The test's window.__videoStubUploaded: an upload is done.
+        if (method === "__uploaded") {
+            const up = v.uploading[options.key];
+            if (!up) return {};
+            delete v.uploading[options.key];
+            keep();
+            emit("SetVideo", "uploaded", { key: options.key, uploadId: up.uploadId, ok: !!options.ok, status: options.status ?? (options.ok ? 200 : 0) });
+            return {};
+        }
+        // The test's window.__videoStubFinish: a video being made is done.
+        if (method === "__finish") {
+            const k = options.key;
+            if (!(k in v.making)) return {};
+            if (options.saved) v.videos[k] = v.making[k];
+            delete v.making[k];
+            keep();
+            emit("SetVideo", "processed", { key: k, saved: !!options.saved, hasVideo: k in v.videos });
+            return {};
+        }
+        if (!ok(options.key) && method !== "rename") throw new Error("bad-key");
+        if (method === "record" || method === "pick") {
+            let answer = v[method] || "saved";
+            if (method === "record" && v.camera === "denied") answer = "denied";
+            // A pick asks for Photos first, as the plugin does.
+            if (method === "pick" && v.photos === "prompt") { v.photos = v.answer || "granted"; keep(); }
+            if (answer !== "saved") return { saved: false, reason: answer };
+            if (method === "pick" && v.pickProgress) {
+                const send = fraction => emit("SetVideo", "pickProgress", { key: options.key, fraction });
+                const steps = v.pickProgress;
+                for (let i = 0; i < steps.length; i++) {
+                    if (v.pickHold && i === steps.length - 1) {
+                        while (!window.__videoStub.release) await new Promise(r => setTimeout(r, 50));
+                    }
+                    send(steps[i]);
+                    await new Promise(r => setTimeout(r, 20));
+                }
+            }
+            if (v.trimHold) {
+                window.__videoStub.trimOpen = true;
+                while (!window.__videoStub.release) await new Promise(r => setTimeout(r, 50));
+                window.__videoStub.trimOpen = false;
+            }
+            if (v.processing) {
+                v.making[options.key] = v.bytes || 1000;
+                keep();
+                return { saved: true, processing: true };
+            }
+            v.videos[options.key] = v.bytes || 1000;
+            keep();
+            return { saved: true };
+        }
+        if (method === "play") {
+            if (!(options.key in v.videos)) return { played: false };
+            v.played.push(options.key);
+            keep();
+            return { played: true };
+        }
+        if (method === "share") {
+            if (!(options.key in v.videos)) return { completed: false };
+            v.sharedKeys.push(options.key);
+            v.sharedNames.push(options.name ?? null);
+            keep();
+            const completed = v.shared !== false;
+            return completed ? { completed, activity: "com.apple.UIKit.activity.SaveToCameraRoll" } : { completed };
+        }
+        if (method === "reprocess") {
+            if (!(options.key in v.videos)) return { processing: false };
+            v.making[options.key] = Math.round(v.videos[options.key] / 4);
+            keep();
+            return { processing: true };
+        }
+        if (method === "upload") {
+            if (!(options.key in v.videos)) return { started: false };
+            const up = { key: options.key, uploadId: options.uploadId, url: options.url, wifiOnly: options.wifiOnly };
+            v.uploads.push(up);
+            v.uploading[options.key] = up;
+            keep();
+            return { started: true };
+        }
+        if (method === "download") {
+            emit("SetVideo", "downloadProgress", { key: options.key, fraction: 0.4 });
+            await new Promise(r => setTimeout(r, 50));
+            if (v.downloadFail) return { saved: false };
+            v.videos[options.key] = v.downloadBytes || 1000;
+            keep();
+            return { saved: true, bytes: v.videos[options.key] };
+        }
+        if (method === "rename") {
+            if (!ok(options.from) || !ok(options.to)) throw new Error("bad-key");
+            const file = options.from in v.videos, job = options.from in v.making;
+            if (!file && !job) return { renamed: false };
+            if (options.from !== options.to) {
+                if (file) { v.videos[options.to] = v.videos[options.from]; delete v.videos[options.from]; }
+                if (job) { v.making[options.to] = v.making[options.from]; delete v.making[options.from]; }
+            }
+            keep();
+            return { renamed: true };
+        }
+        throw new Error("unexpected " + method);
+    }
+    // Health (@capgo/capacitor-health), from the steps.
+    async function health(method, options) {
+        if (method === "requestAuthorization") {
+        return { readAuthorized: ["steps"], readDenied: [], writeAuthorized: [], writeDenied: [] };
+        }
+        if (method === "queryAggregated") {
+        if (window.__stubFailQuery) throw new Error("Health couldn't be read");
+        const start = new Date(options.startDate), end = new Date(options.endDate);
+        const samples = [];
+        for (let d = new Date(start.getFullYear(), start.getMonth(), start.getDate()); d < end;
+            d = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1)) {
+            const n = stepsFor(iso(d));
+            if (!n) continue;   // like HealthKit: a day with none isn't listed
+            const next = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1);
+            samples.push({ startDate: d.toISOString(), endDate: next.toISOString(), value: n, unit: "count" });
+        }
+        return { samples };
+        }
+        throw new Error("unexpected " + method);
+    }
     const install = () => {
         window.Capacitor = {
             isNativePlatform: () => true,
@@ -106,208 +311,11 @@ function stubInPage(key, now) {
             },
             nativePromise: async (plugin, method, options) => {
                 window.__healthCalls.push({ plugin, method, options });
-                if (plugin === "WorkoutFocus" && saved.focus) {
-                    const f = saved.focus;
-                    const keep = () => sessionStorage.setItem(key, JSON.stringify(saved));
-                    window.__focusStub = f;
-                    if (method === "status") return { available: true, authorized: !!f.authorized, denied: !f.authorized && !!f.denied, allowedCount: f.allowedCount || 0, blocking: !!f.blocking, paused: !!f.paused };
-                    if (method === "authorize") { f.authorized = f.grant !== false; keep(); return { authorized: f.authorized }; }
-                    if (method === "pickAllowedApps") { f.allowedCount = f.pickCount ?? 3; keep(); return { allowedCount: f.allowedCount, saved: true }; }
-                    if (method === "block") {
-                        if (f.authorized && !f.paused) { f.blocking = true; f.endsAt = options.endsAt; }
-                        keep();
-                        return { blocking: !!f.blocking };
-                    }
-                    if (method === "unblock") { f.blocking = false; f.paused = false; f.endsAt = null; keep(); return { blocking: false }; }
-                    if (method === "pause") { f.blocking = false; f.paused = true; f.endsAt = null; keep(); return { blocking: false, paused: true }; }
-                    throw new Error("unexpected " + method);
-                }
-                if (plugin === "Reminders" && saved.focus) {
-                    if (!window.__reminders) window.__reminders = {};
-                    const f = saved.focus;
-                    const keep = () => sessionStorage.setItem(key, JSON.stringify(saved));
-                    if (method === "status") return { status: f.notify || "granted" };
-                    if (method === "request") {
-                        if (!f.notify || f.notify === "prompt") f.notify = "granted";
-                        keep();
-                        return { granted: f.notify === "granted" };
-                    }
-                    if (method === "openSettings") { window.__openedSettings = (window.__openedSettings || 0) + 1; return {}; }
-                    if (method === "schedule") { window.__reminders[options.id] = { at: options.at, title: options.title, body: options.body }; return {}; }
-                    if (method === "cancel") { for (const id of options.ids) delete window.__reminders[id]; return {}; }
-                    throw new Error("unexpected " + method);
-                }
-                if (plugin === "SetVideo" && saved.video) {
-                    const v = saved.video;
-                    const keep = () => sessionStorage.setItem(key, JSON.stringify(saved));
-                    const ok = k => typeof k === "string" && /^[A-Za-z0-9_-]{1,100}$/.test(k);
-                    v.videos = v.videos || {};
-                    v.played = v.played || [];
-                    v.sharedKeys = v.sharedKeys || [];
-                    v.sharedNames = v.sharedNames || [];
-                    window.__videoStub = v;
-                    const access = () => ({ camera: v.camera || "granted", microphone: v.microphone || "granted", photos: v.photos || "granted" });
-                    if (method === "status") return access();
-                    if (method === "askPhotos") {
-                        if ((v.photos || "granted") === "prompt") v.photos = v.answer || "granted";
-                        keep();
-                        return access();
-                    }
-                    // Apple's questions: one not asked yet gets v.answer (default granted).
-                    if (method === "askAccess") {
-                        for (const k of ["camera", "microphone"]) if ((v[k] || "granted") === "prompt") v[k] = v.answer || "granted";
-                        keep();
-                        return access();
-                    }
-                    v.making = v.making || {};
-                    if (method === "list") {
-                        const keys = [...new Set([...Object.keys(v.videos), ...Object.keys(v.making)])].sort();
-                        const videos = keys.map(k => {
-                            const item = { key: k, bytes: v.videos[k] || 0 };
-                            if (k in v.making) item.processing = true;
-                            return item;
-                        });
-                        return { videos, totalBytes: videos.reduce((n, x) => n + x.bytes, 0) };
-                    }
-                    if (method === "remove") {
-                        for (const k of options.keys || []) if (ok(k)) { delete v.videos[k]; delete v.making[k]; if (v.uploading) delete v.uploading[k]; }
-                        keep();
-                        return {};
-                    }
-                    v.uploads = v.uploads || [];
-                    v.uploading = v.uploading || {};
-                    if (method === "uploading") return { keys: Object.keys(v.uploading).sort() };
-                    if (method === "describe") {
-                        const videos = (options.keys || []).filter(k => k in v.videos).map(k => {
-                            const bytes = v.videos[k], seconds = (v.seconds || {})[k] ?? 30;
-                            const plan = seconds > 121 ? "too-long" : (bytes > 80 * 1024 * 1024 || bytes * 8 / seconds > 6e6) ? "process" : "upload";
-                            return { key: k, bytes, seconds, plan };
-                        });
-                        return { videos };
-                    }
-                    // The test's window.__videoStubUploaded: an upload is done.
-                    if (method === "__uploaded") {
-                        const up = v.uploading[options.key];
-                        if (!up) return {};
-                        delete v.uploading[options.key];
-                        keep();
-                        (window.__capListeners || []).filter(l => l.plugin === "SetVideo" && l.event === "uploaded")
-                            .forEach(l => l.fn({ key: options.key, uploadId: up.uploadId, ok: !!options.ok, status: options.status ?? (options.ok ? 200 : 0) }));
-                        return {};
-                    }
-                    // The test's window.__videoStubFinish: a video being made is done.
-                    if (method === "__finish") {
-                        const k = options.key;
-                        if (!(k in v.making)) return {};
-                        if (options.saved) v.videos[k] = v.making[k];
-                        delete v.making[k];
-                        keep();
-                        (window.__capListeners || []).filter(l => l.plugin === "SetVideo" && l.event === "processed")
-                            .forEach(l => l.fn({ key: k, saved: !!options.saved, hasVideo: k in v.videos }));
-                        return {};
-                    }
-                    if (!ok(options.key) && method !== "rename") throw new Error("bad-key");
-                    if (method === "record" || method === "pick") {
-                        let answer = v[method] || "saved";
-                        if (method === "record" && v.camera === "denied") answer = "denied";
-                        // A pick asks for Photos first, as the plugin does.
-                        if (method === "pick" && v.photos === "prompt") { v.photos = v.answer || "granted"; keep(); }
-                        if (answer !== "saved") return { saved: false, reason: answer };
-                        if (method === "pick" && v.pickProgress) {
-                            const send = fraction => (window.__capListeners || [])
-                                .filter(l => l.plugin === "SetVideo" && l.event === "pickProgress")
-                                .forEach(l => l.fn({ key: options.key, fraction }));
-                            const steps = v.pickProgress;
-                            for (let i = 0; i < steps.length; i++) {
-                                if (v.pickHold && i === steps.length - 1) {
-                                    while (!window.__videoStub.release) await new Promise(r => setTimeout(r, 50));
-                                }
-                                send(steps[i]);
-                                await new Promise(r => setTimeout(r, 20));
-                            }
-                        }
-                        if (v.trimHold) {
-                            window.__videoStub.trimOpen = true;
-                            while (!window.__videoStub.release) await new Promise(r => setTimeout(r, 50));
-                            window.__videoStub.trimOpen = false;
-                        }
-                        if (v.processing) {
-                            v.making[options.key] = v.bytes || 1000;
-                            keep();
-                            return { saved: true, processing: true };
-                        }
-                        v.videos[options.key] = v.bytes || 1000;
-                        keep();
-                        return { saved: true };
-                    }
-                    if (method === "play") {
-                        if (!(options.key in v.videos)) return { played: false };
-                        v.played.push(options.key);
-                        keep();
-                        return { played: true };
-                    }
-                    if (method === "share") {
-                        if (!(options.key in v.videos)) return { completed: false };
-                        v.sharedKeys.push(options.key);
-                        v.sharedNames.push(options.name ?? null);
-                        keep();
-                        const completed = v.shared !== false;
-                        return completed ? { completed, activity: "com.apple.UIKit.activity.SaveToCameraRoll" } : { completed };
-                    }
-                    if (method === "reprocess") {
-                        if (!(options.key in v.videos)) return { processing: false };
-                        v.making[options.key] = Math.round(v.videos[options.key] / 4);
-                        keep();
-                        return { processing: true };
-                    }
-                    if (method === "upload") {
-                        if (!(options.key in v.videos)) return { started: false };
-                        const up = { key: options.key, uploadId: options.uploadId, url: options.url, wifiOnly: options.wifiOnly };
-                        v.uploads.push(up);
-                        v.uploading[options.key] = up;
-                        keep();
-                        return { started: true };
-                    }
-                    if (method === "download") {
-                        (window.__capListeners || []).filter(l => l.plugin === "SetVideo" && l.event === "downloadProgress")
-                            .forEach(l => l.fn({ key: options.key, fraction: 0.4 }));
-                        await new Promise(r => setTimeout(r, 50));
-                        if (v.downloadFail) return { saved: false };
-                        v.videos[options.key] = v.downloadBytes || 1000;
-                        keep();
-                        return { saved: true, bytes: v.videos[options.key] };
-                    }
-                    if (method === "rename") {
-                        if (!ok(options.from) || !ok(options.to)) throw new Error("bad-key");
-                        const file = options.from in v.videos, job = options.from in v.making;
-                        if (!file && !job) return { renamed: false };
-                        if (options.from !== options.to) {
-                            if (file) { v.videos[options.to] = v.videos[options.from]; delete v.videos[options.from]; }
-                            if (job) { v.making[options.to] = v.making[options.from]; delete v.making[options.from]; }
-                        }
-                        keep();
-                        return { renamed: true };
-                    }
-                    throw new Error("unexpected " + method);
-                }
+                if (plugin === "WorkoutFocus" && saved.focus) return workoutFocus(method, options);
+                if (plugin === "Reminders" && saved.focus) return reminders(method, options);
+                if (plugin === "SetVideo" && saved.video) return setVideo(method, options);
                 if (plugin !== "Health") throw new Error("unexpected plugin " + plugin);
-                if (method === "requestAuthorization") {
-                    return { readAuthorized: ["steps"], readDenied: [], writeAuthorized: [], writeDenied: [] };
-                }
-                if (method === "queryAggregated") {
-                    if (window.__stubFailQuery) throw new Error("Health couldn't be read");
-                    const start = new Date(options.startDate), end = new Date(options.endDate);
-                    const samples = [];
-                    for (let d = new Date(start.getFullYear(), start.getMonth(), start.getDate()); d < end;
-                        d = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1)) {
-                        const n = stepsFor(iso(d));
-                        if (!n) continue;   // like HealthKit: a day with none isn't listed
-                        const next = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1);
-                        samples.push({ startDate: d.toISOString(), endDate: next.toISOString(), value: n, unit: "count" });
-                    }
-                    return { samples };
-                }
-                throw new Error("unexpected " + method);
+                return health(method, options);
             }
         };
     };

@@ -11,10 +11,12 @@
      exercise and workout names), user ID (the account id), and other data
      (date of birth).
 
-     NSPrivacyAccessedAPITypes is empty: the app's own Swift code calls no
-     required-reason API. Capacitor ships its own manifest for what it uses.
-     Add an entry here when a plugin or native code of ours calls one
-     (UserDefaults, file timestamps, disk space, boot time, keyboards). -->
+     NSPrivacyAccessedAPITypes: our own Swift uses UserDefaults (the Lock
+     Screen card's address and its moves waiting for the web app, the app
+     block's state), only for the app's own data: CA92.1. Capacitor ships
+     its own manifest for what it uses. Add an entry here when a plugin or
+     native code of ours calls another required-reason API (file
+     timestamps, disk space, boot time, keyboards). -->
 <plist version="1.0">
 <dict>
 	<key>NSPrivacyTracking</key>
@@ -121,6 +123,15 @@
 		</dict>
 	</array>
 	<key>NSPrivacyAccessedAPITypes</key>
-	<array/>
+	<array>
+		<dict>
+			<key>NSPrivacyAccessedAPIType</key>
+			<string>NSPrivacyAccessedAPICategoryUserDefaults</string>
+			<key>NSPrivacyAccessedAPITypeReasons</key>
+			<array>
+				<string>CA92.1</string>
+			</array>
+		</dict>
+	</array>
 </dict>
 </plist>

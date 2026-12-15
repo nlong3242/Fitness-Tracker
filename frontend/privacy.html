@@ -94,6 +94,17 @@
     </section>
 
     <section>
+        <h2>Lock Screen card</h2>
+        <p>In the iPhone app, a workout in progress shows a card on your Lock Screen with the exercise and set you're on and
+           your rest timer. So that the card can change when your rest is over even if the app isn't open, your phone sends our
+           server a code from Apple that reaches only that card, and how the card should look when the rest ends (the exercise,
+           the set and its target). At the end of the rest our server sends that look to the card through
+           <strong>Apple's push notification service</strong>.</p>
+        <p>These are kept only while the card is showing: they're cleared when the workout ends or is discarded, when you log
+           out on all devices, and with your account. Nothing on the card is used for anything else.</p>
+    </section>
+
+    <section>
         <h2>No selling, no ads, no tracking</h2>
         <p>We don't sell your data, show ads, or track you across other companies' apps or websites. We don't share your data with
            anyone except the providers below, which store it on our behalf, or where the law requires it.</p>
@@ -107,6 +118,8 @@
         <p>If you turn on set video backup, your backed-up set videos are stored by <strong>Cloudflare</strong>, a company based
            in the United States, in its R2 storage in the Oceania region. Cloudflare stores them on our behalf, and they're
            only ever sent over an encrypted connection (HTTPS).</p>
+        <p>The Lock Screen card's updates go through <strong>Apple</strong>'s push notification service, which delivers them to
+           your phone.</p>
         <p>On your phone the app keeps your sign-in token, a few settings and a copy of recent screens in the app's own storage, so it opens quickly. Logging out or deleting your account removes them from that device.</p>
     </section>
 

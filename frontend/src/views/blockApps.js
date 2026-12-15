@@ -1,5 +1,5 @@
 import { clearNavGuard } from "../components/bottomNav.js";
-import { setRoute } from "../router.js";
+import { setRoute } from "../utils/routes.js";
 import {
     focusStatus, blockAppsOn, setBlockAppsOn, authorizeFocus, pickAllowedApps,
     BLOCK_MINUTES, blockMinutes, setBlockMinutes, formatBlockTime, blockEndsAt, pauseFocus

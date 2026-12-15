@@ -19,13 +19,12 @@ import { createMoreButton } from "../components/actionMenu.js";
 import { createNotesPanel } from "../components/notesPanel.js";
 import { clearNavGuard } from "../components/bottomNav.js";
 import { viewWorkout } from "./workoutDetail.js";
-import { setRoute } from "../router.js";
 import { alignPinnedHead } from "../utils/pageStrip.js";
 import { totalsOf } from "./finishReview.js";
 import { editPastSession } from "./editSession.js";
 import { renderMultiSelectExercisePicker } from "./exercisePicker.js";
 import { backLinkHtml } from "../components/backLink.js";
-import { sessionSummaryRoute } from "../utils/routes.js";
+import { setRoute, sessionSummaryRoute } from "../utils/routes.js";
 import { createRowVideo } from "../components/setRowVideo.js";
 import { setVideosAvailable, hasSetVideo, videoShareName } from "../utils/setVideo.js";
 

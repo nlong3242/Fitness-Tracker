@@ -10,11 +10,10 @@ import { renderMultiSelectExercisePicker } from "./exercisePicker.js";
 import { viewPastSessions } from "./pastSessions.js";
 import { settleSaves } from "../components/setInputRow.js";
 import { clearNavGuard, setNavVisible } from "../components/bottomNav.js";
-import { setRoute } from "../router.js";
 import { escapeHtml, formatShortDate, formatSessionDate, exerciseInitials } from "../utils/format.js";
 import { KEYS, readJson, writeJson } from "../utils/storage.js";
 import { backLinkHtml } from "../components/backLink.js";
-import { editSessionRoute } from "../utils/routes.js";
+import { setRoute, editSessionRoute } from "../utils/routes.js";
 import { MSG_DELETE_FAILED } from "../config.js";
 
 /* Editing a finished workout (editing history), on the same set-logging

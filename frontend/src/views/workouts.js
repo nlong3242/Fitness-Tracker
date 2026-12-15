@@ -29,7 +29,7 @@ import { workoutTypeTag, attachTypeSelect, workoutTypeLabel, UNCATEGORISED, WORK
 import { SEARCH_ICON, FILTER_ICON, openFilterSheet } from "../components/filterSheet.js";
 import { openPickedSheet } from "../components/pickedSheet.js";
 import { renderCustomToggle } from "../components/categoryPills.js";
-import { setRoute } from "../router.js";
+import { setRoute } from "../utils/routes.js";
 import { backLinkHtml } from "../components/backLink.js";
 import { MSG_DELETE_FAILED, MSG_SAVE_FAILED } from "../config.js";
 

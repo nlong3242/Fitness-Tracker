@@ -1,5 +1,5 @@
 import { clearNavGuard } from "../components/bottomNav.js";
-import { setRoute } from "../router.js";
+import { setRoute } from "../utils/routes.js";
 import { saveRestSeconds, saveShowWorkoutTimer, saveRestTimerOn, saveSideRest } from "../api.js";
 import { getRestSeconds, restTimerOn, turnRestTimerOff, getSideRestSeconds, sideRestOn, formatRest,
     QUICK_TIMES, STEP_SECONDS, MIN_REST_SECONDS, MAX_REST_SECONDS } from "../components/restTimer.js";

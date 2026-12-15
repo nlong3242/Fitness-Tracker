@@ -1,5 +1,5 @@
 import { clearNavGuard } from "../components/bottomNav.js";
-import { setRoute } from "../router.js";
+import { setRoute } from "../utils/routes.js";
 import { showConfirmModal } from "../components/modals.js";
 import { backLinkHtml } from "../components/backLink.js";
 import { setVideosAvailable, setVideoStorage, deleteAllMySetVideos } from "../utils/setVideo.js";

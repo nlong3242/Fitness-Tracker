@@ -1,6 +1,6 @@
 import { clearNavGuard } from "../components/bottomNav.js";
 import { showConfirmModal } from "../components/modals.js";
-import { setRoute } from "../router.js";
+import { setRoute } from "../utils/routes.js";
 import { fetchMe, logout, logoutEverywhere, changePassword, deleteAccount, serverErrorText } from "../api.js";
 import { wireShow } from "../components/passwordField.js";
 import { clearAccountAndReload } from "../auth.js";

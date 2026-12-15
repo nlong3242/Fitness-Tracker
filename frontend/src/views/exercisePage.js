@@ -6,12 +6,11 @@ import { renderExerciseHistory } from "../components/exerciseHistory.js";
 import { exerciseOverviewHtml, fillOverviewStats } from "../components/exerciseOverview.js";
 import { showConfirmModal, showNoticeModal } from "../components/modals.js";
 import { escapeHtml } from "../utils/format.js";
-import { setRoute } from "../router.js";
 import { alignPinnedHead } from "../utils/pageStrip.js";
 import { editExercise } from "./exerciseEdit.js";
 import { editPastSession } from "./editSession.js";
 import { viewSessionSummary } from "./summary.js";
-import { sessionSummaryRoute } from "../utils/routes.js";
+import { setRoute, sessionSummaryRoute } from "../utils/routes.js";
 import { backLinkHtml } from "../components/backLink.js";
 import { MSG_DELETE_FAILED } from "../config.js";
 

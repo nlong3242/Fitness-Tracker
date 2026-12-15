@@ -5,7 +5,7 @@ import { SEARCH_ICON, FILTER_ICON } from "../components/filterSheet.js";
 import { NO_FILTERS, normalizeFilters, oneCategory, wireExerciseFilters } from "../components/exerciseFilters.js";
 import { renderExercisePage } from "./exercisePage.js";
 import { renderExerciseCreatePage } from "./exerciseEdit.js";
-import { setRoute } from "../router.js";
+import { setRoute } from "../utils/routes.js";
 import { alignPinnedHead } from "../utils/pageStrip.js";
 
 /* What the library last showed (filters, search, Custom only), so coming

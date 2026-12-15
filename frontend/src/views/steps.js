@@ -1,5 +1,5 @@
 import { clearNavGuard } from "../components/bottomNav.js";
-import { setRoute } from "../router.js";
+import { setRoute } from "../utils/routes.js";
 import { state } from "../state.js";
 import { openSheet } from "../components/sheet.js";
 import { drawBarChart } from "../components/barChart.js";

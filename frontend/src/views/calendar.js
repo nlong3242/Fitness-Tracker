@@ -24,10 +24,9 @@ import {
     ApiError
 } from "../api.js";
 import { state, findWorkout } from "../state.js";
-import { setRoute } from "../router.js";
 import { dateOf, isoOf } from "../utils/dates.js";
 import { backLinkHtml } from "../components/backLink.js";
-import { calendarSessionRoute } from "../utils/routes.js";
+import { setRoute, calendarSessionRoute } from "../utils/routes.js";
 import { WEEKDAY_LABELS, effectiveStatus, buildMonthGrid } from "./calendarGrid.js";
 
 /* state.workouts is loaded once at startup; exerciseCount goes stale

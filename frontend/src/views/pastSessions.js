@@ -7,7 +7,7 @@ import { showConfirmModal, showNoticeModal } from "../components/modals.js";
 import { createMoreButton } from "../components/actionMenu.js";
 import { viewWorkout } from "./workoutDetail.js";
 import { viewSessionSummary } from "./summary.js";
-import { setRoute } from "../router.js";
+import { setRoute } from "../utils/routes.js";
 import { backLinkHtml } from "../components/backLink.js";
 import { MSG_DELETE_FAILED } from "../config.js";
 

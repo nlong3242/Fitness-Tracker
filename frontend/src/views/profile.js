@@ -1,5 +1,5 @@
 import { clearNavGuard } from "../components/bottomNav.js";
-import { setRoute } from "../router.js";
+import { setRoute } from "../utils/routes.js";
 import { fetchProfile, saveProfile, serverErrorText } from "../api.js";
 import { state } from "../state.js";
 import { renderSettingsPage } from "./settings.js";

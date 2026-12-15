@@ -15,17 +15,16 @@ import { startWorkout } from "./views/activeWorkout.js";
 import { viewWorkout } from "./views/workoutDetail.js";
 import { viewPastSessions } from "./views/pastSessions.js";
 import { viewSessionSummary } from "./views/summary.js";
-import { sessionSummaryRoute, calendarSessionRoute } from "./utils/routes.js";
+import { sessionSummaryRoute, calendarSessionRoute, savedRoute } from "./utils/routes.js";
 import { backToHome } from "./views/home.js";
 import { editPastSession } from "./views/editSession.js";
 import { navigateToCalendarDay, navigateToCalendarMonth } from "./views/calendar.js";
 import { renderExercisePage } from "./views/exercisePage.js";
 import { renderExerciseEditPage } from "./views/exerciseEdit.js";
-import { KEYS, readJson, writeJson } from "./utils/storage.js";
 
 /* Hash routes, so a reload (or iOS restarting the Home Screen app) comes
    back to the same page instead of Home. Each page records where it is
-   with setRoute() when it renders; restoreRoute() reopens it at startup.
+   with setRoute() (utils/routes.js) when it renders; restoreRoute() reopens it at startup.
    replaceState, not pushState: the address follows the page but no history
    entries pile up, and the in-app Back buttons keep working as before.
 
@@ -53,36 +52,6 @@ import { KEYS, readJson, writeJson } from "./utils/storage.js";
    on the page they were opened from. After a reload, Back goes to the
    page's parent route; a deleted workout, session or exercise falls back
    to the nearest page that still exists. */
-
-export function setRoute(path) {
-    if (location.hash !== path) history.replaceState(null, "", path);
-    rememberRoute();
-}
-
-/* A reload keeps the hash, but iOS starts a closed Home Screen app at the
-   address it was added with (no hash). So the last route is also kept on
-   the device and used when the app starts without one: always for an open
-   workout (the router checks it's still open), otherwise only if the app
-   was left within the last hour; after longer, Home is the better start. */
-const LAST_ROUTE_KEY = KEYS.lastRoute;
-const RESTORE_WITHIN_MS = 60 * 60 * 1000;
-
-function rememberRoute() {
-    // Not kept (private mode etc.): reloads still work via the hash.
-    writeJson(LAST_ROUTE_KEY, { route: location.hash, at: Date.now() });
-}
-
-// Refresh the timestamp when the app goes to the background.
-document.addEventListener("visibilitychange", function() {
-    if (document.visibilityState === "hidden" && location.hash) rememberRoute();
-});
-
-function savedRoute() {
-    const saved = readJson(LAST_ROUTE_KEY);
-    if (!saved || typeof saved.route !== "string") return "";
-    if (saved.route.startsWith("#/live")) return saved.route;
-    return Date.now() - saved.at < RESTORE_WITHIN_MS ? saved.route : "";
-}
 
 export async function restoreRoute() {
     if (!location.hash) {

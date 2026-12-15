@@ -1,5 +1,5 @@
 import { clearNavGuard } from "../components/bottomNav.js";
-import { setRoute } from "../router.js";
+import { setRoute } from "../utils/routes.js";
 import { stepsAsked, askForSteps } from "../utils/health.js";
 import { isNative } from "../utils/native.js";
 import { remindersStatus, askForReminders, openAppSettings } from "../utils/reminders.js";

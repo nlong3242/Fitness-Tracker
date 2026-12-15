@@ -1,5 +1,5 @@
 import { clearNavGuard } from "../components/bottomNav.js";
-import { setRoute } from "../router.js";
+import { setRoute } from "../utils/routes.js";
 import { fetchBodyWeightHistory, logBodyWeight, deleteBodyWeight } from "../api.js";
 import { showWeighInModal, showConfirmModal, showNoticeModal } from "../components/modals.js";
 import { lineChartHtml } from "../components/lineChart.js";

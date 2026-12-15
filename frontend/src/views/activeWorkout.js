@@ -18,7 +18,7 @@ import { renderWorkouts } from "./workouts.js";
 import { renderFinishReview } from "./finishReview.js";
 import { finishWorkout, endLocalWorkout } from "./finishWorkout.js";
 import { alignPinnedHead } from "../utils/pageStrip.js";
-import { setRoute } from "../router.js";
+import { setRoute } from "../utils/routes.js";
 import { resetExercise } from "../components/resetExercise.js";
 import { resetWorkout } from "../components/resetWorkout.js";
 import { lastLoggedExerciseId } from "../components/resumeWorkout.js";

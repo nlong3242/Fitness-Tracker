@@ -1,5 +1,5 @@
 import { setActiveTab, clearNavGuard } from "../components/bottomNav.js";
-import { setRoute } from "../router.js";
+import { setRoute } from "../utils/routes.js";
 import { fetchMe, fetchBodyWeightSummary, keptBodyWeightSummary } from "../api.js";
 import { getRestSeconds, restTimerOn, getSideRestSeconds, sideRestOn, formatRest } from "../components/restTimer.js";
 import { showWorkoutTimer } from "../components/workoutStopwatch.js";

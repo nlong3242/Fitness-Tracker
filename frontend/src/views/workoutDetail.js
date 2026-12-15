@@ -29,7 +29,7 @@ import { navigateToCalendarDay, navigateToCalendarMonth } from "./calendar.js";
 import { backToHome } from "./home.js";
 import { escapeHtml, formatCategoryLabel, formatDuration, lastDoneDay } from "../utils/format.js";
 import { repeatLabel, repeatDates } from "../utils/repeat.js";
-import { setRoute } from "../router.js";
+import { setRoute } from "../utils/routes.js";
 import { backLinkHtml } from "../components/backLink.js";
 
 /* Where the overview was opened from, when not the Workouts list: Home

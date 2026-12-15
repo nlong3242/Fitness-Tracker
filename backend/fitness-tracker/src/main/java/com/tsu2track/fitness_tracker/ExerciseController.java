@@ -18,6 +18,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.context.request.WebRequest;
 
 import com.tsu2track.fitness_tracker.dto.CreateExerciseRequest;
+import com.tsu2track.fitness_tracker.dto.Limits;
 import com.tsu2track.fitness_tracker.dto.UpdateExerciseRequest;
 import com.tsu2track.fitness_tracker.service.ExerciseService;
 
@@ -121,7 +122,7 @@ public class ExerciseController {
     }
 
     public static class OrderBody {
-        @Size(max = SessionController.MAX_IDS)
+        @Size(max = Limits.MAX_IDS)
         private List<Long> orderedExerciseIds;
         public List<Long> getOrderedExerciseIds() { return orderedExerciseIds; }
         public void setOrderedExerciseIds(List<Long> orderedExerciseIds) { this.orderedExerciseIds = orderedExerciseIds; }

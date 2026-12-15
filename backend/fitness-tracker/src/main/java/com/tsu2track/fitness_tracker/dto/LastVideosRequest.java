@@ -11,13 +11,12 @@ import jakarta.validation.constraints.Size;
    resumed (only times before it count). */
 public record LastVideosRequest(
     @NotNull(message = "exerciseIds is required.")
-    @Size(max = LastVideosRequest.MAX_EXERCISES, message = "At most " + LastVideosRequest.MAX_EXERCISES + " exercises.")
+    @Size(max = Limits.MAX_IDS, message = "At most " + Limits.MAX_IDS + " exercises.")
     List<@NotNull Long> exerciseIds,
     @NotNull(message = "setIds is required.")
     @Size(max = LastVideosRequest.MAX_SET_IDS, message = "At most " + LastVideosRequest.MAX_SET_IDS + " set ids.")
     List<@NotNull Long> setIds,
     Long beforeSessionId
 ) {
-    public static final int MAX_EXERCISES = 200;
     public static final int MAX_SET_IDS = 2000;
 }

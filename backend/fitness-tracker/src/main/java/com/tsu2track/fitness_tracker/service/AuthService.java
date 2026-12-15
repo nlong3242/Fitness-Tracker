@@ -2,13 +2,9 @@ package com.tsu2track.fitness_tracker.service;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
-import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.LocalDateTime;
-import java.util.Base64;
-import java.util.HexFormat;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
@@ -64,7 +60,6 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final Clock clock;
     private final byte[] inviteCode;
-    private final SecureRandom random = new SecureRandom();
     private final FailedAttempts loginsByEmailAndIp = new FailedAttempts(MAX_FAILED_LOGINS, LOCKOUT);
     private final FailedAttempts loginsByEmail = new FailedAttempts(MAX_FAILED_LOGINS_PER_EMAIL, LOCKOUT);
     private final FailedAttempts confirmsByUser = new FailedAttempts(MAX_FAILED_LOGINS, LOCKOUT);
@@ -235,9 +230,7 @@ public class AuthService {
             tokenRepository.deleteAllInBatch(tokens.subList(MAX_TOKENS - 1, tokens.size()));
         }
 
-        byte[] bytes = new byte[32];
-        random.nextBytes(bytes);
-        String raw = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+        String raw = Secrets.newKey();
         tokenRepository.save(new AuthToken(user.getId(), hash(raw), now()));
         return new LoginResult(raw, new AuthUser(user.getId(), user.getEmail()));
     }
@@ -258,13 +251,7 @@ public class AuthService {
         return email.trim().toLowerCase(Locale.ROOT);
     }
 
-    static String hash(String rawToken) {
-        try {
-            byte[] digest = MessageDigest.getInstance("SHA-256")
-                .digest(rawToken.getBytes(StandardCharsets.UTF_8));
-            return HexFormat.of().formatHex(digest);
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException(e);
-        }
+    private static String hash(String rawToken) {
+        return Secrets.sha256Hex(rawToken);
     }
 }

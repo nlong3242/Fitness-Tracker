@@ -265,7 +265,7 @@ public class SetVideoService {
 
     // 404 for a set that isn't this account's (or is gone), as elsewhere.
     private void requireOwnedSet(long setId, long userId) {
-        if (sets.findOwnedIds(List.of(setId), userId).isEmpty()) {
+        if (!sets.existsByIdAndSession_UserId(setId, userId)) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Set not found");
         }
     }

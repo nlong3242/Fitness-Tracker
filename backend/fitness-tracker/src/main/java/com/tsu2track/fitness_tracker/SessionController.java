@@ -19,6 +19,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.tsu2track.fitness_tracker.dto.Limits;
 import com.tsu2track.fitness_tracker.service.ExerciseHistoryService;
 import com.tsu2track.fitness_tracker.service.HomeOverviewService;
 import com.tsu2track.fitness_tracker.service.SessionFinishService;
@@ -30,12 +31,10 @@ import com.tsu2track.fitness_tracker.validation.DateWindow;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Size;
 
+
 @RestController
 public class SessionController {
     private static final int MAX_PAGE_SIZE = 100;
-    // Most exercise ids one list may carry (a workout's, a finish's): far
-    // more than any real workout, few enough to load in one query.
-    public static final int MAX_IDS = 200;
 
     private final SessionService sessionService;
     private final SessionFinishService sessionFinishService;
@@ -70,7 +69,7 @@ public class SessionController {
     ) {
         // Clamp instead of rejecting: PageRequest.of throws on a negative page
         // or a size below 1, and an uncapped size returns the whole history.
-        int safePage = Math.clamp(page, 0, ExerciseHistoryController.MAX_PAGE);
+        int safePage = Math.clamp(page, 0, Limits.MAX_PAGE);
         int safeSize = Math.clamp(size, 1, MAX_PAGE_SIZE);
         return sessionService.findSessions(workoutId, PageRequest.of(safePage, safeSize));
     }
@@ -213,9 +212,9 @@ public class SessionController {
        the workout); it wins over orderedExerciseIds. updateWorkout: also
        make the workout's own list match exerciseIds, from now on. */
     public static class FinishBody {
-        @Size(max = MAX_IDS)
+        @Size(max = Limits.MAX_IDS)
         private List<Long> orderedExerciseIds;
-        @Size(max = MAX_IDS)
+        @Size(max = Limits.MAX_IDS)
         private List<Long> exerciseIds;
         private boolean updateWorkout;
         private Instant finishedAt;
@@ -254,7 +253,7 @@ public class SessionController {
     }
 
     public static class ExerciseListBody {
-        @Size(max = MAX_IDS)
+        @Size(max = Limits.MAX_IDS)
         private List<Long> exerciseIds;
         public List<Long> getExerciseIds() { return exerciseIds; }
         public void setExerciseIds(List<Long> exerciseIds) { this.exerciseIds = exerciseIds; }

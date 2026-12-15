@@ -19,6 +19,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
 import com.tsu2track.fitness_tracker.dto.LastVideosRequest;
+import com.tsu2track.fitness_tracker.dto.Limits;
 import com.tsu2track.fitness_tracker.service.ExerciseService;
 import com.tsu2track.fitness_tracker.service.LastTimeService;
 
@@ -58,8 +59,8 @@ public class WorkoutStartController {
     public StartData startData(@PathVariable Long workoutId,
                                @RequestParam(required = false) List<Long> ids,
                                @RequestParam(required = false) Long beforeSessionId) {
-        if (ids != null && ids.size() > SessionController.MAX_IDS) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "At most " + SessionController.MAX_IDS + " exercises");
+        if (ids != null && ids.size() > Limits.MAX_IDS) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "At most " + Limits.MAX_IDS + " exercises");
         }
         List<Exercise> own = exerciseService.findByWorkout(workoutId);
         List<Exercise> today = own;

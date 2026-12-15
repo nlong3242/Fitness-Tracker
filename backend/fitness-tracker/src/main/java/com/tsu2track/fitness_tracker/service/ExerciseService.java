@@ -215,7 +215,7 @@ public class ExerciseService {
     }
 
     public List<Exercise> findByWorkout(Long workoutId) {
-        ownedWorkout(workoutId);
+        workoutRepository.findOwned(workoutId);
         List<WorkoutExercise> joins = workoutExerciseRepository.findLiveByWorkoutId(workoutId);
         List<Exercise> result = new ArrayList<>(joins.size());
         for (WorkoutExercise we : joins) {
@@ -228,7 +228,7 @@ public class ExerciseService {
     // Both saves or neither: a failed link doesn't leave a new exercise behind.
     @Transactional
     public Exercise createAndLinkToWorkout(Long workoutId, CreateExerciseRequest req) {
-        Workout workout = ownedWorkout(workoutId);
+        Workout workout = workoutRepository.findOwned(workoutId);
         Exercise saved = exerciseRepository.save(buildExercise(req));
         int nextPosition = workoutExerciseRepository.findMaxPositionForWorkout(workoutId) + 1;
         workoutExerciseRepository.save(new WorkoutExercise(workout, saved, nextPosition));
@@ -236,7 +236,7 @@ public class ExerciseService {
     }
 
     public Exercise linkToWorkout(Long workoutId, Long exerciseId) {
-        Workout workout = ownedWorkout(workoutId);
+        Workout workout = workoutRepository.findOwned(workoutId);
         Exercise exercise = exerciseRepository.findUsableNotDeleted(exerciseId);
         Optional<WorkoutExercise> existing = workoutExerciseRepository.findByWorkout_IdAndExercise_Id(workoutId, exerciseId);
         if (existing.isPresent()) {
@@ -249,7 +249,7 @@ public class ExerciseService {
     }
 
     public void unlinkFromWorkout(Long workoutId, Long exerciseId) {
-        ownedWorkout(workoutId);
+        workoutRepository.findOwned(workoutId);
         Optional<WorkoutExercise> link = workoutExerciseRepository.findByWorkout_IdAndExercise_Id(workoutId, exerciseId);
         link.ifPresent(workoutExerciseRepository::delete);
     }
@@ -258,7 +258,7 @@ public class ExerciseService {
     // old one's place in the order. Past sessions keep their snapshots.
     @Transactional
     public void replaceInWorkout(Long workoutId, Long exerciseId, Long replacementId) {
-        ownedWorkout(workoutId);
+        workoutRepository.findOwned(workoutId);
         WorkoutExercise link = workoutExerciseRepository.findByWorkout_IdAndExercise_Id(workoutId, exerciseId)
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Exercise not in workout"));
         Exercise replacement = exerciseRepository.findUsableNotDeleted(replacementId);
@@ -273,7 +273,7 @@ public class ExerciseService {
         if (orderedExerciseIds == null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "orderedExerciseIds is required");
         }
-        ownedWorkout(workoutId);
+        workoutRepository.findOwned(workoutId);
         List<WorkoutExercise> current = workoutExerciseRepository.findLiveByWorkoutId(workoutId);
         if (current.size() != orderedExerciseIds.size()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Order list does not match current exercises");
@@ -289,11 +289,6 @@ public class ExerciseService {
         for (int i = 0; i < orderedExerciseIds.size(); i++) {
             byExerciseId.get(orderedExerciseIds.get(i)).setPosition(i);
         }
-    }
-
-    // Another account's workout or exercise is "not found", same as a missing one.
-    private Workout ownedWorkout(Long workoutId) {
-        return workoutRepository.findOwned(workoutId);
     }
 
 

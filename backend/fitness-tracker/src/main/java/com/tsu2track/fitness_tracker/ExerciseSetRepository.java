@@ -10,6 +10,18 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 public interface ExerciseSetRepository extends JpaRepository<ExerciseSet, Long> {
+    /* "Last time" is before an anchor session when one is given (resuming
+       it): an earlier day, or the same day and an earlier session. The
+       same rule for every "last time" query, under the alias each uses. */
+    String BEFORE_S2 = """
+        (:beforeSessionId IS NULL
+               OR s2.session.date < :beforeDate
+               OR (s2.session.date = :beforeDate AND s2.session.id < :beforeSessionId))""";
+    String BEFORE_SES = """
+        (:beforeSessionId IS NULL
+               OR ses.date < :beforeDate
+               OR (ses.date = :beforeDate AND ses.id < :beforeSessionId))""";
+
     // A set belongs to whoever owns its session.
     Optional<ExerciseSet> findByIdAndSession_UserId(Long id, Long userId);
     // In logging (id) order. Without the ORDER BY, Postgres returns an
@@ -30,6 +42,7 @@ public interface ExerciseSetRepository extends JpaRepository<ExerciseSet, Long> 
     // Which of these ids are sets of this account (POST /sets/existing).
     @Query("SELECT s.id FROM ExerciseSet s WHERE s.id IN :ids AND s.session.userId = :userId")
     List<Long> findOwnedIds(@Param("ids") List<Long> ids, @Param("userId") Long userId);
+    boolean existsByIdAndSession_UserId(Long id, Long userId);
     boolean existsBySession_Id(Long sessionId);
 
     // Reset workout's question: the sets in the workout's finished sessions.
@@ -60,25 +73,20 @@ public interface ExerciseSetRepository extends JpaRepository<ExerciseSet, Long> 
     // set rows by position, so the order is part of the contract. Only
     // sets of logType count: after a type change the exercise starts fresh.
     // Only finished sessions, as in any workout below: the open one isn't
-    // "last time" (Refactor Plan 2, Q3-10).
+    // "last time" (Refactor Plan 2, Q3-10). The session is the subquery's,
+    // which is finished and before the anchor already.
     @Query("""
         SELECT s FROM ExerciseSet s
         WHERE s.exercise.id = :exerciseId
-          AND s.session.workout.id = :workoutId
           AND s.logType = :logType
-          AND s.session.finished = true
-          AND (:beforeSessionId IS NULL
-               OR s.session.date < :beforeDate
-               OR (s.session.date = :beforeDate AND s.session.id < :beforeSessionId))
           AND s.session.id = (
             SELECT s2.session.id FROM ExerciseSet s2
             WHERE s2.exercise.id = :exerciseId
               AND s2.session.workout.id = :workoutId
               AND s2.logType = :logType
               AND s2.session.finished = true
-              AND (:beforeSessionId IS NULL
-                   OR s2.session.date < :beforeDate
-                   OR (s2.session.date = :beforeDate AND s2.session.id < :beforeSessionId))
+              AND """ + BEFORE_S2 + """
+
             ORDER BY s2.session.date DESC, s2.session.id DESC
             LIMIT 1
           )
@@ -104,9 +112,8 @@ public interface ExerciseSetRepository extends JpaRepository<ExerciseSet, Long> 
               AND s2.logType = :logType
               AND s2.session.userId = :userId
               AND s2.session.finished = true
-              AND (:beforeSessionId IS NULL
-                   OR s2.session.date < :beforeDate
-                   OR (s2.session.date = :beforeDate AND s2.session.id < :beforeSessionId))
+              AND """ + BEFORE_S2 + """
+
             ORDER BY s2.session.date DESC, s2.session.id DESC
             LIMIT 1
           )
@@ -132,9 +139,8 @@ public interface ExerciseSetRepository extends JpaRepository<ExerciseSet, Long> 
           AND ses.userId = :userId
           AND ses.finished = true
           AND (:workoutId IS NULL OR w.id = :workoutId)
-          AND (:beforeSessionId IS NULL
-               OR ses.date < :beforeDate
-               OR (ses.date = :beforeDate AND ses.id < :beforeSessionId))
+          AND """ + BEFORE_SES + """
+
         ORDER BY ses.date DESC, ses.id DESC, s.id
         """)
     List<ExerciseSet> findVideoCandidates(

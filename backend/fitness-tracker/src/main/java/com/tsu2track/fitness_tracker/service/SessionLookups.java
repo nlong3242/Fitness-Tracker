@@ -69,16 +69,14 @@ public class SessionLookups {
 
     /* The usable ones of these ids (the account's own or built-in, not
        deleted: as usableExercise), in one query however many there are
-       (SessionController caps a list at MAX_IDS). */
+       (a list is capped at Limits.MAX_IDS). */
     Map<Long, Exercise> usableById(Collection<Long> ids) {
         Set<Long> wanted = new HashSet<>(ids);
         wanted.remove(null);
         Map<Long, Exercise> usable = new HashMap<>();
         if (wanted.isEmpty()) return usable;
-        Long userId = CurrentUser.id();
-        for (Exercise ex : exerciseRepository.findAllById(wanted)) {
-            boolean theirs = ex.isBuiltIn() || userId.equals(ex.getUserId());
-            if (theirs && !ex.isDeleted()) usable.put(ex.getId(), ex);
+        for (Exercise ex : exerciseRepository.findAllUsable(wanted, CurrentUser.id())) {
+            if (!ex.isDeleted()) usable.put(ex.getId(), ex);
         }
         return usable;
     }

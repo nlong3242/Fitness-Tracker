@@ -93,7 +93,7 @@ public class ExerciseSetController {
     public record SetIds(List<Long> ids) {}
 
     /* Which of these set ids still exist in this account, ascending (up to
-       SetIdsRequest.MAX_IDS a call). For the app's set videos, kept on the
+       Limits.MAX_IDS a call). For the app's set videos, kept on the
        phone by set id: a video whose set isn't listed is deleted there. */
     @PostMapping("/sets/existing")
     public SetIds existingSets(@RequestBody @Valid SetIdsRequest body) {

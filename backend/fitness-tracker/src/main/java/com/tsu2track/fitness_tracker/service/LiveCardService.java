@@ -1,14 +1,8 @@
 package com.tsu2track.fitness_tracker.service;
 
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
-import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.Base64;
-import java.util.HexFormat;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ScheduledFuture;
@@ -46,7 +40,6 @@ public class LiveCardService {
     private final ApnsSender apns;
     private final Clock clock;
     private final TaskScheduler scheduler;
-    private final SecureRandom random = new SecureRandom();
     private final Map<Long, ScheduledFuture<?>> waiting = new ConcurrentHashMap<>();
 
     public LiveCardService(LiveCardRepository cards, ApnsSender apns, Clock clock,
@@ -59,9 +52,7 @@ public class LiveCardService {
 
     // A new key for the account's card (32 random bytes, base64url).
     public String newKey(Long userId) {
-        byte[] bytes = new byte[32];
-        random.nextBytes(bytes);
-        String key = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+        String key = Secrets.newKey();
         LiveCard card = cards.findByUserId(userId).orElseGet(() -> new LiveCard(userId, null, clock.instant()));
         card.setCardKey(hash(key));
         card.setPushToken(null);
@@ -152,11 +143,7 @@ public class LiveCardService {
         return cards.findByCardKey(hash(key)).orElse(null);
     }
 
-    static String hash(String key) {
-        try {
-            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(key.getBytes(StandardCharsets.UTF_8)));
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException(e);
-        }
+    private static String hash(String key) {
+        return Secrets.sha256Hex(key);
     }
 }

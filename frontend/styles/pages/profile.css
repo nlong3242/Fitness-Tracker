@@ -125,6 +125,10 @@ input.profile-short {
     line-height: 1;
     color: var(--text-primary);
     background: var(--surface);
+    border: none;
+    border-radius: 50%;
+    background-color: var(--surface);
+    box-shadow: var(--ring-soft);
 }
 
 .profile-goal-step:disabled {
@@ -183,14 +187,6 @@ input.profile-input {
 input.profile-input:focus,
 .profile-date:focus-within {
     box-shadow: var(--glow-pink);
-}
-
-.profile-goal-step,
-.profile-goal-step:active {
-    border: none;
-    border-radius: 50%;
-    background-color: var(--surface);
-    box-shadow: var(--ring-soft);
 }
 
 #profile-goal {

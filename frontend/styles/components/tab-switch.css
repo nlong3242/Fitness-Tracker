@@ -8,6 +8,8 @@
     display: flex;
     gap: 4px;
     background: var(--surface-sunk);
+    padding: 4px;
+    border-radius: 999px;
 }
 
 .tab-switch-btn,
@@ -49,11 +51,6 @@
    The tabs (an exercise's Overview / History, here and in the live
    workout's popup): a capsule track, the chosen tab a white pill in pink.
    Bodyweight's and Steps' ranges (.bw-ranges) are the same switch. */
-.tab-switch,
-.bw-ranges {
-    padding: 4px;
-    border-radius: 999px;
-}
 
 .tab-switch-btn,
 .tab-switch-btn:active,

@@ -220,6 +220,7 @@ a.settings-row {
 .rest-length {
     margin-top: 12px;
     padding-top: 12px;
+    border-top: 1.5px solid var(--border);
 }
 
 .rest-length[hidden] {
@@ -418,10 +419,6 @@ div.perm-row:active {
 
 .settings-row:last-child {
     border-bottom: none;
-}
-
-.rest-length {
-    border-top: 1.5px solid var(--border);
 }
 
 .settings-avatar {

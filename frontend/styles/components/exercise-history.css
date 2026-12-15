@@ -42,6 +42,8 @@
     background-color: var(--surface-sunk);
     padding: 8px 10px;
     min-width: 0;
+    border: none;
+    border-radius: 14px;
 }
 
 .exh-record-label {
@@ -179,6 +181,9 @@
     background-color: var(--surface);
     padding: 14px 16px 10px;
     margin-bottom: 20px;
+    border: none;
+    border-radius: 20px;
+    box-shadow: var(--panel-soft);
 }
 
 /* Exercise page (views/exercisePage.js): the Overview / History switch
@@ -210,6 +215,7 @@
 .exh-divider::after {
     content: "";
     flex: 1 1 0;
+    border-top: 1.5px solid var(--border);
 }
 
 /* The next session's dashed top line would double up under the divider. */
@@ -312,28 +318,13 @@
    soft panel, the ranges capsules that light up pink, the records soft
    tinted tiles, the sets capsules with the record one lit, thin solid
    lines between sessions. */
-.exh-page-panel {
-    border: none;
-    border-radius: 20px;
-    box-shadow: var(--panel-soft);
-}
 
 .exh-range,
 .exh-range:active {
     padding: 6px 14px;
 }
 
-.exh-record {
-    border: none;
-    border-radius: 14px;
-}
-
 .exh-session {
-    border-top: 1.5px solid var(--border);
-}
-
-.exh-divider::before,
-.exh-divider::after {
     border-top: 1.5px solid var(--border);
 }
 

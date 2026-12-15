@@ -7,6 +7,11 @@
 /* Start Workout: the page's main action, a wide button near the top. */
 .wd-start-btn {
     flex: 1;
+    display: block;
+    width: 100%;
+    min-height: 54px;
+    margin-bottom: 18px;
+    font-size: 1.2em;
 }
 
 /* "↻ Repeats Mon, Thu" under the title. */
@@ -145,14 +150,6 @@
     font-size: 1.05em;
     line-height: 1.5;
     white-space: nowrap;
-}
-
-.wd-start-btn {
-    display: block;
-    width: 100%;
-    min-height: 54px;
-    margin-bottom: 18px;
-    font-size: 1.2em;
 }
 
 .wd-hint {

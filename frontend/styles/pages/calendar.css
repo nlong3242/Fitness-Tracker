@@ -49,9 +49,7 @@
     }
 }
 
-
 /* --- Today, in the tab's corner --- */
-
 
 /* --- The month card --- */
 
@@ -126,6 +124,7 @@
     box-sizing: border-box;
     cursor: pointer;
     transition: transform 0.1s, background-color 0.15s;
+    border-radius: 12px;
 }
 
 @media (hover: hover) {
@@ -153,11 +152,13 @@
     font-size: 0.95em;
     line-height: 1;
     color: var(--text-primary);
+    border-radius: 999px;
 }
 
 /* The picked day. */
 .calendar-cell.selected {
     background: var(--surface-sunk);
+    box-shadow: 0 0 0 1.5px rgba(59, 39, 35, 0.6), 0 0 8px 1px rgba(59, 39, 35, 0.12);
 }
 
 /* --- Squares inside a day --- */
@@ -285,6 +286,7 @@
     align-items: center;
     gap: 12px;
     padding: 11px 0;
+    border-bottom: 1.5px solid var(--border);
 }
 
 .schedule-row.clickable {
@@ -297,6 +299,7 @@
     flex-shrink: 0;
     width: 5px;
     align-self: stretch;
+    border-radius: 999px;
 }
 
 .schedule-row.status-planned .schedule-bar { background: var(--accent-pink-deep); }
@@ -368,7 +371,6 @@
     }
 }
 
-
 .schedule-start.live {
     background-color: var(--action);
 }
@@ -398,28 +400,8 @@
     border-bottom: 1.5px solid var(--border);
 }
 
-.schedule-row {
-    border-bottom: 1.5px solid var(--border);
-}
-
 .schedule-row:last-child {
     border-bottom: none;
-}
-
-.schedule-bar {
-    border-radius: 999px;
-}
-
-.calendar-cell {
-    border-radius: 12px;
-}
-
-.calendar-cell.selected {
-    box-shadow: 0 0 0 1.5px rgba(59, 39, 35, 0.6), 0 0 8px 1px rgba(59, 39, 35, 0.12);
-}
-
-.calendar-day-num {
-    border-radius: 999px;
 }
 
 .calendar-cell.today .calendar-day-num {

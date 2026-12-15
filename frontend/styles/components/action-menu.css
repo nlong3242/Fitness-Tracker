@@ -97,6 +97,9 @@
     max-width: calc(100vw - 16px);
     background-color: var(--surface);
     overflow: hidden;
+    border: none;
+    border-radius: 18px;
+    box-shadow: var(--menu-shadow);
 }
 
 /* Rows, not buttons: no bevel or press-drop from the global button style. */
@@ -136,11 +139,6 @@
 
 /* ---------- Soft look ----------
    The ⋮ menus: a rounded card with a soft ring and shadow, thin lines. */
-.action-menu {
-    border: none;
-    border-radius: 18px;
-    box-shadow: var(--menu-shadow);
-}
 
 .action-menu-item {
     border-bottom: 1.5px solid var(--border);

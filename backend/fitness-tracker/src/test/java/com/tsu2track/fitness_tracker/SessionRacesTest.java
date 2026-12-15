@@ -60,8 +60,8 @@ class SessionRacesTest {
 
     @Test
     void parallelStartsMakeOneWorkoutInProgress() throws Exception {
-        long upper = id(send(bearer, "POST", "/workouts", "{\"name\": \"Upper\"}").body());
-        long lower = id(send(bearer, "POST", "/workouts", "{\"name\": \"Lower\"}").body());
+        long upper = TestApi.id(send(bearer, "POST", "/workouts", "{\"name\": \"Upper\"}").body());
+        long lower = TestApi.id(send(bearer, "POST", "/workouts", "{\"name\": \"Lower\"}").body());
         for (int round = 0; round < 3; round++) {
             List<HttpResponse<String>> answers = all(STARTS, i ->
                 send(bearer, "POST", "/workouts/" + (i % 2 == 0 ? upper : lower) + "/sessions", "{}"));
@@ -72,10 +72,10 @@ class SessionRacesTest {
             assertThat(open).hasSize(1);
             long winner = open.get(0);
             assertThat(answers).filteredOn(r -> r.statusCode() == 200).hasSize(1)
-                .allSatisfy(r -> assertThat(id(r.body())).isEqualTo(winner));
+                .allSatisfy(r -> assertThat(TestApi.id(r.body())).isEqualTo(winner));
             // Every other start is the usual 409 with the one in progress.
             assertThat(answers).filteredOn(r -> r.statusCode() == 409).hasSize(STARTS - 1)
-                .allSatisfy(r -> assertThat(id(r.body())).isEqualTo(winner));
+                .allSatisfy(r -> assertThat(TestApi.id(r.body())).isEqualTo(winner));
 
             assertThat(send(bearer, "DELETE", "/sessions/" + winner, null).statusCode()).isEqualTo(200);
         }
@@ -113,13 +113,13 @@ class SessionRacesTest {
 
     // A workout of three exercises, started, with a set of the first logged.
     private Workout workoutWithThreeExercises() throws Exception {
-        long workout = id(send(bearer, "POST", "/workouts", "{\"name\": \"Full\"}").body());
+        long workout = TestApi.id(send(bearer, "POST", "/workouts", "{\"name\": \"Full\"}").body());
         List<Long> exercises = new ArrayList<>();
         for (String name : List.of("Bench", "Row", "Squat")) {
-            exercises.add(id(send(bearer, "POST", "/workouts/" + workout + "/exercises",
+            exercises.add(TestApi.id(send(bearer, "POST", "/workouts/" + workout + "/exercises",
                 "{\"name\": \"" + name + "\", \"category\": \"CHEST\"}").body()));
         }
-        long session = id(send(bearer, "POST", "/workouts/" + workout + "/sessions", "{}").body());
+        long session = TestApi.id(send(bearer, "POST", "/workouts/" + workout + "/sessions", "{}").body());
         assertThat(send(bearer, "POST", "/sessions/" + session + "/sets?exerciseId=" + exercises.get(0),
             "{\"weight\": 10, \"reps\": 5}").statusCode()).isEqualTo(200);
         return new Workout(workout, exercises, session);
@@ -157,9 +157,5 @@ class SessionRacesTest {
         if (body != null) request.header("Content-Type", "application/json");
         if (auth != null) request.header("Authorization", auth);
         return http.send(request.build(), HttpResponse.BodyHandlers.ofString());
-    }
-
-    private static long id(String json) {
-        return ((Number) JsonPath.read(json, "$.id")).longValue();
     }
 }

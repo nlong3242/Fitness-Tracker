@@ -43,11 +43,11 @@ class ResetExerciseWebTest {
 
     @BeforeEach
     void setUp() throws Exception {
-        bearer = signup("reset@example.com");
-        push = id(send(post("/workouts"), "{\"name\": \"Push\"}"));
-        upper = id(send(post("/workouts"), "{\"name\": \"Upper\"}"));
-        bench = id(send(post("/exercises"), "{\"name\": \"Bench\", \"category\": \"CHEST\"}"));
-        fly = id(send(post("/exercises"), "{\"name\": \"Fly\", \"category\": \"CHEST\"}"));
+        bearer = TestApi.signup(mvc, "reset@example.com");
+        push = TestApi.id(TestApi.send(mvc, bearer, post("/workouts"), "{\"name\": \"Push\"}"));
+        upper = TestApi.id(TestApi.send(mvc, bearer, post("/workouts"), "{\"name\": \"Upper\"}"));
+        bench = TestApi.id(TestApi.send(mvc, bearer, post("/exercises"), "{\"name\": \"Bench\", \"category\": \"CHEST\"}"));
+        fly = TestApi.id(TestApi.send(mvc, bearer, post("/exercises"), "{\"name\": \"Fly\", \"category\": \"CHEST\"}"));
     }
 
     @Test
@@ -107,14 +107,14 @@ class ResetExerciseWebTest {
     void anEmptiedDaysCalendarEntryIsUndone() throws Exception {
         LocalDate today = LocalDate.now();
         long ruleDay = doWorkout(push, true, bench, 60);
-        long planned = id(send(post("/scheduled-workouts"), "{\"date\": \"" + today + "\", \"workoutId\": " + push
+        long planned = TestApi.id(TestApi.send(mvc, bearer, post("/scheduled-workouts"), "{\"date\": \"" + today + "\", \"workoutId\": " + push
             + ", \"status\": \"COMPLETED\", \"sessionId\": " + ruleDay + "}"));
         // a repeating plan's day (setting one up through the API needs a rule)
         ScheduledWorkout fromRule = scheduledWorkoutRepository.findById(planned).orElseThrow();
         fromRule.setRepeatDate(today);
         scheduledWorkoutRepository.saveAndFlush(fromRule);
         long unplannedSession = doWorkout(upper, true, bench, 70);
-        long unplanned = id(send(post("/scheduled-workouts"), "{\"date\": \"" + today + "\", \"workoutId\": " + upper
+        long unplanned = TestApi.id(TestApi.send(mvc, bearer, post("/scheduled-workouts"), "{\"date\": \"" + today + "\", \"workoutId\": " + upper
             + ", \"status\": \"COMPLETED\", \"sessionId\": " + unplannedSession + "}"));
 
         reset(bench);
@@ -143,9 +143,9 @@ class ResetExerciseWebTest {
         doWorkout(push, true, shared, 60);
 
         String mine = bearer;
-        String theirs = signup("other@example.com");
+        String theirs = TestApi.signup(mvc, "other@example.com");
         bearer = theirs;
-        long theirWorkout = id(send(post("/workouts"), "{\"name\": \"Theirs\"}"));
+        long theirWorkout = TestApi.id(TestApi.send(mvc, bearer, post("/workouts"), "{\"name\": \"Theirs\"}"));
         doWorkout(theirWorkout, true, shared, 100);
 
         bearer = mine;
@@ -159,7 +159,7 @@ class ResetExerciseWebTest {
     @Test
     void anotherAccountsExerciseIsNotFound() throws Exception {
         doWorkout(push, true, bench, 60);
-        bearer = signup("nosy@example.com");
+        bearer = TestApi.signup(mvc, "nosy@example.com");
 
         mvc.perform(delete("/exercises/" + bench + "/history").header("Authorization", bearer))
             .andExpect(status().isNotFound());
@@ -178,14 +178,14 @@ class ResetExerciseWebTest {
     // A session of the workout: pairs of (exerciseId, weight...) as
     // exerciseId followed by its weights; × 5 reps each.
     private long doWorkout(long workoutId, boolean finish, Object... spec) throws Exception {
-        long session = id(send(post("/workouts/" + workoutId + "/sessions"), "{}"));
+        long session = TestApi.id(TestApi.send(mvc, bearer, post("/workouts/" + workoutId + "/sessions"), "{}"));
         long exercise = 0;
         for (Object o : spec) {
             if (o instanceof Long l) { exercise = l; continue; }
-            send(post("/sessions/" + session + "/sets?exerciseId=" + exercise),
+            TestApi.send(mvc, bearer, post("/sessions/" + session + "/sets?exerciseId=" + exercise),
                 "{\"weight\": " + o + ", \"reps\": 5}");
         }
-        if (finish) send(post("/sessions/" + session + "/finish"), "{}");
+        if (finish) TestApi.send(mvc, bearer, post("/sessions/" + session + "/finish"), "{}");
         return session;
     }
 
@@ -197,24 +197,5 @@ class ResetExerciseWebTest {
     private String getJson(String url) throws Exception {
         return mvc.perform(get(url).header("Authorization", bearer))
             .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
-    }
-
-    private String send(MockHttpServletRequestBuilder request, String body) throws Exception {
-        return mvc.perform(request.header("Authorization", bearer)
-                .contentType(MediaType.APPLICATION_JSON).content(body))
-            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
-    }
-
-    private static long id(String json) {
-        return ((Number) JsonPath.read(json, "$.id")).longValue();
-    }
-
-    private String signup(String email) throws Exception {
-        String json = mvc.perform(post("/auth/signup").contentType(MediaType.APPLICATION_JSON)
-                .content("{\"email\": \"" + email + "\", \"password\": \"password123\", \"inviteCode\": \""
-                    + TestAuth.INVITE_CODE + "\"}"))
-            .andExpect(status().isCreated())
-            .andReturn().getResponse().getContentAsString();
-        return "Bearer " + JsonPath.read(json, "$.token");
     }
 }

@@ -13,12 +13,13 @@
    - in a browser: no ⋮, no marks, taps as before. */
 const { run } = require("./harness.cjs");
 const { installHealthStub } = require("./healthStub.cjs");
+const { videoKit } = require("./setVideoKit.cjs");
 
 run({ prefix: "setvideowatch", workoutName: "Watch Day", exercises: 2 }, "#/workouts", async t => {
     const { page, check, workout } = t;
     const [bench, second] = await t.api("GET", `/workouts/${workout.id}/exercises`);
     const me = await t.api("GET", "/auth/me");
-    const K = n => `a${me.id}-${n}`;
+    const { K } = videoKit(t, me);
     const set = { weight: 80, reps: 5 };
     const s = await t.finishedSession(workout.id, [[bench, set], [bench, { weight: 82.5, reps: 5 }], [bench, { weight: 85, reps: 3 }],
         [second, second.logType === "REPS" ? { reps: 10 } : { weight: 40, reps: 10 }]]);
@@ -45,10 +46,10 @@ run({ prefix: "setvideowatch", workoutName: "Watch Day", exercises: 2 }, "#/work
     async function menu(id) {
         await (await more(id)).click();
         await page.waitForSelector(".action-menu-item");
-        return page.$$eval(".action-menu-item", items => items.map(i => i.textContent));
+        return t.menuLabels();
     }
     async function choose(label) {
-        await page.$$eval(".action-menu-item", (items, label) => items.find(i => i.textContent === label).click(), label);
+        await t.menuPick(label);
         await t.settle();
     }
     const videos = () => page.evaluate(() => ({ ...((window.__videoStub && window.__videoStub.videos) || {}) }));

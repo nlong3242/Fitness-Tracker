@@ -145,8 +145,7 @@ run({ prefix: "liveact", workoutName: "Card Day", exercises: 2, restSeconds: 60 
     // 8. Discarded: the card goes
     await forget();
     await page.click('[aria-label="Workout options"]');
-    await page.waitForSelector(".action-menu-item");
-    await page.evaluate(() => [...document.querySelectorAll(".action-menu-item")].find(i => i.textContent === "Discard workout").click());
+    await t.menuPick("Discard workout");
     await page.waitForSelector(".modal-confirm");
     await page.click(".modal-confirm");
     check("discarded: the card goes", await t.waitFor(() => window.__card.some(c => c.method === "end")));

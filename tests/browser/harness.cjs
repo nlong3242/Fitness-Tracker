@@ -387,6 +387,61 @@ function run(seed, hash, body) {
             },
             // The open ⋮ menu's items, in order.
             menuLabels: () => page.$$eval(".action-menu-item", els => els.map(e => e.textContent)),
+            // Taps the ⋮ menu's item that reads exactly `label` (once the
+            // menu is open); a missing one fails with the items there are.
+            menuPick: async label => {
+                await page.waitForSelector(".action-menu-item");
+                const found = await page.$$eval(".action-menu-item", (items, l) => {
+                    const item = items.find(i => i.textContent.trim() === l);
+                    if (item) item.click();
+                    return item ? null : items.map(i => i.textContent.trim());
+                }, label);
+                if (found) throw new Error(`No "${label}" in the menu: ${found.join(", ")}`);
+            },
+            // The pinned top: Back, the name and the four boxes in it, and they stay
+            // put while the rest scrolls (a spacer makes it long enough to).
+            pinnedTop: back => page.evaluate(async back => {
+                const head = document.querySelector("#app-content .pinned-head");
+                if (!head) return { head: false };
+                const stats = head.querySelector(".summary-stats");
+                const inside = {
+                    sticky: getComputedStyle(head).position === "sticky",
+                    back: !!head.querySelector(back),
+                    title: !!head.querySelector(".page-title"),
+                    boxes: stats ? stats.querySelectorAll(".stat-box").length : 0
+                };
+                const spacer = document.createElement("div");
+                spacer.className = "test-spacer";
+                spacer.textContent = " ";
+                spacer.setAttribute("aria-hidden", "true");
+                document.getElementById("app-content").appendChild(spacer);
+                spacer.style.height = "2000px";
+                const scroller = document.getElementById("app-scroll");
+                scroller.scrollTop = 0;
+                await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+                const before = stats.getBoundingClientRect().top;
+                scroller.scrollTop = 600;
+                await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+                const after = stats.getBoundingClientRect().top;
+                const scrolled = head.classList.contains("scrolled");
+                const rest = document.querySelector("#app-content > :not(.pinned-head):not(.test-spacer):not(.page-strip):not([hidden])");
+                scroller.scrollTop = 0;
+                spacer.remove();
+                await new Promise(r => requestAnimationFrame(r));
+                return { head: true, ...inside, stays: Math.abs(after - before) < 1, scrolled, restScrolls: !!rest };
+            }, back),
+            // The app's next call matching method and pattern (a regex, as a
+            // string) gets `status`, made in the page; the rest go through.
+            failNext: (method, pattern, status) => page.evaluate((method, pattern, status) => {
+                const real = window.fetch;
+                window.fetch = (url, opts) => {
+                    if ((opts && opts.method || "GET") === method && new RegExp(pattern).test(String(url))) {
+                        window.fetch = real;
+                        return Promise.resolve(new Response("{}", { status, headers: { "Content-Type": "application/json" } }));
+                    }
+                    return real(url, opts);
+                };
+            }, method, pattern, status),
             // The live (or editing) workout's exercise cards: every title,
             // and the one showing.
             cardTitles: () => page.$$eval(".exercise-card .exercise-card-title", els => els.map(e => e.textContent)),

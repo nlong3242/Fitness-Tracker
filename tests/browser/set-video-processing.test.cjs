@@ -12,49 +12,21 @@
    - deleted while being made: gone, never finished. */
 const { run } = require("./harness.cjs");
 const { installHealthStub } = require("./healthStub.cjs");
+const { videoKit } = require("./setVideoKit.cjs");
 
 run({ prefix: "setvideoproc", workoutName: "Proc Day", exercises: 1 }, "#/workouts", async t => {
     const { page, check, workout } = t;
-    const [bench] = await t.api("GET", `/workouts/${workout.id}/exercises`);
     const me = await t.api("GET", "/auth/me");
-    const K = id => `a${me.id}-${id}`;
+    const { K, ROWS, stub, row, menu, pick, modal, logSetInRow } = videoKit(t, me);
+    const [bench] = await t.api("GET", `/workouts/${workout.id}/exercises`);
     await t.finishedSession(workout.id, [
         [bench, { weight: 80, reps: 5 }], [bench, { weight: 80, reps: 5 }], [bench, { weight: 80, reps: 5 }]
     ]);
-    const ROWS = ".exercise-card.active .set-input-row";
-    const stub = () => page.evaluate(() => JSON.parse(JSON.stringify(window.__videoStub || {})));
-    const row = async n => (await page.$$(ROWS))[n];
     const badge = n => page.$$eval(ROWS, (rs, n) => {
         const c = rs[n].querySelector(".set-input-num").classList;
         return c.contains("video-processing") ? "making" : c.contains("has-video") ? "video" : "none";
     }, n);
     const finish = (key, ok) => page.evaluate((k, o) => window.__videoStubFinish(k, o), key, ok);
-    async function menu(n) {
-        await (await row(n)).$eval(".set-input-more", b => b.click());
-        await page.waitForSelector(".action-menu");
-        return page.$$eval(".action-menu-item", items => items.map(i => i.textContent));
-    }
-    async function pick(label) {
-        await page.$$eval(".action-menu-item", (items, label) => items.find(i => i.textContent === label).click(), label);
-        await t.settle();
-    }
-    async function modal(button) {
-        await page.waitForSelector(".modal-overlay");
-        const text = await page.$eval(".modal-message", m => m.textContent);
-        await page.$$eval(".modal-overlay button", (bs, label) => bs.find(b => b.textContent === label).click(), button);
-        await t.settle();
-        return text;
-    }
-    async function logSet(n, w, r) {
-        const it = await row(n);
-        await (await it.$(".weight-input")).type(String(w));
-        await (await it.$(".reps-input")).type(String(r));
-        const posted = t.response("POST", /\/sets\?exerciseId=/);
-        await page.evaluate(() => document.activeElement.blur());
-        const set = await (await posted).json();
-        await t.settle();
-        return set;
-    }
     async function storageSummary() {
         return page.evaluate(async () => {
             const V = await import(new URL("src/utils/setVideo.js", location.href).href);
@@ -69,7 +41,7 @@ run({ prefix: "setvideoproc", workoutName: "Proc Day", exercises: 1 }, "#/workou
     await t.settle();
 
     // --- Saved: being made ---
-    const set1 = await logSet(0, 80, 5);
+    const set1 = await logSetInRow(0, 80, 5);
     await menu(0);
     await pick("Record video");
     check("saved from the trim screen: badged at once, pulsing while it's made",
@@ -106,7 +78,7 @@ run({ prefix: "setvideoproc", workoutName: "Proc Day", exercises: 1 }, "#/workou
     await pick("Record video");
     const draft = Object.keys((await stub()).making).find(k => k.includes("-draft-"));
     check("an empty row filmed: made under a draft key", !!draft && (await badge(1)) === "making", JSON.stringify((await stub()).making));
-    const set2 = await logSet(1, 82.5, 5);
+    const set2 = await logSetInRow(1, 82.5, 5);
     let making = Object.keys((await stub()).making);
     check("…its set saves: what's being made moves to the set",
         JSON.stringify(making) === JSON.stringify([K(set2.id)]) && (await badge(1)) === "making", JSON.stringify(making));
@@ -115,7 +87,7 @@ run({ prefix: "setvideoproc", workoutName: "Proc Day", exercises: 1 }, "#/workou
     check("…done under the set", (await badge(1)) === "video" && (K(set2.id) in (await stub()).videos), await badge(1));
 
     // --- Couldn't be made ---
-    const set3 = await logSet(2, 85, 3);
+    const set3 = await logSetInRow(2, 85, 3);
     await menu(2);
     await pick("Record video");
     check("a third being made", (await badge(2)) === "making");

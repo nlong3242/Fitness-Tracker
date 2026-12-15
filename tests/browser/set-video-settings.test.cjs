@@ -9,11 +9,12 @@
      refused; the first start's intro lists it and Allow all asks it. */
 const { run } = require("./harness.cjs");
 const { installHealthStub } = require("./healthStub.cjs");
+const { videoKit } = require("./setVideoKit.cjs");
 
 run({ prefix: "setvideoset", workoutName: "Settings Day", exercises: 1 }, "#/home", async t => {
     const { page, check } = t;
     const me = await t.api("GET", "/auth/me");
-    const K = n => `a${me.id}-${n}`;
+    const { K } = videoKit(t, me);
     const OTHER = `a${me.id + 1000}-5`;
     const videos = () => page.evaluate(() => Object.keys((window.__videoStub && window.__videoStub.videos) || {}).sort());
     const calls = () => page.evaluate(() => (window.__healthCalls || []).filter(c => c.plugin === "SetVideo").map(c => c.method));

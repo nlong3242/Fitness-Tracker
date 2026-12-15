@@ -32,8 +32,7 @@ run({ prefix: "caldel", workoutName: "Del Plan", exercises: 1 }, "#/home", async
     const deleteRow = async name => {
         await page.evaluate(n => [...document.querySelectorAll(".schedule-row")]
             .find(r => r.querySelector(".schedule-row-name").textContent.trim() === n).querySelector(".more-btn").click(), name);
-        await page.waitForSelector(".action-menu-item");
-        await page.evaluate(() => [...document.querySelectorAll(".action-menu-item")].find(i => i.textContent === "Delete").click());
+        await t.menuPick("Delete");
         await page.waitForSelector(".modal-confirm");
         await page.click(".modal-confirm");
     };

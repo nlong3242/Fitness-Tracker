@@ -22,7 +22,7 @@ run({ prefix: "wrepeat", workoutName: "Lower Day", exercises: 1 }, "#/home", asy
         await page.evaluate(n => [...document.querySelectorAll(".workout-card")]
             .find(c => c.querySelector(".workout-row-name").textContent === n).querySelector(".more-btn").click(), name);
         await page.waitForSelector(".action-menu-item");
-        const items = await page.$$eval(".action-menu-item", b => b.map(x => x.textContent));
+        const items = await t.menuLabels();
         return items;
     };
     const closeMenu = async () => {
@@ -40,7 +40,7 @@ run({ prefix: "wrepeat", workoutName: "Lower Day", exercises: 1 }, "#/home", asy
 
     // Stop from the list
     await menuOf("Lower Day");
-    await page.evaluate(() => [...document.querySelectorAll(".action-menu-item")].find(i => i.textContent === "Stop repeat").click());
+    await t.menuPick("Stop repeat");
     await page.waitForSelector(".modal-confirm");
     await t.settle();
     await page.click(".modal-confirm");

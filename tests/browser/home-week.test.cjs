@@ -30,7 +30,7 @@ run({ prefix: "homeweek", workoutName: "Week Day", exercises: 1 }, "#/workouts",
     await t.api("POST", "/scheduled-workouts", { date: plannedDay, workoutId: workout.id });
     await t.api("POST", "/scheduled-workouts", { date: addDays(thisMon, 9), workoutId: workout.id });
 
-    const overview = page.waitForResponse(r => r.url().includes("/sessions/overview"));
+    const overview = t.response("GET", /\/sessions\/overview/);
     await page.click('#bottom-nav [data-tab="home"]');
     await overview;
     await page.waitForFunction(() => document.getElementById("home-week-foot").textContent.trim() !== "");

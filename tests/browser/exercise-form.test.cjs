@@ -196,8 +196,7 @@ run({ prefix: "exform", workoutName: "Form Day", exercises: 1 }, "#/home", async
     await page.waitForSelector(".page-top .more-btn");
     await t.settle();
     await page.click(".page-top .more-btn");
-    await page.waitForSelector(".action-menu-item");
-    await page.evaluate(() => [...document.querySelectorAll(".action-menu-item")].find(i => i.textContent === "Edit exercise").click());
+    await t.menuPick("Edit exercise");
     await page.waitForSelector("#exe-cues-btn");
     await t.settle();
     check("Edit: Save changes off until something changes",

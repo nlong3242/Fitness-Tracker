@@ -65,7 +65,7 @@ class SetVideoWebTest {
         r2 = (FakeVideoStorage) storage;
         r2.objects.clear();
         r2.failDeletes = false;
-        a = signup("video-a@example.com");
+        a = TestApi.signup(mvc, "video-a@example.com");
         workout = id(send(a, post("/workouts"), "{\"name\": \"Push\"}"));
         exercise = id(send(a, post("/exercises"), "{\"name\": \"Bench\", \"category\": \"CHEST\"}"));
     }
@@ -228,7 +228,7 @@ class SetVideoWebTest {
     void anotherAccountsSetIsNotFound() throws Exception {
         long set = workout(true, 1)[1];
         long uploadId = upload(a, set, 1000);
-        String b = signup("video-b@example.com");
+        String b = TestApi.signup(mvc, "video-b@example.com");
 
         send(b, post("/sets/" + set + "/video/upload-url"), "{\"bytes\": 1000, \"durationSeconds\": 10}")
             .andExpect(status().isNotFound());
@@ -444,14 +444,5 @@ class SetVideoWebTest {
     private static long id(ResultActions result) throws Exception {
         return ((Number) JsonPath.read(result.andExpect(status().is2xxSuccessful())
             .andReturn().getResponse().getContentAsString(), "$.id")).longValue();
-    }
-
-    private String signup(String email) throws Exception {
-        String json = mvc.perform(post("/auth/signup").contentType(MediaType.APPLICATION_JSON)
-                .content("{\"email\": \"" + email + "\", \"password\": \"password123\", \"inviteCode\": \""
-                    + TestAuth.INVITE_CODE + "\"}"))
-            .andExpect(status().isCreated())
-            .andReturn().getResponse().getContentAsString();
-        return "Bearer " + JsonPath.read(json, "$.token");
     }
 }

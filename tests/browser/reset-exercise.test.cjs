@@ -28,7 +28,7 @@ run({ prefix: "resetex", workoutName: "Reset Test", exercises: 2 }, "#/workouts"
     const menu = async () => {
         await page.click(".page-top .more-btn");
         await page.waitForSelector(".action-menu-item");
-        return page.$$eval(".action-menu-item", els => els.map(e => e.textContent));
+        return t.menuLabels();
     };
     const message = () => page.$eval(".modal-message", e => e.textContent);
 
@@ -95,7 +95,7 @@ run({ prefix: "resetex", workoutName: "Reset Test", exercises: 2 }, "#/workouts"
     await t.settle();
     await page.click(".exercise-card.active .exercise-card-head .more-btn");
     await page.waitForSelector(".action-menu-item");
-    const liveItems = await page.$$eval(".action-menu-item", els => els.map(e => e.textContent));
+    const liveItems = await t.menuLabels();
     check("live card ⋮ has Reset exercise, red, last",
         liveItems[liveItems.length - 1] === "Reset exercise"
             && await page.$$eval(".action-menu-item", els => els[els.length - 1].classList.contains("danger")), liveItems.join(", "));

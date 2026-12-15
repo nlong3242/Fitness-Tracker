@@ -48,7 +48,7 @@ run({ prefix: "exoverview", workoutName: "Overview Day", exercises: 1 }, "#/home
     check("the ⋮ has no box", layout.moreBorder === "0px" && layout.moreBg === "rgba(0, 0, 0, 0)", JSON.stringify(layout));
     await page.click(".page-top .more-btn");
     await page.waitForSelector(".action-menu-item");
-    check("and still opens its menu", (await page.$$eval(".action-menu-item", is => is.map(i => i.textContent))).includes("Edit exercise"));
+    check("and still opens its menu", (await t.menuLabels()).includes("Edit exercise"));
     await page.keyboard.press("Escape");
     await page.evaluate(() => document.querySelector(".action-menu-backdrop, .action-menu-overlay")?.click());
     await t.settle();

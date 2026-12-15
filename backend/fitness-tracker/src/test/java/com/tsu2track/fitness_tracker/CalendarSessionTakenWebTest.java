@@ -39,17 +39,17 @@ class CalendarSessionTakenWebTest {
 
     @BeforeEach
     void setUp() throws Exception {
-        bearer = signup("calendar-session-taken@example.com");
-        lower = id(ok(send(post("/workouts"), "{\"name\": \"Lower\"}")));
-        long squat = id(ok(send(post("/exercises"), "{\"name\": \"Squat\", \"category\": \"LEGS\"}")));
-        session = id(ok(send(post("/workouts/" + lower + "/sessions"), "{}")));
+        bearer = TestApi.signup(mvc, "calendar-session-taken@example.com");
+        lower = TestApi.id(ok(send(post("/workouts"), "{\"name\": \"Lower\"}")));
+        long squat = TestApi.id(ok(send(post("/exercises"), "{\"name\": \"Squat\", \"category\": \"LEGS\"}")));
+        session = TestApi.id(ok(send(post("/workouts/" + lower + "/sessions"), "{}")));
         ok(send(post("/sessions/" + session + "/sets?exerciseId=" + squat), "{\"weight\": 100, \"reps\": 5}"));
         ok(send(post("/sessions/" + session + "/finish"), "{}"));
     }
 
     @Test
     void aSecondEntryForTheSameSessionIsAConflict() throws Exception {
-        long first = id(ok(send(post("/scheduled-workouts"), doneEntry(session))));
+        long first = TestApi.id(ok(send(post("/scheduled-workouts"), doneEntry(session))));
 
         send(post("/scheduled-workouts"), doneEntry(session))
             .andExpect(status().isConflict())
@@ -65,8 +65,8 @@ class CalendarSessionTakenWebTest {
 
     @Test
     void movingAnotherEntryOntoTheSessionIsAConflict() throws Exception {
-        long first = id(ok(send(post("/scheduled-workouts"), doneEntry(session))));
-        long other = id(ok(send(post("/scheduled-workouts"),
+        long first = TestApi.id(ok(send(post("/scheduled-workouts"), doneEntry(session))));
+        long other = TestApi.id(ok(send(post("/scheduled-workouts"),
             "{\"date\": \"" + LocalDate.now().plusDays(1) + "\", \"workoutId\": " + lower + "}")));
 
         send(patch("/scheduled-workouts/" + other), "{\"sessionId\": " + session + "}")
@@ -92,18 +92,5 @@ class CalendarSessionTakenWebTest {
 
     private static String ok(ResultActions result) throws Exception {
         return result.andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
-    }
-
-    private static long id(String json) {
-        return ((Number) JsonPath.read(json, "$.id")).longValue();
-    }
-
-    private String signup(String email) throws Exception {
-        String json = mvc.perform(post("/auth/signup").contentType(MediaType.APPLICATION_JSON)
-                .content("{\"email\": \"" + email + "\", \"password\": \"password123\", \"inviteCode\": \""
-                    + TestAuth.INVITE_CODE + "\"}"))
-            .andExpect(status().isCreated())
-            .andReturn().getResponse().getContentAsString();
-        return "Bearer " + JsonPath.read(json, "$.token");
     }
 }

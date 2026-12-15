@@ -19,17 +19,6 @@ run({ prefix: "offline", workoutName: "Offline Day", exercises: 3 }, "#/workouts
         }
         return false;
     });
-    // The app's next call matching method and pattern gets `status`, made in the page.
-    const failNext = (method, pattern, status) => page.evaluate((method, pattern, status) => {
-        const real = window.fetch;
-        window.fetch = (url, opts) => {
-            if ((opts && opts.method || "GET") === method && new RegExp(pattern).test(String(url))) {
-                window.fetch = real;
-                return Promise.resolve(new Response("{}", { status, headers: { "Content-Type": "application/json" } }));
-            }
-            return real(url, opts);
-        };
-    }, method, pattern, status);
     const notice = text => t.waitFor(x => {
         const m = document.querySelector(".modal-message");
         return !!m && m.textContent.includes(x);
@@ -79,11 +68,9 @@ run({ prefix: "offline", workoutName: "Offline Day", exercises: 3 }, "#/workouts
     // 2. Remove from workout, turned down: a notice, and the row stays.
     await new Promise(r => setTimeout(r, 450)); // taps are ignored just after a drag
     await page.click("#exercise-list li.exercise-row:nth-child(1) .more-btn");
-    await page.waitForSelector(".action-menu-item");
-    const items = await t.menuLabels();
-    await page.click(`.action-menu-item:nth-child(${items.indexOf("Remove from workout") + 1})`);
+    await t.menuPick("Remove from workout");
     await page.waitForSelector(".modal-confirm");
-    await failNext("DELETE", `/workouts/${workout.id}/exercises/\\d+$`, 500);
+    await t.failNext("DELETE", `/workouts/${workout.id}/exercises/\\d+$`, 500);
     await page.click(".modal-confirm");
     check("a removal the server turns down says so", await notice("Couldn't remove the exercise"));
     await closeNotice();
@@ -122,7 +109,7 @@ run({ prefix: "offline", workoutName: "Offline Day", exercises: 3 }, "#/workouts
     await t.settle();
     await t.logSet(60, 5);
     const live = await t.api("GET", "/sessions/unfinished");
-    await failNext("DELETE", `/sessions/${live.id}$`, 500);
+    await t.failNext("DELETE", `/sessions/${live.id}$`, 500);
     const rows = ".exercise-card.active .set-input-row";
     const last = (await page.$$(rows)).pop();
     await (await last.$(".set-input-cancel")).click();

@@ -43,7 +43,7 @@ class SessionInputsWebTest {
 
     @BeforeEach
     void setUp() throws Exception {
-        bearer = signup("inputs@example.com");
+        bearer = TestApi.signup(mvc, "inputs@example.com");
         workout = id(send(post("/workouts"), "{\"name\": \"Upper\"}"));
         exercise = id(send(post("/workouts/" + workout + "/exercises"), "{\"name\": \"Bench\", \"category\": \"CHEST\"}"));
     }
@@ -153,15 +153,6 @@ class SessionInputsWebTest {
     private static String ids(int n) {
         return LongStream.rangeClosed(1, n).map(i -> 1_000_000 + i).mapToObj(Long::toString)
             .collect(Collectors.joining(", ", "[", "]"));
-    }
-
-    private String signup(String email) throws Exception {
-        String json = mvc.perform(post("/auth/signup").contentType(MediaType.APPLICATION_JSON)
-                .content("{\"email\": \"" + email + "\", \"password\": \"password123\", \"inviteCode\": \""
-                    + TestAuth.INVITE_CODE + "\"}"))
-            .andExpect(status().isCreated())
-            .andReturn().getResponse().getContentAsString();
-        return "Bearer " + JsonPath.read(json, "$.token");
     }
 
     private ResultActions call(MockHttpServletRequestBuilder request) throws Exception {

@@ -42,15 +42,15 @@ class FinishCalendarWebTest {
 
     @BeforeEach
     void setUp() throws Exception {
-        bearer = signup("finish-calendar@example.com");
-        lower = id(send(post("/workouts"), "{\"name\": \"Lower\"}"));
-        squat = id(send(post("/exercises"), "{\"name\": \"Squat\", \"category\": \"LEGS\"}"));
+        bearer = TestApi.signup(mvc, "finish-calendar@example.com");
+        lower = TestApi.id(TestApi.send(mvc, bearer, post("/workouts"), "{\"name\": \"Lower\"}"));
+        squat = TestApi.id(TestApi.send(mvc, bearer, post("/exercises"), "{\"name\": \"Squat\", \"category\": \"LEGS\"}"));
     }
 
     @Test
     void withoutSyncCalendarTheCalendarIsLeftAlone() throws Exception {
         long session = logged();
-        send(post("/sessions/" + session + "/finish"), "{}");
+        TestApi.send(mvc, bearer, post("/sessions/" + session + "/finish"), "{}");
 
         assertThat(entries()).isEmpty();
     }
@@ -150,18 +150,18 @@ class FinishCalendarWebTest {
     // --- helpers ---
 
     private long logged() throws Exception {
-        long session = id(send(post("/workouts/" + lower + "/sessions"), "{}"));
-        send(post("/sessions/" + session + "/sets?exerciseId=" + squat), "{\"weight\": 100, \"reps\": 5}");
+        long session = TestApi.id(TestApi.send(mvc, bearer, post("/workouts/" + lower + "/sessions"), "{}"));
+        TestApi.send(mvc, bearer, post("/sessions/" + session + "/sets?exerciseId=" + squat), "{\"weight\": 100, \"reps\": 5}");
         return session;
     }
 
     private void finish(long session, String body) throws Exception {
-        send(post("/sessions/" + session + "/finish"), body);
+        TestApi.send(mvc, bearer, post("/sessions/" + session + "/finish"), body);
         scheduledWorkoutRepository.flush();
     }
 
     private long plan(LocalDate date) throws Exception {
-        return id(send(post("/scheduled-workouts"), "{\"date\": \"" + date + "\", \"workoutId\": " + lower + "}"));
+        return TestApi.id(TestApi.send(mvc, bearer, post("/scheduled-workouts"), "{\"date\": \"" + date + "\", \"workoutId\": " + lower + "}"));
     }
 
     private List<ScheduledWorkout> entries() {
@@ -171,24 +171,5 @@ class FinishCalendarWebTest {
     private static void assertDone(ScheduledWorkout entry, long session) {
         assertThat(entry.getStatus()).isEqualTo(ScheduleStatus.COMPLETED);
         assertThat(entry.getSessionId()).isEqualTo(session);
-    }
-
-    private String send(MockHttpServletRequestBuilder request, String body) throws Exception {
-        return mvc.perform(request.header("Authorization", bearer)
-                .contentType(MediaType.APPLICATION_JSON).content(body))
-            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
-    }
-
-    private static long id(String json) {
-        return ((Number) JsonPath.read(json, "$.id")).longValue();
-    }
-
-    private String signup(String email) throws Exception {
-        String json = mvc.perform(post("/auth/signup").contentType(MediaType.APPLICATION_JSON)
-                .content("{\"email\": \"" + email + "\", \"password\": \"password123\", \"inviteCode\": \""
-                    + TestAuth.INVITE_CODE + "\"}"))
-            .andExpect(status().isCreated())
-            .andReturn().getResponse().getContentAsString();
-        return "Bearer " + JsonPath.read(json, "$.token");
     }
 }

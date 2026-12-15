@@ -19,8 +19,8 @@ run({ prefix: "photo", workoutName: "Photo Day", exercises: 1 }, "#/home", async
     const { page, check } = t;
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "photo-test-"));
     const text = sel => page.$eval(sel, e => e.textContent.replace(/\s+/g, " ").trim()).catch(() => null);
-    const labels = () => page.$$eval(".action-menu-item", b => b.map(x => x.textContent));
-    const choose = label => page.$$eval(".action-menu-item", (b, l) => b.find(x => x.textContent === l).click(), label);
+    const labels = () => t.menuLabels();
+    const choose = label => t.menuPick(label);
     const avatar = () => page.$eval("#settings-avatar", a => ({
         letter: a.textContent.trim(), img: a.querySelector("img")?.getAttribute("src")?.slice(0, 22) || null
     }));

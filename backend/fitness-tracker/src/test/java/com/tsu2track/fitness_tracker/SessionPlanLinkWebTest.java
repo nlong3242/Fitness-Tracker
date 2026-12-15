@@ -36,7 +36,7 @@ class SessionPlanLinkWebTest {
 
     @BeforeEach
     void setUp() throws Exception {
-        bearer = signup("plans@example.com");
+        bearer = TestApi.signup(mvc, "plans@example.com");
         workoutId = createWorkout(bearer, "Upper");
     }
 
@@ -80,7 +80,7 @@ class SessionPlanLinkWebTest {
 
     @Test
     void someoneElsesPlanIsIgnored() throws Exception {
-        String stranger = signup("stranger@example.com");
+        String stranger = TestApi.signup(mvc, "stranger@example.com");
         long theirPlan = plan(stranger, createWorkout(stranger, "Theirs"));
         String json = start(bearer, workoutId, "{\"scheduledWorkoutId\": " + theirPlan + "}");
         assertThat((Object) JsonPath.read(json, "$.scheduledWorkoutId")).isNull();
@@ -122,14 +122,5 @@ class SessionPlanLinkWebTest {
                 .contentType(MediaType.APPLICATION_JSON).content("{\"name\": \"" + name + "\"}"))
             .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
         return ((Number) JsonPath.read(json, "$.id")).longValue();
-    }
-
-    private String signup(String email) throws Exception {
-        String json = mvc.perform(post("/auth/signup").contentType(MediaType.APPLICATION_JSON)
-                .content("{\"email\": \"" + email + "\", \"password\": \"password123\", \"inviteCode\": \""
-                    + TestAuth.INVITE_CODE + "\"}"))
-            .andExpect(status().isCreated())
-            .andReturn().getResponse().getContentAsString();
-        return "Bearer " + JsonPath.read(json, "$.token");
     }
 }

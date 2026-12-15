@@ -15,18 +15,18 @@
    - a server without backup: no question, no backup card. */
 const { run } = require("./harness.cjs");
 const { installHealthStub } = require("./healthStub.cjs");
+const { videoKit } = require("./setVideoKit.cjs");
 
 run({ prefix: "setvideobackup", workoutName: "Backup Day", exercises: 1 }, "#/workouts", async t => {
     const { page, check, workout } = t;
     const [bench] = await t.api("GET", `/workouts/${workout.id}/exercises`);
     const me = await t.api("GET", "/auth/me");
-    const K = n => `a${me.id}-${n}`;
+    const { K, stub } = videoKit(t, me);
     const s = await t.finishedSession(workout.id, [1, 2, 3, 4, 5].map(i => [bench, { weight: 80 + i, reps: 5 }]));
     const [s1, s2, s3, s4, s5] = (await t.api("GET", `/sessions/${s.id}/sets`)).map(x => x.id);
     const summaryHash = `#/workouts/${workout.id}/sessions/${s.id}?date=${s.date}`;
     const ROW = id => `.summary-set-num[data-set-id="${id}"]`;
     const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-    const stub = () => page.evaluate(() => JSON.parse(JSON.stringify(window.__videoStub || {})));
     const nativeCalls = method => page.evaluate(m => (window.__healthCalls || [])
         .filter(c => c.plugin === "SetVideo" && c.method === m).map(c => c.options), method);
     const classes = id => page.$eval(ROW(id), e => ({ video: e.classList.contains("has-video"), remote: e.classList.contains("video-remote") }));
@@ -90,7 +90,7 @@ run({ prefix: "setvideobackup", workoutName: "Backup Day", exercises: 1 }, "#/wo
         return t.menuLabels();
     }
     async function choose(label) {
-        await page.$$eval(".action-menu-item", (items, label) => items.find(i => i.textContent === label).click(), label);
+        await t.menuPick(label);
     }
 
     // On the phone: set 1 small (an ordinary set video), set 2 a big raw

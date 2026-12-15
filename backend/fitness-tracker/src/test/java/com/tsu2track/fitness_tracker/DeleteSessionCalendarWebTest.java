@@ -40,9 +40,9 @@ class DeleteSessionCalendarWebTest {
 
     @BeforeEach
     void setUp() throws Exception {
-        bearer = signup("delete-session@example.com");
-        lower = id(send(post("/workouts"), "{\"name\": \"Lower\"}"));
-        squat = id(send(post("/exercises"), "{\"name\": \"Squat\", \"category\": \"LEGS\"}"));
+        bearer = TestApi.signup(mvc, "delete-session@example.com");
+        lower = TestApi.id(TestApi.send(mvc, bearer, post("/workouts"), "{\"name\": \"Lower\"}"));
+        squat = TestApi.id(TestApi.send(mvc, bearer, post("/exercises"), "{\"name\": \"Squat\", \"category\": \"LEGS\"}"));
     }
 
     @Test
@@ -88,15 +88,15 @@ class DeleteSessionCalendarWebTest {
     // --- helpers ---
 
     private long doWorkout() throws Exception {
-        long session = id(send(post("/workouts/" + lower + "/sessions"), "{}"));
-        send(post("/sessions/" + session + "/sets?exerciseId=" + squat), "{\"weight\": 100, \"reps\": 5}");
-        send(post("/sessions/" + session + "/finish"), "{}");
+        long session = TestApi.id(TestApi.send(mvc, bearer, post("/workouts/" + lower + "/sessions"), "{}"));
+        TestApi.send(mvc, bearer, post("/sessions/" + session + "/sets?exerciseId=" + squat), "{\"weight\": 100, \"reps\": 5}");
+        TestApi.send(mvc, bearer, post("/sessions/" + session + "/finish"), "{}");
         return session;
     }
 
     // The Done entry finishing makes (the app posts it after Finish).
     private long doneEntry(long session) throws Exception {
-        return id(send(post("/scheduled-workouts"), "{\"date\": \"" + LocalDate.now() + "\", \"workoutId\": " + lower
+        return TestApi.id(TestApi.send(mvc, bearer, post("/scheduled-workouts"), "{\"date\": \"" + LocalDate.now() + "\", \"workoutId\": " + lower
             + ", \"status\": \"COMPLETED\", \"sessionId\": " + session + "}"));
     }
 
@@ -107,24 +107,5 @@ class DeleteSessionCalendarWebTest {
         mvc.perform(delete("/sessions/" + session).header("Authorization", bearer))
             .andExpect(status().is2xxSuccessful());
         scheduledWorkoutRepository.flush();
-    }
-
-    private String send(MockHttpServletRequestBuilder request, String body) throws Exception {
-        return mvc.perform(request.header("Authorization", bearer)
-                .contentType(MediaType.APPLICATION_JSON).content(body))
-            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
-    }
-
-    private static long id(String json) {
-        return ((Number) JsonPath.read(json, "$.id")).longValue();
-    }
-
-    private String signup(String email) throws Exception {
-        String json = mvc.perform(post("/auth/signup").contentType(MediaType.APPLICATION_JSON)
-                .content("{\"email\": \"" + email + "\", \"password\": \"password123\", \"inviteCode\": \""
-                    + TestAuth.INVITE_CODE + "\"}"))
-            .andExpect(status().isCreated())
-            .andReturn().getResponse().getContentAsString();
-        return "Bearer " + JsonPath.read(json, "$.token");
     }
 }

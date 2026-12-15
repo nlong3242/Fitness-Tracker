@@ -25,10 +25,10 @@ run({ prefix: "resetwk", workoutName: "Reset Workout Test", exercises: 1 }, "#/w
     const menu = async selector => {
         await page.click(selector);
         await page.waitForSelector(".action-menu-item");
-        return page.$$eval(".action-menu-item", els => els.map(e => e.textContent));
+        return t.menuLabels();
     };
-    const pickReset = async items => {
-        await page.click(`.action-menu-item:nth-child(${items.indexOf("Reset workout") + 1})`);
+    const pickReset = async () => {
+        await t.menuPick("Reset workout");
         await page.waitForSelector(".modal-confirm");
     };
     const message = () => page.$eval(".modal-message", e => e.textContent);
@@ -42,7 +42,7 @@ run({ prefix: "resetwk", workoutName: "Reset Workout Test", exercises: 1 }, "#/w
     await t.shot("reset-workout-01-menu");
 
     // 2. Asks, with the count; Cancel keeps everything
-    await pickReset(items);
+    await pickReset();
     const asked = await message();
     check("asks with how much goes",
         asked === `Reset ${workout.name}? All 2 workouts you've done of it are deleted, with their 3 sets. This can't be undone.`, asked);
@@ -54,7 +54,7 @@ run({ prefix: "resetwk", workoutName: "Reset Workout Test", exercises: 1 }, "#/w
 
     // 3. Reset: sessions gone, still on the workout's page
     items = await menu(".page-top .more-btn");
-    await pickReset(items);
+    await pickReset();
     const reset = page.waitForResponse(r => r.request().method() === "DELETE" && /\/workouts\/\d+\/history$/.test(r.url()));
     await page.click(".modal-confirm");
     check("Reset sends the delete", (await reset).ok());
@@ -76,7 +76,7 @@ run({ prefix: "resetwk", workoutName: "Reset Workout Test", exercises: 1 }, "#/w
     await page.waitForSelector(".workout-row .more-btn");
     await t.settle();
     items = await menu(".workout-row .more-btn");
-    await pickReset(items);
+    await pickReset();
     check("nothing left: says so", (await message()) === `${workout.name} has no history to reset.`, await message());
     await page.click(".modal-confirm");
     await t.settle();

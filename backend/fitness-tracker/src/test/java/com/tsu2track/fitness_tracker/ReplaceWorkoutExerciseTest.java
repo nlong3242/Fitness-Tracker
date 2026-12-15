@@ -44,7 +44,7 @@ class ReplaceWorkoutExerciseTest {
 
     @BeforeEach
     void workoutOfThree() throws Exception {
-        a = signup("a@example.com");
+        a = TestApi.signup(mvc, "a@example.com");
         workout = id(send(a, post("/workouts"), "{\"name\": \"Push\"}"));
         press = custom("Press");
         fly = custom("Fly");
@@ -82,7 +82,7 @@ class ReplaceWorkoutExerciseTest {
 
     @Test
     void anotherAccountsExerciseCannotComeIn() throws Exception {
-        String b = signup("b@example.com");
+        String b = TestApi.signup(mvc, "b@example.com");
         long theirs = id(send(b, post("/exercises"), "{\"name\": \"Theirs\", \"category\": \"CHEST\"}"));
         call(a, put(replace(fly, theirs))).andExpect(status().isNotFound());
         call(b, put(replace(fly, bench))).andExpect(status().isNotFound());
@@ -114,15 +114,6 @@ class ReplaceWorkoutExerciseTest {
         String json = call(a, get("/exercises")).andReturn().getResponse().getContentAsString();
         List<Number> ids = JsonPath.read(json, "$[?(@.builtIn == true && @.name == '" + name + "')].id");
         return ids.get(0).longValue();
-    }
-
-    private String signup(String email) throws Exception {
-        String json = mvc.perform(post("/auth/signup").contentType(MediaType.APPLICATION_JSON)
-                .content("{\"email\": \"" + email + "\", \"password\": \"password123\", \"inviteCode\": \""
-                    + TestAuth.INVITE_CODE + "\"}"))
-            .andExpect(status().isCreated())
-            .andReturn().getResponse().getContentAsString();
-        return "Bearer " + JsonPath.read(json, "$.token");
     }
 
     private ResultActions call(String bearer, MockHttpServletRequestBuilder request) throws Exception {

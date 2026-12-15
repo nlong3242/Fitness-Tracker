@@ -32,7 +32,7 @@ run({ prefix: "discmenu", workoutName: "Disc Day", exercises: 1 }, "#/workouts",
         await page.waitForFunction(() => !document.querySelector(".action-menu-item"));
     };
     const discard = async (confirm) => {
-        await page.evaluate(() => [...document.querySelectorAll(".action-menu-item")].find(i => i.textContent === "Discard workout").click());
+        await t.menuPick("Discard workout");
         await page.waitForSelector(".modal-confirm");
         const msg = await page.$eval(".modal-message", e => e.textContent);
         await page.click(confirm ? ".modal-confirm" : ".modal-cancel");

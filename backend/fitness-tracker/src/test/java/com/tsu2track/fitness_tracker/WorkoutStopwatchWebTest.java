@@ -40,7 +40,7 @@ class WorkoutStopwatchWebTest {
 
     @BeforeEach
     void setUp() throws Exception {
-        bearer = signup("long@example.com");
+        bearer = TestApi.signup(mvc, "long@example.com");
         String json = mvc.perform(post("/workouts").header("Authorization", bearer)
                 .contentType(MediaType.APPLICATION_JSON).content("{\"name\": \"Upper\"}"))
             .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
@@ -79,7 +79,7 @@ class WorkoutStopwatchWebTest {
     @Test
     void finishingRecordsTheEndAndTheDuration() throws Exception {
         Instant tapped = Instant.now().minus(45, ChronoUnit.MINUTES);
-        long id = id(create("{\"startedAt\": \"" + tapped + "\"}"));
+        long id = TestApi.id(create("{\"startedAt\": \"" + tapped + "\"}"));
         String json = finish(id, "{}").andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
 
         Instant finished = Instant.parse(JsonPath.read(json, "$.finishedAt"));
@@ -92,7 +92,7 @@ class WorkoutStopwatchWebTest {
     void autoEndFinishesAtTheLastActivity() throws Exception {
         Instant tapped = Instant.now().minus(6, ChronoUnit.HOURS).truncatedTo(ChronoUnit.SECONDS);
         Instant lastSet = tapped.plus(50, ChronoUnit.MINUTES);
-        long id = id(create("{\"startedAt\": \"" + tapped + "\"}"));
+        long id = TestApi.id(create("{\"startedAt\": \"" + tapped + "\"}"));
         finish(id, "{\"finishedAt\": \"" + lastSet + "\"}")
             .andExpect(jsonPath("$.durationSeconds").value(50 * 60));
     }
@@ -100,11 +100,11 @@ class WorkoutStopwatchWebTest {
     @Test
     void anEndOutsideTheWorkoutIsKeptInside() throws Exception {
         Instant tapped = Instant.now().minus(30, ChronoUnit.MINUTES).truncatedTo(ChronoUnit.SECONDS);
-        long before = id(create("{\"startedAt\": \"" + tapped + "\"}"));
+        long before = TestApi.id(create("{\"startedAt\": \"" + tapped + "\"}"));
         finish(before, "{\"finishedAt\": \"" + tapped.minus(1, ChronoUnit.HOURS) + "\"}")
             .andExpect(jsonPath("$.durationSeconds").value(0));
 
-        long later = id(create("{\"startedAt\": \"" + tapped + "\"}"));
+        long later = TestApi.id(create("{\"startedAt\": \"" + tapped + "\"}"));
         String json = finish(later, "{\"finishedAt\": \"" + Instant.now().plus(1, ChronoUnit.HOURS) + "\"}")
             .andReturn().getResponse().getContentAsString();
         assertThat(((Number) JsonPath.read(json, "$.durationSeconds")).longValue()).isBetween(30L * 60 - 1, 30L * 60 + 5);
@@ -113,7 +113,7 @@ class WorkoutStopwatchWebTest {
     @Test
     void finishingTwiceKeepsTheFirstEnd() throws Exception {
         Instant tapped = Instant.now().minus(6, ChronoUnit.HOURS).truncatedTo(ChronoUnit.SECONDS);
-        long id = id(create("{\"startedAt\": \"" + tapped + "\"}"));
+        long id = TestApi.id(create("{\"startedAt\": \"" + tapped + "\"}"));
         finish(id, "{\"finishedAt\": \"" + tapped.plus(40, ChronoUnit.MINUTES) + "\"}");
         finish(id, "{}").andExpect(jsonPath("$.durationSeconds").value(40 * 60));
     }
@@ -121,7 +121,7 @@ class WorkoutStopwatchWebTest {
     @Test
     void pastSessionsAndTheUnfinishedOneCarryTheTimes() throws Exception {
         Instant tapped = Instant.now().minus(1, ChronoUnit.HOURS).truncatedTo(ChronoUnit.SECONDS);
-        long done = id(create("{\"startedAt\": \"" + tapped + "\"}"));
+        long done = TestApi.id(create("{\"startedAt\": \"" + tapped + "\"}"));
         finish(done, "{\"finishedAt\": \"" + tapped.plus(55, ChronoUnit.MINUTES) + "\"}");
         mvc.perform(get("/workouts/" + workoutId + "/sessions").header("Authorization", bearer))
             .andExpect(jsonPath("$.content[0].durationSeconds").value(55 * 60));
@@ -136,7 +136,7 @@ class WorkoutStopwatchWebTest {
     @Test
     void oneSessionCanBeReadForItsSummary() throws Exception {
         Instant tapped = Instant.now().minus(2, ChronoUnit.HOURS).truncatedTo(ChronoUnit.SECONDS);
-        long id = id(create("{\"startedAt\": \"" + tapped + "\"}"));
+        long id = TestApi.id(create("{\"startedAt\": \"" + tapped + "\"}"));
         finish(id, "{\"finishedAt\": \"" + tapped.plus(62, ChronoUnit.MINUTES) + "\"}");
         mvc.perform(get("/sessions/" + id).header("Authorization", bearer))
             .andExpect(status().isOk())
@@ -150,8 +150,8 @@ class WorkoutStopwatchWebTest {
 
     @Test
     void anotherAccountsSessionIsNotFound() throws Exception {
-        long id = id(create(null));
-        String other = signup("other@example.com");
+        long id = TestApi.id(create(null));
+        String other = TestApi.signup(mvc, "other@example.com");
         mvc.perform(get("/sessions/" + id).header("Authorization", other)).andExpect(status().isNotFound());
         mvc.perform(get("/sessions/999999").header("Authorization", bearer)).andExpect(status().isNotFound());
     }
@@ -253,20 +253,7 @@ class WorkoutStopwatchWebTest {
             .contentType(MediaType.APPLICATION_JSON).content(body));
     }
 
-    private static long id(String json) {
-        return ((Number) JsonPath.read(json, "$.id")).longValue();
-    }
-
     private static Instant startedAt(String json) {
         return Instant.parse(JsonPath.read(json, "$.startedAt"));
-    }
-
-    private String signup(String email) throws Exception {
-        String json = mvc.perform(post("/auth/signup").contentType(MediaType.APPLICATION_JSON)
-                .content("{\"email\": \"" + email + "\", \"password\": \"password123\", \"inviteCode\": \""
-                    + TestAuth.INVITE_CODE + "\"}"))
-            .andExpect(status().isCreated())
-            .andReturn().getResponse().getContentAsString();
-        return "Bearer " + JsonPath.read(json, "$.token");
     }
 }

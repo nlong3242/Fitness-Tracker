@@ -16,51 +16,19 @@
    - the camera refused: the row says so and offers Settings. */
 const { run } = require("./harness.cjs");
 const { installHealthStub } = require("./healthStub.cjs");
+const { videoKit } = require("./setVideoKit.cjs");
 
 run({ prefix: "setvideorows", workoutName: "Video Day", exercises: 1 }, "#/workouts", async t => {
     const { page, check, workout } = t;
-    const [bench] = await t.api("GET", `/workouts/${workout.id}/exercises`);
-    // Video keys name the account: "a<id>-<set>".
     const me = await t.api("GET", "/auth/me");
-    const K = id => `a${me.id}-${id}`;
+    const { K, ROWS, stub, setStub, row, menu, pick, modal, logSetInRow } = videoKit(t, me);
+    const [bench] = await t.api("GET", `/workouts/${workout.id}/exercises`);
     // Last time: three sets, so the card opens with three rows.
     await t.finishedSession(workout.id, [
         [bench, { weight: 80, reps: 5 }], [bench, { weight: 80, reps: 5 }], [bench, { weight: 80, reps: 5 }]
     ]);
-    const ROWS = ".exercise-card.active .set-input-row";
-    const stub = () => page.evaluate(() => JSON.parse(JSON.stringify(window.__videoStub || {})));
-    const setStub = patch => page.evaluate(p => Object.assign(window.__videoStub, p), patch);
     const videoKeys = async () => Object.keys((await stub()).videos || {}).sort();
-    const row = async n => (await page.$$(ROWS))[n];
     const badges = () => page.$$eval(ROWS, rs => rs.map(r => r.querySelector(".set-input-num").classList.contains("has-video")));
-    // Opens row n's ⋮; gives the menu's labels.
-    async function menu(n) {
-        await (await row(n)).$eval(".set-input-more", b => b.click());
-        await page.waitForSelector(".action-menu");
-        return page.$$eval(".action-menu-item", items => items.map(i => i.textContent));
-    }
-    async function pick(label) {
-        await page.$$eval(".action-menu-item", (items, label) => items.find(i => i.textContent === label).click(), label);
-        await t.settle();
-    }
-    async function modal(button) {
-        await page.waitForSelector(".modal-overlay");
-        const text = await page.$eval(".modal-message", m => m.textContent);
-        await page.$$eval(".modal-overlay button", (bs, label) => bs.find(b => b.textContent === label).click(), button);
-        await t.settle();
-        return text;
-    }
-    // Types weight and reps into row n and waits for the set to save.
-    async function logSet(n, w, r) {
-        const it = await row(n);
-        await (await it.$(".weight-input")).type(String(w));
-        await (await it.$(".reps-input")).type(String(r));
-        const posted = t.response("POST", /\/sets\?exerciseId=/);
-        await page.evaluate(() => document.activeElement.blur());
-        const set = await (await posted).json();
-        await t.settle();
-        return set;
-    }
 
     // --- A browser: the × as before ---
     await t.startWorkout();
@@ -85,7 +53,7 @@ run({ prefix: "setvideorows", workoutName: "Video Day", exercises: 1 }, "#/worko
     check("…the boxes keep their width, the row on screen", parts.kg === boxWidth && parts.right <= parts.screen, `${boxWidth} → ${JSON.stringify(parts)}`);
 
     // Set 1 logged, then filmed
-    const set1 = await logSet(0, 80, 5);
+    const set1 = await logSetInRow(0, 80, 5);
     let labels = await menu(0);
     check("⋮ on a set with no video: Record, Choose, Delete set", JSON.stringify(labels) === JSON.stringify(["Record video", "Choose video", "Delete set"]), JSON.stringify(labels));
     await t.shot("set-video-01-menu");
@@ -159,7 +127,7 @@ run({ prefix: "setvideorows", workoutName: "Video Day", exercises: 1 }, "#/worko
     await t.startWorkout();
     await t.settle();
     check("after a reload: still on the row", JSON.stringify(await badges()) === "[true,true,false]", JSON.stringify(await badges()));
-    const set2 = await logSet(1, 82.5, 5);
+    const set2 = await logSetInRow(1, 82.5, 5);
     keys = await videoKeys();
     check("the row saves: the video moves to its set, no draft left",
         JSON.stringify(keys) === JSON.stringify([K(set1.id), K(set2.id)].sort()) && JSON.stringify(await badges()) === "[true,true,false]", JSON.stringify(keys));
@@ -176,7 +144,7 @@ run({ prefix: "setvideorows", workoutName: "Video Day", exercises: 1 }, "#/worko
     keys = await videoKeys();
     check("set emptied (deleted, row kept): its video back under a draft key, still badged",
         keys.includes(K(set1.id)) && !keys.includes(K(set2.id)) && keys.some(k => k.includes("-draft-")) && (await badges())[1], JSON.stringify(keys));
-    const set2b = await logSet(1, 85, 3);
+    const set2b = await logSetInRow(1, 85, 3);
     keys = await videoKeys();
     check("…typed again: the new set gets it", JSON.stringify(keys) === JSON.stringify([K(set1.id), K(set2b.id)].sort()), JSON.stringify(keys));
 

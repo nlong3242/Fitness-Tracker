@@ -45,8 +45,8 @@ class DeleteAccountWebTest {
 
     @BeforeEach
     void bothAccountsHaveData() throws Exception {
-        a = signup("a@example.com");
-        b = signup("b@example.com");
+        a = TestApi.signup(mvc, "a@example.com");
+        b = TestApi.signup(mvc, "b@example.com");
         aId = userId(a);
         bId = userId(b);
         for (String bearer : List.of(a, b)) fill(bearer);
@@ -151,15 +151,6 @@ class DeleteAccountWebTest {
     private long userId(String bearer) throws Exception {
         String json = call(bearer, get("/auth/me")).andReturn().getResponse().getContentAsString();
         return ((Number) JsonPath.read(json, "$.id")).longValue();
-    }
-
-    private String signup(String email) throws Exception {
-        String json = mvc.perform(post("/auth/signup").contentType(MediaType.APPLICATION_JSON)
-                .content("{\"email\": \"" + email + "\", \"password\": \"password123\", \"inviteCode\": \""
-                    + TestAuth.INVITE_CODE + "\"}"))
-            .andExpect(status().isCreated())
-            .andReturn().getResponse().getContentAsString();
-        return "Bearer " + JsonPath.read(json, "$.token");
     }
 
     private ResultActions call(String bearer, MockHttpServletRequestBuilder request) throws Exception {

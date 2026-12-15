@@ -38,10 +38,10 @@ class LastDoneWebTest {
 
     @BeforeEach
     void setUp() throws Exception {
-        bearer = signup("lastdone@example.com");
-        push = id(send(post("/workouts"), "{\"name\": \"Push\"}"));
-        upper = id(send(post("/workouts"), "{\"name\": \"Upper\"}"));
-        bench = id(send(post("/exercises"), "{\"name\": \"Bench\", \"category\": \"CHEST\"}"));
+        bearer = TestApi.signup(mvc, "lastdone@example.com");
+        push = TestApi.id(TestApi.send(mvc, bearer, post("/workouts"), "{\"name\": \"Push\"}"));
+        upper = TestApi.id(TestApi.send(mvc, bearer, post("/workouts"), "{\"name\": \"Upper\"}"));
+        bench = TestApi.id(TestApi.send(mvc, bearer, post("/exercises"), "{\"name\": \"Bench\", \"category\": \"CHEST\"}"));
     }
 
     @Test
@@ -82,7 +82,7 @@ class LastDoneWebTest {
     @Test
     void afterATypeChangeOldSetsDoNotCount() throws Exception {
         doWorkout(push, bench, true, 60);
-        send(put("/exercises/" + bench), "{\"name\": \"Bench\", \"category\": \"CHEST\", \"logType\": \"REPS\"}");
+        TestApi.send(mvc, bearer, put("/exercises/" + bench), "{\"name\": \"Bench\", \"category\": \"CHEST\", \"logType\": \"REPS\"}");
 
         lastDoneStatus(bench, 204);
     }
@@ -95,8 +95,8 @@ class LastDoneWebTest {
         long shared = builtIns.get(0).longValue();
 
         String mine = bearer;
-        bearer = signup("someone@example.com");
-        long theirWorkout = id(send(post("/workouts"), "{\"name\": \"Theirs\"}"));
+        bearer = TestApi.signup(mvc, "someone@example.com");
+        long theirWorkout = TestApi.id(TestApi.send(mvc, bearer, post("/workouts"), "{\"name\": \"Theirs\"}"));
         doWorkout(theirWorkout, shared, true, 100);
         bearer = mine;
 
@@ -106,7 +106,7 @@ class LastDoneWebTest {
     @Test
     void anotherAccountsExerciseIsNoContent() throws Exception {
         doWorkout(push, bench, true, 60);
-        bearer = signup("nosy@example.com");
+        bearer = TestApi.signup(mvc, "nosy@example.com");
 
         lastDoneStatus(bench, 204);
     }
@@ -115,11 +115,11 @@ class LastDoneWebTest {
 
     // A session of the workout with one set per weight (× 5 reps).
     private void doWorkout(long workoutId, long exerciseId, boolean finish, double... weights) throws Exception {
-        long session = id(send(post("/workouts/" + workoutId + "/sessions"), "{}"));
+        long session = TestApi.id(TestApi.send(mvc, bearer, post("/workouts/" + workoutId + "/sessions"), "{}"));
         for (double w : weights) {
-            send(post("/sessions/" + session + "/sets?exerciseId=" + exerciseId), "{\"weight\": " + w + ", \"reps\": 5}");
+            TestApi.send(mvc, bearer, post("/sessions/" + session + "/sets?exerciseId=" + exerciseId), "{\"weight\": " + w + ", \"reps\": 5}");
         }
-        if (finish) send(post("/sessions/" + session + "/finish"), "{}");
+        if (finish) TestApi.send(mvc, bearer, post("/sessions/" + session + "/finish"), "{}");
     }
 
     private String lastDone(long exerciseId) throws Exception {
@@ -130,24 +130,5 @@ class LastDoneWebTest {
     private void lastDoneStatus(long exerciseId, int expected) throws Exception {
         mvc.perform(get("/exercises/" + exerciseId + "/last-done").header("Authorization", bearer))
             .andExpect(status().is(expected));
-    }
-
-    private String send(MockHttpServletRequestBuilder request, String body) throws Exception {
-        return mvc.perform(request.header("Authorization", bearer)
-                .contentType(MediaType.APPLICATION_JSON).content(body))
-            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
-    }
-
-    private static long id(String json) {
-        return ((Number) JsonPath.read(json, "$.id")).longValue();
-    }
-
-    private String signup(String email) throws Exception {
-        String json = mvc.perform(post("/auth/signup").contentType(MediaType.APPLICATION_JSON)
-                .content("{\"email\": \"" + email + "\", \"password\": \"password123\", \"inviteCode\": \""
-                    + TestAuth.INVITE_CODE + "\"}"))
-            .andExpect(status().isCreated())
-            .andReturn().getResponse().getContentAsString();
-        return "Bearer " + JsonPath.read(json, "$.token");
     }
 }

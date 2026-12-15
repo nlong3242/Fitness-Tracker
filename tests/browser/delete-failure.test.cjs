@@ -8,18 +8,6 @@ const { run } = require("./harness.cjs");
 run({ prefix: "delfail", workoutName: "Delete Fail Day", exercises: 1 }, "#/workouts", async t => {
     const { page, check, workout } = t;
 
-    // The app's calls matching `pattern` (method and URL) get `status`.
-    const failNext = (method, pattern, status) => page.evaluate((method, pattern, status) => {
-        const real = window.fetch;
-        window.fetch = (url, opts) => {
-            if ((opts && opts.method || "GET") === method && new RegExp(pattern).test(String(url))) {
-                window.fetch = real;
-                return Promise.resolve(new Response("{}", { status, headers: { "Content-Type": "application/json" } }));
-            }
-            return real(url, opts);
-        };
-    }, method, pattern, status);
-
     const openPage = async () => {
         await t.reloadAt(`#/workouts/${workout.id}`);
         await page.waitForSelector(".page-top .more-btn");
@@ -27,9 +15,7 @@ run({ prefix: "delfail", workoutName: "Delete Fail Day", exercises: 1 }, "#/work
     };
     const deleteFromMenu = async () => {
         await page.click(".page-top .more-btn");
-        await page.waitForSelector(".action-menu-item");
-        const items = await page.$$eval(".action-menu-item", els => els.map(e => e.textContent));
-        await page.click(`.action-menu-item:nth-child(${items.indexOf("Delete workout") + 1})`);
+        await t.menuPick("Delete workout");
         await page.waitForSelector(".modal-confirm");
         await page.click(".modal-confirm");
     };
@@ -37,7 +23,7 @@ run({ prefix: "delfail", workoutName: "Delete Fail Day", exercises: 1 }, "#/work
 
     // 1. The server fails: a notice, and the workout is still there.
     await openPage();
-    await failNext("DELETE", `/workouts/${workout.id}$`, 500);
+    await t.failNext("DELETE", `/workouts/${workout.id}$`, 500);
     await deleteFromMenu();
     await page.waitForFunction(() => {
         const m = document.querySelector(".modal-message");
@@ -58,7 +44,7 @@ run({ prefix: "delfail", workoutName: "Delete Fail Day", exercises: 1 }, "#/work
     const spare = await page.$$eval("#picker-list .picker-select-row", rows => rows.slice(0, 2).map(r => Number(r.dataset.id)));
     for (const id of spare) await page.click(`#picker-list .picker-select-row[data-id="${id}"]`);
     await t.settle();
-    await failNext("POST", `/exercises/${spare[0]}/link$`, 500);
+    await t.failNext("POST", `/exercises/${spare[0]}/link$`, 500);
     await page.evaluate(() => document.getElementById("picker-add-btn").click());
     await page.waitForFunction(() => {
         const m = document.querySelector(".modal-message");
@@ -72,7 +58,7 @@ run({ prefix: "delfail", workoutName: "Delete Fail Day", exercises: 1 }, "#/work
 
     // 3. Already gone (deleted on another device): counts as deleted.
     await openPage();
-    await failNext("DELETE", `/workouts/${workout.id}$`, 404);
+    await t.failNext("DELETE", `/workouts/${workout.id}$`, 404);
     await deleteFromMenu();
     await page.waitForFunction(id => !location.hash.includes(`/workouts/${id}`) || !document.querySelector(".modal-message"),
         { timeout: 10000 }, workout.id);

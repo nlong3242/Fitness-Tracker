@@ -12,12 +12,13 @@
    - Delete account deletes this account's videos on the phone. */
 const { run } = require("./harness.cjs");
 const { installHealthStub } = require("./healthStub.cjs");
+const { videoKit } = require("./setVideoKit.cjs");
 
 run({ prefix: "setvideotidy", workoutName: "Tidy Day", exercises: 2 }, "#/home", async t => {
     const { page, check, workout } = t;
     const [bench, second] = await t.api("GET", `/workouts/${workout.id}/exercises`);
     const me = await t.api("GET", "/auth/me");
-    const K = n => `a${me.id}-${n}`;
+    const { K, ROWS, stub, V } = videoKit(t, me);
     const set = { weight: 80, reps: 5 };
     // P1: three bench sets and one of the second exercise; P2: one bench set.
     const p1 = await t.finishedSession(workout.id, [[bench, set], [bench, set], [bench, set], [second, set]]);
@@ -27,11 +28,6 @@ run({ prefix: "setvideotidy", workoutName: "Tidy Day", exercises: 2 }, "#/home",
     // Another account's video on this phone, under one of this account's set ids.
     const OTHER = `a${me.id + 1000}-${a1}`;
 
-    const V = (fn, ...args) => page.evaluate(async (src, args) => {
-        const mod = await import(new URL("src/utils/setVideo.js", location.href).href);
-        return new Function("V", "args", "return (" + src + ")(V, ...args)")(mod, args);
-    }, fn.toString(), args);
-    const stub = () => page.evaluate(() => JSON.parse(JSON.stringify(window.__videoStub || {})));
     const keys = async () => Object.keys((await stub()).videos || {}).sort();
     const has = async key => (await keys()).includes(key);
     const addVideo = key => page.evaluate(k => { window.__videoStub.videos[k] = 100; }, key);
@@ -121,7 +117,6 @@ run({ prefix: "setvideotidy", workoutName: "Tidy Day", exercises: 2 }, "#/home",
     await page.evaluate(k => { delete window.__videoStub.videos[k]; }, K("draft-row"));
 
     // --- Removing an exercise in the live workout ---
-    const ROWS = ".exercise-card.active .set-input-row";
     async function logSet(w, reps) {
         await page.click(".exercise-card.active .add-set-btn");
         const row = (await page.$$(ROWS)).pop();

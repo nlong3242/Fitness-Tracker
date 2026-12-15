@@ -59,7 +59,7 @@ run({ prefix: "resetlive", workoutName: "Reset Live", exercises: 1 }, "#/workout
     // 2. The workout's ⋮: Reset workout, red, between Add and Discard
     await page.click(".workout-title-row .more-btn");
     await page.waitForSelector(".action-menu-item");
-    const items = await page.$$eval(".action-menu-item", els => els.map(e => e.textContent));
+    const items = await t.menuLabels();
     check("⋮ is Add, Reset, Discard",
         JSON.stringify(items) === JSON.stringify(["Add exercise", "Reset workout", "Discard workout"]), items.join(", "));
     check("Reset is red", await page.$$eval(".action-menu-item", els => els[1].classList.contains("danger")));

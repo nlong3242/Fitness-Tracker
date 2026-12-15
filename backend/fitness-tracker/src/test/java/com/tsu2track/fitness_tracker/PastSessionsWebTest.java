@@ -33,7 +33,7 @@ class PastSessionsWebTest {
 
     @BeforeEach
     void setUp() throws Exception {
-        bearer = signup("past@example.com");
+        bearer = TestApi.signup(mvc, "past@example.com");
         workout = idOf(send(post("/workouts"), "{\"name\": \"Push\"}"));
         exercise = idOf(send(post("/exercises"), "{\"name\": \"Zz Press\", \"category\": \"CHEST\"}"));
     }
@@ -129,14 +129,5 @@ class PastSessionsWebTest {
 
     private static long idOf(String json) {
         return ((Number) JsonPath.read(json, "$.id")).longValue();
-    }
-
-    private String signup(String email) throws Exception {
-        String json = mvc.perform(post("/auth/signup").contentType(MediaType.APPLICATION_JSON)
-                .content("{\"email\": \"" + email + "\", \"password\": \"password123\", \"inviteCode\": \""
-                    + TestAuth.INVITE_CODE + "\"}"))
-            .andExpect(status().isCreated())
-            .andReturn().getResponse().getContentAsString();
-        return "Bearer " + JsonPath.read(json, "$.token");
     }
 }

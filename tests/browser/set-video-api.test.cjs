@@ -9,17 +9,13 @@
    module directly. */
 const { run } = require("./harness.cjs");
 const { installHealthStub } = require("./healthStub.cjs");
+const { videoKit } = require("./setVideoKit.cjs");
 
 run({ prefix: "setvideoapi", workoutName: "Set Video API", exercises: 1 }, "#/home", async t => {
     const { page, check } = t;
+    const me = await t.api("GET", "/auth/me");
+    const { K, stub, setStub, V } = videoKit(t, me);
     await t.openHome();
-    // fn(V, ...args) in the page, V = the module (the same one the app gets).
-    const V = (fn, ...args) => page.evaluate(async (src, args) => {
-        const mod = await import(new URL("src/utils/setVideo.js", location.href).href);
-        return new Function("V", "args", "return (" + src + ")(V, ...args)")(mod, args);
-    }, fn.toString(), args);
-    const stub = () => page.evaluate(() => JSON.parse(JSON.stringify(window.__videoStub)));
-    const setStub = patch => page.evaluate(p => Object.assign(window.__videoStub, p), patch);
     const calls = () => page.evaluate(() => (window.__healthCalls || []).filter(c => c.plugin === "SetVideo").map(c => c.method));
     const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
@@ -58,8 +54,6 @@ run({ prefix: "setvideoapi", workoutName: "Set Video API", exercises: 1 }, "#/ho
     // --- With the plugin ---
     // Keys name the account: "a<id>-<set>". OTHER is another account's
     // video on the same phone: never listed, counted, played or deleted here.
-    const me = await t.api("GET", "/auth/me");
-    const K = n => `a${me.id}-${n}`;
     const OTHER = `a${me.id + 1000}-41`;
     await installHealthStub(page, { video: { videos: { [K(41)]: 5000, [OTHER]: 7000 }, microphone: "prompt" } });
     r = await V(async V => {

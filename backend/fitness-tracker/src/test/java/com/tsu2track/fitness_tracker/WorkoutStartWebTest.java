@@ -39,12 +39,12 @@ class WorkoutStartWebTest {
 
     @BeforeEach
     void setUp() throws Exception {
-        bearer = signup("start-data@example.com");
-        upper = id(send(post("/workouts"), "{\"name\": \"Upper\"}"));
-        other = id(send(post("/workouts"), "{\"name\": \"Arms\"}"));
-        bench = id(send(post("/workouts/" + upper + "/exercises"), "{\"name\": \"Bench\", \"category\": \"CHEST\"}"));
-        row = id(send(post("/workouts/" + upper + "/exercises"), "{\"name\": \"Row\", \"category\": \"BACK\"}"));
-        curl = id(send(post("/workouts/" + other + "/exercises"), "{\"name\": \"Curl\", \"category\": \"ARMS\"}"));
+        bearer = TestApi.signup(mvc, "start-data@example.com");
+        upper = TestApi.id(TestApi.send(mvc, bearer, post("/workouts"), "{\"name\": \"Upper\"}"));
+        other = TestApi.id(TestApi.send(mvc, bearer, post("/workouts"), "{\"name\": \"Arms\"}"));
+        bench = TestApi.id(TestApi.send(mvc, bearer, post("/workouts/" + upper + "/exercises"), "{\"name\": \"Bench\", \"category\": \"CHEST\"}"));
+        row = TestApi.id(TestApi.send(mvc, bearer, post("/workouts/" + upper + "/exercises"), "{\"name\": \"Row\", \"category\": \"BACK\"}"));
+        curl = TestApi.id(TestApi.send(mvc, bearer, post("/workouts/" + other + "/exercises"), "{\"name\": \"Curl\", \"category\": \"ARMS\"}"));
         // Bench done in Upper; Row never anywhere; Curl only in Arms.
         done(upper, bench, 80);
         done(other, curl, 15);
@@ -79,8 +79,8 @@ class WorkoutStartWebTest {
 
     @Test
     void resumingTheSetsAlreadyLoggedAndLastTimeBeforeThisSession() throws Exception {
-        long session = id(send(post("/workouts/" + upper + "/sessions"), "{}"));
-        send(post("/sessions/" + session + "/sets?exerciseId=" + bench), "{\"weight\": 90, \"reps\": 3}");
+        long session = TestApi.id(TestApi.send(mvc, bearer, post("/workouts/" + upper + "/sessions"), "{}"));
+        TestApi.send(mvc, bearer, post("/sessions/" + session + "/sets?exerciseId=" + bench), "{\"weight\": 90, \"reps\": 3}");
 
         String json = start(upper, "?beforeSessionId=" + session);
 
@@ -92,7 +92,7 @@ class WorkoutStartWebTest {
 
     @Test
     void anotherAccountsWorkoutIsNotFound() throws Exception {
-        String theirs = signup("start-data-other@example.com");
+        String theirs = TestApi.signup(mvc, "start-data-other@example.com");
         mvc.perform(get("/workouts/" + upper + "/start-data").header("Authorization", theirs))
             .andExpect(status().isNotFound());
     }
@@ -100,9 +100,9 @@ class WorkoutStartWebTest {
     // --- helpers ---
 
     private void done(long workout, long exercise, double weight) throws Exception {
-        long session = id(send(post("/workouts/" + workout + "/sessions"), "{}"));
-        send(post("/sessions/" + session + "/sets?exerciseId=" + exercise), "{\"weight\": " + weight + ", \"reps\": 5}");
-        send(post("/sessions/" + session + "/finish"), "{}");
+        long session = TestApi.id(TestApi.send(mvc, bearer, post("/workouts/" + workout + "/sessions"), "{}"));
+        TestApi.send(mvc, bearer, post("/sessions/" + session + "/sets?exerciseId=" + exercise), "{\"weight\": " + weight + ", \"reps\": 5}");
+        TestApi.send(mvc, bearer, post("/sessions/" + session + "/finish"), "{}");
     }
 
     private String start(long workout, String query) throws Exception {
@@ -113,24 +113,5 @@ class WorkoutStartWebTest {
     private static List<Long> ids(String json, String path) {
         List<Number> found = JsonPath.read(json, path);
         return found.stream().map(Number::longValue).toList();
-    }
-
-    private String send(MockHttpServletRequestBuilder request, String body) throws Exception {
-        return mvc.perform(request.header("Authorization", bearer)
-                .contentType(MediaType.APPLICATION_JSON).content(body))
-            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
-    }
-
-    private static long id(String json) {
-        return ((Number) JsonPath.read(json, "$.id")).longValue();
-    }
-
-    private String signup(String email) throws Exception {
-        String json = mvc.perform(post("/auth/signup").contentType(MediaType.APPLICATION_JSON)
-                .content("{\"email\": \"" + email + "\", \"password\": \"password123\", \"inviteCode\": \""
-                    + TestAuth.INVITE_CODE + "\"}"))
-            .andExpect(status().isCreated())
-            .andReturn().getResponse().getContentAsString();
-        return "Bearer " + JsonPath.read(json, "$.token");
     }
 }

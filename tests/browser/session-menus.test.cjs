@@ -10,9 +10,9 @@ run({ prefix: "sesmenu", workoutName: "Menu Day", exercises: 1 }, "#/workouts", 
     const [bench] = await t.api("GET", `/workouts/${workout.id}/exercises`);
     const s = await t.finishedSession(workout.id, [[bench, { weight: 80, reps: 5 }]]);
     const extra = (await t.api("GET", "/exercises")).find(e => e.name === "Dumbbell Curl");
-    const labels = () => page.$$eval(".action-menu-item", b => b.map(x => x.textContent));
+    const labels = () => t.menuLabels();
     const choose = async label => {
-        await page.$$eval(".action-menu-item", (b, l) => b.find(x => x.textContent === l).click(), label);
+        await t.menuPick(label);
     };
 
     await t.reloadAt(`#/workouts/${workout.id}/sessions/${s.id}?date=${s.date}`);

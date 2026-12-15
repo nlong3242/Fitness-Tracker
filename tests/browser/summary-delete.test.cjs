@@ -23,7 +23,7 @@ run({ prefix: "sumdel", workoutName: "Sum Del", exercises: 1 }, "#/workouts", as
 
     await page.click("#summary-more-btn");
     await page.waitForSelector(".action-menu-item");
-    const items = await page.$$eval(".action-menu-item", b => b.map(x => x.textContent));
+    const items = await t.menuLabels();
     check("⋮: Add exercise, Delete session", items.join() === "Add exercise,Delete session", items.join());
     await t.shot("summary-delete-menu");
     await page.click(".action-menu-item.danger");

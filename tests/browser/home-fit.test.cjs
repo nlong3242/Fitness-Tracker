@@ -92,7 +92,7 @@ run({ prefix: "homefit", workoutName: "Fit Day", exercises: 1 }, "#/home", async
     await t.settle();
     const before = await page.$eval("#home-week-foot", f => f.textContent.replace(/\s+/g, " ").trim());
     await finish();
-    const refreshed = page.waitForResponse(r => r.url().includes("/sessions/overview"));
+    const refreshed = t.response("GET", /\/sessions\/overview/);
     await page.evaluate(() => {
         let state = "hidden";
         Object.defineProperty(document, "visibilityState", { configurable: true, get: () => state });

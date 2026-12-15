@@ -43,17 +43,17 @@ class EditHistoryExercisesWebTest {
 
     @BeforeEach
     void setUp() throws Exception {
-        bearer = signup("pastexercises@example.com");
-        push = id(send(post("/workouts"), "{\"name\": \"Push\"}"));
-        bench = id(send(post("/workouts/" + push + "/exercises"), "{\"name\": \"Bench\", \"category\": \"CHEST\"}"));
-        press = id(send(post("/workouts/" + push + "/exercises"), "{\"name\": \"Press\", \"category\": \"SHOULDERS\"}"));
-        fly = id(send(post("/exercises"), "{\"name\": \"Fly\", \"category\": \"CHEST\"}"));
+        bearer = TestApi.signup(mvc, "pastexercises@example.com");
+        push = TestApi.id(send(post("/workouts"), "{\"name\": \"Push\"}"));
+        bench = TestApi.id(send(post("/workouts/" + push + "/exercises"), "{\"name\": \"Bench\", \"category\": \"CHEST\"}"));
+        press = TestApi.id(send(post("/workouts/" + push + "/exercises"), "{\"name\": \"Press\", \"category\": \"SHOULDERS\"}"));
+        fly = TestApi.id(send(post("/exercises"), "{\"name\": \"Fly\", \"category\": \"CHEST\"}"));
         session = finishedSession(80, 60);
     }
 
     // A finished Push: two bench sets, one press set.
     private long finishedSession(int benchKg, int pressKg) throws Exception {
-        long s = id(send(post("/workouts/" + push + "/sessions"), "{}"));
+        long s = TestApi.id(send(post("/workouts/" + push + "/sessions"), "{}"));
         logSet(s, bench, benchKg);
         logSet(s, bench, benchKg);
         logSet(s, press, pressKg);
@@ -75,7 +75,7 @@ class EditHistoryExercisesWebTest {
 
     @Test
     void severalCanBeAddedInOrder() throws Exception {
-        long dip = id(send(post("/exercises"), "{\"name\": \"Dip\", \"category\": \"CHEST\"}"));
+        long dip = TestApi.id(send(post("/exercises"), "{\"name\": \"Dip\", \"category\": \"CHEST\"}"));
         send(post("/sessions/" + session + "/exercises"), "{\"exerciseIds\": [" + dip + ", " + fly + ", " + dip + "]}");
         assertThat(exercisesOf(session)).containsExactly(bench, press, dip, fly);
     }
@@ -151,7 +151,7 @@ class EditHistoryExercisesWebTest {
 
     @Test
     void notForAWorkoutInProgress() throws Exception {
-        long live = id(send(post("/workouts/" + push + "/sessions"), "{}"));
+        long live = TestApi.id(send(post("/workouts/" + push + "/sessions"), "{}"));
         logSet(live, bench, 90);
         call(post("/sessions/" + live + "/exercises"), "{\"exerciseIds\": [" + fly + "]}").andExpect(status().isConflict());
         call(delete("/sessions/" + live + "/exercises/" + bench), null).andExpect(status().isConflict());
@@ -162,8 +162,8 @@ class EditHistoryExercisesWebTest {
     @Test
     void anotherAccountCantChangeIt() throws Exception {
         String mine = bearer;
-        bearer = signup("nosy4@example.com");
-        long theirs = id(send(post("/exercises"), "{\"name\": \"Theirs\", \"category\": \"CHEST\"}"));
+        bearer = TestApi.signup(mvc, "nosy4@example.com");
+        long theirs = TestApi.id(send(post("/exercises"), "{\"name\": \"Theirs\", \"category\": \"CHEST\"}"));
         call(post("/sessions/" + session + "/exercises"), "{\"exerciseIds\": [" + theirs + "]}").andExpect(status().isNotFound());
         call(delete("/sessions/" + session + "/exercises/" + bench), null).andExpect(status().isNotFound());
         call(put("/sessions/" + session + "/exercises/" + bench + "/replace/" + theirs), null).andExpect(status().isNotFound());
@@ -189,7 +189,7 @@ class EditHistoryExercisesWebTest {
 
     @Test
     void aKeptWorkoutStaysEvenWithNoSetsUntilItsPageTidiesIt() throws Exception {
-        long s = id(send(post("/workouts/" + push + "/sessions"), "{}"));
+        long s = TestApi.id(send(post("/workouts/" + push + "/sessions"), "{}"));
         logSet(s, bench, 70);
         send(post("/sessions/" + s + "/finish"), "{}");
 
@@ -210,7 +210,7 @@ class EditHistoryExercisesWebTest {
         assertThat((Boolean) JsonPath.read(json, "$.removed")).isFalse();
         assertThat(setsOf(session)).hasSize(3);
 
-        long live = id(send(post("/workouts/" + push + "/sessions"), "{}"));
+        long live = TestApi.id(send(post("/workouts/" + push + "/sessions"), "{}"));
         call(post("/sessions/" + live + "/remove-if-empty"), null).andExpect(status().isConflict());
         getJson("/sessions/" + live);
     }
@@ -256,18 +256,5 @@ class EditHistoryExercisesWebTest {
 
     private String send(MockHttpServletRequestBuilder request, String body) throws Exception {
         return call(request, body).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
-    }
-
-    private static long id(String json) {
-        return ((Number) JsonPath.read(json, "$.id")).longValue();
-    }
-
-    private String signup(String email) throws Exception {
-        String json = mvc.perform(post("/auth/signup").contentType(MediaType.APPLICATION_JSON)
-                .content("{\"email\": \"" + email + "\", \"password\": \"password123\", \"inviteCode\": \""
-                    + TestAuth.INVITE_CODE + "\"}"))
-            .andExpect(status().isCreated())
-            .andReturn().getResponse().getContentAsString();
-        return "Bearer " + JsonPath.read(json, "$.token");
     }
 }

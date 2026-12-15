@@ -11,13 +11,13 @@
      downloads it first, with a bar that goes once done, then plays it. */
 const { run } = require("./harness.cjs");
 const { installHealthStub } = require("./healthStub.cjs");
+const { videoKit } = require("./setVideoKit.cjs");
 
 run({ prefix: "setvideolast", workoutName: "Video Day", exercises: 1 }, "#/workouts", async t => {
     const { page, check, workout } = t;
     const [bench] = await t.api("GET", `/workouts/${workout.id}/exercises`);
     const me = await t.api("GET", "/auth/me");
-    const K = id => `a${me.id}-${id}`;
-    const ROWS = ".exercise-card.active .set-input-row";
+    const { K, ROWS, stub, menu, pick } = videoKit(t, me);
 
     // A finished time of the workout with this many sets; their ids.
     async function doneBefore(count) {
@@ -33,20 +33,10 @@ run({ prefix: "setvideolast", workoutName: "Video Day", exercises: 1 }, "#/worko
     const before = await doneBefore(3);
     const last = await doneBefore(3);
 
-    const stub = () => page.evaluate(() => JSON.parse(JSON.stringify(window.__videoStub || {})));
     const badges = () => page.$$eval(ROWS, rs => rs.map(r => {
         const n = r.querySelector(".set-input-num");
         return n.classList.contains("has-video") ? "own" : n.classList.contains("last-video") ? "last" : "-";
     }));
-    async function menu(n) {
-        await (await page.$$(ROWS))[n].$eval(".set-input-more", b => b.click());
-        await page.waitForSelector(".action-menu");
-        return page.$$eval(".action-menu-item", items => items.map(i => i.textContent));
-    }
-    async function pick(label) {
-        await page.$$eval(".action-menu-item", (items, label) => items.find(i => i.textContent === label).click(), label);
-        await t.settle();
-    }
 
     await installHealthStub(page, { video: { videos: { [K(before[0])]: 1000, [K(before[1])]: 1000, [K(last[0])]: 1000 } } });
     await t.reloadAt("#/workouts");

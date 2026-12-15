@@ -41,10 +41,10 @@ class LastVideosWebTest {
 
     @BeforeEach
     void setUp() throws Exception {
-        bearer = signup("lastvideos@example.com");
-        push = id(send(post("/workouts"), "{\"name\": \"Push\"}"));
-        upper = id(send(post("/workouts"), "{\"name\": \"Upper\"}"));
-        bench = id(send(post("/exercises"), "{\"name\": \"Bench\", \"category\": \"CHEST\"}"));
+        bearer = TestApi.signup(mvc, "lastvideos@example.com");
+        push = TestApi.id(TestApi.send(mvc, bearer, post("/workouts"), "{\"name\": \"Push\"}"));
+        upper = TestApi.id(TestApi.send(mvc, bearer, post("/workouts"), "{\"name\": \"Upper\"}"));
+        bench = TestApi.id(TestApi.send(mvc, bearer, post("/exercises"), "{\"name\": \"Bench\", \"category\": \"CHEST\"}"));
     }
 
     @Test
@@ -71,12 +71,12 @@ class LastVideosWebTest {
 
     @Test
     void eachSideIsCountedOnItsOwn() throws Exception {
-        long row = id(send(post("/exercises"), "{\"name\": \"One Arm Row\", \"category\": \"BACK\", \"unilateral\": true}"));
-        long session = id(send(post("/workouts/" + push + "/sessions"), "{}"));
+        long row = TestApi.id(TestApi.send(mvc, bearer, post("/exercises"), "{\"name\": \"One Arm Row\", \"category\": \"BACK\", \"unilateral\": true}"));
+        long session = TestApi.id(TestApi.send(mvc, bearer, post("/workouts/" + push + "/sessions"), "{}"));
         long l1 = set(session, row, "LEFT");
         long r1 = set(session, row, "RIGHT");
         long l2 = set(session, row, "LEFT");
-        send(post("/sessions/" + session + "/finish"), "{}");
+        TestApi.send(mvc, bearer, post("/sessions/" + session + "/finish"), "{}");
 
         String json = lastVideos(push, List.of(row), List.of(r1, l2), null);
         List<Map<String, Object>> videos = JsonPath.read(json, "$.videos." + row);
@@ -105,14 +105,14 @@ class LastVideosWebTest {
     @Test
     void theWorkoutInProgressAndLaterTimesDoNotCount() throws Exception {
         List<Long> before = doWorkout(push, bench, true, 1);
-        long resumed = id(send(post("/workouts/" + push + "/sessions"), "{}"));
+        long resumed = TestApi.id(TestApi.send(mvc, bearer, post("/workouts/" + push + "/sessions"), "{}"));
         long today = set(resumed, bench, null);
 
         // Unfinished: never last time.
         assertThat(positions(lastVideos(push, List.of(bench), List.of(before.get(0), today), null), bench))
             .containsExactlyEntriesOf(Map.of(1, before.get(0)));
         // Resuming the older one: a later time doesn't count either.
-        send(post("/sessions/" + resumed + "/finish"), "{}");
+        TestApi.send(mvc, bearer, post("/sessions/" + resumed + "/finish"), "{}");
         long first = sessionOf(before);
         String json = lastVideos(push, List.of(bench), List.of(before.get(0), today), first);
         assertThat((Map<?, ?>) JsonPath.read(json, "$.videos")).isEmpty();
@@ -121,8 +121,8 @@ class LastVideosWebTest {
     @Test
     void anotherAccountsSetsDoNotCount() throws Exception {
         List<Long> mine = doWorkout(push, bench, true, 1);
-        bearer = signup("nosy-videos@example.com");
-        long theirs = id(send(post("/workouts"), "{\"name\": \"Theirs\"}"));
+        bearer = TestApi.signup(mvc, "nosy-videos@example.com");
+        long theirs = TestApi.id(TestApi.send(mvc, bearer, post("/workouts"), "{\"name\": \"Theirs\"}"));
 
         String json = lastVideos(theirs, List.of(bench), mine, null);
         assertThat((Map<?, ?>) JsonPath.read(json, "$.videos")).isEmpty();
@@ -158,10 +158,10 @@ class LastVideosWebTest {
 
     // A session of the workout with this many sets (60 × 5); their ids.
     private List<Long> doWorkout(long workoutId, long exerciseId, boolean finish, int count) throws Exception {
-        long session = id(send(post("/workouts/" + workoutId + "/sessions"), "{}"));
+        long session = TestApi.id(TestApi.send(mvc, bearer, post("/workouts/" + workoutId + "/sessions"), "{}"));
         List<Long> ids = new ArrayList<>();
         for (int i = 0; i < count; i++) ids.add(set(session, exerciseId, null));
-        if (finish) send(post("/sessions/" + session + "/finish"), "{}");
+        if (finish) TestApi.send(mvc, bearer, post("/sessions/" + session + "/finish"), "{}");
         sessions.put(ids, session);
         return Collections.unmodifiableList(ids);
     }
@@ -172,11 +172,11 @@ class LastVideosWebTest {
 
     private long set(long session, long exerciseId, String side) throws Exception {
         String sideJson = side == null ? "" : ", \"side\": \"" + side + "\"";
-        return id(send(post("/sessions/" + session + "/sets?exerciseId=" + exerciseId), "{\"weight\": 60, \"reps\": 5" + sideJson + "}"));
+        return TestApi.id(TestApi.send(mvc, bearer, post("/sessions/" + session + "/sets?exerciseId=" + exerciseId), "{\"weight\": 60, \"reps\": 5" + sideJson + "}"));
     }
 
     private String lastVideos(long workoutId, List<Long> exerciseIds, List<Long> setIds, Long beforeSessionId) throws Exception {
-        return send(post("/workouts/" + workoutId + "/last-videos"), body(exerciseIds, setIds, beforeSessionId));
+        return TestApi.send(mvc, bearer, post("/workouts/" + workoutId + "/last-videos"), body(exerciseIds, setIds, beforeSessionId));
     }
 
     private static String body(List<Long> exerciseIds, List<Long> setIds, Long beforeSessionId) {
@@ -193,24 +193,5 @@ class LastVideosWebTest {
             out.put(((Number) v.get("position")).intValue(), ((Number) v.get("setId")).longValue());
         }
         return out;
-    }
-
-    private String send(MockHttpServletRequestBuilder request, String body) throws Exception {
-        return mvc.perform(request.header("Authorization", bearer)
-                .contentType(MediaType.APPLICATION_JSON).content(body))
-            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
-    }
-
-    private static long id(String json) {
-        return ((Number) JsonPath.read(json, "$.id")).longValue();
-    }
-
-    private String signup(String email) throws Exception {
-        String json = mvc.perform(post("/auth/signup").contentType(MediaType.APPLICATION_JSON)
-                .content("{\"email\": \"" + email + "\", \"password\": \"password123\", \"inviteCode\": \""
-                    + TestAuth.INVITE_CODE + "\"}"))
-            .andExpect(status().isCreated())
-            .andReturn().getResponse().getContentAsString();
-        return "Bearer " + JsonPath.read(json, "$.token");
     }
 }

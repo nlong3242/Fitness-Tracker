@@ -84,9 +84,9 @@ run({ prefix: "caltab", workoutName: "Cal Plan", exercises: 1 }, "#/home", async
     // ⋮ → Skip: skipped, the same day still picked.
     await page.click("#cal-agenda .schedule-row .more-btn");
     await page.waitForSelector(".action-menu-item");
-    const items = await page.$$eval(".action-menu-item", b => b.map(x => x.textContent));
+    const items = await t.menuLabels();
     check("the ⋮: Reschedule, Skip, Delete", items.join() === "Reschedule,Skip,Delete", items.join());
-    await page.evaluate(() => [...document.querySelectorAll(".action-menu-item")].find(i => i.textContent === "Skip").click());
+    await t.menuPick("Skip");
     await page.waitForSelector(".modal-confirm");
     await t.settle();
     await page.click(".modal-confirm");

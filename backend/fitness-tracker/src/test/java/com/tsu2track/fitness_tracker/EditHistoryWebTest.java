@@ -44,26 +44,26 @@ class EditHistoryWebTest {
 
     @BeforeEach
     void setUp() throws Exception {
-        bearer = signup("history@example.com");
-        push = id(send(post("/workouts"), "{\"name\": \"Push\"}"));
-        bench = id(send(post("/workouts/" + push + "/exercises"), "{\"name\": \"Bench\", \"category\": \"CHEST\"}"));
-        fly = id(send(post("/exercises"), "{\"name\": \"Fly\", \"category\": \"CHEST\"}"));
-        session = id(send(post("/workouts/" + push + "/sessions"), "{}"));
-        firstSet = id(send(post("/sessions/" + session + "/sets?exerciseId=" + bench), "{\"weight\": 80, \"reps\": 5}"));
-        send(post("/sessions/" + session + "/sets?exerciseId=" + bench), "{\"weight\": 80, \"reps\": 5}");
-        send(post("/sessions/" + session + "/finish"), "{}");
+        bearer = TestApi.signup(mvc, "history@example.com");
+        push = TestApi.id(TestApi.send(mvc, bearer, post("/workouts"), "{\"name\": \"Push\"}"));
+        bench = TestApi.id(TestApi.send(mvc, bearer, post("/workouts/" + push + "/exercises"), "{\"name\": \"Bench\", \"category\": \"CHEST\"}"));
+        fly = TestApi.id(TestApi.send(mvc, bearer, post("/exercises"), "{\"name\": \"Fly\", \"category\": \"CHEST\"}"));
+        session = TestApi.id(TestApi.send(mvc, bearer, post("/workouts/" + push + "/sessions"), "{}"));
+        firstSet = TestApi.id(TestApi.send(mvc, bearer, post("/sessions/" + session + "/sets?exerciseId=" + bench), "{\"weight\": 80, \"reps\": 5}"));
+        TestApi.send(mvc, bearer, post("/sessions/" + session + "/sets?exerciseId=" + bench), "{\"weight\": 80, \"reps\": 5}");
+        TestApi.send(mvc, bearer, post("/sessions/" + session + "/finish"), "{}");
     }
 
     @Test
     void aFinishedSetCanBeChanged() throws Exception {
-        String json = send(put("/sets/" + firstSet), "{\"weight\": 82.5, \"reps\": 5}");
+        String json = TestApi.send(mvc, bearer, put("/sets/" + firstSet), "{\"weight\": 82.5, \"reps\": 5}");
         assertThat(((Number) JsonPath.read(json, "$.weight")).doubleValue()).isEqualTo(82.5);
         assertThat(setsOf(session)).containsExactly("82.5x5", "80.0x5");
     }
 
     @Test
     void aSetCanBeAddedToAFinishedWorkout() throws Exception {
-        send(post("/sessions/" + session + "/sets?exerciseId=" + bench), "{\"weight\": 75, \"reps\": 8}");
+        TestApi.send(mvc, bearer, post("/sessions/" + session + "/sets?exerciseId=" + bench), "{\"weight\": 75, \"reps\": 8}");
         assertThat(setsOf(session)).containsExactly("80.0x5", "80.0x5", "75.0x8");
         // and it counts in the exercise's history
         String history = getJson("/exercises/" + bench + "/history/count");
@@ -100,8 +100,8 @@ class EditHistoryWebTest {
         Instant finishedAt = before.getFinishedAt();
         Instant startedAt = before.getStartedAt();
 
-        send(put("/sets/" + firstSet), "{\"weight\": 85, \"reps\": 5}");
-        send(post("/sessions/" + session + "/sets?exerciseId=" + bench), "{\"weight\": 70, \"reps\": 10}");
+        TestApi.send(mvc, bearer, put("/sets/" + firstSet), "{\"weight\": 85, \"reps\": 5}");
+        TestApi.send(mvc, bearer, post("/sessions/" + session + "/sets?exerciseId=" + bench), "{\"weight\": 70, \"reps\": 10}");
         mvc.perform(delete("/sets/" + firstSet).header("Authorization", bearer)).andExpect(status().isOk());
 
         Session after = sessionRepository.findById(session).orElseThrow();
@@ -122,9 +122,9 @@ class EditHistoryWebTest {
     @Test
     void anAddedSetUsesTheTypeTheWorkoutWasLoggedWith() throws Exception {
         // Bench is now logged as reps only; this workout was weight × reps.
-        send(put("/exercises/" + bench), "{\"name\": \"Bench\", \"category\": \"CHEST\", \"logType\": \"REPS\"}");
+        TestApi.send(mvc, bearer, put("/exercises/" + bench), "{\"name\": \"Bench\", \"category\": \"CHEST\", \"logType\": \"REPS\"}");
 
-        String json = send(post("/sessions/" + session + "/sets?exerciseId=" + bench), "{\"weight\": 90, \"reps\": 3}");
+        String json = TestApi.send(mvc, bearer, post("/sessions/" + session + "/sets?exerciseId=" + bench), "{\"weight\": 90, \"reps\": 3}");
         assertThat((String) JsonPath.read(json, "$.logType")).isEqualTo("WEIGHT_REPS");
         assertThat(((Number) JsonPath.read(json, "$.weight")).doubleValue()).isEqualTo(90.0);
         // reps alone isn't a weight × reps set
@@ -138,7 +138,7 @@ class EditHistoryWebTest {
         // (Another account's set or session answers an empty 200, as for a
         // live workout: a known, left-alone quirk. What matters is nothing changes.)
         String mine = bearer;
-        bearer = signup("nosy3@example.com");
+        bearer = TestApi.signup(mvc, "nosy3@example.com");
         mvc.perform(put("/sets/" + firstSet).header("Authorization", bearer)
             .contentType(MediaType.APPLICATION_JSON).content("{\"weight\": 1, \"reps\": 1}"));
         mvc.perform(post("/sessions/" + session + "/sets?exerciseId=" + bench).header("Authorization", bearer)
@@ -169,24 +169,5 @@ class EditHistoryWebTest {
     private String getJson(String url) throws Exception {
         return mvc.perform(get(url).header("Authorization", bearer))
             .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
-    }
-
-    private String send(MockHttpServletRequestBuilder request, String body) throws Exception {
-        return mvc.perform(request.header("Authorization", bearer)
-                .contentType(MediaType.APPLICATION_JSON).content(body))
-            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
-    }
-
-    private static long id(String json) {
-        return ((Number) JsonPath.read(json, "$.id")).longValue();
-    }
-
-    private String signup(String email) throws Exception {
-        String json = mvc.perform(post("/auth/signup").contentType(MediaType.APPLICATION_JSON)
-                .content("{\"email\": \"" + email + "\", \"password\": \"password123\", \"inviteCode\": \""
-                    + TestAuth.INVITE_CODE + "\"}"))
-            .andExpect(status().isCreated())
-            .andReturn().getResponse().getContentAsString();
-        return "Bearer " + JsonPath.read(json, "$.token");
     }
 }

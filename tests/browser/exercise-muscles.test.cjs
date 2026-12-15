@@ -72,8 +72,7 @@ run({ prefix: "exmuscle", workoutName: "Muscle Day", exercises: 1 }, "#/home", a
         await page.waitForSelector(".page-top .more-btn");
         await t.settle();
         await page.click(".page-top .more-btn");
-        await page.waitForSelector(".action-menu-item");
-        await page.evaluate(() => [...document.querySelectorAll(".action-menu-item")].find(i => i.textContent === "Edit exercise").click());
+        await t.menuPick("Edit exercise");
         await page.waitForSelector("#exe-primary-btn");
         await t.settle();
     };

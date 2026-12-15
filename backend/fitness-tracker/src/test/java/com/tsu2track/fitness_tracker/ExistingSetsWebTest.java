@@ -43,7 +43,7 @@ class ExistingSetsWebTest {
 
     @BeforeEach
     void setUp() throws Exception {
-        a = signup("sets-a@example.com");
+        a = TestApi.signup(mvc, "sets-a@example.com");
         workout = id(send(a, post("/workouts"), "{\"name\": \"Push\"}"));
         exercise = id(send(a, post("/exercises"), "{\"name\": \"Bench\", \"category\": \"CHEST\"}"));
     }
@@ -74,7 +74,7 @@ class ExistingSetsWebTest {
     @Test
     void anotherAccountsSetsReadAsGone() throws Exception {
         long mine = workout(true, 1)[1];
-        String b = signup("sets-b@example.com");
+        String b = TestApi.signup(mvc, "sets-b@example.com");
 
         assertThat(existing(b, mine)).isEmpty();
         assertThat(existing(a, mine)).containsExactly(mine);
@@ -151,14 +151,5 @@ class ExistingSetsWebTest {
     private static long id(ResultActions result) throws Exception {
         return ((Number) JsonPath.read(result.andExpect(status().is2xxSuccessful())
             .andReturn().getResponse().getContentAsString(), "$.id")).longValue();
-    }
-
-    private String signup(String email) throws Exception {
-        String json = mvc.perform(post("/auth/signup").contentType(MediaType.APPLICATION_JSON)
-                .content("{\"email\": \"" + email + "\", \"password\": \"password123\", \"inviteCode\": \""
-                    + TestAuth.INVITE_CODE + "\"}"))
-            .andExpect(status().isCreated())
-            .andReturn().getResponse().getContentAsString();
-        return "Bearer " + JsonPath.read(json, "$.token");
     }
 }

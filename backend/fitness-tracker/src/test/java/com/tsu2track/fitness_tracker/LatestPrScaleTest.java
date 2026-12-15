@@ -64,11 +64,11 @@ class LatestPrScaleTest {
             .andReturn().getResponse().getContentAsString();
         bearer = "Bearer " + JsonPath.read(json, "$.token");
         userId = ((Number) JsonPath.read(json, "$.user.id")).longValue();
-        workoutId = id(mvc.perform(post("/workouts").header("Authorization", bearer)
+        workoutId = TestApi.id(mvc.perform(post("/workouts").header("Authorization", bearer)
             .contentType(MediaType.APPLICATION_JSON).content("{\"name\": \"Big Push\"}"))
             .andReturn().getResponse().getContentAsString());
         for (String name : List.of("Bench", "Incline", "Fly", "Dip", "Pushdown")) {
-            exerciseIds.add(id(mvc.perform(post("/workouts/" + workoutId + "/exercises").header("Authorization", bearer)
+            exerciseIds.add(TestApi.id(mvc.perform(post("/workouts/" + workoutId + "/exercises").header("Authorization", bearer)
                 .contentType(MediaType.APPLICATION_JSON).content("{\"name\": \"" + name + "\", \"category\": \"CHEST\"}"))
                 .andReturn().getResponse().getContentAsString()));
         }
@@ -164,9 +164,5 @@ class LatestPrScaleTest {
         }
         Arrays.sort(ms);
         return ms[ms.length / 2];
-    }
-
-    private static long id(String json) {
-        return ((Number) JsonPath.read(json, "$.id")).longValue();
     }
 }

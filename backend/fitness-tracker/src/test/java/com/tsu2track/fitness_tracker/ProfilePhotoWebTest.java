@@ -54,8 +54,8 @@ class ProfilePhotoWebTest {
 
     @BeforeEach
     void accounts() throws Exception {
-        a = signup("photo-a@example.com");
-        b = signup("photo-b@example.com");
+        a = TestApi.signup(mvc, "photo-a@example.com");
+        b = TestApi.signup(mvc, "photo-b@example.com");
     }
 
     @Test
@@ -243,14 +243,5 @@ class ProfilePhotoWebTest {
     private ResultActions call(String bearer, org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder request)
             throws Exception {
         return mvc.perform(request.header("Authorization", bearer));
-    }
-
-    private String signup(String email) throws Exception {
-        String json = mvc.perform(post("/auth/signup").contentType(MediaType.APPLICATION_JSON)
-                .content("{\"email\": \"" + email + "\", \"password\": \"password123\", \"inviteCode\": \""
-                    + TestAuth.INVITE_CODE + "\"}"))
-            .andExpect(status().isCreated())
-            .andReturn().getResponse().getContentAsString();
-        return "Bearer " + JsonPath.read(json, "$.token");
     }
 }

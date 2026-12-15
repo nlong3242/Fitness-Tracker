@@ -34,7 +34,7 @@ class WorkoutListWebTest {
 
     @BeforeEach
     void setUp() throws Exception {
-        bearer = signup("list@example.com");
+        bearer = TestApi.signup(mvc, "list@example.com");
     }
 
     @Test
@@ -70,7 +70,7 @@ class WorkoutListWebTest {
     @Test
     void someoneElsesWorkoutCannotBeChanged() throws Exception {
         long id = idOf(createWorkout("{\"name\": \"Push\"}"));
-        String stranger = signup("stranger@example.com");
+        String stranger = TestApi.signup(mvc, "stranger@example.com");
         mvc.perform(patch("/workouts/" + id).header("Authorization", stranger)
                 .contentType(MediaType.APPLICATION_JSON).content("{\"type\": \"PUSH\"}"))
             .andExpect(status().isNotFound());
@@ -168,14 +168,5 @@ class WorkoutListWebTest {
 
     private static long idOf(String json) {
         return ((Number) JsonPath.read(json, "$.id")).longValue();
-    }
-
-    private String signup(String email) throws Exception {
-        String json = mvc.perform(post("/auth/signup").contentType(MediaType.APPLICATION_JSON)
-                .content("{\"email\": \"" + email + "\", \"password\": \"password123\", \"inviteCode\": \""
-                    + TestAuth.INVITE_CODE + "\"}"))
-            .andExpect(status().isCreated())
-            .andReturn().getResponse().getContentAsString();
-        return "Bearer " + JsonPath.read(json, "$.token");
     }
 }

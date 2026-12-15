@@ -47,7 +47,7 @@ class ProfileWebTest {
 
     @BeforeEach
     void signUp() throws Exception {
-        bearer = signup("long@example.com");
+        bearer = TestApi.signup(mvc, "long@example.com");
     }
 
     @Test
@@ -127,7 +127,7 @@ class ProfileWebTest {
     @Test
     void eachAccountHasItsOwnProfile() throws Exception {
         save(bearer, "{\"name\": \"Long\"}");
-        String friend = signup("friend@example.com");
+        String friend = TestApi.signup(mvc, "friend@example.com");
 
         mvc.perform(get("/profile").header("Authorization", friend)).andExpect(status().isNoContent());
         save(friend, "{\"name\": \"Sam\"}").andExpect(jsonPath("$.name").value("Sam"));
@@ -216,7 +216,7 @@ class ProfileWebTest {
     @Test
     void eachAccountHasItsOwnRestTime() throws Exception {
         save(bearer, "{\"name\": \"Long\"}");
-        String friend = signup("friend@example.com");
+        String friend = TestApi.signup(mvc, "friend@example.com");
         save(friend, "{\"name\": \"Sam\"}");
         saveRest(friend, "{\"seconds\": 60}");
         mvc.perform(get("/profile").header("Authorization", bearer))
@@ -382,7 +382,7 @@ class ProfileWebTest {
     @Test
     void eachAccountHasItsOwnStepGoal() throws Exception {
         save(bearer, "{\"name\": \"Long\"}");
-        String friend = signup("friend@example.com");
+        String friend = TestApi.signup(mvc, "friend@example.com");
         save(friend, "{\"name\": \"Sam\"}");
         saveSteps(friend, 6000, STEP_DAY);
         mvc.perform(get("/profile").header("Authorization", bearer)).andExpect(jsonPath("$.stepGoal").value(10000));
@@ -442,14 +442,5 @@ class ProfileWebTest {
         return goalChanges.findAll().stream()
             .sorted((x, y) -> x.getWeekStart().compareTo(y.getWeekStart()))
             .map(c -> c.getWeekStart() + "=" + c.getWeeklyGoal()).toList();
-    }
-
-    private String signup(String email) throws Exception {
-        String json = mvc.perform(post("/auth/signup").contentType(MediaType.APPLICATION_JSON)
-                .content("{\"email\": \"" + email + "\", \"password\": \"password123\", \"inviteCode\": \""
-                    + TestAuth.INVITE_CODE + "\"}"))
-            .andExpect(status().isCreated())
-            .andReturn().getResponse().getContentAsString();
-        return "Bearer " + JsonPath.read(json, "$.token");
     }
 }

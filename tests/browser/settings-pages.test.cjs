@@ -117,9 +117,9 @@ run({ prefix: "setpages", workoutName: "Set Day", exercises: 1 }, "#/home", asyn
     // ⋮ → Delete
     await page.click(".bw-row .more-btn");
     await page.waitForSelector(".action-menu-item");
-    const items = await page.$$eval(".action-menu-item", b => b.map(x => x.textContent));
+    const items = await t.menuLabels();
     check("⋮: Edit weigh-in, Delete", items.join() === "Edit weigh-in,Delete", items.join());
-    await page.evaluate(() => [...document.querySelectorAll(".action-menu-item")].find(i => i.textContent === "Delete").click());
+    await t.menuPick("Delete");
     await page.waitForSelector(".modal-confirm");
     await t.settle();
     await page.click(".modal-confirm");

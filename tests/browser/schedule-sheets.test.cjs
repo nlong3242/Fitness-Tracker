@@ -33,8 +33,7 @@ run({ prefix: "schsheet", workoutName: "Push Day", exercises: 1 }, "#/workouts",
     const settled = () => t.waitFor(() => document.getAnimations().every(a => a.playState !== "running"));
     async function scheduleFromMenu() {
         await page.evaluate(() => document.querySelector(".workout-row .more-btn").click());
-        await page.waitForSelector(".action-menu-item");
-        await page.evaluate(() => [...document.querySelectorAll(".action-menu-item")].find(i => i.textContent.trim() === "Schedule").click());
+        await t.menuPick("Schedule");
         await page.waitForSelector(".sheet-backdrop.open .sch-sheet");
         await settled();
     }
@@ -153,8 +152,7 @@ run({ prefix: "schsheet", workoutName: "Push Day", exercises: 1 }, "#/workouts",
     // 4. Reschedule it: Move Pull Day.
     await page.waitForFunction(() => [...document.querySelectorAll(".schedule-row")].some(r => r.textContent.includes("Pull Day")));
     await page.evaluate(() => [...document.querySelectorAll(".schedule-row")].find(r => r.textContent.includes("Pull Day")).querySelector(".more-btn").click());
-    await page.waitForSelector(".action-menu-item");
-    await page.evaluate(() => [...document.querySelectorAll(".action-menu-item")].find(i => i.textContent.trim() === "Reschedule").click());
+    await t.menuPick("Reschedule");
     await page.waitForSelector(".sheet-backdrop.open .sch-sheet");
     await settled();
     s = await sheet();

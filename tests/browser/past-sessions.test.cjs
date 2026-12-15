@@ -65,8 +65,7 @@ run({ prefix: "past", workoutName: "Past Day", exercises: 1 }, "#/home", async t
 
     // ⋮ → Delete: gone, the count follows.
     await page.evaluate(id => document.querySelector(`.session-row[data-id="${id}"] .more-btn`).click(), made[0]);
-    await page.waitForSelector(".action-menu-item");
-    await page.evaluate(() => [...document.querySelectorAll(".action-menu-item")].find(i => i.textContent === "Delete session").click());
+    await t.menuPick("Delete session");
     await page.waitForSelector(".modal-confirm");
     await t.settle();
     await page.click(".modal-confirm");

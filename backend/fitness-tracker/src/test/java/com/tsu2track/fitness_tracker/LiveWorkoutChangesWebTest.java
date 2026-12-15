@@ -38,11 +38,11 @@ class LiveWorkoutChangesWebTest {
 
     @BeforeEach
     void setUp() throws Exception {
-        bearer = signup("live@example.com");
-        workoutId = id(send(post("/workouts"), "{\"name\": \"Upper\"}"));
-        bench = id(send(post("/workouts/" + workoutId + "/exercises"), "{\"name\": \"Bench\", \"category\": \"CHEST\"}"));
-        row = id(send(post("/workouts/" + workoutId + "/exercises"), "{\"name\": \"Row\", \"category\": \"BACK\"}"));
-        dips = id(send(post("/exercises"), "{\"name\": \"Dips\", \"category\": \"CHEST\"}"));
+        bearer = TestApi.signup(mvc, "live@example.com");
+        workoutId = TestApi.id(send(post("/workouts"), "{\"name\": \"Upper\"}"));
+        bench = TestApi.id(send(post("/workouts/" + workoutId + "/exercises"), "{\"name\": \"Bench\", \"category\": \"CHEST\"}"));
+        row = TestApi.id(send(post("/workouts/" + workoutId + "/exercises"), "{\"name\": \"Row\", \"category\": \"BACK\"}"));
+        dips = TestApi.id(send(post("/exercises"), "{\"name\": \"Dips\", \"category\": \"CHEST\"}"));
     }
 
     @Test
@@ -64,8 +64,8 @@ class LiveWorkoutChangesWebTest {
     @Test
     void anotherAccountsExerciseIsNeitherRecordedNorAdded() throws Exception {
         String mine = bearer;
-        bearer = signup("other@example.com");
-        long theirs = id(send(post("/exercises"), "{\"name\": \"Secret\", \"category\": \"CHEST\"}"));
+        bearer = TestApi.signup(mvc, "other@example.com");
+        long theirs = TestApi.id(send(post("/exercises"), "{\"name\": \"Secret\", \"category\": \"CHEST\"}"));
         bearer = mine;
 
         long session = startAndFinish("{\"exerciseIds\": [" + theirs + ", " + row + "], \"updateWorkout\": true}");
@@ -103,8 +103,8 @@ class LiveWorkoutChangesWebTest {
     @Test
     void exerciseListSkipsAnotherAccountsExercise() throws Exception {
         String mine = bearer;
-        bearer = signup("other2@example.com");
-        long theirs = id(send(post("/exercises"), "{\"name\": \"Secret\", \"category\": \"CHEST\"}"));
+        bearer = TestApi.signup(mvc, "other2@example.com");
+        long theirs = TestApi.id(send(post("/exercises"), "{\"name\": \"Secret\", \"category\": \"CHEST\"}"));
         bearer = mine;
 
         mvc.perform(put("/workouts/" + workoutId + "/exercise-list").header("Authorization", bearer)
@@ -126,7 +126,7 @@ class LiveWorkoutChangesWebTest {
     @Test
     void anotherAccountsWorkoutIsNotFound() throws Exception {
         String mine = bearer;
-        bearer = signup("other3@example.com");
+        bearer = TestApi.signup(mvc, "other3@example.com");
         mvc.perform(put("/workouts/" + workoutId + "/exercise-list").header("Authorization", bearer)
                 .contentType(MediaType.APPLICATION_JSON).content("{\"exerciseIds\": [" + row + "]}"))
             .andExpect(status().isNotFound());
@@ -138,7 +138,7 @@ class LiveWorkoutChangesWebTest {
     // --- helpers ---
 
     private long startAndFinish(String finishBody) throws Exception {
-        long session = id(send(post("/workouts/" + workoutId + "/sessions"), "{}"));
+        long session = TestApi.id(send(post("/workouts/" + workoutId + "/sessions"), "{}"));
         send(post("/sessions/" + session + "/finish"), finishBody);
         return session;
     }
@@ -154,18 +154,5 @@ class LiveWorkoutChangesWebTest {
         return mvc.perform(request.header("Authorization", bearer)
                 .contentType(MediaType.APPLICATION_JSON).content(body))
             .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
-    }
-
-    private static long id(String json) {
-        return ((Number) JsonPath.read(json, "$.id")).longValue();
-    }
-
-    private String signup(String email) throws Exception {
-        String json = mvc.perform(post("/auth/signup").contentType(MediaType.APPLICATION_JSON)
-                .content("{\"email\": \"" + email + "\", \"password\": \"password123\", \"inviteCode\": \""
-                    + TestAuth.INVITE_CODE + "\"}"))
-            .andExpect(status().isCreated())
-            .andReturn().getResponse().getContentAsString();
-        return "Bearer " + JsonPath.read(json, "$.token");
     }
 }

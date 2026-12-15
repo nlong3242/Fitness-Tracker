@@ -49,8 +49,8 @@ class DataIsolationTest {
 
     @BeforeEach
     void accountAHasOneOfEverything() throws Exception {
-        a = signup("a@example.com");
-        b = signup("b@example.com");
+        a = TestApi.signup(mvc, "a@example.com");
+        b = TestApi.signup(mvc, "b@example.com");
 
         workout = id(send(a, post("/workouts"), "{\"name\": \"Upper\"}"));
         exercise = id(send(a, post("/workouts/" + workout + "/exercises"),
@@ -203,15 +203,6 @@ class DataIsolationTest {
     }
 
     // --- helpers ---
-
-    private String signup(String email) throws Exception {
-        String json = mvc.perform(post("/auth/signup").contentType(MediaType.APPLICATION_JSON)
-                .content("{\"email\": \"" + email + "\", \"password\": \"password123\", \"inviteCode\": \""
-                    + TestAuth.INVITE_CODE + "\"}"))
-            .andExpect(status().isCreated())
-            .andReturn().getResponse().getContentAsString();
-        return "Bearer " + JsonPath.read(json, "$.token");
-    }
 
     private ResultActions call(String bearer, MockHttpServletRequestBuilder request) throws Exception {
         return send(bearer, request, null);

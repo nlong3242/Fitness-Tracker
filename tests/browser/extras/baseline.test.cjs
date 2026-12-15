@@ -153,6 +153,21 @@ run({ prefix: "baseline", workoutName: "Mixed Day", exercises: 1, restSeconds: 9
     await page.evaluate(() => document.fonts.ready);
     const STILL = "* { transition: none !important; animation: none !important; caret-color: transparent !important; }";
 
+    /* The same picture twice in a row (up to 5 tries), then saved: Chrome
+       draws a scaled-down image fast first and sharpens it a moment later,
+       after every wait above (the login logo's corners differed now and
+       then between two runs of the same code). */
+    async function stableShot(file) {
+        let last = await page.screenshot();
+        for (let i = 0; i < 4; i++) {
+            await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
+            const next = await page.screenshot();
+            if (Buffer.compare(Buffer.from(last), Buffer.from(next)) === 0) break;
+            last = next;
+        }
+        fs.writeFileSync(file, last);
+    }
+
     async function capture(name) {
         await t.settle();
         if (cssUsage) cssUsage.merge(cssTotal, await cssUsage.usage(page));
@@ -180,13 +195,13 @@ run({ prefix: "baseline", workoutName: "Mixed Day", exercises: 1, restSeconds: 9
                 if (/[a-z]+\d+@test\.dev/.test(n.nodeValue)) n.nodeValue = n.nodeValue.replace(/[a-z]+\d+@test\.dev/g, "EMAIL@test.dev");
             }
         });
-        await page.screenshot({ path: path.join(OUT, `${name}.png`) });
+        await stableShot(path.join(OUT, `${name}.png`));
         const scroller = await page.$("#app-scroll");
         const tall = scroller && await scroller.evaluate(s => s.scrollHeight > s.clientHeight + 4);
         if (tall) {
             await scroller.evaluate(s => { s.scrollTop = s.scrollHeight; });
             await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
-            await page.screenshot({ path: path.join(OUT, `${name}-bottom.png`) });
+            await stableShot(path.join(OUT, `${name}-bottom.png`));
             await scroller.evaluate(s => { s.scrollTop = 0; });
         }
         const text = await page.evaluate(() => document.body.innerText);
@@ -282,7 +297,7 @@ run({ prefix: "baseline", workoutName: "Mixed Day", exercises: 1, restSeconds: 9
 
     // The live workout: every exercise's page (last time's numbers as
     // hints), the review and the summary.
-    await page.evaluate(() => { location.hash = "#/workouts"; });
+    await reopen("#/workouts");   // a hash change alone doesn't leave the page (Q1-01)
     await t.startWorkout();
     await t.clock.install();
     for (let i = 0; i < ex.length; i++) {
@@ -361,7 +376,7 @@ run({ prefix: "baseline", workoutName: "Mixed Day", exercises: 1, restSeconds: 9
     const card = await t.api("POST", "/live-card");
     writeApi("live-card", Object.fromEntries(Object.entries(card).map(([k, v]) => [k, typeof v])));
     // The live workout: last time's videos (faint badges) and a row's ⋮.
-    await page.evaluate(() => { location.hash = "#/workouts"; });
+    await reopen("#/workouts");   // a hash change alone doesn't leave the page (Q1-01)
     await t.startWorkout();
     await page.waitForFunction(() => document.querySelectorAll(".exercise-card.active .set-input-num.last-video").length > 0,
         { timeout: 10000 }).catch(() => {});

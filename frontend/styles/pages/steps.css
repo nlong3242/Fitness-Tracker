@@ -386,70 +386,6 @@
     font-size: 1.15em;
 }
 
-/* --- Bar chart (components/barChart.js) --- */
-
-.bar-chart {
-    position: relative;
-    height: 130px;
-    display: flex;
-    align-items: flex-end;
-    gap: 2px;
-    margin: 12px 0 4px;
-}
-
-.bar-chart.dense {
-    gap: 1px;
-}
-
-.bar-chart-bar {
-    flex: 1 1 0;
-    min-width: 0;
-    background-color: #C9A796;
-}
-
-.bar-chart-bar.hit {
-    background-color: #A9826F;
-}
-
-.bar-chart-bar.current {
-    background-color: var(--accent-pink-deep);
-}
-
-.bar-chart-goal {
-    position: absolute;
-    left: 0;
-    right: 0;
-    z-index: 1;
-    pointer-events: none;
-}
-
-.bar-chart-goal-label {
-    position: absolute;
-    right: 0;
-    top: -17px;
-    padding: 0 2px;
-    font-size: 0.7em;
-    color: var(--text-muted);
-    background-color: var(--surface);
-}
-
-.bar-chart-axis {
-    position: relative;
-    height: 1.2em;
-    font-size: 0.72em;
-    color: var(--text-muted);
-}
-
-.bar-chart-tick {
-    position: absolute;
-    top: 0;
-    white-space: nowrap;
-}
-
-.bar-chart-tick.centred {
-    transform: translateX(-50%);
-}
-
 /* ---------- Soft look ----------
    No dark outlines (tokens in base/variables.css): the cards soft panels,
    the bars thin and rounded, the week like Home's (rounded days, done
@@ -530,22 +466,6 @@
 
 .steps-day:last-child {
     border-bottom: none;
-}
-
-.bar-chart {
-    border-bottom: 1.5px solid var(--border);
-}
-
-.bar-chart-bar {
-    border-radius: 4px 4px 1px 1px;
-}
-
-.bar-chart.dense .bar-chart-bar {
-    border-radius: 2px 2px 0 0;
-}
-
-.bar-chart-goal {
-    border-top: 1.5px dashed rgba(184, 102, 90, 0.6);
 }
 
 /* The goal sheet: soft like the Filters and schedule sheets, − / + round,

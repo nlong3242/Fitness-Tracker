@@ -1,7 +1,9 @@
 /* Entry stylesheet — referenced by index.html.
    Order matters: tokens → base → layout → components → pages → animations.
-   Each @import targets one cohesive module that maps to a JS module under
-   frontend/src/. */
+   Most files are named for the JS module they style under frontend/src/
+   (components/ for components/*.js, pages/ for views/*.js). Some
+   components load among the pages, after the page styles they build on:
+   their place in this list is part of the cascade. */
 
 /* 1. Design tokens (must load first — every other file uses var(--*)). */
 @import url("./base/variables.css");
@@ -13,7 +15,8 @@
 /* 3. Layout — page-level primitives (#container, .page-actions, empty state). */
 @import url("./layout/page.css");
 
-/* 4. Components — reusable widgets owned by frontend/src/components/. */
+/* 4. Components — reusable widgets owned by frontend/src/components/
+      (more load among the pages below, where their place matters). */
 @import url("./components/modals.css");
 @import url("./components/notes-panel.css");
 @import url("./components/category-pills.css");
@@ -39,7 +42,9 @@
 @import url("./pages/home/rows.css");
 @import url("./pages/bodyweight.css");
 @import url("./pages/steps.css");
+@import url("./components/bar-chart.css");
 @import url("./pages/settings.css");
+@import url("./components/photo-crop.css");
 @import url("./pages/profile.css");
 @import url("./pages/calendar.css");
 @import url("./pages/workouts.css");
@@ -48,6 +53,7 @@
 @import url("./pages/exercise-picker.css");
 @import url("./pages/exercise-form.css");
 @import url("./pages/active-workout.css");
+/* The live workout's components, over active-workout.css. */
 @import url("./components/exercise-pills.css");
 @import url("./components/exercise-nav.css");
 @import url("./components/exercise-card.css");

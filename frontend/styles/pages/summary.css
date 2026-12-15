@@ -248,8 +248,20 @@
     padding-bottom: calc(110px + env(safe-area-inset-bottom));
 }
 
+/* The summary's "Compared with Push, 3 Nov" (views/summary.js): pink box,
+   like the library's "Showing your Custom exercises only." (.custom-only-note). */
+.last-done-note {
+    margin: -4px 0 12px;
+    padding: 6px 10px;
+    background-color: var(--accent-pink-light);
+    border: 2px solid var(--accent-pink-shade);
+    border-radius: 3px;
+    color: var(--text-primary);
+    font-size: 1em;
+}
+
 /* "Compared with Push Day, 14 Nov": the arrows compare with another
-   workout (pink box from exercise-card.css's .last-done-note). */
+   workout (pink box from .last-done-note above). */
 .summary-exercise-card .last-done-note {
     margin: 8px 0 2px;
 }

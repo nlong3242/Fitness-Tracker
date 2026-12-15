@@ -187,7 +187,6 @@
 
 /* The card's quiet button (over components/big-buttons.css). */
 .home-card .big-btn.quiet {
-    border: none !important;
     background-color: var(--surface);
     box-shadow: var(--ring-soft) !important;
 }

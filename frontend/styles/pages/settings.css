@@ -6,7 +6,6 @@
     margin-bottom: 14px;
     padding: 2px 12px;
     background-color: var(--surface);
-    border: 2px solid var(--frame);
 }
 
 /* A row: its name with what's set under it, a › on the right. Drawn as
@@ -26,17 +25,12 @@
     color: var(--text-primary);
     background: none;
     border: none;
-    border-bottom: 2px dashed var(--frame-soft);
     border-radius: 0;
     box-shadow: none;
 }
 
 .settings-row[hidden] {
     display: none;
-}
-
-.settings-row:last-child {
-    border-bottom: none;
 }
 
 .settings-row:active {
@@ -96,9 +90,7 @@ a.settings-row {
     justify-content: center;
     box-sizing: border-box;
     font-size: 1.5em;
-    color: var(--text-primary);
     background: var(--accent-pink);
-    border: 2px solid var(--frame);
 }
 
 .settings-name {
@@ -186,7 +178,6 @@ a.settings-row {
     height: 30px;
     padding: 0;
     background-color: var(--surface-sunk);
-    box-shadow: inset 2px 2px 0 var(--shadow-hard);
     transform: none;
 }
 
@@ -211,7 +202,6 @@ a.settings-row {
     top: 3px;
     left: 3px;
     background-color: var(--surface);
-    border: 2px solid var(--frame);
     transition: left 0.15s ease-out;
 }
 
@@ -399,7 +389,6 @@ div.perm-row:active {
     width: 38px;
     height: 38px;
     box-sizing: border-box;
-    border: 2px solid var(--frame);
 }
 
 .perm-icon svg {

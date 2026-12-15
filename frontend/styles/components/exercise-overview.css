@@ -37,7 +37,6 @@
     min-height: 82px;
     padding: 10px 6px 12px;
     text-align: center;
-    border: 2px solid var(--frame);
 }
 
 .exo-stat-label {
@@ -97,7 +96,6 @@
     align-items: center;
     justify-content: center;
     box-sizing: border-box;
-    border: 2px solid var(--frame);
     font-size: 0.85em;
     font-weight: bold;
 }
@@ -107,7 +105,6 @@
     display: block;
     margin: 0 0 10px;
     padding: 12px 14px 14px;
-    border: 2px solid var(--frame);
 }
 
 .exo-box-label {

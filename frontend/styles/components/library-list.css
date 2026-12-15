@@ -121,7 +121,6 @@
     font-size: 0.8em;
     border: none;
     padding: 0;
-    margin: 0 2px 2px;
 }
 
 .library-open ul {
@@ -137,10 +136,6 @@
     box-shadow: none;
     gap: 10px;
     cursor: pointer;
-}
-
-.library-open li.library-row:last-child {
-    border-bottom: none;
 }
 
 @media (hover: hover) {
@@ -261,18 +256,7 @@
 .filter-chip {
     display: inline-flex;
     align-items: center;
-    gap: 7px;
-    padding: 4px 10px;
     font-size: 0.9em;
-    background-color: var(--accent-pink);
-    color: var(--text-primary);
-    border: 2px solid var(--frame);
-    border-radius: 3px;
-    box-shadow: inset -2px -2px 0 var(--accent-pink-shade), inset 2px 2px 0 var(--accent-pink-light);
-}
-
-.filter-chip span {
-    font-size: 0.8em;
 }
 
 /* The Filters sheet (views/library.js openFilterSheet): up from the

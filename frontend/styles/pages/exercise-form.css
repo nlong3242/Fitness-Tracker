@@ -500,16 +500,6 @@
     box-shadow: none;
 }
 
-.exe-dock .form-save-btn {
-    border: none;
-    border-radius: 16px;
-    box-shadow: 0 6px 18px rgba(184, 102, 90, 0.28), 0 2px 4px rgba(59, 39, 35, 0.08);
-}
-
-.exe-dock .form-save-btn:active {
-    box-shadow: 0 2px 8px rgba(184, 102, 90, 0.25);
-}
-
 /* The fade under Create / Save starts lower than the picker's: just above
    the button. */
 #app-content:has(.exe-dock) .picker-fade {

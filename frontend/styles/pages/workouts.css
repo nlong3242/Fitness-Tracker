@@ -283,7 +283,6 @@ li.workouts-empty {
     align-items: center;
     justify-content: center;
     box-sizing: border-box;
-    border: 2px solid var(--text-primary);
     color: #fff;
     font-size: 0.85em;
     line-height: 1;
@@ -291,7 +290,6 @@ li.workouts-empty {
 }
 
 .cw-tick .picker-checkbox:checked + .cw-tick-n {
-    background-color: var(--accent-pink-deep);
     border-color: var(--accent-pink-deep);
 }
 
@@ -511,7 +509,6 @@ li.workout-card {
 /* Start keeps its soft shadow while it shows "Starting…" (disabled): this
    outranks .big-btn:disabled. */
 li.workout-card .big-btn {
-    border: none !important;
     box-shadow: var(--soft-btn-shadow) !important;
 }
 

@@ -6,7 +6,6 @@
     margin-bottom: 14px;
     padding: 2px 12px;
     background-color: var(--surface);
-    border: 2px solid var(--frame);
 }
 
 .profile-row {
@@ -51,7 +50,6 @@ input.profile-input {
     font-size: max(16px, 1em);
     color: var(--text-primary);
     background-color: var(--input-bg);
-    border: 2px solid var(--frame);
 }
 
 input.profile-input:focus,
@@ -127,9 +125,6 @@ input.profile-short {
     line-height: 1;
     color: var(--text-primary);
     background: var(--surface);
-    border: 2px solid var(--frame);
-    border-radius: 3px;
-    box-shadow: 0 2px 0 var(--shadow-hard);
 }
 
 .profile-goal-step:disabled {
@@ -145,8 +140,6 @@ input.profile-short {
     text-align: center;
     color: var(--text-primary);
     background: none;
-    border: none;
-    border-bottom: 2px solid transparent;
     border-radius: 0;
 }
 

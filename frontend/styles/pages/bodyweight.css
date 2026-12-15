@@ -32,7 +32,6 @@
     margin-bottom: 16px;
     padding: 12px;
     background-color: var(--surface);
-    border: 2px solid var(--frame);
 }
 
 .bw-now {
@@ -91,7 +90,6 @@
     margin-bottom: 14px;
     padding: 2px 12px;
     background-color: var(--surface);
-    border: 2px solid var(--frame);
 }
 
 .bw-row {
@@ -101,10 +99,6 @@
     padding: 9px 0;
     cursor: pointer;
     transition: transform 0.1s;
-}
-
-.bw-row:last-child {
-    border-bottom: none;
 }
 
 .bw-row:active:not(:has(button:active)) {
@@ -121,7 +115,6 @@
     justify-content: center;
     box-sizing: border-box;
     background: var(--surface-sunk);
-    border: 2px solid var(--frame);
     line-height: 1;
 }
 

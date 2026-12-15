@@ -16,7 +16,6 @@
     margin-bottom: 14px;
     padding: 2px 12px;
     background-color: var(--surface);
-    border: 2px solid var(--frame);
 }
 
 .session-row {
@@ -29,10 +28,6 @@
     transition: transform 0.1s;
 }
 
-.session-row:last-child {
-    border-bottom: none;
-}
-
 .session-day {
     flex-shrink: 0;
     width: 40px;
@@ -42,8 +37,6 @@
     align-items: center;
     justify-content: center;
     box-sizing: border-box;
-    background: var(--surface-sunk);
-    border: 2px solid var(--frame);
     line-height: 1;
 }
 

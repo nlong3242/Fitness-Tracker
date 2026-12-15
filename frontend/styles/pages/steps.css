@@ -22,7 +22,6 @@
     margin-bottom: 12px;
     padding: 12px;
     background-color: var(--surface);
-    border: 2px solid var(--frame);
     color: var(--text-primary);
 }
 
@@ -80,7 +79,6 @@
     height: 12px;
     margin: 12px 0 8px;
     background-color: var(--input-bg);
-    border: 2px solid var(--frame);
 }
 
 .steps-meter-fill {
@@ -146,21 +144,9 @@
     align-items: center;
     justify-content: center;
     box-sizing: border-box;
-    border: 2px solid var(--frame-soft);
     color: var(--text-primary);
     font-size: 0.95em;
     white-space: nowrap;
-}
-
-/* Today, not reached yet: dashed rose. At goal: green with the tick. */
-.steps-wd.today .steps-wd-box {
-    border: 2px dashed var(--accent-pink-deep);
-    background-color: var(--accent-pink-light);
-}
-
-.steps-wd.done .steps-wd-box {
-    border: 2px solid #5E8A50;
-    background-color: var(--action);
 }
 
 .steps-wd-badge {
@@ -174,8 +160,6 @@
     align-items: center;
     justify-content: center;
     box-sizing: border-box;
-    border: 2px solid var(--frame);
-    color: var(--action-text);
 }
 
 .steps-check {
@@ -198,7 +182,6 @@
     gap: 8px;
     min-width: 0;
     padding: 7px 10px;
-    border: 2px solid var(--frame);
 }
 
 .steps-streak.now {
@@ -248,10 +231,6 @@
     padding: 9px 0;
 }
 
-.steps-day:last-child {
-    border-bottom: none;
-}
-
 .steps-day-date {
     flex: 0 0 92px;
 }
@@ -260,7 +239,6 @@
     flex: 0 0 90px;
     height: 8px;
     background-color: var(--input-bg);
-    border: 2px solid var(--frame);
 }
 
 .steps-mini-fill {
@@ -353,10 +331,6 @@
 
 /* --- The goal sheet (openSheet), rounder like Create Workout's --- */
 
-.sheet.steps-goal-sheet {
-    border-radius: 20px 20px 0 0;
-}
-
 .steps-sheet-sub {
     margin: 0;
     text-align: center;
@@ -421,7 +395,6 @@
     align-items: flex-end;
     gap: 2px;
     margin: 12px 0 4px;
-    border-bottom: 2px solid var(--frame);
 }
 
 .bar-chart.dense {
@@ -447,7 +420,6 @@
     left: 0;
     right: 0;
     z-index: 1;
-    border-top: 2px dashed var(--text-muted);
     pointer-events: none;
 }
 
@@ -509,6 +481,7 @@
     box-shadow: var(--ring-soft);
 }
 
+/* Today, not reached yet: a rose ring. At goal: green with the tick. */
 .steps-wd.today .steps-wd-box {
     border: none;
     background-color: var(--accent-pink-light);

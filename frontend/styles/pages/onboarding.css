@@ -198,13 +198,8 @@
     margin-bottom: 20px;
 }
 
-.onb-dot {
-    border: 2px solid var(--frame);
-}
-
 .onb-dot.on {
     border-color: var(--accent-pink-deep);
-    background-color: var(--accent-pink-deep);
 }
 
 /* Log in / Create account. */
@@ -270,7 +265,6 @@
 
 .onb-progress {
     box-sizing: border-box;
-    border: 2px solid var(--frame);
     background-color: var(--input-bg);
     overflow: hidden;
     margin: 8px 0 26px;
@@ -364,15 +358,8 @@
     font-size: max(16px, 1em);
     background-color: var(--input-bg);
     color: var(--text-primary);
-    border: 2px solid var(--frame);
     white-space: nowrap;
     overflow: hidden;
-}
-
-.onb-date:focus-within {
-    border-color: var(--accent-pink-deep);
-    border-width: 4px;
-    padding: 8px 10px;
 }
 
 .auth-field .onb-date input[type="date"] {
@@ -407,7 +394,6 @@
     align-items: center;
     justify-content: center;
     background-color: var(--surface);
-    border: 2px solid var(--frame);
 }
 
 .onb-privacy-lock svg { width: 52px; height: 52px; }
@@ -444,7 +430,6 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    border: 2px solid var(--frame);
 }
 
 .onb-privacy-point b {
@@ -496,7 +481,6 @@
     width: 26px;
     height: 26px;
     box-sizing: border-box;
-    border: 2px solid var(--frame);
 }
 
 .onb-agree-box svg {
@@ -508,7 +492,6 @@
     visibility: hidden;
 }
 
-.onb-agree input:checked + .onb-agree-box { background-color: var(--accent-pink-deep); }
 .onb-agree input:checked + .onb-agree-box svg { visibility: visible; }
 
 .onb-agree input:focus-visible + .onb-agree-box {
@@ -544,7 +527,6 @@
 .onb-policy section {
     background-color: var(--surface);
     color: var(--text-primary);
-    border: 2px solid var(--frame);
     padding: 16px 18px;
     margin: 0 0 16px;
 }

@@ -26,18 +26,10 @@
     transition: background-color 0.15s;
 }
 
-.picker-open .picker-select-row:last-child {
-    border-bottom: none;
-}
-
 @media (hover: hover) {
     .picker-open .picker-select-row:hover {
         background-color: rgba(255, 250, 242, 0.6);
     }
-}
-
-.picker-open .picker-select-row:has(.picker-checkbox:checked) {
-    background-color: rgba(239, 196, 182, 0.4);
 }
 
 .picker-checkbox {

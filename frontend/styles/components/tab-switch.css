@@ -20,7 +20,6 @@
     font-size: 0.85em;
     color: var(--text-muted);
     background: none;
-    border: 2px solid transparent;
     box-shadow: none;
     transform: none;
 }
@@ -35,8 +34,6 @@
 
 .tab-switch-btn.selected,
 .bw-range.selected {
-    color: var(--text-primary);
-    background: var(--surface);
     border-color: var(--frame);
 }
 

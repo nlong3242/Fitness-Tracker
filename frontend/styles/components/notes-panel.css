@@ -45,7 +45,6 @@
 
 .notes-panel {
     margin-top: 8px;
-    border: 2px solid var(--frame-soft);
 }
 
 .notes-textarea {
@@ -53,7 +52,6 @@
     min-height: 80px;
     background-color: var(--input-bg);
     color: var(--text-primary);
-    border: 2px solid var(--frame);
     padding: 8px;
     font-family: inherit;
     font-size: 0.95em;
@@ -64,9 +62,6 @@
 
 .notes-textarea:focus {
     outline: none;
-    border-color: var(--accent-pink-deep);
-    border-width: 4px;
-    padding: 6px;
 }
 
 .notes-actions {

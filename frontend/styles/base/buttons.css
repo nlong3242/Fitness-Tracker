@@ -72,16 +72,6 @@ button:disabled {
 .btn-danger {
     background-color: var(--danger);
     color: white;
-    box-shadow:
-        inset -2px -2px 0 rgba(0, 0, 0, 0.2),
-        inset 2px 2px 0 rgba(255, 255, 255, 0.25),
-        0 2px 0 var(--frame);
-}
-
-.btn-danger:active {
-    box-shadow:
-        inset -2px -2px 0 rgba(0, 0, 0, 0.2),
-        inset 2px 2px 0 rgba(255, 255, 255, 0.25);
 }
 
 @media (hover: hover) {

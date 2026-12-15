@@ -32,7 +32,6 @@
 }
 
 .big-btn.quiet {
-    border: none !important;
     box-shadow: var(--ring-soft) !important;
 }
 

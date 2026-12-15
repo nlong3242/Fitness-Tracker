@@ -6,23 +6,18 @@
 
    Saved-state class: a row gains `.saved` once its values persist to the API.
    Here a 4px sage border (as wide as the pink focus state); the exercise
-   card's rows (components/exercise-card-sets.css) glow green instead.
-   See docs/SESSION_NOTES.md, "Input treatment". */
+   card's rows (components/exercise-card-sets.css) glow green instead. */
 
 .set-input-row {
     display: flex;
     flex-wrap: wrap; /* lets .set-input-error take its own line */
     align-items: center;
     gap: 8px;
-    padding: 8px 0;
 }
 
 /* Label and cancel button are fixed-width; the two input cells share
    whatever is left (capped at their desktop width) so a row fits a phone. */
 .set-input-num {
-    flex: 0 0 auto;
-    font-weight: bold;
-    font-size: 1.2em;
     transition: transform 0.1s, color 0.15s;
 }
 
@@ -31,8 +26,6 @@
    text again once both fields have values. */
 .set-input-num.has-hint:not(.complete) {
     cursor: pointer;
-    color: var(--action-text);
-    text-decoration: underline dotted;
     text-underline-offset: 5px;
     -webkit-user-select: none;
     user-select: none;
@@ -79,7 +72,6 @@
     position: relative;
     flex: 1 1 0;
     min-width: 0;
-    max-width: 128px;
 }
 
 .set-input-delta {
@@ -111,17 +103,12 @@
     display: flex;
     align-items: center;
     gap: 8px;
-    padding: 4px 0;
     color: var(--text-primary);
-    font-weight: bold;
 }
 
 .set-header-cell {
     flex: 1 1 0;
     min-width: 0;
-    max-width: 128px;
-    text-align: center;
-    font-size: 1.1em;
 }
 
 /* Same width as .set-input-cancel so header columns line up with inputs. */
@@ -131,22 +118,7 @@
 }
 
 .set-input-cancel {
-    flex: 0 0 34px;
-    height: 34px;
     padding: 0;
-    font-size: 0.9em;
-    background-color: var(--danger);
-    color: white;
-    box-shadow:
-        inset -2px -2px 0 rgba(0, 0, 0, 0.2),
-        inset 2px 2px 0 rgba(255, 255, 255, 0.25),
-        0 2px 0 var(--frame);
-}
-
-@media (hover: hover) {
-    .set-input-cancel:hover {
-        background-color: var(--danger-hover);
-    }
 }
 
 /* Failed save/delete (setInputRow.js setFailed): red inputs, an error line

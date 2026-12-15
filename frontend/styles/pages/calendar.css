@@ -58,7 +58,6 @@
 .calendar-card {
     padding: 8px 8px 10px;
     background-color: var(--surface);
-    border: 2px solid var(--frame);
 }
 
 .calendar-header {
@@ -156,15 +155,9 @@
     color: var(--text-primary);
 }
 
-.calendar-cell.today .calendar-day-num {
-    background: var(--accent-pink);
-    border: 2px solid var(--frame);
-}
-
 /* The picked day. */
 .calendar-cell.selected {
     background: var(--surface-sunk);
-    box-shadow: inset 0 0 0 2px var(--frame);
 }
 
 /* --- Squares inside a day --- */
@@ -281,7 +274,6 @@
     margin-bottom: 14px;
     padding: 2px 12px;
     background-color: var(--surface);
-    border: 2px solid var(--frame);
 }
 
 .schedule-card:last-child {
@@ -293,10 +285,6 @@
     align-items: center;
     gap: 12px;
     padding: 11px 0;
-}
-
-.schedule-row:last-child {
-    border-bottom: none;
 }
 
 .schedule-row.clickable {
@@ -397,7 +385,6 @@
     font-size: 0.95em;
     background: transparent;
     color: var(--accent-pink-deep);
-    border: 2px dashed var(--accent-pink-deep);
 }
 
 @media (hover: hover) {

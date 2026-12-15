@@ -7,8 +7,6 @@
 /* Start Workout: the page's main action, a wide button near the top. */
 .wd-start-btn {
     flex: 1;
-    min-height: 56px;
-    font-size: 1.25em;
 }
 
 /* "↻ Repeats Mon, Thu" under the title. */
@@ -99,13 +97,10 @@
     font-size: 1.05em;
     color: var(--text-primary);
     background-color: var(--accent-pink-light);
-    border: 2px solid var(--accent-pink-deep);
 }
 
 .wd-tags .type-chip.unset {
     color: var(--text-muted);
-    background-color: transparent;
-    border-color: var(--frame-soft);
 }
 
 .wd-tags .wd-repeat {
@@ -123,7 +118,6 @@
     grid-template-columns: 0.8fr 1.2fr 1fr;
     margin-bottom: 12px;
     background: var(--surface);
-    border: 2px solid var(--frame);
 }
 
 .wd-stats > div {
@@ -175,7 +169,6 @@ ul#exercise-list {
     margin: 0 0 10px;
     padding: 2px 12px;
     background: var(--surface);
-    border: 2px solid var(--frame);
 }
 
 ul#exercise-list[hidden] {
@@ -189,15 +182,10 @@ ul#exercise-list[hidden] {
     min-height: 52px;
     margin: 0;
     padding: 8px 0;
-    background: var(--surface);
     border: none;
     border-radius: 0;
     box-shadow: none;
     font-weight: normal;
-}
-
-#exercise-list li.exercise-row:last-child {
-    border-bottom: none;
 }
 
 .wd-num {
@@ -209,7 +197,6 @@ ul#exercise-list[hidden] {
     justify-content: center;
     box-sizing: border-box;
     font-size: 0.9em;
-    border: 2px solid var(--frame);
 }
 
 .wd-row-text {

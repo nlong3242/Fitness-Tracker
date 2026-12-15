@@ -40,7 +40,6 @@
 
 .exh-record {
     background-color: var(--surface-sunk);
-    border: 2px solid var(--frame);
     padding: 8px 10px;
     min-width: 0;
 }
@@ -143,12 +142,10 @@
 }
 
 .exh-set {
-    border: 2px solid var(--frame-soft);
     white-space: nowrap;
 }
 
 .exh-set.pr {
-    background-color: var(--accent-pink-light);
     border-color: var(--frame);
 }
 
@@ -180,7 +177,6 @@
 
 .exh-page-panel {
     background-color: var(--surface);
-    border: 2px solid var(--frame);
     padding: 14px 16px 10px;
     margin-bottom: 20px;
 }
@@ -214,7 +210,6 @@
 .exh-divider::after {
     content: "";
     flex: 1 1 0;
-    border-top: 2px solid var(--frame-soft);
 }
 
 /* The next session's dashed top line would double up under the divider. */

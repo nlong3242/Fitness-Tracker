@@ -331,6 +331,25 @@ class SetVideoWebTest {
         assertThat(r2.objects).isEmpty();
     }
 
+    // The upload link still works for its 6 hours after complete: a file put
+    // there afterwards that isn't the one checked (another size, or over
+    // the limit) goes with its row at the nightly sweep (Refactor Plan 2,
+    // S1-01). The one checked stays.
+    @Test
+    void aFileReplacedAfterCompleteIsSweptWithItsRow() throws Exception {
+        long replaced = workout(true, 1)[1];
+        upload(a, replaced, 1000);
+        String replacedKey = onlyKey();
+        long kept = workout(true, 1)[1];
+        upload(a, kept, 2000);
+        String keptKey = r2.objects.keySet().stream().filter(k -> !k.equals(replacedKey)).findFirst().orElseThrow();
+        r2.put(replacedKey, SetVideoService.MAX_BYTES + 1, Duration.ofMinutes(5));
+
+        assertThat(service.sweepStray()).isEqualTo(1);
+        assertThat(r2.objects.keySet()).containsExactly(keptKey);
+        assertThat(rows()).isEqualTo(1);
+    }
+
     @Test
     void strayObjectsAreDeletedOnceOldEnough() throws Exception {
         long set = workout(true, 1)[1];

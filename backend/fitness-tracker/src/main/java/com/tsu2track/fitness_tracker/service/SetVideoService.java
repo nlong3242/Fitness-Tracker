@@ -7,8 +7,10 @@ import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.OptionalLong;
 import java.util.Set;
 import java.util.UUID;
@@ -200,13 +202,29 @@ public class SetVideoService {
         return removed;
     }
 
-    // Objects in R2 with no row (an upload after its row went, say).
+    /* Objects in R2 with no row (an upload after its row went, say), and
+       backed-up videos whose object isn't the one complete checked: the
+       upload link still works for its 6 hours afterwards, so a file of
+       another size (or over MAX_BYTES) put there then goes with its row,
+       or it would sit outside the size limit and the 3 GB cap for good. */
     public int sweepStray() {
         if (!storage.ready()) return 0;
         Set<String> known = new HashSet<>(jdbc.queryForList("select object_key from set_video", String.class));
+        Map<String, Row> uploaded = new HashMap<>();
+        for (Row row : rows("uploaded_at is not null")) uploaded.put(row.key(), row);
         Instant young = clock.instant().minus(STRAY_AGE);
         int removed = 0;
         for (VideoStorage.Stored object : storage.list(PREFIX)) {
+            Row row = uploaded.get(object.key());
+            if (row != null && (object.bytes() != row.bytes() || object.bytes() > MAX_BYTES)) {
+                try {
+                    remove(row);
+                    removed++;
+                } catch (RuntimeException e) {
+                    log.warn("Replaced set video {} couldn't be deleted: {}", object.key(), e.toString());
+                }
+                continue;
+            }
             if (known.contains(object.key()) || object.modified().isAfter(young)) continue;
             try {
                 storage.delete(object.key());

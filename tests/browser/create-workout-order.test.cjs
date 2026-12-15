@@ -26,7 +26,7 @@ run({ prefix: "cworder", workoutName: "Seed Day", exercises: 1 }, "#/workouts", 
         return row ? { ticked: row.querySelector(".picker-checkbox").checked, n: row.querySelector(".cw-tick-n").textContent } : null;
     }, n);
     async function search(q) {
-        await page.click("#cw-search", { clickCount: 3 });
+        await page.click("#cw-search", { count: 3 });
         if (q) await page.type("#cw-search", q);
         else await page.keyboard.press("Backspace");
     }

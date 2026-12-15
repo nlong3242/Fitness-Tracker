@@ -37,9 +37,9 @@ run({ prefix: "autorest", workoutName: "Auto Rest", restSeconds: 45 }, "#/workou
         const row = (await rows())[index];
         const w = await row.$(".weight-input");
         const r = await row.$(".reps-input");
-        await w.click({ clickCount: 3 });
+        await w.click({ count: 3 });
         await w.type(String(weight));
-        await r.click({ clickCount: 3 });
+        await r.click({ count: 3 });
         await r.type(String(reps));
         await page.evaluate(() => document.activeElement.blur());
     }

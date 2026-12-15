@@ -68,9 +68,9 @@ run({ prefix: "stopwatch", workoutName: "Stopwatch Test" }, "#/workouts", async 
     const row = (await page.$$(".exercise-card.active .set-input-row"))[0];
     const w = await row.$(".weight-input");
     const r = await row.$(".reps-input");
-    await w.click({ clickCount: 3 });
+    await w.click({ count: 3 });
     await w.type("20");
-    await r.click({ clickCount: 3 });
+    await r.click({ count: 3 });
     await r.type("8");
     await page.evaluate(() => document.activeElement.blur());
     const res = await created;

@@ -52,7 +52,7 @@ run({ prefix: "delacct", workoutName: "Delete Day", exercises: 1 }, "#/home", as
     check("and the account is still there", (await t.api("GET", "/auth/me")).id === me.id);
 
     // Cancel on the "are you sure" keeps everything.
-    await page.click("#delete-password", { clickCount: 3 });
+    await page.click("#delete-password", { count: 3 });
     await page.type("#delete-password", "password123");
     await page.click("#delete-submit");
     await page.waitForSelector(".modal-cancel");

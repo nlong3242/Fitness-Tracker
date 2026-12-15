@@ -47,7 +47,7 @@ run({ prefix: "setlog", workoutName: "Set Logging", exercises: 1 }, "#/workouts"
     // Types into a row's box, replacing what's there.
     const typeInto = async (i, box, text) => {
         const el = await (await rowAt(i)).$(box);
-        await el.click({ clickCount: 3 });
+        await el.click({ count: 3 });
         await page.keyboard.press("Backspace");
         if (text) await el.type(text);
     };

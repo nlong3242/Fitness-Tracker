@@ -22,9 +22,11 @@ import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.test.context.bean.override.convention.TestBean;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.jayway.jsonpath.JsonPath;
+import com.tsu2track.fitness_tracker.service.VideoStorage;
 
 /* The isolation guard (2-02): many repository methods aren't scoped to an
    account and rely on their caller checking first, so every endpoint is
@@ -57,6 +59,12 @@ class CrossAccountIsolationTest {
     private static final String EMAIL_B = "iso-b@example.com";
 
     @Autowired MockMvc mvc;
+    @Autowired jakarta.persistence.EntityManager em;
+
+    // Set video backup on, with R2 stood in for, so its routes answer
+    // (without keys they're all 503) and are probed like the rest.
+    @TestBean VideoStorage storage;
+    static VideoStorage storage() { return new FakeVideoStorage(); }
 
     private record Answer(int status, String body) {
         Object json(String path) { return JsonPath.read(body, path); }
@@ -105,6 +113,13 @@ class CrossAccountIsolationTest {
         long swa2 = id(call(tA, "POST", "/scheduled-workouts", "{\"date\": \"" + d("2026-12-16") + "\", \"workoutId\": " + wa2 + "}"));
         long sa2 = id(call(tA, "POST", "/workouts/" + wa + "/sessions", "{}"));
         long setA3 = id(call(tA, "POST", "/sessions/" + sa2 + "/sets?exerciseId=" + ea2, "{\"weight\": 61, \"reps\": 8}"));
+        // A backs up a video of set A1, and has a link waiting for set A2.
+        Answer linkA = must(call(tA, "POST", "/sets/" + setA1 + "/video/upload-url", "{\"bytes\": 1000, \"durationSeconds\": 30}"));
+        long uploadA = num(linkA.json("$.uploadId"));
+        ((FakeVideoStorage) storage).put(FakeVideoStorage.keyOf((String) linkA.json("$.url")), 1000);
+        must(call(tA, "POST", "/sets/" + setA1 + "/video/complete", "{\"uploadId\": " + uploadA + "}"));
+        long uploadA2 = num(must(call(tA, "POST", "/sets/" + setA2 + "/video/upload-url",
+            "{\"bytes\": 2000, \"durationSeconds\": 30}")).json("$.uploadId"));
 
         // ---------- what A sees, before ----------
         List<String> aReads = List.of(
@@ -116,7 +131,8 @@ class CrossAccountIsolationTest {
             "/profile", "/profile/step-goals", "/exercises/" + bi + "/history", "/exercises/" + ea2 + "/history",
             "/exercises/" + bi + "/history/count", "/exercises/" + bi + "/last-done",
             "/workouts/" + wa + "/exercises/" + bi + "/last-sets",
-            "/sessions/overview?weekStart=" + WEEK_START + "&today=" + TODAY, "/sessions/week?weekStart=" + WEEK_START);
+            "/sessions/overview?weekStart=" + WEEK_START + "&today=" + TODAY, "/sessions/week?weekStart=" + WEEK_START,
+            "/set-videos");
         Map<String, String> before = snapshot(tA, aReads);
         String builtInBefore = call(tB, "GET", "/exercises/" + bi, null).body();
 
@@ -158,6 +174,27 @@ class CrossAccountIsolationTest {
         deny("start-data B workout / before A session", "GET", "/workouts/" + wb + "/start-data?beforeSessionId=" + sa2);
         deny("start-data B workout / builtin / before A session", "GET",
             "/workouts/" + wb + "/start-data?ids=" + bi + "&beforeSessionId=" + sa);
+
+        // ---------- set videos, set checks and last time's videos (Refactor Plan 2, S1-07) ----------
+        String video = "{\"bytes\": 1000, \"durationSeconds\": 30}";
+        notFound("upload link for A set", "POST", "/sets/" + setA1 + "/video/upload-url", video);
+        notFound("upload link for A open set", "POST", "/sets/" + setA3 + "/video/upload-url", video);
+        notFound("complete A upload on A set", "POST", "/sets/" + setA2 + "/video/complete", "{\"uploadId\": " + uploadA2 + "}");
+        notFound("download link for A video", "GET", "/sets/" + setA1 + "/video/download-url", null);
+        deny("delete A video", "DELETE", "/sets/" + setA1 + "/video", null);
+        own("B backed-up videos: none of A", "GET", "/set-videos", null,
+            r -> r.status() == 200 && ((List<?>) r.json("$.videos")).isEmpty() && num(r.json("$.totalBytes")) == 0);
+        own("A sets read as gone", "POST", "/sets/existing", "{\"ids\": [" + setA1 + ", " + setA2 + ", " + setA3 + "]}",
+            r -> r.status() == 200 && ((List<?>) r.json("$.ids")).isEmpty());
+        own("last videos of A workout", "POST", "/workouts/" + wa + "/last-videos",
+            "{\"exerciseIds\": [" + bi + ", " + ea2 + "], \"setIds\": [" + setA1 + ", " + setA2 + "]}",
+            r -> r.status() == 200 && ((java.util.Map<?, ?>) r.json("$.videos")).isEmpty());
+        own("last videos: B workout, A sets", "POST", "/workouts/" + wb + "/last-videos",
+            "{\"exerciseIds\": [" + bi + "], \"setIds\": [" + setA1 + ", " + setA2 + "]}",
+            r -> r.status() == 200 && ((java.util.Map<?, ?>) r.json("$.videos")).isEmpty());
+        own("last videos: B workout, before A session", "POST", "/workouts/" + wb + "/last-videos",
+            "{\"exerciseIds\": [" + bi + "], \"setIds\": [" + setA1 + "], \"beforeSessionId\": " + sa2 + "}",
+            r -> r.status() == 200 && ((java.util.Map<?, ?>) r.json("$.videos")).isEmpty());
 
         // ---------- B's own views show only B's ----------
         own("last-done builtin: B's only", "GET", "/exercises/" + bi + "/last-done", null,
@@ -367,6 +404,11 @@ class CrossAccountIsolationTest {
     // ----- helpers -----
 
     private Map<String, String> snapshot(String token, List<String> paths) throws Exception {
+        // Read fresh: the whole test is one transaction, so a set loaded
+        // before its video was backed up would keep hasVideo (a formula,
+        // read on load) false; each real request loads afresh.
+        em.flush();
+        em.clear();
         Map<String, String> out = new LinkedHashMap<>();
         // Fractions of a second dropped: a time read back from the database
         // is rounded to microseconds, the one first saved in this test isn't.

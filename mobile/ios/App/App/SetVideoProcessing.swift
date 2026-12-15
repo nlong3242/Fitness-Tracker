@@ -95,6 +95,8 @@ final class SetVideoProcessor {
             guard let self = self else { return }
             self.stoppedByIOS = true
             self.export?.cancel()
+            // Apple requires it ended here; finished() then finds it ended.
+            self.endBackgroundTask()
         }
         asset(for: job, in: jobs) { [weak self] asset in
             guard let self = self else { return }
@@ -135,12 +137,11 @@ final class SetVideoProcessor {
     private func finished(_ job: SetVideoJob, file: URL?) {
         export = nil
         current = nil
-        defer {
-            if backgroundTask != .invalid {
-                UIApplication.shared.endBackgroundTask(backgroundTask)
-                backgroundTask = .invalid
-            }
-        }
+        // Ended before anything below can call next(), which starts the
+        // next job's task in the same property (a defer here ended the new
+        // task and leaked this one, and iOS then killed the app in the
+        // background: Refactor Plan 2, Q4-01).
+        endBackgroundTask()
         guard let jobs = jobs else { return }
         // The job as it is now: renamed, or deleted meanwhile.
         guard let now = jobs.job(job.id) else {
@@ -162,6 +163,12 @@ final class SetVideoProcessor {
         }
         // A try left: next() runs it again.
         next()
+    }
+
+    private func endBackgroundTask() {
+        guard backgroundTask != .invalid else { return }
+        UIApplication.shared.endBackgroundTask(backgroundTask)
+        backgroundTask = .invalid
     }
 
     private func report(_ key: String, saved: Bool) {

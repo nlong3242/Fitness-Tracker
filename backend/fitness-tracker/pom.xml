@@ -30,6 +30,9 @@
 		<java.version>25</java.version>
 		<!-- Which database the tests run on: h2 (the default) or postgres (-Ppostgres). -->
 		<test.database>h2</test.database>
+		<!-- The Postgres driver's latest patch, ahead of Spring Boot 4.0.10's 42.7.14
+		     (Refactor Plan 2, S1-06). Drop this once Boot's own is as new. -->
+		<postgresql.version>42.7.15</postgresql.version>
 	</properties>
 	<dependencyManagement>
 		<dependencies>

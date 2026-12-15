@@ -28,6 +28,17 @@ final class SetVideoBackupLogicTests: XCTestCase {
         XCTAssertFalse(SetVideoLink.keeps(downloadedBytes: 0))
     }
 
+    // Refactor Plan 2, S2-09.
+    func testOnlyTheAppsOwnTempFilesAreLeftovers() {
+        for name in ["set-video-1F2E.mov", "picked-AB.mp4", "again-AB.mov", "kept-AB.mov", "down-AB.mov",
+                     "share-AB", "set-finder-20261216-1012.txt", "poses-20261216-1012.json"] {
+            XCTAssertTrue(SetVideoTemp.isLeftover(name), name)
+        }
+        for name in ["WebKit", "com.apple.dyld", "up-1734300000-AB.mov", "CFNetworkDownload_x.tmp", "video.mov"] {
+            XCTAssertFalse(SetVideoTemp.isLeftover(name), name)
+        }
+    }
+
     func testATrimScreenVideoUploadsAsItIs() {
         // 1080p30 HEVC at ~4.6 Mbps: a 45 s set is ~26 MB.
         XCTAssertEqual(SetVideoBackupPlan.of(bytes: 26 * mb, seconds: 45), .upload)

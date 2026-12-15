@@ -52,6 +52,21 @@ public enum SetVideoLink {
     }
 }
 
+/* The set video files the app makes in tmp: a recording, a pick from
+   Photos, a reprocess copy, an export, a download, a share copy (a
+   folder) and the set finder's reports. Each is deleted once done with;
+   the app killed mid-way leaves them (full-size videos), and iOS clears
+   tmp only when it needs space. Swept when the plugin loads, before
+   anything that makes them can run, so every one there then is left over
+   (Refactor Plan 2, S2-09). */
+public enum SetVideoTemp {
+    public static let prefixes = ["set-video-", "picked-", "again-", "kept-", "down-", "share-", "set-finder-", "poses-"]
+
+    public static func isLeftover(_ name: String) -> Bool {
+        return prefixes.contains { name.hasPrefix($0) }
+    }
+}
+
 /* What an upload under way is, kept on its URLSession task (taskDescription)
    so it's known again after the app was closed and relaunched for it:
    the video's key, the server's upload id (for complete) and the staged

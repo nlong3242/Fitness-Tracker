@@ -100,6 +100,12 @@ public class SetVideoPlugin: CAPPlugin, CAPBridgedPlugin,
 
     // Videos left processing from last time carry on (or are said dropped).
     override public func load() {
+        // Files a killed app left in tmp, before anything that makes them
+        // can run (SetVideoTemp).
+        let temp = FileManager.default.temporaryDirectory
+        for name in (try? FileManager.default.contentsOfDirectory(atPath: temp.path)) ?? [] where SetVideoTemp.isLeftover(name) {
+            try? FileManager.default.removeItem(at: temp.appendingPathComponent(name))
+        }
         DispatchQueue.main.async {
             SetVideoProcessor.shared.done = { [weak self] key, saved, hasVideo in
                 self?.notifyListeners("processed", data: ["key": key, "saved": saved, "hasVideo": hasVideo], retainUntilConsumed: true)

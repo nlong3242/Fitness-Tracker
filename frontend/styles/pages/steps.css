@@ -368,6 +368,13 @@
     margin: 12px 0 16px;
 }
 
+/* Quick goals don't tint on hover, unlike the other pills. */
+@media (hover: hover) {
+    .steps-goal-picks .filter-pill:not(.selected):hover {
+        background-color: var(--surface);
+    }
+}
+
 /* A failed save, between the picks and Save; nothing there otherwise. */
 .steps-goal-status {
     margin: -6px 0 10px;

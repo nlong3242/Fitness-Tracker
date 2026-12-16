@@ -222,6 +222,13 @@ run({ prefix: "stepspage", workoutName: "Step Page", exercises: 1 }, "#/home", a
     check("− takes 500", (await sheetValue()) === "9,500");
     await page.click('.steps-goal-pick[data-steps="6000"]');
     check("quick pick 6,000", (await sheetValue()) === "6,000" && (await text(".steps-goal-pick.selected")) === "6,000");
+    // A mouse over a quick goal leaves it white (other pills tint pink).
+    const bg = sel => page.$eval(sel, el => getComputedStyle(el).backgroundColor);
+    const plain = await bg('.steps-goal-pick[data-steps="8000"]');
+    await page.hover('.steps-goal-pick[data-steps="8000"]');
+    await t.settle();
+    check("no hover tint on a quick goal", (await bg('.steps-goal-pick[data-steps="8000"]')) === plain
+        && (await bg(".steps-goal-pick.selected")) !== plain);
     for (let i = 0; i < 12; i++) await page.$eval("#steps-goal-minus", b => b.click());
     check("down to 1,000, − off", (await sheetValue()) === "1,000" && await page.$eval("#steps-goal-minus", b => b.disabled));
     await page.click('.steps-goal-pick[data-steps="15000"]');

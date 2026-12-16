@@ -1,14 +1,22 @@
 /* The live workout's stopwatch (components/workoutStopwatch.js): on the
-   "Name - Workout" line, counting from the moment Start was tapped, kept
-   across reloads before and after the first set, sent to the server with
-   the session, hidden (but still recorded) when turned off in Settings. */
+   "Name - Workout" line, counting from the moment Start was tapped (sent
+   to the server with the session Start makes), kept across reloads before
+   and after the first set, hidden (but still recorded) when turned off in
+   Settings. */
 const { run, toSec } = require("./harness.cjs");
 
 run({ prefix: "stopwatch", workoutName: "Stopwatch Test" }, "#/workouts", async t => {
     const { page, check, workout, clock } = t;
+    const MIN = 60;
+    const START = 12 * MIN + 5; // what the stopwatch reads once the clock is back at now
     // The page's time only moves when the test says, from before Start: the
     // stopwatch then reads exactly 0:00 at Start, however slow the machine.
+    // Start is tapped 12:05 ago (the clock set back), so the server keeps
+    // that as the session's start.
     await clock.install();
+    await clock.tick(-START * 1000);
+    const created = page.waitForResponse(r =>
+        r.request().method() === "POST" && /\/workouts\/\d+\/sessions$/.test(r.url()), { timeout: 15000 });
     await t.startWorkout();
 
     const watch = () => page.$("#workout-stopwatch:not([hidden])");
@@ -18,13 +26,11 @@ run({ prefix: "stopwatch", workoutName: "Stopwatch Test" }, "#/workouts", async 
         const el = document.getElementById("workout-stopwatch");
         return !el.hidden && el.textContent.split(":").reduce((a, b) => a * 60 + Number(b), 0) === s;
     }, sec);
-    const started = () => page.evaluate(() => JSON.parse(localStorage.getItem("fitness.startedWorkout")));
     const reopen = async () => {
         await page.reload({ waitUntil: "domcontentloaded" });
         await t.appStarted();
         await page.waitForSelector(".exercise-card.active");
     };
-    const MIN = 60;
 
     // 1. Shows from Start, on the name's line just before the ⋮
     check("stopwatch shows", (await watch()) !== null);
@@ -43,16 +49,24 @@ run({ prefix: "stopwatch", workoutName: "Stopwatch Test" }, "#/workouts", async 
     check("it counts", await watchReads(2), `0s → ${await watchSec()}s`);
     await t.shot("stopwatch-01-live");
 
-    // 2. Before any set: the Start time is on the device, and survives a reload
-    const s = await started();
-    check("the Start time is kept on the device", s && s.workoutId === workout.id && Math.abs((await clock.now()) - s.startedAt) < 10000);
-    await page.evaluate(() => {
-        const s = JSON.parse(localStorage.getItem("fitness.startedWorkout"));
-        s.startedAt = Date.now() - (12 * 60 + 5) * 1000; // "tapped Start 12:05 ago"
-        localStorage.setItem("fitness.startedWorkout", JSON.stringify(s));
-    });
+    // 2. Start sends its time with the session it makes, and nothing about
+    //    it is kept on the device alone
+    const res = await created;
+    const sent = JSON.parse(res.request().postData() || "{}");
+    const session = await res.json();
+    const tappedAt = (await clock.now()) - 2000;
+    check("Start's session gets the Start time", sent.startedAt
+        && Math.abs(Date.parse(session.startedAt) - Date.parse(sent.startedAt)) < 1000
+        && Math.abs(Date.parse(sent.startedAt) - tappedAt) < 1000, `${sent.startedAt} → ${session.startedAt}`);
+    const phoneDate = await page.evaluate(() => new Date().toLocaleDateString("en-CA"));
+    check("…and the phone's own date (the server's timezone may differ)", sent.date === phoneDate, `${sent.date} vs ${phoneDate}`);
+    check("…not kept on the device", (await page.evaluate(() => localStorage.getItem("fitness.startedWorkout"))) === null);
+
+    // Back to now, 12:05 after Start. Before any set, a reload counts from
+    // the server's Start time.
+    await clock.tick(START * 1000 - 2000);
+    check("it reads 12:05", await watchReads(START), await watchSec());
     await reopen();
-    const START = 12 * MIN + 5; // what the stopwatch reads from here on: the clock stands still
     check("after a reload it counts from the Start time", await watchReads(START), await watchSec());
 
     // 3. Leaving and coming back doesn't restart it
@@ -61,9 +75,10 @@ run({ prefix: "stopwatch", workoutName: "Stopwatch Test" }, "#/workouts", async 
     await t.startWorkout();
     check("reopening the workout keeps the time", await watchReads(START), await watchSec());
 
-    // 4. The first set sends the Start time with the new session
-    const created = page.waitForResponse(r =>
-        r.request().method() === "POST" && /\/workouts\/\d+\/sessions$/.test(r.url()), { timeout: 15000 });
+    // 4. The first set goes into that session: no new one, the same time
+    const creates = [];
+    const onCreate = q => { if (q.method() === "POST" && /\/workouts\/\d+\/sessions$/.test(q.url())) creates.push(q.url()); };
+    page.on("request", onCreate);
     await page.click(".exercise-card.active .add-set-btn");
     const row = (await page.$$(".exercise-card.active .set-input-row"))[0];
     const w = await row.$(".weight-input");
@@ -72,19 +87,15 @@ run({ prefix: "stopwatch", workoutName: "Stopwatch Test" }, "#/workouts", async 
     await w.type("20");
     await r.click({ count: 3 });
     await r.type("8");
+    const posted = t.response("POST", /\/sets\?exerciseId=/);
     await page.evaluate(() => document.activeElement.blur());
-    const res = await created;
-    const sent = JSON.parse(res.request().postData() || "{}");
-    const session = await res.json();
-    check("the new session gets the Start time", sent.startedAt
-        && Math.abs(Date.parse(session.startedAt) - Date.parse(sent.startedAt)) < 1000
-        && Math.abs((await clock.now()) - Date.parse(session.startedAt) - START * 1000) < 1000, `${sent.startedAt} → ${session.startedAt}`);
-    const phoneDate = await page.evaluate(() => new Date().toLocaleDateString("en-CA"));
-    check("…and the phone's own date (the server's timezone may differ)", sent.date === phoneDate, `${sent.date} vs ${phoneDate}`);
+    await posted;
+    await t.settle();
+    page.off("request", onCreate);
+    check("the first set makes no new session", creates.length === 0, creates.join(" | "));
     check("logging a set doesn't restart it", await watchReads(START), await watchSec());
 
-    // 5. With a session: the time comes from the server after a reload
-    await page.evaluate(() => localStorage.removeItem("fitness.startedWorkout"));
+    // 5. With a set: the time still comes from the server after a reload
     await reopen();
     check("after a reload it still counts from Start (server's time)", await watchReads(START), await watchSec());
 

@@ -1,6 +1,5 @@
 import { fetchWorkoutHistoryCount, resetWorkoutHistory } from "../api.js";
 import { state } from "../state.js";
-import { getStartedWorkoutId } from "../session.js";
 import { showConfirmModal, showNoticeModal } from "./modals.js";
 import { MSG_RESET_FAILED } from "../config.js";
 
@@ -26,8 +25,7 @@ export async function resetWorkout(workout) {
     const what = count.sessions === 1
         ? `The workout you've done of it is deleted, with its ${sets}`
         : `All ${count.sessions} workouts you've done of it are deleted, with their ${sets}`;
-    const inProgress = state.currentWorkoutId === workout.id || getStartedWorkoutId() === workout.id
-        ? " Today's sets stay." : "";
+    const inProgress = state.currentWorkoutId === workout.id ? " Today's sets stay." : "";
     const confirmed = await showConfirmModal(
         `Reset ${workout.name}? ${what}.${inProgress} This can't be undone.`, "Reset");
     if (!confirmed) return false;

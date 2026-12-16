@@ -1,6 +1,5 @@
-/* A workout started with nothing logged yet (no session on the server,
-   only remembered on the device: session.js markWorkoutStarted) is in
-   progress everywhere at once: Home's button, its card on the Workouts
+/* A workout started with nothing logged yet (its session made at Start,
+   with no sets) is in progress everywhere at once: Home's button, its card on the Workouts
    tab, its overview and today's plan on the calendar all say Resume, in
    green; the overview's has Home's live light and no ▶. */
 const { run } = require("./harness.cjs");
@@ -11,9 +10,10 @@ run({ prefix: "resumeall", workoutName: "Resume Day", exercises: 1 }, "#/workout
     await t.api("POST", "/scheduled-workouts", { date: today, workoutId: workout.id });
 
     await t.startWorkout();
-    const sessions = await t.api("GET", `/workouts/${workout.id}/sessions`);
-    check("started, nothing logged: no session yet", Array.isArray(sessions) ? sessions.length === 0 : !sessions || (sessions.content || []).length === 0,
-        JSON.stringify(sessions).slice(0, 120));
+    const open = await t.api("GET", "/sessions/unfinished");
+    const openSets = open ? await t.api("GET", `/sessions/${open.id}/sets`) : null;
+    check("started, nothing logged: in progress on the server, with no sets",
+        !!open && open.workoutId === workout.id && openSets.length === 0, JSON.stringify({ open, openSets }));
 
     // Home
     await page.click("#workout-home-btn");

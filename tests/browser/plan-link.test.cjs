@@ -1,5 +1,5 @@
-/* A workout started from a calendar plan remembers that plan (session.js
-   workoutPlanId; the server keeps it on the session, V20), so Finish ticks
+/* A workout started from a calendar plan remembers that plan (Start makes
+   the session with it; the server keeps it on the session, V20), so Finish ticks
    off that plan by its id even after leaving, reloading and resuming,
    instead of guessing by date (which missed it past midnight). */
 const { run } = require("./harness.cjs");
@@ -26,22 +26,28 @@ run({ prefix: "planlink", workoutName: "Linked Day", exercises: 1 }, "#/home", a
     await t.reloadAt(`#/calendar/${today}`);
     await page.waitForSelector('.schedule-row [data-action="start"]:not([disabled])');
     await t.settle();
+    const created = page.waitForResponse(r => r.request().method() === "POST" && /\/workouts\/\d+\/sessions$/.test(r.url()));
     await page.click('.schedule-row [data-action="start"]');
+    const session = await (await created).json();
     await page.waitForSelector(".exercise-card.active .add-set-btn", { timeout: 15000 });
     await t.settle();
+    check("Start's session carries the plan",
+        session.scheduledWorkoutId === plan.id, JSON.stringify({ sent: (await created).request().postData(), got: session.scheduledWorkoutId }));
 
-    // 1. Before the first set (only this device knows it's started)
+    // 1. Before the first set: the plan still holds after a reload
     await leaveReloadResume();
+    const creates = [];
+    const onCreate = r => { if (r.method() === "POST" && /\/workouts\/\d+\/sessions$/.test(r.url())) creates.push(r.url()); };
+    page.on("request", onCreate);
     await page.click(".exercise-card.active .add-set-btn");
     const set = (await page.$$(".exercise-card.active .set-input-row")).pop();
-    const created = page.waitForResponse(r => r.request().method() === "POST" && /\/workouts\/\d+\/sessions$/.test(r.url()));
     await (await set.$(".weight-input")).type("50");
     await (await set.$(".reps-input")).type("5");
     await page.evaluate(() => document.activeElement.blur());
-    const session = await (await created).json();
+    await t.waitFor(() => document.querySelector(".exercise-card.active .set-input-row.saved") !== null);
     await t.settle();
-    check("the first set's session carries the plan, after a reload before it",
-        session.scheduledWorkoutId === plan.id, JSON.stringify({ sent: (await created).request().postData(), got: session.scheduledWorkoutId }));
+    page.off("request", onCreate);
+    check("…and the first set goes into it, with no second create", creates.length === 0, creates.join(" | "));
 
     // 2. After it (the server knows): leave, reload, resume, Finish
     await leaveReloadResume();

@@ -1,7 +1,7 @@
-import { state, clearCurrentSession } from "../state.js";
+import { state } from "../state.js";
 import { createSet, updateSet, deleteSet, ApiError } from "../api.js";
 import { restAfterSet } from "./restTimer.js";
-import { ensureCurrentSession, maybeCleanupOrphanSession, touchActivity, markWorkoutStarted } from "../session.js";
+import { ensureCurrentSession, forgetGoneSession, touchActivity } from "../session.js";
 import { saveExerciseDrafts } from "../drafts.js";
 import { logColumns, optionalColumns, MAX_SET_WEIGHT_KG, MAX_SET_DISTANCE_KM, MAX_RIR } from "../config.js";
 import { formatDecimal, numberText } from "../utils/format.js";
@@ -536,10 +536,7 @@ export function createInputRow(workout, exercise, exerciseIndex, side, savedSet)
             return true;
         }
         if (isPast || state.currentSessionId === null) return false;
-        const startedAt = state.currentStartedAt;
-        const planId = state.currentPlanId;
-        clearCurrentSession();
-        markWorkoutStarted(workout.id, startedAt, planId);
+        forgetGoneSession();
         return true;
     }
 
@@ -575,9 +572,6 @@ export function createInputRow(workout, exercise, exerciseIndex, side, savedSet)
             setFailed("Not deleted", persist);
             onInputChange();
             return;
-        }
-        if (!isPast) {
-            try { await maybeCleanupOrphanSession(workout); } catch (e) { /* the session just stays */ }
         }
         onInputChange();
     }
@@ -615,9 +609,6 @@ export function createInputRow(workout, exercise, exerciseIndex, side, savedSet)
 
     async function afterRowsRemoved() {
         saveDraft();
-        if (!isPast) {
-            try { await maybeCleanupOrphanSession(workout); } catch (e) { /* the session just stays */ }
-        }
         updateHeaderVisibility(exerciseIndex);
         renumberSetRows(exerciseIndex, exercise);
     }

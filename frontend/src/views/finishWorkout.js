@@ -1,9 +1,8 @@
 import { state, clearCurrentSession } from "../state.js";
-import { finishSession, setWorkoutExerciseList } from "../api.js";
+import { finishSession, setWorkoutExerciseList, discardSessionIfEmpty } from "../api.js";
 import { showChoiceModal, showNoticeModal } from "../components/modals.js";
 import { settleSaves } from "../components/setInputRow.js";
 import { setNavVisible } from "../components/bottomNav.js";
-import { clearStartedWorkout } from "../session.js";
 import { clearDrafts, loadLiveExercises } from "../drafts.js";
 import { renderWorkoutSummary, viewSessionSummary } from "./summary.js";
 import { setRoute, sessionSummaryRoute } from "../utils/routes.js";
@@ -45,8 +44,9 @@ export async function finishWorkout(workout, cards, scheduledWorkoutId, onComple
     // Either answer finishes; Cancel stays on the review.
     const choice = await askAboutChanges(workout, ids);
     if (choice === null) return;
-    if (state.currentSessionId === null) {
-        // Nothing logged, so nothing to save as a session, but the
+    const sessionId = state.currentSessionId;
+    if (!workout.exercises.some(ex => ex.sets && ex.sets.length > 0)) {
+        // Nothing logged here, so nothing to save to history, but the
         // changes can still go into the workout.
         if (choice === "update") {
             try {
@@ -56,12 +56,23 @@ export async function finishWorkout(workout, cards, scheduledWorkoutId, onComple
                 return;
             }
         }
-        clearStartedWorkout();
-        endLocalWorkout();
-        onComplete();
-        return;
+        // The session goes, unless another device logged sets in it: then
+        // it's finished like any other.
+        let removed;
+        try {
+            // (None: it was found gone, and nothing's been logged since.)
+            removed = sessionId === null || await discardSessionIfEmpty(sessionId) !== "kept";
+        } catch (e) {
+            await showNoticeModal("Couldn't finish the workout. Check your connection and try again.");
+            return;
+        }
+        if (removed) {
+            clearCurrentSession();
+            endLocalWorkout();
+            onComplete();
+            return;
+        }
     }
-    const sessionId = state.currentSessionId;
     const sessionDate = state.currentSessionDate;
     let exact = null;
     if (choice !== "none") {
@@ -100,7 +111,7 @@ function changedFromWorkout(workout, ids) {
 }
 
 // What the phone keeps for a workout in progress, once it ends (finished,
-// discarded, or left with nothing logged): the typed sets and the list,
+// discarded, or finished with nothing logged): the typed sets and the list,
 // the rest and set timers; the tab bar comes back. The session itself is
 // the caller's to clear.
 export function endLocalWorkout() {

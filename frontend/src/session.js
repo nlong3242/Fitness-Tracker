@@ -3,79 +3,37 @@ import { showChoiceModal } from "./components/modals.js";
 import { createSession, deleteSession, ApiError } from "./api.js";
 import { syncFocus } from "./utils/focus.js";
 import { remindIdle } from "./utils/reminders.js";
-import { todayIso } from "./utils/dates.js";
-import { KEYS, readJson, writeJson, forget } from "./utils/storage.js";
 
-/* "Started" workout: opened with Start but nothing logged yet, so no
-   server session exists (sessions are created lazily on the first set).
-   Remembered on the device only, until local midnight, so Home's Resume
-   button can reopen it. Nothing is lost by dropping it, so it never prompts.
-   It also keeps startedAt, when Start was tapped: the stopwatch counts
-   from it, and the session gets it when the first set creates it. */
-const STARTED_KEY = KEYS.startedWorkout;
+/* The workout in progress is its session on the server, made at Start
+   (views/activeWorkout.js) and kept until it's finished or discarded, with
+   or without sets. state.js holds what this device knows of it. */
 
-/* startedAt: keep this time (an emptied session going back to "started");
-   otherwise reopening the same started workout today keeps its time, and
-   anything else starts the clock now.
-   planId: the calendar plan it was started from. Left out (undefined),
-   reopening the same started workout keeps the plan it had. */
-export function markWorkoutStarted(workoutId, startedAt, planId) {
-    const started = readStarted();
-    const same = started && started.workoutId === workoutId;
-    if (!startedAt) startedAt = same && started.startedAt ? started.startedAt : Date.now();
-    if (planId === undefined) planId = same && started.planId != null ? started.planId : null;
-    startedInMemory = { workoutId, startedOn: todayIso(), startedAt, planId };
-    writeJson(STARTED_KEY, startedInMemory);   // unavailable: the bar just won't survive a reload
-    syncFocus(); // a workout in progress: apps blocked, if that's on
-}
-
-export function clearStartedWorkout() {
-    startedInMemory = null;
-    forget(STARTED_KEY);
-    syncFocus();
-}
-
-// The started workout ({ workoutId, startedOn, startedAt }), or null if
-// none / it was from an earlier day.
-function readStarted() {
-    let started = startedInMemory;
-    if (!started) started = readJson(STARTED_KEY);
-    if (!started || started.startedOn !== todayIso()) {
-        if (started) clearStartedWorkout();
-        return null;
-    }
-    startedInMemory = started;
-    return started;
-}
-
-export function getStartedWorkoutId() {
-    const started = readStarted();
-    return started ? started.workoutId : null;
-}
-
-/* When the workout on screen began, for the stopwatch: the session's start
-   once it exists, before that the started workout's. Null if unknown (a
-   session from before the app recorded it). */
+/* When the workout on screen began, for the stopwatch: its session's
+   start. Null if unknown (a session from before the app recorded it), or
+   if workoutId isn't the one in progress. */
 export function getWorkoutStartedAt(workoutId) {
-    if (state.currentSessionId !== null) {
-        return state.currentWorkoutId === workoutId ? state.currentStartedAt : null;
-    }
-    const started = readStarted();
-    return started && started.workoutId === workoutId && started.startedAt ? started.startedAt : null;
+    return state.currentSessionId !== null && state.currentWorkoutId === workoutId ? state.currentStartedAt : null;
 }
 
-let startedInMemory = null;
-
-/* The calendar plan the in-progress workout (workoutId) was started from,
-   or null: the session's once it exists (kept on the server, so this holds
-   after a reload or on another device), before that the started
-   workout's on this device. */
+/* The calendar plan the workout in progress (workoutId) was started from,
+   or null. Kept on the session, so this holds after a reload or on
+   another device. */
 export function workoutPlanId(workoutId) {
-    if (state.currentSessionId !== null) {
-        return state.currentWorkoutId === workoutId ? state.currentPlanId : null;
-    }
-    const started = readStarted();
-    return started && started.workoutId === workoutId && started.planId != null ? started.planId : null;
+    return state.currentSessionId !== null && state.currentWorkoutId === workoutId ? state.currentPlanId : null;
+}
+
+/* This session becomes the workout in progress here: one just made at
+   Start, or one already in progress (another device's, or a Start whose
+   answer came too late) that this device takes up. */
+export function adoptSession(session) {
+    state.currentSessionId = session.id;
+    state.currentSessionDate = session.date;
+    state.currentWorkoutId = session.workoutId;
+    state.currentLastActivityAt = session.lastActivityAt ? Date.parse(session.lastActivityAt) : Date.now();
+    state.currentStartedAt = session.startedAt ? Date.parse(session.startedAt) : null;
+    state.currentPlanId = session.scheduledWorkoutId ?? null;
+    syncFocus(); // a workout in progress: apps blocked, if that's on
+    remindIdle();
 }
 
 // A set was logged, edited or deleted (the server records the same).
@@ -84,65 +42,89 @@ export function touchActivity() {
     remindIdle();
 }
 
+/* Makes the session for workout, as Start does. Resolves
+   { session, created }: created false when the one already in progress
+   (the server's 409) is this same workout, which is then taken up
+   instead, or { other } when it's a different workout, for the caller to
+   ask about (askAboutOther). Throws when it can't be made. Changes no
+   state: the caller adopts the session once it's sure. */
+export async function openSession(workoutId, startedAt, planId) {
+    try {
+        return { session: await createSession(workoutId, startedAt, planId), created: true };
+    } catch (e) {
+        if (!(e instanceof ApiError && e.status === 409 && e.inProgress)) throw e;
+        if (e.inProgress.workoutId === workoutId) return { session: e.inProgress, created: false };
+        return { other: e.inProgress };
+    }
+}
+
+/* A different workout is already in progress, started on another device
+   this one didn't know about (the server allows one per account). Asks:
+   go to that one, or discard it and carry on here. "here" says what
+   carrying on is ("start here", "log here"). Resolves "go", "discard" or
+   null (Cancel). */
+export function askAboutOther(other, here) {
+    const otherWorkout = findWorkout(other.workoutId);
+    const name = otherWorkout ? otherWorkout.name : "Another workout";
+    return showChoiceModal(`"${name}" is in progress on another device.`, [
+        ...(otherWorkout ? [{ label: `Go to ${name}`, value: "go" }] : []),
+        { label: `Discard it & ${here}`, value: "discard" }
+    ]);
+}
+
+/* A set's save found the session gone (discarded on another device, or
+   removed by the server's cleanup of empty workouts): the next set makes
+   a new one (ensureCurrentSession) with the same Start time and plan, so
+   the stopwatch and the calendar carry over. */
+let gone = null;
+
+export function forgetGoneSession() {
+    gone = { workoutId: state.currentWorkoutId, startedAt: state.currentStartedAt, planId: state.currentPlanId };
+    clearCurrentSession();
+}
+
 /* Two set rows can save at nearly the same moment (e.g. on a slow phone
    connection); both must land in one session. Callers arriving while the
-   create is in flight share its promise instead of creating another. */
+   create is in flight share its promise instead of creating another.
+   Only needed once the session is gone (forgetGoneSession): Start makes
+   it otherwise. */
 let pendingSession = null;
 
 export async function ensureCurrentSession(workout) {
     if (state.currentSessionId !== null) return state.currentSessionId;
     if (!pendingSession) {
-        const started = readStarted();
-        const mine = started && started.workoutId === workout.id;
-        const startedAt = mine ? started.startedAt : null;
-        const planId = mine && started.planId != null ? started.planId : null;
-        const create = function() { return createSession(workout.id, startedAt, planId); };
+        const mine = gone && gone.workoutId === workout.id;
+        const startedAt = mine ? gone.startedAt : null;
+        const planId = mine ? gone.planId : null;
+        const create = function() { return openSession(workout.id, startedAt, planId); };
         pendingSession = create()
-            .catch(function(e) {
-                if (e instanceof ApiError && e.status === 409 && e.inProgress) return resolveOtherInProgress(e.inProgress, create);
-                throw e;
-            })
-            .then(function(session) {
-                state.currentSessionId = session.id;
-                state.currentSessionDate = session.date;
-                state.currentWorkoutId = workout.id;
-                state.currentLastActivityAt = Date.now();
-                state.currentStartedAt = session.startedAt ? Date.parse(session.startedAt) : startedAt;
-                state.currentPlanId = session.scheduledWorkoutId ?? planId;
-                remindIdle();
-                clearStartedWorkout(); // a real session supersedes it
-                return session.id;
+            .then(async function(opened) {
+                if (opened.other) opened = await resolveOtherInProgress(opened.other, create);
+                adoptSession(opened.session);
+                gone = null;
+                return opened.session.id;
             })
             .finally(function() { pendingSession = null; });
     }
     return pendingSession;
 }
 
-/* The first set found another workout already in progress (the server
-   allows one per account), started on another device this one didn't know
-   about. Ask: go to that one, or discard it and log here. Resolves the
-   session to log into; throws if the set shouldn't be saved here (Cancel,
-   or gone to the other workout). */
+/* While logging, another workout turned out to be in progress (see
+   askAboutOther). Resolves what openSession does for the session to log
+   into; throws if the set shouldn't be saved here (Cancel, or gone to the
+   other workout). */
 async function resolveOtherInProgress(other, create) {
-    const otherWorkout = findWorkout(other.workoutId);
-    const name = otherWorkout ? otherWorkout.name : "Another workout";
-    const choice = await showChoiceModal(`"${name}" is in progress on another device.`, [
-        { label: `Go to ${name}`, value: "go" },
-        { label: "Discard it & log here", value: "discard" }
-    ]);
+    const choice = await askAboutOther(other, "log here");
     if (choice === "discard") {
         await deleteSession(other.id);
-        return create();
+        const opened = await create();
+        if (opened.other) throw new Error("Another workout is in progress");
+        return opened;
     }
-    if (choice === "go" && otherWorkout) {
+    if (choice === "go") {
         // That one becomes the workout in progress here too; open it.
-        clearStartedWorkout();
-        state.currentSessionId = other.id;
-        state.currentSessionDate = other.date;
-        state.currentWorkoutId = other.workoutId;
-        state.currentLastActivityAt = other.lastActivityAt ? Date.parse(other.lastActivityAt) : Date.now();
-        state.currentStartedAt = other.startedAt ? Date.parse(other.startedAt) : null;
-        state.currentPlanId = other.scheduledWorkoutId ?? null;
+        gone = null;
+        adoptSession(other);
         // (imported here: activeWorkout.js imports this file)
         const { startWorkout } = await import("./views/activeWorkout.js");
         const { setActiveTab } = await import("./components/bottomNav.js");
@@ -151,26 +133,9 @@ async function resolveOtherInProgress(other, create) {
     throw new Error("Another workout is in progress");
 }
 
-/* With nothing logged any more, the session goes. Throws (and keeps it,
-   here and on the server) if the delete fails; already gone counts. */
-export async function maybeCleanupOrphanSession(workout) {
-    const hasAnySets = workout.exercises.some(ex => ex.sets && ex.sets.length > 0);
-    if (!hasAnySets && state.currentSessionId !== null) {
-        const startedAt = state.currentStartedAt;
-        const planId = state.currentPlanId;
-        await deleteSession(state.currentSessionId);
-        clearCurrentSession();
-        // Still on the workout, just with nothing logged again; the
-        // stopwatch keeps counting from the original Start, and it still
-        // belongs to the plan it was started from.
-        markWorkoutStarted(workout.id, startedAt, planId);
-    }
-}
-
-/* Unconditional delete of the in-progress session — the live workout's
-   Discard button. Unlike maybeCleanupOrphanSession, this destroys logged
-   sets too. Throws (and keeps the session) if the delete fails, so a
-   workout is never silently left half-discarded. */
+/* Unconditional delete of the in-progress session: Discard. Its logged
+   sets go too. Throws (and keeps the session) if the delete fails, so a
+   workout is never silently left half-discarded; already gone counts. */
 export async function abandonSession() {
     if (state.currentSessionId !== null) {
         await deleteSession(state.currentSessionId);

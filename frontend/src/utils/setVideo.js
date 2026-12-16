@@ -35,7 +35,7 @@
 import { isNative, nativeCall } from "./native.js";
 import { KEYS, readText, writeText } from "./storage.js";
 import { fetchMe, existingSetIds, EXISTING_SET_IDS_MAX } from "../api.js";
-import { getStartedWorkoutId } from "../session.js";
+import { state } from "../state.js";
 import { todayIso } from "./dates.js";
 
 const PLUGIN = "SetVideo";
@@ -446,7 +446,7 @@ async function tidyOnce() {
         for (let i = 0; i < ids.length; i += EXISTING_SET_IDS_MAX) {
             for (const id of await existingSetIds(ids.slice(i, i + EXISTING_SET_IDS_MAX))) alive.add(id);
         }
-        const draftsGo = getStartedWorkoutId() === null;
+        const draftsGo = state.currentSessionId === null;
         const gone = keys.filter(function(key) {
             if (isDraftVideoKey(key)) return draftsGo;
             const id = setIdOfKey(key);

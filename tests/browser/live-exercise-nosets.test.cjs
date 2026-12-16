@@ -1,8 +1,9 @@
-/* Finishing a live workout with nothing logged (no session yet) after
-   changing its exercises: the same question as with sets. "Update" sets
-   the workout's list (PUT /workouts/{id}/exercise-list); "Today only"
-   changes nothing; with no changes nothing is asked. No session is ever
-   saved. */
+/* Finishing a live workout with nothing logged (its session, made at
+   Start, has no sets) after changing its exercises: the same question as
+   with sets. "Update" sets the workout's list (PUT
+   /workouts/{id}/exercise-list); "Today only" changes nothing; with no
+   changes nothing is asked. The session is removed
+   (discard-if-empty), so nothing reaches history. */
 const { run } = require("./harness.cjs");
 
 run({ prefix: "livenone", workoutName: "Live None", exercises: 3 }, "#/workouts", async t => {
@@ -50,7 +51,8 @@ run({ prefix: "livenone", workoutName: "Live None", exercises: 3 }, "#/workouts"
     check("the workout is updated", JSON.stringify(await workoutNames()) === JSON.stringify([original[0], original[2]]),
         (await workoutNames()).join(", "));
     const sessions = await t.api("GET", `/workouts/${workout.id}/sessions`);
-    check("no session was saved", (sessions.content || sessions).length === 0);
+    check("no session was saved", (sessions.content || sessions).length === 0, JSON.stringify(sessions.content || sessions));
+    check("…and none is left in progress", (await t.api("GET", "/sessions/unfinished")) === null);
     check("today's list is cleared", await page.evaluate(() => localStorage.getItem("fitness.liveExercises") === null));
 
     // 3. Next time: remove one again, Today only: the workout stays

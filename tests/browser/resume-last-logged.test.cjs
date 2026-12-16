@@ -31,8 +31,9 @@ run({ prefix: "resumelast", workoutName: "Last Day", exercises: 3 }, "#/home", a
     check("nothing logged: Resume opens the first exercise", (await t.activePill()) === first.name, await t.activePill());
     await goHome();
 
-    // Sets on the first, the third, then the second (logged last)
-    const s = await t.api("POST", `/workouts/${workout.id}/sessions`, { startedAt: new Date().toISOString() });
+    // Sets on the first, the third, then the second (logged last), in the
+    // session Start made
+    const s = await t.api("GET", "/sessions/unfinished");
     for (const ex of [first, third, second]) {
         await t.api("POST", `/sessions/${s.id}/sets?exerciseId=${ex.id}`, { weight: 50, reps: 5 });
     }

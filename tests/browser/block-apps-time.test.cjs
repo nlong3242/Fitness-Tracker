@@ -16,7 +16,8 @@ run({ prefix: "blocktime", workoutName: "Timed Day", exercises: 1 }, "#/home", a
     const { page, check } = t;
     const focus = () => page.evaluate(() => window.__focusStub && { ...window.__focusStub });
     const reminders = () => page.evaluate(() => ({ ...(window.__reminders || {}) }));
-    const startedAt = () => page.evaluate(() => JSON.parse(localStorage.getItem("fitness.startedWorkout") || "null"));
+    // The workout's Start, as the session Start made keeps it.
+    const startedAt = () => page.evaluate(async () => (await import("./src/state.js")).state.currentStartedAt);
     const near = (a, b, slack = 5000) => typeof a === "number" && Math.abs(a - b) <= slack;
     async function reloadAt(hash) {
         if (hash) await page.evaluate(h => { location.hash = h; }, hash);
@@ -39,7 +40,7 @@ run({ prefix: "blocktime", workoutName: "Timed Day", exercises: 1 }, "#/home", a
     // 1. Start: blocked until 2h 30m after the start, with the notification
     await t.startWorkout();
     await t.settle();
-    let started = (await startedAt()).startedAt;
+    let started = await startedAt();
     let f = await focus();
     check("Start: blocked until start + 2h 30m", f.blocking && near(f.endsAt, started + 150 * MIN, 1), JSON.stringify({ f, started }));
     let r = await reminders();
@@ -63,24 +64,19 @@ run({ prefix: "blocktime", workoutName: "Timed Day", exercises: 1 }, "#/home", a
         (await page.$eval("#settings-focus-btn-sub", e => e.textContent)) === "On · 1h · 3 apps allowed",
         await page.$eval("#settings-focus-btn-sub", e => e.textContent));
 
-    // 3. Past its time (started 2 hours ago, 1h picked): not blocked
-    await page.evaluate(ms => {
-        const s = JSON.parse(localStorage.getItem("fitness.startedWorkout"));
-        s.startedAt = Date.now() - ms;
-        localStorage.setItem("fitness.startedWorkout", JSON.stringify(s));
-    }, 120 * MIN);
+    // 3. Past its time (started 2 hours ago, 1h picked): not blocked. The
+    //    Start is on the server, so the page's clock moves on 2 hours.
+    await t.clock.install();
+    await t.clock.tick(120 * MIN);
     await reloadAt("#/settings/focus");
     f = await focus();
     check("time up: unblocked", f.blocking === false, JSON.stringify(f));
     check("…its notification no longer set", !(await reminders())["focus-end"]);
     check("…no Unblock now", await page.$eval("#focus-now", e => e.hidden));
 
-    // 4. Unblock now: lifted until the workout ends
-    await page.evaluate(() => {
-        const s = JSON.parse(localStorage.getItem("fitness.startedWorkout"));
-        s.startedAt = Date.now();
-        localStorage.setItem("fitness.startedWorkout", JSON.stringify(s));
-    });
+    // 4. Unblock now: lifted until the workout ends (the clock back at the
+    //    Start, so it's blocked again first)
+    await t.clock.tick(-120 * MIN);
     await reloadAt("#/settings/focus");
     check("started again just now: blocked", (await focus()).blocking === true);
     await page.waitForSelector("#focus-now:not([hidden])");

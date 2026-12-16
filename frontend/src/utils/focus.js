@@ -22,7 +22,7 @@
    choice of apps, which only iOS knows. An older build without the
    plugin, or a browser, never shows the setting. */
 import { state } from "../state.js";
-import { getStartedWorkoutId, getWorkoutStartedAt } from "../session.js";
+import { getWorkoutStartedAt } from "../session.js";
 import { remind, forget } from "./reminders.js";
 import { KEYS, readText, writeText, readFlag, writeFlag } from "./storage.js";
 import { isNative, nativeCall } from "./native.js";
@@ -105,8 +105,7 @@ export async function pauseFocus() {
 }
 
 function workoutInProgressId() {
-    if (state.currentSessionId !== null) return state.currentWorkoutId;
-    return getStartedWorkoutId();
+    return state.currentSessionId !== null ? state.currentWorkoutId : null;
 }
 
 // A workout whose start this phone never learnt (an old session): its

@@ -418,6 +418,17 @@ export function deleteSession(sessionId) {
     return deletesSets(requestGone("DELETE", `/sessions/${sessionId}`));
 }
 
+/* The workout in progress, removed if it has no sets (Finish and auto-end
+   with nothing logged). Answers "removed"; "gone" if it already was (404:
+   discarded on another device, or the server's cleanup of empty ones); or
+   "kept" if it has sets (logged on another device, say), and it stays. */
+export async function discardSessionIfEmpty(sessionId) {
+    const response = await request("POST", `/sessions/${sessionId}/discard-if-empty`);
+    if (response.status === 404) return "gone";
+    if (!response.ok) throw new ApiError(response);
+    return (await response.json()).removed === true ? "removed" : "kept";
+}
+
 // finishedAt (optional, ms timestamp): when the workout ended; now if not
 // given. Auto-end sends the last activity so the idle hours don't count.
 /* exact (optional): { exerciseIds, updateWorkout } once exercises were

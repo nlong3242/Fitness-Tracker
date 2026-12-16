@@ -1,5 +1,5 @@
 import { state, findWorkout } from "../state.js";
-import { fetchStartData, saveRepeatDay, deleteSet, ApiError } from "../api.js";
+import { fetchStartData, saveRepeatDay, deleteSet, deleteSession, fetchSessionSets, ApiError } from "../api.js";
 import { deleteSetVideos } from "../utils/setVideo.js";
 import { showConfirmModal, showNoticeModal } from "../components/modals.js";
 import { createMoreButton } from "../components/actionMenu.js";
@@ -9,8 +9,7 @@ import { createInputRow, settleSaves } from "../components/setInputRow.js";
 import { updateHeaderVisibility, renumberSetRows } from "../components/setRows.js";
 import { attachLongPressDrag } from "../utils/dragDrop.js";
 import { clearNavGuard, setNavVisible, highlightTab, setActiveTab } from "../components/bottomNav.js";
-import { abandonSession, markWorkoutStarted, clearStartedWorkout, getStartedWorkoutId, touchActivity,
-    maybeCleanupOrphanSession, workoutPlanId } from "../session.js";
+import { abandonSession, touchActivity, workoutPlanId, openSession, adoptSession, askAboutOther } from "../session.js";
 
 import { loadDrafts, clearDrafts, sideKey, dropExerciseDrafts, loadLiveExercises, saveLiveExercises } from "../drafts.js";
 import { renderMultiSelectExercisePicker } from "./exercisePicker.js";
@@ -88,31 +87,79 @@ async function prepareStart(workoutId, options) {
         // Started from a plan: that one. Otherwise (Resume, a reload, the
         // workout list) the plan this workout in progress came from, if any.
         let scheduledWorkoutId = schedule ? schedule.id : workoutPlanId(workout.id);
-        // Otherwise the session is created lazily, when the first set is logged;
-        // until then the workout is only "started" (remembered on the device).
-        const resumeSessionId = state.currentSessionId;
+        // Not resuming: the session is made now, so the workout is in
+        // progress on the server from Start, with or without sets.
+        let resumeSessionId = state.currentSessionId;
         // Exercises added, replaced or removed earlier in this workout.
         const live = loadLiveExercises(workout.id);
-        /* One request for the page (and saving a repeat day's plan beside
-           it): the exercises, today's list, last time's sets, where the
-           others were last done, and when resuming the sets logged. */
+        const fetchData = function(sessionId) {
+            return fetchStartData(workout.id, live ? live.ids : null, sessionId);
+        };
+        /* One request for the page beside making the session (after saving
+           a repeat day's plan, whose id it keeps): the exercises, today's
+           list, last time's sets, where the others were last done, and when
+           resuming the sets logged. */
         let data;
+        let opened = null;
         try {
+            const planned = schedule && scheduledWorkoutId === null ? saveRepeatDay(schedule) : Promise.resolve(scheduledWorkoutId);
             const [planId, startData] = await withinStartLimit(Promise.all([
-                schedule && scheduledWorkoutId === null ? saveRepeatDay(schedule) : Promise.resolve(scheduledWorkoutId),
-                fetchStartData(workout.id, live ? live.ids : null, resumeSessionId)
+                planned.then(function(planId) {
+                    if (resumeSessionId !== null) return planId;
+                    return openSession(workout.id, Date.now(), planId).then(function(o) {
+                        opened = o;
+                        return planId;
+                    });
+                }),
+                fetchData(resumeSessionId)
             ]));
             scheduledWorkoutId = planId;
             data = startData;
         } catch (e) {
+            // Made, but the page's data didn't come: it's in progress all the
+            // same (Home offers Resume). One made after this gave up is taken
+            // up by the next Start of it (openSession).
+            if (opened && opened.session) adoptSession(opened.session);
             await showNoticeModal("Couldn't start this workout. Check your connection and try again.");
             return null;
         }
-        // Typed-but-unsaved values belong to the workout in progress; opening
-        // any other one (or this one afresh, e.g. the next day) drops them.
-        if (resumeSessionId === null && getStartedWorkoutId() !== workout.id) clearDrafts();
-        if (resumeSessionId === null) markWorkoutStarted(workout.id, undefined, scheduledWorkoutId);
-        else clearStartedWorkout();
+        if (opened && opened.other) {
+            // A different workout in progress on another device: asked,
+            // outside the time limit (the question waits for an answer).
+            const choice = await askAboutOther(opened.other, "start here");
+            if (choice === null) return null;
+            if (choice === "go") {
+                adoptSession(opened.other);
+                return { redirect: opened.other.workoutId };
+            }
+            try {
+                await withinStartLimit(deleteSession(opened.other.id));
+                opened = await withinStartLimit(openSession(workout.id, Date.now(), scheduledWorkoutId));
+                if (opened.other) throw new Error("Another workout is in progress");
+            } catch (e) {
+                await showNoticeModal("Couldn't start this workout. Check your connection and try again.");
+                return null;
+            }
+        }
+        if (opened) {
+            adoptSession(opened.session);
+            if (opened.created) {
+                // Typed-but-unsaved values belong to the workout in progress;
+                // a new one drops them.
+                clearDrafts();
+            } else {
+                // This workout was already in progress (made by a Start that
+                // gave up, or on another device): resumed, with its sets.
+                resumeSessionId = opened.session.id;
+                scheduledWorkoutId = schedule ? schedule.id : opened.session.scheduledWorkoutId ?? null;
+                try {
+                    data = await withinStartLimit(fetchData(resumeSessionId));
+                } catch (e) {
+                    await showNoticeModal("Couldn't start this workout. Check your connection and try again.");
+                    return null;
+                }
+            }
+        }
 
         const workoutIds = data.workoutExercises.map(e => e.id);
         const exercises = data.exercises;
@@ -134,10 +181,10 @@ async function prepareStart(workoutId, options) {
      that isn't saved yet (id null) is saved here, after any "discard the
      other workout" question, so declining leaves it unsaved. Finishing
      ticks it off on the calendar in the finish request itself
-     (finishWorkout.js, syncCalendar). With no set logged there's nothing
-     to finish, and the plan stays PLANNED.
+     (finishWorkout.js, syncCalendar). Finished with no set logged, the
+     session is removed instead, and the plan stays PLANNED.
    - onComplete: where to navigate when the workout flow ends. Called both
-     after the "no session logged" early exit AND from the Back button on
+     after finishing with nothing logged AND from the Back button on
      the workout summary. Default is renderWorkouts.
    - exerciseId: the exercise to open on (the router passes the one that
      was showing before a reload); default is the one whose set was logged
@@ -162,6 +209,10 @@ export async function startWorkout(workoutId, options) {
         startPending = false;
     }
     if (prepared === null) return false;
+    // "Go to" the workout in progress on another device: that one opens.
+    if (prepared.redirect !== undefined) {
+        return startWorkout(prepared.redirect, { onComplete: function() { setActiveTab("home"); } });
+    }
 
     const { workout, scheduledWorkoutId, resumeSessionId, workoutIds, data } = prepared;
     const onComplete = options && options.onComplete
@@ -216,7 +267,6 @@ export async function startWorkout(workoutId, options) {
         if (!(await deleteLoggedSets(exercise))) return;
         const index = workout.exercises.indexOf(exercise);
         workout.exercises.splice(index, 1);
-        try { await maybeCleanupOrphanSession(workout); } catch (e) { /* the session just stays */ }
         dropExerciseDrafts(workout.id, exercise.id);
         saveTodaysList();
         const next = workout.exercises[Math.min(index, workout.exercises.length - 1)];
@@ -245,7 +295,6 @@ export async function startWorkout(workoutId, options) {
                 }
                 const index = workout.exercises.indexOf(exercise);
                 workout.exercises.splice(index, 1, { id: replacement.id });
-                try { await maybeCleanupOrphanSession(workout); } catch (e) { /* the session just stays */ }
                 dropExerciseDrafts(workout.id, exercise.id);
                 saveTodaysList();
                 reopen(replacement.id);
@@ -472,7 +521,8 @@ export async function startWorkout(workoutId, options) {
     }
 
     async function discardWorkout() {
-        if (await discardOpenWorkout()) onComplete();
+        const hasSets = workout.exercises.some(ex => ex.sets && ex.sets.length > 0);
+        if (await discardOpenWorkout(hasSets)) onComplete();
     }
 
     /* Handle a pill drag-to-reorder. The helper leaves the dragged pill in
@@ -571,23 +621,27 @@ export async function startWorkout(workoutId, options) {
 /* Discards the workout in progress (the live workout's ⋮, and the ⋮ of
    that workout on the Workouts tab, its overview and the calendar): asks
    first (red menu items always do, even before any set is logged), then
-   deletes its sets and forgets it on this device. True if it went; false
-   on Cancel, or if the delete failed (it says so and keeps the workout). */
-export async function discardOpenWorkout() {
-    const hasSets = state.currentSessionId !== null;
-    const confirmed = await showConfirmModal(hasSets
-        ? "Discard this workout? The sets you logged are deleted."
-        : "Discard this workout?", "Discard");
-    if (!confirmed) return false;
-    if (hasSets) {
+   deletes it with its sets. True if it went; false on Cancel, or if the
+   delete failed (it says so and keeps the workout).
+   hasSets: whether sets are logged, when the caller knows (the live page);
+   otherwise the server is asked, and if it can't be, the question covers
+   both. */
+export async function discardOpenWorkout(hasSets) {
+    if (hasSets === undefined && state.currentSessionId !== null) {
         try {
-            await abandonSession();
-        } catch (e) {
-            await showNoticeModal("Couldn't discard. Check your connection and try again.");
-            return false;
-        }
+            hasSets = (await fetchSessionSets(state.currentSessionId)).length > 0;
+        } catch (e) { /* offline: asked either way */ }
     }
-    clearStartedWorkout();
+    const question = hasSets === undefined ? "Discard this workout? Any sets you logged are deleted."
+        : hasSets ? "Discard this workout? The sets you logged are deleted."
+        : "Discard this workout?";
+    if (!(await showConfirmModal(question, "Discard"))) return false;
+    try {
+        await abandonSession();
+    } catch (e) {
+        await showNoticeModal("Couldn't discard. Check your connection and try again.");
+        return false;
+    }
     endLocalWorkout();
     return true;
 }

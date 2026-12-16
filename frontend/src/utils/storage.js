@@ -19,7 +19,7 @@ export const KEYS = {
     profilePhoto: "fitness.profilePhoto",          // { etag, url }
     exerciseLibrary: "fitness.exerciseLibrary",    // { etag, list }
     // The workout in progress
-    startedWorkout: "fitness.startedWorkout",      // session.js: { workoutId, startedOn, startedAt, planId }
+    startedWorkout: "fitness.startedWorkout",      // left by builds before the workout was made at Start: removed at boot (main.js)
     setDrafts: "fitness.setDrafts",                // drafts.js: typed sets not saved yet
     liveExercises: "fitness.liveExercises",        // drafts.js: today's exercise list
     tidyAfterEdit: "fitness.tidyAfterEdit",        // editSession.js: session ids to tidy

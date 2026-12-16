@@ -65,7 +65,7 @@ run({ prefix: "livehome", workoutName: "Live Home", exercises: 2 }, "#/workouts"
     check("‹ Home opens Home", (await page.$("#home-greeting")) !== null);
     check("tab bar is back", await navIs(true));
     check("Home lights its tab", await page.$eval('#bottom-nav [data-tab="home"]', b => b.classList.contains("active")));
-    check("the workout is still running", (await page.evaluate(() => localStorage.getItem("fitness.startedWorkout"))) !== null);
+    check("the workout is still running", (await t.api("GET", "/sessions/unfinished")) !== null);
     await t.shot("live-home-03-home");
 
     // 5. Back in, then Discard: the tab bar returns

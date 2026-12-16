@@ -21,10 +21,14 @@ import { initSwipeBack } from "./utils/swipeBack.js";
 import { initPageCopies } from "./utils/pageCopies.js";
 import { initFocus } from "./utils/focus.js";
 import { remindIdle, onReminderTapped } from "./utils/reminders.js";
+import { KEYS, forget } from "./utils/storage.js";
 
 // Pick up a workout left in progress (page reloaded, iOS closed the app...)
 // so the home page can offer to resume it. Best-effort: skipped if this fails.
 async function restoreInProgressSession() {
+    // A workout started with nothing logged, from before Start made the
+    // session: on this device only, with no sets, so nothing is lost.
+    forget(KEYS.startedWorkout);
     try {
         const session = await fetchUnfinishedSession();
         if (session && findWorkout(session.workoutId)) {

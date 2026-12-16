@@ -7,7 +7,7 @@
    installed app's storage carries them (and the Home Screen app keeps its
    storage across updates). Log out (auth.js clearAccountStorage) removes
    every fitness.* and restTimer* key and setTimer, keeping only
-   loggedInBefore and apiBase. */
+   loggedInBefore, apiBase and the phone's own settings marked below. */
 
 export const KEYS = {
     // auth.js
@@ -32,7 +32,7 @@ export const KEYS = {
     // Where things were
     lastRoute: "fitness.lastRoute",                // router.js: { route, at }, for a cold start
     tabCopyPrefix: "fitness.tabCopy.",             // pageCopies.js: + tab, a drawn page
-    // Settings kept on this phone only
+    // Settings kept on this phone only; these four outlast Log out (auth.js KEEP_KEYS)
     blockApps: "fitness.blockApps",                // focus.js: "1" when on
     blockAppsMinutes: "fitness.blockAppsMinutes",  // focus.js
     healthStepsAsked: "fitness.healthStepsAsked",  // health.js: "1" once Health was asked

@@ -39,14 +39,18 @@ function clearToken() {
 
 /* Everything an account leaves on this device, for Log out, Delete account
    and a login the server turned down (api.js): every fitness.* key (the
-   token, drafts, the started workout, today's exercise changes, the last
-   route, ...), every restTimer* key, the set timer (setTimer.js; a set
-   being timed at Log out would carry into the next account), and all of
-   sessionStorage (Home's day,
-   the Bodyweight range). Kept: fitness.loggedInBefore (a logged-out app
-   opens on Log in, not Welcome) and fitness.apiBase (which server, not
-   whose data). The caller reloads, so nothing is left in memory either. */
-const KEEP_KEYS = [LOGGED_IN_BEFORE_KEY, KEYS.apiBase];
+   token, drafts, today's exercise changes, the last route, ...), every
+   restTimer* key, the set timer (setTimer.js; a set being timed at Log
+   out would carry into the next account), and all of sessionStorage
+   (Home's day, the Bodyweight range). Kept: fitness.loggedInBefore (a
+   logged-out app opens on Log in, not Welcome), fitness.apiBase (which
+   server, not whose data), and what belongs to this phone rather than
+   the account: Block apps and its time (iOS keeps the allowed apps
+   itself), and that the permissions were asked (iOS asks each once per
+   phone; Steps' Health question among them). The caller reloads, so
+   nothing is left in memory either. */
+const KEEP_KEYS = [LOGGED_IN_BEFORE_KEY, KEYS.apiBase,
+    KEYS.blockApps, KEYS.blockAppsMinutes, KEYS.permissionsIntroSeen, KEYS.healthStepsAsked];
 
 export function clearAccountStorage() {
     try {

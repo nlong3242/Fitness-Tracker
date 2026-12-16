@@ -346,6 +346,9 @@ export function resetExerciseHistory(exerciseId, keepSessionId) {
 }
 
 // Leaving a past workout's page after a Reset there: an emptied one goes.
+// FINISHED workouts only (409 for the one in progress); the workout in
+// progress is discardSessionIfEmpty's. Not interchangeable: see
+// SessionController, above remove-if-empty.
 export function removeSessionIfEmpty(sessionId) {
     return requestJson("POST", `/sessions/${sessionId}/remove-if-empty`);
 }
@@ -421,7 +424,10 @@ export function deleteSession(sessionId) {
 /* The workout in progress, removed if it has no sets (Finish and auto-end
    with nothing logged). Answers "removed"; "gone" if it already was (404:
    discarded on another device, or the server's cleanup of empty ones); or
-   "kept" if it has sets (logged on another device, say), and it stays. */
+   "kept" if it has sets (logged on another device, say), and it stays.
+   The workout IN PROGRESS only (a finished one is refused with a 409, which
+   throws); finished ones are removeSessionIfEmpty's. Not interchangeable:
+   see SessionController, above remove-if-empty. */
 export async function discardSessionIfEmpty(sessionId) {
     const response = await request("POST", `/sessions/${sessionId}/discard-if-empty`);
     if (response.status === 404) return "gone";

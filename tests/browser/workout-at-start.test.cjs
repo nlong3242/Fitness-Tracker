@@ -156,7 +156,7 @@ run({ prefix: "atstart", workoutName: "Start Day", exercises: 2 }, "#/workouts",
     await toHome();
     await api("DELETE", `/sessions/${gone.id}`);
     let asks = 0;
-    page.on("request", r => { if (/discard-if-empty$/.test(r.url())) asks++; });
+    page.on("request", r => { if (r.method() === "POST" && /discard-if-empty$/.test(r.url())) asks++; });
     await sixHours();
     const cleared = await t.waitFor(() => !document.querySelector('#bottom-nav [data-tab="home"].live'), undefined, { timeout: 15000 });
     await t.settle();

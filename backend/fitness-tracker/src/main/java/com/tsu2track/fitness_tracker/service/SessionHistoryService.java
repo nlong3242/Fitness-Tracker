@@ -25,7 +25,8 @@ import com.tsu2track.fitness_tracker.security.CurrentUser;
 
 /* Finished workouts: a session's summary, editing it (its exercises
    added, removed and replaced), deleting it, and resetting an exercise's
-   or a workout's history. */
+   or a workout's history. Also removing one in progress with nothing
+   logged (discardIfEmpty). */
 @Service
 public class SessionHistoryService {
     private final SessionRepository sessionRepository;
@@ -138,12 +139,33 @@ public class SessionHistoryService {
     /* Leaving a finished workout's editing page (or the next app start, if
        the app closed on it): a session left with no sets goes, as Reset
        tidies the others (calendar day back to planned). True if it went;
-       409 for a workout in progress. */
+       409 for a workout in progress: that's discardIfEmpty's, never this
+       one's (see SessionController, above remove-if-empty). */
     @Transactional
     public boolean removeIfEmpty(Long sessionId) {
         lookups.finishedSession(sessionId);
         if (exerciseSetRepository.existsBySession_Id(sessionId)) return false;
         cleanup.removeEmptiedSession(sessionId);
+        return true;
+    }
+
+    /* The workout in progress, finished or auto-ended with nothing logged:
+       it goes rather than reaching history (a workout made at Start has
+       no sets until the first is logged). True if it went; false if it has
+       sets (logged on another device, say), and it stays. 409 for a
+       finished one: removeIfEmpty is for those, never this (see
+       SessionController, above remove-if-empty). 404 for one that's gone
+       or another account's. A type change waiting on it takes effect. */
+    @Transactional
+    public boolean discardIfEmpty(Long sessionId) {
+        Session session = lookups.ownedSession(sessionId);
+        if (session.isFinished()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "This workout is finished");
+        }
+        if (exerciseSetRepository.existsBySession_Id(sessionId)) return false;
+        cleanup.removeEmptiedSession(sessionId);
+        sessionRepository.flush();
+        cleanup.applyPendingLogTypes();
         return true;
     }
 

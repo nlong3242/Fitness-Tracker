@@ -1,5 +1,6 @@
 package com.tsu2track.fitness_tracker;
 
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
@@ -47,6 +48,17 @@ public interface SessionRepository extends JpaRepository<Session, Long> {
     // The Workouts tab: the workouts with one in progress.
     @Query("SELECT DISTINCT s.workout.id FROM Session s WHERE s.userId = :userId AND s.finished = false")
     List<Long> findWorkoutIdsInProgress(@Param("userId") Long userId);
+
+    // Workouts in progress, any account's, with no set and nothing done
+    // since `before` (EmptySessionSweep). One with no activity time (from
+    // before V3) is left alone.
+    @Query("""
+        SELECT s.id FROM Session s
+        WHERE s.finished = false AND s.lastActivityAt < :before
+          AND NOT EXISTS (SELECT 1 FROM ExerciseSet es WHERE es.session = s)
+        ORDER BY s.id
+        """)
+    List<Long> findEmptyOpenIdsIdleSince(@Param("before") Instant before);
 
     // Finished sessions in [from, to] (Home's week strip).
     List<Session> findByUserIdAndFinishedTrueAndDateBetweenOrderByDateAscIdAsc(Long userId, LocalDate from, LocalDate to);

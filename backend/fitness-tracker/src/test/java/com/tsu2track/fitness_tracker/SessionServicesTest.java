@@ -11,6 +11,7 @@ import org.springframework.context.annotation.Import;
 
 import com.tsu2track.fitness_tracker.security.AuthConfig;
 import com.tsu2track.fitness_tracker.service.CalendarPlans;
+import com.tsu2track.fitness_tracker.service.EmptySessionSweep;
 import com.tsu2track.fitness_tracker.service.ExerciseHistoryService;
 import com.tsu2track.fitness_tracker.service.ExerciseNotes;
 import com.tsu2track.fitness_tracker.service.ExerciseService;
@@ -33,7 +34,7 @@ import com.tsu2track.fitness_tracker.service.WeeklyGoals;
 @Retention(RetentionPolicy.RUNTIME)
 @DataJpaTest
 @ExtendWith(LoggedIn.class)
-@Import({ SessionService.class, SessionLookups.class, SessionCleanup.class, SetService.class, SessionFinishService.class,
+@Import({ SessionService.class, SessionLookups.class, SessionCleanup.class, SetService.class, SessionFinishService.class, EmptySessionSweep.class,
           SessionHistoryService.class, HomeOverviewService.class, LastTimeService.class, ExerciseService.class, ExerciseHistoryService.class,
           ExerciseNotes.class, HiddenExercises.class, WeeklyGoals.class, CalendarPlans.class, AuthConfig.class })
 public @interface SessionServicesTest {

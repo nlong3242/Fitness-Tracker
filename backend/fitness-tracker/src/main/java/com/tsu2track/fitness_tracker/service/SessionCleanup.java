@@ -50,7 +50,11 @@ public class SessionCleanup {
     // effect once no workout being done still has the exercise. A built-in's
     // (BuiltInExercises) waits for every account's workouts.
     void applyPendingLogTypes() {
-        Long userId = CurrentUser.id();
+        applyPendingLogTypes(CurrentUser.id());
+    }
+
+    // The same for that account, with no one logged in (EmptySessionSweep).
+    void applyPendingLogTypes(Long userId) {
         applyPendingLogTypes(exerciseRepository.findByUserIdAndPendingLogTypeIsNotNull(userId), userId);
         applyPendingLogTypes(exerciseRepository.findByBuiltInTrueAndPendingLogTypeIsNotNull(), null);
     }
@@ -64,8 +68,9 @@ public class SessionCleanup {
         }
     }
 
-    /* A finished session with nothing left in it: gone, and its calendar
-       entry undone. A repeating plan's day goes back to planned. Any other
+    /* A session with nothing left in it: gone, and its calendar entry
+       undone. (One still in progress has no entry yet: only finishing links
+       one, so the plan it was started from just stays planned.) A repeating plan's day goes back to planned. Any other
        entry goes: finishing a workout that wasn't planned makes a Done entry
        too (SessionFinishService.completeOnCalendar), and nothing tells the
        two apart, so a day planned by hand is left unplanned rather than

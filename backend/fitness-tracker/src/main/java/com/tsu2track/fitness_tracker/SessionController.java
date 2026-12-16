@@ -140,7 +140,7 @@ public class SessionController {
 
     /* The workout's exercises become exactly these, in order: "Update the
        workout from now on" at the end of a live workout with nothing
-       logged (no session to finish). */
+       logged (nothing to finish: its session goes, discard-if-empty). */
     @PutMapping("/workouts/{workoutId}/exercise-list")
     public ResponseEntity<Void> setWorkoutExerciseList(@PathVariable Long workoutId, @RequestBody @Valid ExerciseListBody body) {
         sessionFinishService.setWorkoutList(workoutId, body.getExerciseIds());
@@ -181,10 +181,29 @@ public class SessionController {
 
     public record Removed(boolean removed) {}
 
+    /* Two "remove it if it has no sets" calls, one for each kind of
+       workout. Both answer { removed }; each refuses the other kind with a
+       409, and that refusal is the point, so don't merge them or loosen it:
+       - remove-if-empty: a FINISHED workout (history). Its page tidies up
+         after its sets were deleted. The 409 for one in progress keeps the
+         live workout, often empty since Start makes it, safe from that
+         tidy-up.
+       - discard-if-empty: the workout IN PROGRESS. Finish and auto-end use
+         it with nothing logged. The 409 for a finished one keeps history
+         safe from a phone that still holds the id of a workout finished on
+         another device. It also applies type changes waiting on the workout. */
+
     // Leaving a past workout's editing page: one left with no sets goes.
     @PostMapping("/sessions/{sessionId}/remove-if-empty")
     public Removed removeIfEmpty(@PathVariable Long sessionId) {
         return new Removed(sessionHistoryService.removeIfEmpty(sessionId));
+    }
+
+    // Finish or auto-end of the workout in progress with nothing logged:
+    // removed rather than saved to history. { removed: false } if it has sets.
+    @PostMapping("/sessions/{sessionId}/discard-if-empty")
+    public Removed discardIfEmpty(@PathVariable Long sessionId) {
+        return new Removed(sessionHistoryService.discardIfEmpty(sessionId));
     }
 
     @DeleteMapping("/sessions/{sessionId}")

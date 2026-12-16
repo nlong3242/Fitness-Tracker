@@ -339,6 +339,28 @@ if (/generator\(maximumWidth: nil\)/.test(poseFinder)) problems.push("PoseFinder
 if (!/PoseFinder\.start\(/.test(trimScreen) || !/PoseCheck\.combine\(/.test(trimScreen)) problems.push("SetVideoTrim.swift: body tracking isn't started with the screen or its set isn't combined with SetFinder's");
 if (!codeOf("Logic/PoseCheck.swift").includes("enum PoseCheck")) problems.push("Logic/PoseCheck.swift: no PoseCheck (it must stay in Logic/ for swift test)");
 
+/* Live Activity parts newer than 16.1 (.stale, staleDate, ActivityContent)
+   inside a declaration marked only 16.1: swift test doesn't build the
+   app, so only the TestFlight archive would catch it. */
+for (const file of swiftFiles) {
+    const code = codeOf(path.relative(appDir, file));
+    const mark = /@available\(iOS 16\.1, \*\)/g;
+    let m;
+    while ((m = mark.exec(code))) {
+        const open = code.indexOf("{", m.index);
+        if (open < 0) break;
+        let depth = 0, end = open;
+        for (; end < code.length; end++) {
+            if (code[end] === "{") depth++;
+            else if (code[end] === "}" && --depth === 0) break;
+        }
+        const body = code.slice(open, end);
+        if (/\.stale\b|staleDate|ActivityContent/.test(body) && !/#available\(iOS 16\.2/.test(body)) {
+            problems.push(`${path.relative(appDir, file)}: uses an iOS 16.2 Live Activity part in a declaration marked 16.1`);
+        }
+    }
+}
+
 if (problems.length) {
     console.error(`Native wiring: ${problems.length} problem(s)`);
     for (const p of problems) console.error(" - " + p);

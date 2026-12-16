@@ -12,7 +12,8 @@ struct LiveWorkoutAttributes: ActivityAttributes {
 }
 
 // A card that is still showing (stale is still showing: its rest is over).
-@available(iOS 16.1, *)
+// iOS 16.2: .stale is newer than Activity itself.
+@available(iOS 16.2, *)
 extension Activity {
     var isAlive: Bool {
         return activityState == .active || activityState == .stale

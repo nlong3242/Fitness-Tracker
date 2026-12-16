@@ -9,8 +9,10 @@ import org.springframework.transaction.support.TransactionTemplate;
    the account owns, then the account itself, in one transaction, children
    before the rows they point at. Its backed-up set videos are deleted in
    R2 first (SetVideoService.deleteAllOf), before that transaction starts:
-   no database connection is held while R2 answers (up to 30 s a call if
-   it's slow; Refactor Plan 2, S1-03). One that fails is left for the
+   no transaction is open while R2 answers (up to 30 s a call if it's
+   slow; Refactor Plan 2, S1-03). The request's open-in-view session may
+   still keep the connection the password check used: turning that off
+   changes other endpoints, so it was left. One that fails is left for the
    nightly sweep. Built-in exercises are shared and stay;
    only this account's notes and hidden marks on them go. Needs the
    password again, so an unlocked phone isn't enough. */

@@ -6,6 +6,6 @@
     "test": "node run.cjs"
   },
   "devDependencies": {
-    "puppeteer-core": "26.1.0"
+    "puppeteer-core": "26.2.0"
   }
 }
